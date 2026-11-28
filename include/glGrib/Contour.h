@@ -16,22 +16,76 @@ class Domain
 public:
   explicit Domain (const const_GeometryPtr & geometry)
   {
-    const int nt = geometry->getNumberOfTriangles ();
-    std::vector<char> isedge (nt);
-#pragma omp parallel for
-    for (int it = 0; it < nt; it++)
-      isedge[it] = geometry->triangleIsEdge (it);
-    for (int it = 0; it < nt; it++)
-      if (isedge[it])
-        edges.push_back (it);
+    setup (geometry, [] (int) { return false; });
   }
-  // Triangles with an edge on the boundary : open lines start there
+  // Triangles with a vertex for which missing (jglo) is true are not contoured;
+  // they act as the boundary of the domain
+  template <typename MISSING>
+  Domain (const const_GeometryPtr & geometry, const MISSING & missing)
+  {
+    setup (geometry, missing);
+  }
+  // Triangles with an edge on the boundary or next to an excluded triangle : open lines start there
   const std::vector<int> & getEdgeTriangles () const
   {
     return edges;
   }
+  bool isExcluded (int it) const
+  {
+    return (! excluded.empty ()) && excluded[it];
+  }
 private:
+  template <typename MISSING>
+  void setup (const const_GeometryPtr & geometry, const MISSING & missing)
+  {
+    const int nt = geometry->getNumberOfTriangles ();
+    std::vector<char> isedge (nt);
+    bool any = false;
+
+    excluded.resize (nt);
+#pragma omp parallel for reduction (||:any)
+    for (int it = 0; it < nt; it++)
+      {
+        int jglo[3];
+        geometry->getTriangleVertices (it, jglo);
+        excluded[it] = missing (jglo[0]) || missing (jglo[1]) || missing (jglo[2]);
+        any = any || excluded[it];
+        isedge[it] = (! excluded[it]) && geometry->triangleIsEdge (it);
+      }
+
+    if (any)
+      {
+        // Neighbours of excluded triangles; each thread collects them, then they are marked
+#pragma omp parallel
+        {
+          std::vector<int> next;
+#pragma omp for nowait
+          for (int it = 0; it < nt; it++)
+            if (excluded[it])
+              {
+                int jglo[3], itri[3];
+                glm::vec3 xyz[3];
+                geometry->getTriangleNeighbours (it, jglo, itri, xyz);
+                for (int i = 0; i < 3; i++)
+                  if ((itri[i] >= 0) && (! excluded[itri[i]]))
+                    next.push_back (itri[i]);
+              }
+#pragma omp critical
+          for (int it : next)
+            isedge[it] = true;
+        }
+      }
+    else
+      {
+        excluded.clear ();
+      }
+
+    for (int it = 0; it < nt; it++)
+      if (isedge[it])
+        edges.push_back (it);
+  }
   std::vector<int> edges;
+  std::vector<char> excluded;
 };
 
 // Follow the line of level val0 that crosses triangle it0, if it was not followed yet.
@@ -39,7 +93,7 @@ private:
 template <typename ISO, typename VAL>
 void processTriangle
   (int it0, const VAL & val, float val0, bool * seen, 
-   ISO * iso, const const_GeometryPtr & geometry, bool open)
+   ISO * iso, const const_GeometryPtr & geometry, const Domain & domain, bool open)
 {
   int count = 0;
   bool cont = true;
@@ -57,10 +111,10 @@ void processTriangle
     return (vv[i] < val0) != (vv[(i + 1) % 3] < val0);
   };
 
-  // Edge i of the current triangle is on the boundary of the domain
-  auto boundary = [&itri] (int i)
+  // Edge i of the current triangle is on the boundary of the domain, or next to an excluded triangle
+  auto boundary = [&itri, &domain] (int i)
   {
-    return itri[i] < 0;
+    return (itri[i] < 0) || domain.isExcluded (itri[i]);
   };
 
   // Emit the crossing point on edge i of the current triangle; the ends of the edge
@@ -185,17 +239,18 @@ void processTriangles (const const_GeometryPtr & geometry, const Domain & domain
   const int nt = geometry->getNumberOfTriangles ();
   Buffer<bool> seen (nt + 1);
 
-  for (int i = 0; i < nt + 1; i++)
-    seen[i] = false;
+  // Excluded triangles are marked seen : lines stop there
   seen[0] = true;
+  for (int it = 0; it < nt; it++)
+    seen[it+1] = domain.isExcluded (it);
   
   // First visit edge triangles (open contours)
   for (int it : domain.getEdgeTriangles ())
-    processTriangle (it, val, level, &seen[1], iso, geometry, true);
+    processTriangle (it, val, level, &seen[1], iso, geometry, domain, true);
   
   // Second : visit all triangles; lines not followed yet are closed
   for (int it = 0; it < nt; it++)
-    processTriangle (it, val, level, &seen[1], iso, geometry, false);
+    processTriangle (it, val, level, &seen[1], iso, geometry, domain, false);
 }
 
 template <typename ISO, typename VAL>

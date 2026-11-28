@@ -347,7 +347,9 @@ void FieldContour::setup (const Field::Privatizer, Loader * ld, const OptionsFie
 
   val_helper val (data);
 
-  const Contour::Domain domain (geometry);
+  // Triangles with a missing value are not contoured
+  const float valmis = meta1.valmis;
+  const Contour::Domain domain (geometry, [&data, valmis] (int jglo) { return data[jglo] == valmis; });
 
 #pragma omp parallel for
   for (size_t i = 0; i < levels.size (); i++)

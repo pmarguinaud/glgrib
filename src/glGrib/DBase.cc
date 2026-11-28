@@ -89,7 +89,7 @@ void DBase::convert2sqlite (const std::string & path)
 
   open (path);
 
-  SQLite db (path + ".db");
+  SQLite db (path + ".db", true);
   std::string sql;
   record_t record;
 

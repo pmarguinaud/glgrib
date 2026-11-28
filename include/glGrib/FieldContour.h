@@ -45,6 +45,10 @@ private:
           int sz = size ();
 	  lat = std::asin (z);
 	  lon = atan2 (y, x);
+          // Skip a point equal to the previous one (degenerate triangles at the poles,
+          // values equal to the level) : zero-length segments break the joins of wide lines
+          if ((sz > 0) && (lonlat[2*sz-2] == lon) && (lonlat[2*sz-1] == lat))
+            return;
           if (sz > 0)
             {
               float dx = x - last.x;

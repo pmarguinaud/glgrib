@@ -82,11 +82,16 @@ public:
   typedef SQLiteDetail::sqlite3_ptr sqlite3_ptr;
   typedef SQLiteDetail::sqlite3_stmt_ptr sqlite3_stmt_ptr;
 
-  explicit SQLite (const std::string & file)
+  // The database is created only if create is true : opening a database that
+  // does not exist (glGrib.db not found by Resolve) is an error, instead of
+  // creating an empty file that would hide the real one in later runs
+  explicit SQLite (const std::string & file, bool create = false)
   {
     db = std::make_shared<SQLiteDetail::_sqlite3>();
-    if (sqlite3_open (file.c_str (), &db->data) != SQLITE_OK)
-      throw std::runtime_error (std::string ("Cannot open database ") + file);
+    int flags = SQLITE_OPEN_READWRITE | (create ? SQLITE_OPEN_CREATE : 0);
+    if (sqlite3_open_v2 (file.c_str (), &db->data, flags, nullptr) != SQLITE_OK)
+      throw std::runtime_error (std::string ("Cannot open database ") + file + ": " 
+                              + sqlite3_errmsg (db->data));
   }
 
   class stmt

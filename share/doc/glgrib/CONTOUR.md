@@ -91,6 +91,29 @@
     share/glgrib/testdata/t1198c2.2/Z.grb --field[0].scale 1.03 
     --field[0].type CONTOUR 
 ```
+## Contour of a field with missing values (sea surface temperature) -- contour_missing
+![](samples/contour_missing/TEST_0000.png)
+
+```
+    --render.width 1024 --render.height 1024 --landscape.on 
+    --field[0].path share/glgrib/testdata/sst.grib --field[0].scale 1.01 
+    --field[0].type CONTOUR --field[0].contour.number 20 
+    --field[0].palette.colors #ffd000 --field[0].contour.widths 2 2 2 2 2 
+    2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 --coast.on --coast.lines.color white 
+    --view.lat 44 --view.lon 0 --view.fov 4 
+```
+## Contour lines reaching the boundary of a limited area domain -- contour_boundary
+![](samples/contour_boundary/TEST_0000.png)
+
+```
+    --render.width 1024 --render.height 1024 --field[0].path 
+    share/glgrib/testdata/contour/latlon9x6.grb --field[0].scale 1.00 
+    --field[0].scalar.wireframe.on --field[1].path 
+    share/glgrib/testdata/contour/latlon9x6.grb --field[1].scale 1.01 
+    --field[1].type CONTOUR --field[1].palette.colors white 
+    --field[1].contour.widths 3 3 3 3 3 3 3 3 3 3 --view.lat 45.65 
+    --view.lon 6.39 --view.fov 10 
+```
 ## Contour with dashed lines, gaussian geometry -- dashed1
 ![](samples/dashed1/TEST_0000.png)
 

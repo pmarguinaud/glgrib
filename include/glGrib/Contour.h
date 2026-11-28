@@ -17,7 +17,6 @@ void processTriangle
   bool cont = true;
   bool edge = false;
   int it = it0;
-  int its[2];
 
   float vv[3];
 
@@ -94,9 +93,6 @@ void processTriangle
 
               iso->push (xyz[iA], xyz[iB], xyz[iC], jgloA, jgloB, jgloC, a);
 
-              if (count < 2)
-                its[count] = it;
-
               it = itAB;
 
               count++;
@@ -105,11 +101,10 @@ void processTriangle
             }
         }
 
-      // Reset back seen array to false for first two triangles, so that contour lines be closed
+      // Reset back seen array to false for the first triangle, so that closed lines can come back to it;
+      // there, no unseen neighbour is left and the line stops; close () then adds the first point
       if ((count == 2) && (! edge))
-        seen[its[0]] = false;
-      if ((count == 3) && (! edge))
-        seen[its[1]] = false;
+        seen[it0] = false;
     }
 
   if (count > 0)

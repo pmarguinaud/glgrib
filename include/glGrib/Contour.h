@@ -16,9 +16,35 @@ void processTriangle
   int count = 0;
   bool cont = true;
   bool edge = false;
+  bool single = false; // Open line made of one segment, between two boundary edges of it0
   int it = it0;
 
+  int jglo[3], itri[3];
+  glm::vec3 xyz[3];
   float vv[3];
+
+  // Edge i of the current triangle crosses the level
+  auto crosses = [&vv, val0] (int i)
+  {
+    return (vv[i] < val0) != (vv[(i + 1) % 3] < val0);
+  };
+
+  // Edge i of the current triangle is on the boundary of the domain
+  auto boundary = [&itri] (int i)
+  {
+    return itri[i] < 0;
+  };
+
+  // Emit the crossing point on edge i of the current triangle; the ends of the edge
+  // are sorted by index, so that both triangles of the edge give the same point
+  auto pushEdge = [&] (int i)
+  {
+    int iA = i, iB = (i + 1) % 3, iC = (i + 2) % 3;
+    if (jglo[iA] > jglo[iB])
+      std::swap (iA, iB);
+    float a = (val0 - vv[iA]) / (vv[iB] - vv[iA]);
+    iso->push (xyz[iA], xyz[iB], xyz[iC], jglo[iA], jglo[iB], jglo[iC], a);
+  };
 
   iso->start ();
 
@@ -30,9 +56,6 @@ void processTriangle
         break;
 
       seen[it] = true;
-
-      int jglo[3], itri[3];
-      glm::vec3 xyz[3];
 
       // FAST
       geometry->getTriangleVertices (it, jglo);
@@ -70,36 +93,47 @@ void processTriangle
               return;
             }
 
+          // Start of an open line : emit the crossing point on the boundary. When no
+          // edge leads to an unseen triangle (c == 0), the line is a single segment
+          // between two boundary edges of this triangle
+          if (edge)
+            {
+              int ib[3], nb = 0;
+              for (int i = 0; i < 3; i++)
+                if (crosses (i) && boundary (i))
+                  ib[nb++] = i;
+              if ((c > 0) && (nb > 0))
+                {
+                  pushEdge (ib[0]);
+                }
+              else if ((c == 0) && (nb == 2))
+                {
+                  pushEdge (ib[0]);
+                  pushEdge (ib[1]);
+                  single = true;
+                }
+            }
         }
 
       // Find a way out of current triangle
       for (int i = 0; i < 3; i++)
-        {
-          int iA = i, iB = (i + 1) % 3, iC = (i + 2) % 3;
-          int jgloA = jglo[iA], jgloB = jglo[iB], jgloC = jglo[iC];
-	  float valA = vv[iA], valB = vv[iB];
-	  bool bA = valA < val0, bB = valB < val0;
-          int itAB = itri[iA];
-          if ((bA != bB) && (! seen[itAB]))
+        if (crosses (i) && (! seen[itri[i]]))
+          {
+            pushEdge (i);
+            it = itri[i];
+            count++;
+            cont = true;
+            break;
+          }
+
+      // End of an open line : emit the crossing point on the boundary
+      if ((! cont) && edge && (count > 0))
+        for (int i = 0; i < 3; i++)
+          if (crosses (i) && boundary (i))
             {
-              bool lswap = jgloA > jgloB;
-              if (lswap)
-                {
-                  std::swap (jgloA, jgloB);
-                  std::swap (valA, valB);
-                  std::swap (iA, iB);
-                }
-              float a = (val0 - valA) / (valB - valA);
-
-              iso->push (xyz[iA], xyz[iB], xyz[iC], jgloA, jgloB, jgloC, a);
-
-              it = itAB;
-
-              count++;
-              cont = true;
+              pushEdge (i);
               break;
             }
-        }
 
       // Reset back seen array to false for the first triangle, so that closed lines can come back to it;
       // there, no unseen neighbour is left and the line stops; close () then adds the first point
@@ -107,7 +141,7 @@ void processTriangle
         seen[it0] = false;
     }
 
-  if (count > 0)
+  if ((count > 0) || single)
     iso->close (edge);
 
   return;

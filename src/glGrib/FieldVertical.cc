@@ -303,6 +303,8 @@ void FieldVertical::setup (const Field::Privatizer, Loader * ld, const OptionsFi
   auto geometry = Geometry::load (ld, opts.path[0], opts_geom);
   setGeometry (geometry);
   
+  const Contour::Domain domain (geometry);
+
   // Contouring on all sections
 #pragma omp parallel for if (! dbg)
   for (int n = 0; n < N; n++)
@@ -330,7 +332,7 @@ void FieldVertical::setup (const Field::Privatizer, Loader * ld, const OptionsFi
         return glm::dot (normal, xyz);
       };
 
-      Contour::processTriangles (geometry, 0.0f, &isoh[n], val);
+      Contour::processTriangles (geometry, domain, 0.0f, &isoh[n], val);
     }
 
   int Nx_offset[N];

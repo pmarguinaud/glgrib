@@ -347,11 +347,13 @@ void FieldContour::setup (const Field::Privatizer, Loader * ld, const OptionsFie
 
   val_helper val (data);
 
+  const Contour::Domain domain (geometry);
+
 #pragma omp parallel for
   for (size_t i = 0; i < levels.size (); i++)
     {
       iso_helper isoh (&iso_data[i], opts.geometry.height.on, &height, meta_height);
-      Contour::processTriangles (geometry, levels[i], &isoh, val);
+      Contour::processTriangles (geometry, domain, levels[i], &isoh, val);
     }
 
   iso.resize (levels.size ());

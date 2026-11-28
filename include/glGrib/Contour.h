@@ -2,16 +2,44 @@
 
 #include "glGrib/Geometry.h"
 
+#include <vector>
+
 namespace glGrib
 {
 
 namespace Contour
 {
 
+// What does not depend on the level : computed once, shared by all levels
+class Domain
+{
+public:
+  explicit Domain (const const_GeometryPtr & geometry)
+  {
+    const int nt = geometry->getNumberOfTriangles ();
+    std::vector<char> isedge (nt);
+#pragma omp parallel for
+    for (int it = 0; it < nt; it++)
+      isedge[it] = geometry->triangleIsEdge (it);
+    for (int it = 0; it < nt; it++)
+      if (isedge[it])
+        edges.push_back (it);
+  }
+  // Triangles with an edge on the boundary : open lines start there
+  const std::vector<int> & getEdgeTriangles () const
+  {
+    return edges;
+  }
+private:
+  std::vector<int> edges;
+};
+
+// Follow the line of level val0 that crosses triangle it0, if it was not followed yet.
+// open : it0 is an edge triangle, and only open lines are wanted (first pass)
 template <typename ISO, typename VAL>
 void processTriangle
   (int it0, const VAL & val, float val0, bool * seen, 
-   ISO * iso, const const_GeometryPtr & geometry)
+   ISO * iso, const const_GeometryPtr & geometry, bool open)
 {
   int count = 0;
   bool cont = true;
@@ -87,7 +115,10 @@ void processTriangle
                 c++;
             }
           edge = c != 2;
-          if ((! edge) && geometry->triangleIsEdge (it))
+
+          // First pass : an edge triangle inside a line is not the start of an open line;
+          // the line will be followed from one of its ends, or is closed (second pass)
+          if (open && (! edge))
             {
               seen[it] = false;
               return;
@@ -148,8 +179,8 @@ void processTriangle
 }
 
 template <typename ISO, typename VAL>
-void processTriangles (const const_GeometryPtr & geometry, const float level,
-                      ISO * iso, const VAL & val)
+void processTriangles (const const_GeometryPtr & geometry, const Domain & domain, 
+                       const float level, ISO * iso, const VAL & val)
 {
   const int nt = geometry->getNumberOfTriangles ();
   Buffer<bool> seen (nt + 1);
@@ -159,13 +190,19 @@ void processTriangles (const const_GeometryPtr & geometry, const float level,
   seen[0] = true;
   
   // First visit edge triangles (open contours)
-  for (int it = 0; it < nt; it++)
-    if (geometry->triangleIsEdge (it))
-      processTriangle (it, val, level, &seen[1], iso, geometry);
+  for (int it : domain.getEdgeTriangles ())
+    processTriangle (it, val, level, &seen[1], iso, geometry, true);
   
-  // Second : visit inner triangles (closed contours)
+  // Second : visit all triangles; lines not followed yet are closed
   for (int it = 0; it < nt; it++)
-    processTriangle (it, val, level, &seen[1], iso, geometry);
+    processTriangle (it, val, level, &seen[1], iso, geometry, false);
+}
+
+template <typename ISO, typename VAL>
+void processTriangles (const const_GeometryPtr & geometry, const float level,
+                       ISO * iso, const VAL & val)
+{
+  processTriangles (geometry, Domain (geometry), level, iso, val);
 }
 
 

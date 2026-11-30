@@ -865,6 +865,8 @@ void Window::create (const Options & o)
   if ((opts.position.x != -1) && (opts.position.y != -1))
     glfwSetWindowPos (window, opts.position.x, opts.position.y);
 
+  // Needs a current context
+  auto cg = getContext ();
   glSetupDebug (o.render);
 }
 

@@ -137,6 +137,11 @@ eglDisplay::eglDisplay (const OptionsRender & opts)
 {
   int idev = opts.egl.device;
 
+  // Without X11 or Wayland display, the default EGL display cannot be initialised
+  // (Mesa takes the X11 platform) : take the first device
+  if ((idev < 0) && (! opts.egl.gbm.on) && (! getenv ("DISPLAY")) && (! getenv ("WAYLAND_DISPLAY")))
+    idev = 0;
+
   if (opts.egl.gbm.on)
     {
       const std::string & path = opts.egl.gbm.path;

@@ -50,11 +50,16 @@ set (CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib)
 set (CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib)
 
 # Installed programs find their libraries in the standard directories;
-# outside the standard directories, add an rpath
+# outside the standard directories, add an rpath to the installed libraries
+# and to the dependencies found outside the standard directories (ecCodes,
+# netCDF, ... of an HPC module system)
 
 list (FIND CMAKE_CXX_IMPLICIT_LINK_DIRECTORIES "${CMAKE_INSTALL_FULL_LIBDIR}" _glgrib_system_libdir)
 if (_glgrib_system_libdir EQUAL -1)
   set (CMAKE_INSTALL_RPATH "${CMAKE_INSTALL_FULL_LIBDIR}")
+  if (NOT DEFINED CMAKE_INSTALL_RPATH_USE_LINK_PATH)
+    set (CMAKE_INSTALL_RPATH_USE_LINK_PATH ON)
+  endif ()
 endif ()
 
 # Dependencies

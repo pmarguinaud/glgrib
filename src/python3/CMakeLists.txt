@@ -2,8 +2,17 @@
 
 find_package (Python3 REQUIRED COMPONENTS Interpreter Development.Module)
 
-if (GLGRIB_PYTHON_INSTALL_DIR STREQUAL "")
-  set (GLGRIB_PYTHON_INSTALL_DIR ${Python3_SITEARCH})
+# Install directory: Python's own directory when installing in /usr,
+# <prefix>/<libdir>/pythonX.Y/site-packages otherwise (add it to PYTHONPATH),
+# as the Perl modules; a value given with -D is kept.
+if ("${CMAKE_INSTALL_PREFIX}" STREQUAL "/usr")
+  set (python_dir ${Python3_SITEARCH})
+else ()
+  set (python_dir ${CMAKE_INSTALL_LIBDIR}/python${Python3_VERSION_MAJOR}.${Python3_VERSION_MINOR}/site-packages)
+endif ()
+
+if (NOT GLGRIB_PYTHON_INSTALL_DIR STREQUAL "")
+  set (python_dir ${GLGRIB_PYTHON_INSTALL_DIR})
 endif ()
 
 Python3_add_library (python_glfw MODULE WITH_SOABI glfw/glfw.cc)
@@ -19,5 +28,5 @@ set_target_properties (python_glfw PROPERTIES
 )
 
 install (TARGETS python_glfw
-  LIBRARY DESTINATION ${GLGRIB_PYTHON_INSTALL_DIR}/glGrib
+  LIBRARY DESTINATION ${python_dir}/glGrib
 )

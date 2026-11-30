@@ -30,21 +30,23 @@ target_include_directories (glGrib
 )
 
 # OpenGL is public: the headers call OpenGL functions inline
+# ecCodes, OpenSSL and SQLite3 are public: the headers include eccodes.h
+# (Handle.h, Loader.h, ...), openssl/evp.h (MD5.h) and sqlite3.h (SQLite.h)
 target_link_libraries (glGrib
   PUBLIC
     OpenMP::OpenMP_CXX
     OpenGL::OpenGL
+    glgrib::eccodes
+    OpenSSL::SSL OpenSSL::Crypto
+    ${GLGRIB_SQLITE3}
   PRIVATE
     LFI
     ${CMAKE_DL_LIBS}
     PNG::PNG
     PkgConfig::READLINE
-    OpenSSL::SSL OpenSSL::Crypto
     Threads::Threads
-    ${GLGRIB_SQLITE3}
     CURL::libcurl
     PkgConfig::SHAPELIB
-    glgrib::eccodes
     PkgConfig::NETCDF_CXX4
 )
 

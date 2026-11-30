@@ -187,8 +187,11 @@ void eglDisplay::setup ()
 
   eglInitialize (display, nullptr, nullptr) || preEGLError ();
 
+  // Rendering goes to framebuffer objects, without surface : any surface type will do
+  // (EGL_SURFACE_TYPE defaults to EGL_WINDOW_BIT, which device displays do not have)
   const EGLint cfgAttr[] = 
   {
+    EGL_SURFACE_TYPE, 0,
     EGL_RENDERABLE_TYPE, EGL_OPENGL_BIT,
     EGL_RED_SIZE, 8, EGL_GREEN_SIZE, 8,
     EGL_BLUE_SIZE, 8, EGL_DEPTH_SIZE, 8, EGL_NONE
@@ -197,6 +200,9 @@ void eglDisplay::setup ()
   EGLint numConfig;
 
   eglChooseConfig (display, cfgAttr, &config, 1, &numConfig) || preEGLError ();
+
+  if (numConfig < 1)
+    throw std::runtime_error (std::string ("No suitable EGL configuration"));
 
   eglBindAPI (EGL_OPENGL_API) || preEGLError ();
 

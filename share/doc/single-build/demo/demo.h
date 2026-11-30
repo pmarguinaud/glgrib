@@ -45,9 +45,12 @@ public:
   virtual void run () = 0;
   // Select a backend at run time; see demo.cc for auto
   static std::unique_ptr<Backend> create (const Options &);
+  // Backends compiled in, eg "glfw egl"
+  static std::string compiled ();
 };
 
-// Both return nullptr when the backend cannot start (no display for GLFW)
+// Both return nullptr when the backend cannot start (no display for GLFW);
+// each one exists only when its backend is compiled in
 std::unique_ptr<Backend> createGLFW (const Options &);
 std::unique_ptr<Backend> createEGL (const Options &);
 

@@ -6,10 +6,34 @@ changed yet. The demo tries the approach on a few hundred lines before the same 
 glgrib.
 
 ```sh
-make            # needs pkg-config, glfw3, egl, gbm, opengl (GLVND), libpng
-./demo          # window (Escape closes it)
-make check      # every offscreen mode, images compared
+make                   # both backends, in build/egl-glfw; needs pkg-config, opengl (GLVND), libpng,
+                       # glfw3 for GLFW, egl and gbm for EGL
+make BACKENDS=egl      # EGL alone, in build/egl
+make BACKENDS=glfw     # GLFW alone, in build/glfw
+build/egl-glfw/demo    # window (Escape closes it)
+make check             # builds the three configurations, runs every offscreen mode, compares the images
 ```
+
+## Three configurations
+
+Each backend can be left out at compile time, so three builds are possible: GLFW and EGL, EGL
+alone, or GLFW alone. The only compile-time choice left is which backend files to compile:
+
+- The Makefile compiles `backend_glfw.cc` with `-DDEMO_WITH_GLFW` and `backend_egl.cc` with
+  `-DDEMO_WITH_EGL`, and adds the matching `pkg-config` packages (`glfw3`; `egl gbm`).
+- `backend.cc` is the only file that tests these macros. It knows which backends are compiled
+  in, and asking for a missing one gives an error ("EGL backend not compiled in").
+- Everything else is the same in all three builds: the OpenGL include rule, `render.cc`,
+  `libOpenGL`.
+
+| Configuration | `auto` with a display | `auto --offscreen` | `auto` without a display | Libraries of `libdemo.so` |
+| --- | --- | --- | --- | --- |
+| GLFW + EGL | GLFW window | EGL | EGL device 0 | libOpenGL, libglfw (libX11), libEGL, libgbm |
+| EGL alone | EGL (offscreen) | EGL | EGL device 0 | libOpenGL, libEGL, libgbm (**no X11**) |
+| GLFW alone | GLFW window | hidden GLFW window | error | libOpenGL, libglfw (libX11) |
+
+EGL alone and GLFW alone behave like glgrib-egl and glgrib-glfw today. Debian could keep
+separate headless and desktop packages this way, with no `dlopen` plugins needed.
 
 ## How it works
 
@@ -51,7 +75,8 @@ dispatches the calls in that case too.
 
 ## Results (Mesa 25.2, Intel MTL, Ubuntu 24.04)
 
-The same binary was run in 6 offscreen modes, 10 frames each:
+`make check` runs each build in every offscreen mode its backends allow, 10 frames each; all the
+images are identical. The combined build:
 
 | Mode | Command | Pixels that differ from `egl` |
 | --- | --- | --- |
@@ -66,6 +91,9 @@ The same binary was run in 6 offscreen modes, 10 frames each:
 - `--debug` (debug context and `glDebugMessageCallback`) works with EGL.
 - `ldd libdemo.so` shows `libOpenGL`, `libGLdispatch`, `libEGL`, `libglfw`, `libgbm`, and no
   `libGL`, `libGLX` or GLEW.
+- EGL alone: the four EGL modes give the same image, and `--backend glfw` is refused. GLFW
+  alone: the two hidden-window modes and `auto --offscreen` give the same image, and
+  `--backend egl` and runs without a display are refused.
 
 ## Found on the way (to apply in glGrib)
 
@@ -83,8 +111,7 @@ The same binary was run in 6 offscreen modes, 10 frames each:
 
 ## Not covered yet
 
-- **Packaging.** `libdemo.so` depends on `libglfw`, so `libX11` comes too, even for headless use
-  (`ldd` shows it). If that matters for the Debian packages, the alternative of the issue still
-  holds: a core library plus two small backend plugins loaded with `dlopen`. The demo can be
-  split that way if needed.
+- **Packaging.** The combined build depends on `libglfw`, hence `libX11`. A headless install can
+  use the EGL-alone build instead (see above). A combined build without X11 at install time
+  would need backend plugins loaded with `dlopen`, which the demo does not do.
 - Systems without GLVND. GLEW's fallback is lost, as the issue says.

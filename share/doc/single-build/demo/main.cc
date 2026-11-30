@@ -25,7 +25,8 @@ void usage (const char * prog)
 "  --glfw-context native|egl  context creation API of GLFW (default native)\n"
 "  --egl-device N           EGL device N (EGL_EXT_device_enumeration)\n"
 "  --egl-gbm PATH           EGL on GBM, DRM render node PATH\n"
-"  --debug                  debug context, glDebugMessageCallback\n", prog);
+"  --debug                  debug context, glDebugMessageCallback\n"
+"Backends compiled in: %s\n", prog, demo::Backend::compiled ().c_str ());
 }
 
 }

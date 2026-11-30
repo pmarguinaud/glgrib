@@ -731,7 +731,7 @@ glgrib is an application to display fields encoded in GRIB edition 2 using OpenG
 
 Features : raster, contour, vector, colorbar, mapscale, coastlines, borders. Lat/lon, lambert, 
 gaussian grid. GLFW backend for interactive display (glgrib-glfw), EGL backend (glgrib-egl) for batch processing without 
-X11 display.
+X11 display; glgrib-glfw-egl has both backends, and chooses one at run time (--render.backend).
 
 Tested on :
 

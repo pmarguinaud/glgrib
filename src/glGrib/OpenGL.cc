@@ -7,6 +7,11 @@
 #include <iostream>
 #include <fcntl.h>
 #include <unistd.h>
+#include <stdlib.h>
+
+#ifdef GLGRIB_USE_EGL
+#include <gbm.h>
+#endif
 
 namespace glGrib
 {
@@ -128,28 +133,27 @@ bool preEGLError ()
 
 eglDisplay * egl = nullptr;
 
-#ifdef GLGRIB_USE_GBM
-eglDisplay::eglDisplay 
-  (const std::string & path)
+eglDisplay::eglDisplay (const OptionsRender & opts)
 {
-  fd = open (path.c_str (), O_RDWR);
+  int idev = opts.egl.device;
 
-  if (fd < 0)
-    throw std::runtime_error (std::string ("Cannot open ") + path);
+  if (opts.egl.gbm.on)
+    {
+      const std::string & path = opts.egl.gbm.path;
 
-  gbm = gbm_create_device (fd);
-
-  if (gbm == nullptr)
-    throw std::runtime_error (std::string ("Cannot create gbm object"));
-
-  display = eglGetPlatformDisplay (EGL_PLATFORM_GBM_MESA, gbm, nullptr);
-  setup ();
-}
-#else
-eglDisplay::eglDisplay 
-  (int idev)
-{
-  if (idev < 0)
+      fd = open (path.c_str (), O_RDWR);
+     
+      if (fd < 0)
+        throw std::runtime_error (std::string ("Cannot open ") + path);
+     
+      gbm = gbm_create_device (fd);
+     
+      if (gbm == nullptr)
+        throw std::runtime_error (std::string ("Cannot create gbm object"));
+     
+      display = eglGetPlatformDisplay (EGL_PLATFORM_GBM_MESA, gbm, nullptr);
+    }
+  else if (idev < 0)
     {
       display = eglGetDisplay (EGL_DEFAULT_DISPLAY); 
     }
@@ -176,7 +180,6 @@ eglDisplay::eglDisplay
     }
   setup ();
 }
-#endif
 
 void eglDisplay::setup ()
 {
@@ -203,12 +206,10 @@ eglDisplay::~eglDisplay ()
 {
   if (display)
     eglTerminate (display);
-#ifdef GLGRIB_USE_GBM
   if (gbm)
     gbm_device_destroy (gbm);
   if (fd >= 0)
     ::close (fd);
-#endif
 }
 
 #endif
@@ -311,23 +312,106 @@ void glSetupDebug (const OptionsRender & opts)
 
 }
 
-void glStart (const OptionsRender & opts)
+namespace
 {
+
+Backend backend = Backend::NONE;
+
 #ifdef GLGRIB_USE_GLFW
-  glfwSetErrorCallback (errorCallback);
+bool startGLFW (bool quiet)
+{
+  // Quiet : no error message if GLFW cannot start, another backend will be tried
+  glfwSetErrorCallback (quiet ? nullptr : errorCallback);
   if (! glfwInit ())
     {
-      fprintf (stderr, "Failed to initialize GLFW\n");
-      exit (1);
+      if (! quiet)
+        fprintf (stderr, "Failed to initialize GLFW\n");
+      return false;
     }
+  glfwSetErrorCallback (errorCallback);
+  return true;
+}
+#endif
+
+#ifdef GLGRIB_USE_EGL
+void startEGL (const OptionsRender & opts)
+{
+  egl = new eglDisplay (opts);
+  glSetupDebug (opts);
+}
+#endif
+
+}
+
+bool hasBackend (Backend b)
+{
+#ifdef GLGRIB_USE_GLFW
+  if (b == Backend::GLFW)
+    return true;
 #endif
 #ifdef GLGRIB_USE_EGL
-#ifdef GLGRIB_USE_GBM
-  egl = new eglDisplay (opts.egl.gbm.path);
-#else
-  egl = new eglDisplay (opts.egl.device);
+  if (b == Backend::EGL)
+    return true;
 #endif
-  glSetupDebug (opts);
+  return false;
+}
+
+Backend getBackend ()
+{
+  return backend;
+}
+
+void glStart (const OptionsRender & opts)
+{
+  const std::string & name = opts.backend;
+
+  Backend b = Backend::NONE;
+
+  if (name == "glfw")
+    b = Backend::GLFW;
+  else if (name == "egl")
+    b = Backend::EGL;
+  else if (name != "auto")
+    throw std::runtime_error (std::string ("Unknown backend `") + name + "'");
+
+  if ((b != Backend::NONE) && (! hasBackend (b)))
+    throw std::runtime_error (std::string ("Backend `") + name + "' is not compiled in");
+
+  if (b == Backend::NONE)
+    {
+      // auto : GLFW for windows; EGL for offscreen rendering, or without display.
+      // Without EGL, offscreen rendering uses a hidden GLFW window
+      const bool display = getenv ("DISPLAY") || getenv ("WAYLAND_DISPLAY");
+      const bool glfw = hasBackend (Backend::GLFW), egl = hasBackend (Backend::EGL);
+      if (glfw && ((display && (! opts.offscreen.on)) || (! egl)))
+        b = Backend::GLFW;
+      else
+        b = Backend::EGL;
+    }
+
+#ifdef GLGRIB_USE_GLFW
+  if (b == Backend::GLFW)
+    {
+      // In auto mode, fall back to EGL if GLFW cannot start
+      const bool fallback = (name == "auto") && hasBackend (Backend::EGL);
+      if (startGLFW (fallback))
+        {
+          backend = b;
+          return;
+        }
+      if (! fallback)
+        exit (1);
+      fprintf (stderr, "GLFW backend failed to start, using EGL\n");
+      b = Backend::EGL;
+    }
+#endif
+
+#ifdef GLGRIB_USE_EGL
+  if (b == Backend::EGL)
+    {
+      startEGL (opts);
+      backend = b;
+    }
 #endif
 }
 
@@ -337,12 +421,17 @@ void glStop ()
   Font::clearCache ();
   Program::clearCache ();
 #ifdef GLGRIB_USE_GLFW
-  glfwTerminate ();
+  if (backend == Backend::GLFW)
+    glfwTerminate ();
 #endif
 #ifdef GLGRIB_USE_EGL
-  delete egl;
-  egl = nullptr;
+  if (backend == Backend::EGL)
+    {
+      delete egl;
+      egl = nullptr;
+    }
 #endif
+  backend = Backend::NONE;
 }
 
 }

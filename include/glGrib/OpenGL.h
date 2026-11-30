@@ -1,26 +1,25 @@
 #pragma once
 
-#ifdef GLGRIB_USE_EGL
-
-#define EGL_EGLEXT_PROTOTYPES
-#include <EGL/egl.h>
-#include <EGL/eglext.h>
+// OpenGL functions are declared by the system headers, and come from GLVND's
+// libOpenGL, which dispatches each call to the driver of the current context,
+// whichever backend created it (GLFW or EGL). No loader (GLEW) is needed.
+// GLGRIB_USE_GLFW and GLGRIB_USE_EGL tell which backends are compiled in;
+// one of them or both.
 
 #define GL_GLEXT_PROTOTYPES
 #include <GL/gl.h>
 #include <GL/glext.h>
 
-#ifdef GLGRIB_USE_GBM
-#include <gbm.h>
-#endif
-
+#ifdef GLGRIB_USE_EGL
+#define EGL_EGLEXT_PROTOTYPES
+#include <EGL/egl.h>
+#include <EGL/eglext.h>
+struct gbm_device; // <gbm.h> is needed by OpenGL.cc only
 #endif
 
 #ifdef GLGRIB_USE_GLFW
-
-#include <GL/glew.h>
+#define GLFW_INCLUDE_NONE
 #include <GLFW/glfw3.h>
-
 #endif
 
 #include <stdexcept>
@@ -37,22 +36,30 @@
 namespace glGrib
 {
 
+// The backend chosen by glStart (option render.backend)
+enum class Backend
+{
+  NONE,
+  GLFW,
+  EGL,
+};
+
+Backend getBackend ();
+// Backend compiled in this library
+bool hasBackend (Backend);
+
 #ifdef GLGRIB_USE_EGL
 class eglDisplay
 {
 public:
-#ifdef GLGRIB_USE_GBM
-  eglDisplay (const std::string &);
-#else
-  eglDisplay (int);
-#endif
+  // A GBM device (egl.gbm.on), an EGL device (egl.device), or the default display;
+  // the first EGL device when there is no X11 or Wayland display
+  explicit eglDisplay (const OptionsRender &);
   ~eglDisplay ();
   EGLDisplay display = nullptr;
   EGLConfig  config  = nullptr;
-#ifdef GLGRIB_USE_GBM
   int fd = -1;
   struct gbm_device * gbm = nullptr;
-#endif
 private:
   void setup ();
 };
@@ -89,11 +96,6 @@ public:
     }
     explicit Mapping (OpenGLBuffer * b) : buffer (b) 
     {
-#ifdef GLGRIB_USE_EGL
-      static PFNGLMAPNAMEDBUFFERPROC glMapNamedBuffer = nullptr;
-      if (glMapNamedBuffer == nullptr)
-        glMapNamedBuffer = (PFNGLMAPNAMEDBUFFERPROC)eglGetProcAddress ("glMapNamedBuffer");
-#endif
       ptr = (T *)glMapNamedBuffer (buffer->id (), GL_READ_WRITE);
     }
     ~Mapping ()
@@ -120,11 +122,6 @@ public:
     {
       if (ptr)
         {
-#ifdef GLGRIB_USE_EGL
-          static PFNGLUNMAPNAMEDBUFFERPROC glUnmapNamedBuffer = nullptr;
-          if (glUnmapNamedBuffer == nullptr)
-            glUnmapNamedBuffer = (PFNGLUNMAPNAMEDBUFFERPROC)eglGetProcAddress ("glUnmapNamedBuffer");
-#endif
           glUnmapNamedBuffer (buffer->id ());
           ptr = nullptr;
         }

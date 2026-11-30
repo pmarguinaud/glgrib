@@ -64,12 +64,9 @@ ShellRegular::ShellRegular ()
   opts.traverse ("", &p);
   p.getOptions (&getsetoptions);
   rl_attempted_completion_function = shellCompletion;
-#ifdef GLGRIB_USE_GLFW
-  synchronous = false;
-#endif
-#ifdef GLGRIB_USE_EGL
-  synchronous = true;
-#endif
+  // Windows are refreshed by the main thread while the shell runs; batch
+  // rendering (EGL) runs the commands of the shell synchronously
+  synchronous = getBackend () != Backend::GLFW;
 }
 
 void ShellRegular::lock () 

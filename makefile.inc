@@ -26,14 +26,21 @@ CXXFLAGS_BASE=-fPIC -fopenmp -std=c++11 -Wall $(CXXFLAGS_USER)
 CXXFLAGS=$(CXXFLAGS_BASE) -O0 -g -DGLGRIB_CHECK_BOUND
 CXXFLAGS=$(CXXFLAGS_BASE) -O2 
 
-ifeq ($(BUILD), glfw)
-LIBS_GLGRIB+=-lGLEW -lGL -lglfw
+# BUILD : backends compiled in; glfw, egl, or glfw-egl (both, chosen at run time).
+# OpenGL functions come from GLVND's libOpenGL with all backends (no GLEW)
+
+ifneq ($(filter glfw glfw-egl, $(BUILD)), )
+LIBS_GLGRIB+=-lglfw -lX11
 CXXFLAGS+=-DGLGRIB_USE_GLFW
 endif
 
-ifeq ($(BUILD), egl)
-LIBS_GLGRIB+=-lEGL -lGL -lgbm
+ifneq ($(filter egl glfw-egl, $(BUILD)), )
+LIBS_GLGRIB+=-lEGL -lgbm
 CXXFLAGS+=-DGLGRIB_USE_EGL
+endif
+
+ifneq ($(BUILD), )
+LIBS_GLGRIB+=-lOpenGL
 endif
 
 LDFLAGS=-fopenmp -lglGrib$(SUFFIX) -L$(TOP)/lib $(RPATH) -lLFI $(LDFLAGS_USER)

@@ -49,7 +49,7 @@ if ($debian)
 
 my $USE_EGL = 'glfw' eq 'egl';
 
-my @lib = $USE_EGL ? qw (-lEGL -lgbm) : qw (-lGLEW -lglfw);
+my @lib = $USE_EGL ? qw (-lEGL -lgbm) : qw (-lglfw);
 my @def = $USE_EGL ? '-DGLGRIB_USE_EGL' : '-DGLGRIB_USE_GLFW';
 my $suf = $USE_EGL ? "-egl" : "-glfw";
 

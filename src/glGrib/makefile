@@ -8,10 +8,12 @@ ifeq ($(BUILD), )
 all:
 	$(MAKE) BUILD=glfw all
 	$(MAKE) BUILD=egl
+	$(MAKE) BUILD=glfw-egl
 
 clean:
 	$(MAKE) BUILD=glfw clean
 	$(MAKE) BUILD=egl clean
+	$(MAKE) BUILD=glfw-egl clean
 
 else
 
@@ -24,6 +26,12 @@ ifeq ($(BUILD), glfw)
 
 all: make_binaries make_shaders
 	@\ln -sf glgrib$(SUFFIX) $(TOP)/bin/glgrib
+
+endif
+
+ifeq ($(BUILD), glfw-egl)
+
+all: make_binaries
 
 endif
 

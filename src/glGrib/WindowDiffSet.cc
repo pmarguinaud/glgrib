@@ -47,7 +47,8 @@ WindowDiffSet::WindowDiffSet (const Options & o)
   int maxWidth = 2000;
 #ifdef GLGRIB_USE_GLFW
   int maxHeight = 1000;
-  Window::getScreenSize (&maxWidth, &maxHeight);
+  if (getBackend () == Backend::GLFW)
+    Window::getScreenSize (&maxWidth, &maxHeight);
 #endif
 
   opts1.render.position.x = 0;

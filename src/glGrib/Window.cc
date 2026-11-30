@@ -902,14 +902,6 @@ void Window::createGFLWwindow (GLFWwindow * context)
   auto cg = getContext ();
   glInit ();
   
-  glewExperimental = true; // Needed for core profile
-  if (glewInit () != GLEW_OK) 
-    {
-      fprintf (stderr, "Failed to initialize GLEW\n");
-      glfwTerminate ();
-      return;
-    }
-  
   glfwSetInputMode (window, GLFW_STICKY_KEYS, GL_TRUE);
   glfwSetKeyCallback (window, keyCallback);
   glfwSetScrollCallback (window, scrollCallback);

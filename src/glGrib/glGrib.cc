@@ -13,7 +13,15 @@ int main (int argc, const char * argv[])
   if (! opts.parse (argc, argv))
     return 1;
 
-  glGrib::glStart (opts.render);
+  try
+    {
+      glGrib::glStart (opts.render);
+    }
+  catch (const std::exception & e)
+    {
+      std::cerr << e.what () << std::endl;
+      return 1;
+    }
 
   glGrib::WindowSet * wset = glGrib::WindowSet::create (opts);
   glGrib::ShellRegular & shell = glGrib::ShellRegular::getInstance ();

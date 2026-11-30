@@ -2,25 +2,11 @@
 
 // OpenGL functions are declared by the system headers, and come from GLVND's
 // libOpenGL, which dispatches each call to the driver of the current context,
-// whichever backend created it (GLFW or EGL). No loader (GLEW) is needed.
-// GLGRIB_USE_GLFW and GLGRIB_USE_EGL tell which backends are compiled in;
-// one of them or both.
+// whichever backend created it (GLFW or EGL, see Backend.h). No loader (GLEW) is needed.
 
 #define GL_GLEXT_PROTOTYPES
 #include <GL/gl.h>
 #include <GL/glext.h>
-
-#ifdef GLGRIB_USE_EGL
-#define EGL_EGLEXT_PROTOTYPES
-#include <EGL/egl.h>
-#include <EGL/eglext.h>
-struct gbm_device; // <gbm.h> is needed by OpenGL.cc only
-#endif
-
-#ifdef GLGRIB_USE_GLFW
-#define GLFW_INCLUDE_NONE
-#include <GLFW/glfw3.h>
-#endif
 
 #include <stdexcept>
 #include <memory>
@@ -35,39 +21,6 @@ struct gbm_device; // <gbm.h> is needed by OpenGL.cc only
 
 namespace glGrib
 {
-
-// The backend chosen by glStart (option render.backend)
-enum class Backend
-{
-  NONE,
-  GLFW,
-  EGL,
-};
-
-Backend getBackend ();
-// Backend compiled in this library
-bool hasBackend (Backend);
-
-#ifdef GLGRIB_USE_EGL
-class eglDisplay
-{
-public:
-  // A GBM device (egl.gbm.on), an EGL device (egl.device), or the default display;
-  // the first EGL device when there is no X11 or Wayland display
-  explicit eglDisplay (const OptionsRender &);
-  ~eglDisplay ();
-  EGLDisplay display = nullptr;
-  EGLConfig  config  = nullptr;
-  int fd = -1;
-  struct gbm_device * gbm = nullptr;
-private:
-  void setup ();
-};
-
-bool preEGLError ();
-
-extern eglDisplay * egl;
-#endif
 
 typedef struct
 {
@@ -371,6 +324,7 @@ private:
 
 void glInit ();
 
+// Load and start the backend of opts.backend (Backend.h)
 void glStart (const OptionsRender &);
 void glStop ();
 void glSetupDebug (const OptionsRender & opts);

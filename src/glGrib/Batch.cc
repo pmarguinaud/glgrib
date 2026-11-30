@@ -1,4 +1,3 @@
-#ifdef GLGRIB_USE_EGL
 #include "glGrib/Batch.h"
 #include "glGrib/Options.h"
 #include "glGrib/OpenGL.h"
@@ -183,6 +182,3 @@ Batch::~Batch ()
 }
 
 }
-#endif
-
-

@@ -1,4 +1,3 @@
-#ifdef GLGRIB_USE_GLFW
 #pragma once
 
 #include "glGrib/Window.h"
@@ -17,4 +16,3 @@ private:
 };
 
 }
-#endif

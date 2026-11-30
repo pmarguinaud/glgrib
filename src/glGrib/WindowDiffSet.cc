@@ -1,4 +1,5 @@
 #include "glGrib/WindowDiffSet.h"
+#include "glGrib/Backend.h"
 
 #include <iostream>
 
@@ -44,12 +45,9 @@ WindowDiffSet::WindowDiffSet (const Options & o)
   fixOpts (&opts1);
   fixOpts (&opts2);
 
-  int maxWidth = 2000;
-#ifdef GLGRIB_USE_GLFW
-  int maxHeight = 1000;
-  if (getBackend () == Backend::GLFW)
-    Window::getScreenSize (&maxWidth, &maxHeight);
-#endif
+  int maxWidth = 2000, maxHeight = 1000;
+  if (getBackend ())
+    getBackend ()->getScreenSize (&maxWidth, &maxHeight);
 
   opts1.render.position.x = 0;
   opts1.render.position.y = 0;

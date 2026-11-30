@@ -1,4 +1,3 @@
-#ifdef GLGRIB_USE_GLFW
 #include <cmath>
 #include <sys/types.h>
 #include <sys/stat.h>
@@ -981,4 +980,3 @@ void Window::moveTo (int x, int y)
 
 }
 
-#endif

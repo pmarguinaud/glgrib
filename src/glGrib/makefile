@@ -3,64 +3,72 @@ TOP=../..
 
 include $(TOP)/makefile.inc
 
-ifeq ($(BUILD), )
+# One library, libglGrib.so, and one plugin per backend, loaded at run time
+# (include/glGrib/Backend.h) :
+#
+#   lib/libglGrib.so.0               no GLFW, EGL or X11
+#   lib/glgrib/backends/glfw.so      Window, WindowOffscreen; libglfw
+#   lib/glgrib/backends/egl.so       Batch; libEGL, libgbm
+#   bin/glgrib                       glgrib-glfw, glgrib-egl : links to glgrib
+#
+# BACKENDS : plugins to build (default : glfw egl)
 
-all:
-	$(MAKE) BUILD=glfw all
-	$(MAKE) BUILD=egl
-	$(MAKE) BUILD=glfw-egl
+BACKENDS ?= glfw egl
 
-clean:
-	$(MAKE) BUILD=glfw clean
-	$(MAKE) BUILD=egl clean
-	$(MAKE) BUILD=glfw-egl clean
+O=obj
 
-else
+OBJECTS=$(O)/Grok.o $(O)/DBase.o $(O)/ShellInterpreter.o $(O)/ShellRegular.o $(O)/Container.o $(O)/WindowDiffSet.o \
+	$(O)/WindowSet.o $(O)/Ticks.o $(O)/FitPolynomial.o $(O)/FieldIsoFill.o $(O)/Subdivide.o $(O)/ConstrainedDelaunay.o $(O)/Land.o \
+	$(O)/SQLite.o $(O)/Test.o $(O)/Cities.o $(O)/Points.o $(O)/ShapeLib.o $(O)/Departements.o $(O)/Mapscale.o \
+	$(O)/Rivers.o $(O)/Border.o $(O)/Lines.o $(O)/GSHHG.o $(O)/Image.o $(O)/Resolve.o $(O)/FieldContour.o \
+	$(O)/FieldVector.o $(O)/FieldScalar.o $(O)/GeometryLambert.o $(O)/Projection.o $(O)/Colorbar.o $(O)/Font.o \
+	$(O)/String.o $(O)/GeometryLatLon.o $(O)/Geometry.o $(O)/GeometryGaussian.o \
+	$(O)/Options.o $(O)/Shell.o $(O)/Bitmap.o $(O)/LandScape.o $(O)/Palette.o $(O)/Field.o $(O)/Loader.o \
+	$(O)/Polygon.o $(O)/Program.o $(O)/View.o $(O)/OpenGL.o $(O)/Png.o $(O)/Scene.o $(O)/Coast.o $(O)/Grid.o \
+	$(O)/Shader.o $(O)/FieldStream.o $(O)/WindowReviewSet.o $(O)/GeoPoints.o $(O)/Render.o $(O)/MD5.o \
+	$(O)/KdTree.o $(O)/FieldVertical.o $(O)/Backend.o
 
-SUFFIX=-$(BUILD)
-make_binaries: $(TOP)/bin/glgrib$(SUFFIX) $(TOP)/lib/libglGrib$(SUFFIX).so.0
+OBJECTS_glfw=$(O)/BackendGLFW.o $(O)/Window.o $(O)/WindowOffscreen.o
+OBJECTS_egl=$(O)/BackendEGL.o $(O)/Batch.o
+
+PLUGINS=$(addprefix $(TOP)/lib/glgrib/backends/,$(addsuffix .so,$(BACKENDS)))
+
+all: make_binaries make_shaders
+
+make_binaries: $(TOP)/bin/glgrib $(TOP)/lib/libglGrib.so.0 $(PLUGINS)
+	@\ln -sf glgrib $(TOP)/bin/glgrib-glfw
+	@\ln -sf glgrib $(TOP)/bin/glgrib-egl
+
 make_shaders: 
 	@./shaders/expand.pl $(TOP)
 
-ifeq ($(BUILD), glfw)
+$(TOP)/lib/libglGrib.so.0: $(OBJECTS)
+	g++ -shared  $(RPATH) -Wl,-soname,libglGrib.so.0 -o $(TOP)/lib/libglGrib.so.0 $(OBJECTS) -L$(TOP)/lib -lLFI $(LIBS_GLGRIB) $(LDFLAGS_USER)
+	@\ln -sf libglGrib.so.0 $(TOP)/lib/libglGrib.so
 
-all: make_binaries make_shaders
-	@\ln -sf glgrib$(SUFFIX) $(TOP)/bin/glgrib
+# A plugin links libglGrib.so, which is already loaded when the plugin is;
+# --no-undefined : every library a plugin needs must be on its link line
+PLUGIN_LIBS=-L$(TOP)/lib -lglGrib $(LIBS_BACKEND_$(basename $(@F))) -lOpenGL -Wl,--no-undefined $(LDFLAGS_USER)
 
-endif
+$(TOP)/lib/glgrib/backends/glfw.so: $(OBJECTS_glfw) $(TOP)/lib/libglGrib.so.0
+	@mkdir -p $(@D)
+	g++ -shared $(RPATH) -o $@ $(OBJECTS_glfw) $(PLUGIN_LIBS)
 
-ifeq ($(BUILD), glfw-egl)
+$(TOP)/lib/glgrib/backends/egl.so: $(OBJECTS_egl) $(TOP)/lib/libglGrib.so.0
+	@mkdir -p $(@D)
+	g++ -shared $(RPATH) -o $@ $(OBJECTS_egl) $(PLUGIN_LIBS)
 
-all: make_binaries
+$(TOP)/bin/glgrib: glGrib.cc $(TOP)/lib/libglGrib.so.0
+	g++ $(CXXFLAGS) -o $(TOP)/bin/glgrib glGrib.cc $(LDFLAGS) -I$(TOP)/include
 
-endif
+$(TOP)/bin/glGribDBase2SQLite.x: glGribDBase2SQLite.cc $(TOP)/lib/libglGrib.so
+	g++ $(CXXFLAGS) -o $(O)/glGribDBase2SQLite.x glGribDBase2SQLite.cc $(LDFLAGS)
 
-OBJECTS=$(BUILD)/Grok.o $(BUILD)/DBase.o $(BUILD)/ShellInterpreter.o $(BUILD)/ShellRegular.o $(BUILD)/Container.o $(BUILD)/WindowDiffSet.o \
-	$(BUILD)/WindowSet.o $(BUILD)/Ticks.o $(BUILD)/FitPolynomial.o $(BUILD)/FieldIsoFill.o $(BUILD)/Subdivide.o $(BUILD)/ConstrainedDelaunay.o $(BUILD)/Land.o \
-	$(BUILD)/SQLite.o $(BUILD)/Test.o $(BUILD)/Cities.o $(BUILD)/Points.o $(BUILD)/ShapeLib.o $(BUILD)/Departements.o $(BUILD)/Mapscale.o \
-	$(BUILD)/Rivers.o $(BUILD)/Border.o $(BUILD)/Lines.o $(BUILD)/GSHHG.o $(BUILD)/Image.o $(BUILD)/Resolve.o $(BUILD)/FieldContour.o \
-	$(BUILD)/FieldVector.o $(BUILD)/FieldScalar.o $(BUILD)/GeometryLambert.o $(BUILD)/Projection.o $(BUILD)/Colorbar.o $(BUILD)/Font.o \
-	$(BUILD)/String.o $(BUILD)/GeometryLatLon.o $(BUILD)/WindowOffscreen.o $(BUILD)/Geometry.o $(BUILD)/GeometryGaussian.o $(BUILD)/Window.o \
-	$(BUILD)/Options.o $(BUILD)/Shell.o $(BUILD)/Bitmap.o $(BUILD)/LandScape.o $(BUILD)/Palette.o $(BUILD)/Field.o $(BUILD)/Loader.o \
-	$(BUILD)/Polygon.o $(BUILD)/Program.o $(BUILD)/View.o $(BUILD)/OpenGL.o $(BUILD)/Png.o $(BUILD)/Scene.o $(BUILD)/Coast.o $(BUILD)/Grid.o \
-	$(BUILD)/Shader.o $(BUILD)/FieldStream.o $(BUILD)/WindowReviewSet.o $(BUILD)/GeoPoints.o $(BUILD)/Batch.o $(BUILD)/Render.o $(BUILD)/MD5.o \
-	$(BUILD)/KdTree.o $(BUILD)/FieldVertical.o
-
-$(TOP)/lib/libglGrib$(SUFFIX).so.0: $(OBJECTS)
-	g++ -shared  $(RPATH) -Wl,-soname,libglGrib$(SUFFIX).so.0 -o $(TOP)/lib/libglGrib$(SUFFIX).so.0 $(OBJECTS) -L$(TOP)/lib -lLFI $(LIBS_GLGRIB) $(LDFLAGS_USER)
-	@\ln -sf libglGrib$(SUFFIX).so.0 $(TOP)/lib/libglGrib$(SUFFIX).so
-
-$(TOP)/bin/glgrib$(SUFFIX): glGrib.cc $(TOP)/lib/libglGrib$(SUFFIX).so.0
-	g++ $(CXXFLAGS) -o $(TOP)/bin/glgrib$(SUFFIX) glGrib.cc $(LDFLAGS) -I$(TOP)/include
-
-$(TOP)/bin/glGribDBase2SQLite$(SUFFIX).x: glGribDBase2SQLite.cc $(TOP)/lib/libglGrib$(SUFFIX).so
-	g++ $(CXXFLAGS) -o $(BUILD)/glGribDBase2SQLite$(SUFFIX).x glGribDBase2SQLite.cc $(LDFLAGS)
-
-$(BUILD)/%.o: %.cc
-	@mkdir -p $(BUILD)
+$(O)/%.o: %.cc
+	@mkdir -p $(O)
 	g++ $(CXXFLAGS) -o $@ -c $< -I$(TOP)/include
 
 clean: 
-	\rm -f $(BUILD)/*.o $(BUILD)/*.x $(TOP)/lib/libglGrib$(SUFFIX).so* $(TOP)/bin/glgrib$(SUFFIX) $(TOP)/bin/glGribDBase2SQLite$(SUFFIX).x
+	\rm -rf $(O) $(TOP)/lib/libglGrib.so* $(TOP)/lib/glgrib $(TOP)/bin/glgrib $(TOP)/bin/glgrib-glfw $(TOP)/bin/glgrib-egl $(TOP)/bin/glGribDBase2SQLite.x
 
-endif
+.PHONY: all make_binaries make_shaders clean

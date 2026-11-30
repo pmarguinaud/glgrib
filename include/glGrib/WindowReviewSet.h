@@ -1,6 +1,6 @@
 #pragma once
 
-#include "glGrib/Window.h"
+#include "glGrib/Render.h"
 #include "glGrib/Container.h"
 #include "glGrib/WindowSet.h"
 

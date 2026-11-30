@@ -1,4 +1,5 @@
 #include "glGrib/ShellRegular.h"
+#include "glGrib/Backend.h"
 #include "glGrib/WindowSet.h"
 #include "glGrib/Render.h"
 
@@ -66,7 +67,7 @@ ShellRegular::ShellRegular ()
   rl_attempted_completion_function = shellCompletion;
   // Windows are refreshed by the main thread while the shell runs; batch
   // rendering (EGL) runs the commands of the shell synchronously
-  synchronous = getBackend () != Backend::GLFW;
+  synchronous = ! (getBackend () && getBackend ()->isInteractive ());
 }
 
 void ShellRegular::lock () 

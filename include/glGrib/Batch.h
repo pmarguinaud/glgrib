@@ -1,6 +1,10 @@
 #pragma once
 
-#ifdef GLGRIB_USE_EGL
+// EGL backend (plugin egl.so)
+
+#define EGL_EGLEXT_PROTOTYPES
+#include <EGL/egl.h>
+#include <EGL/eglext.h>
 
 #include "glGrib/Render.h"
 #include "glGrib/Scene.h"
@@ -10,10 +14,32 @@
 
 #include <unistd.h>
 
+struct gbm_device; // <gbm.h> is needed by BackendEGL.cc only
+
 namespace glGrib
 {
 
 class Shell;
+
+class eglDisplay
+{
+public:
+  // A GBM device (egl.gbm.on), an EGL device (egl.device), or the default display;
+  // the first EGL device when there is no X11 or Wayland display
+  explicit eglDisplay (const OptionsRender &);
+  ~eglDisplay ();
+  EGLDisplay display = nullptr;
+  EGLConfig  config  = nullptr;
+  int fd = -1;
+  struct gbm_device * gbm = nullptr;
+private:
+  void setup ();
+};
+
+bool preEGLError ();
+
+// The display of the EGL backend, created when it starts
+extern eglDisplay * egl;
 
 class Batch : public Render
 {
@@ -45,4 +71,3 @@ private:
 };
 
 };
-#endif

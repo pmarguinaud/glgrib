@@ -38,6 +38,7 @@ void Batch::setup (const Options & o, EGLContext c)
   {
     EGL_CONTEXT_MAJOR_VERSION, version.major,
     EGL_CONTEXT_MINOR_VERSION, version.minor,
+    EGL_CONTEXT_OPENGL_DEBUG, opts.debug.on ? EGL_TRUE : EGL_FALSE,
     EGL_NONE
   };
 
@@ -45,6 +46,9 @@ void Batch::setup (const Options & o, EGLContext c)
   context || preEGLError ();
 
   auto cg = getContext ();
+
+  // Needs a current context, as in Window::create
+  glSetupDebug (o.render);
 
   scene.setup (o);
 

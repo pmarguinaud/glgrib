@@ -345,10 +345,10 @@ bool startGLFW (bool quiet)
 #endif
 
 #ifdef GLGRIB_USE_EGL
+// glSetupDebug is called by Batch, once its context is current
 void startEGL (const OptionsRender & opts)
 {
   egl = new eglDisplay (opts);
-  glSetupDebug (opts);
 }
 #endif
 

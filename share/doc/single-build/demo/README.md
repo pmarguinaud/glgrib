@@ -161,13 +161,11 @@ backend that is missing or broken is refused with a message. All the images are 
 
 ## Not covered yet
 
-- **Applying this to glgrib.**
-  - Move `Window`, `WindowOffscreen` and the GLFW part of `OpenGL.cc` into `glfw.so`; move
-    `Batch`, `eglDisplay` and the EGL part of `OpenGL.cc` into `egl.so`.
-  - Replace the few tests on the backend in `WindowSet.cc`, `WindowDiffSet.cc` and
-    `ShellRegular.cc` with methods of the backend (creating a `Render`, being interactive,
-    screen size).
-  - Change the build (makefiles, CMake, Debian packages).
+- **Applying this to glgrib.** Done on the same branch: `include/glGrib/Backend.h`,
+  `src/glGrib/Backend.cc`, `BackendGLFW.cc`, `BackendEGL.cc`, checked by
+  `scripts/check-backends.sh`. Unlike the demo, glgrib's plugins keep the default symbol
+  visibility. glgrib's headers have inline singletons (`ShellRegular::getInstance`), and with
+  `-fvisibility=hidden` a plugin would get its own copy of each.
 - **The interface is internal.** It is C++, and checked only by a version number, so plugins
   must come from the same build as `libdemo.so`. Plugins built separately by third parties would
   need a stable C interface.

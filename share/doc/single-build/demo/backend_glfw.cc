@@ -1,4 +1,4 @@
-// GLFW backend : a window (glGrib's Window), or a hidden window and a framebuffer
+// GLFW backend, plugin glfw.so : a window (glGrib's Window), or a hidden window and a framebuffer
 // object (glGrib's WindowOffscreen)
 
 #include "gl.h"
@@ -107,12 +107,16 @@ void BackendGLFW::run ()
 
 }
 
-std::unique_ptr<Backend> createGLFW (const Options & opts)
+}
+
+// Plugin entry points (demo.h)
+const int demo_backend_abi = demo::backendABI;
+
+demo::Backend * demo_backend_create (const demo::Options & opts)
 {
+  using namespace demo;
   std::unique_ptr<BackendGLFW> b (new BackendGLFW (opts));
   if (! b->setup ())
     return nullptr;
-  return std::move (b);
-}
-
+  return b.release ();
 }

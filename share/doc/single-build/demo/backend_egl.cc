@@ -1,4 +1,4 @@
-// EGL backend : a context without surface and a framebuffer object (glGrib's Batch
+// EGL backend, plugin egl.so : a context without surface and a framebuffer object (glGrib's Batch
 // and eglDisplay). The display is chosen at run time, GBM included : today glGrib
 // chooses GBM at compile time (GLGRIB_USE_GBM).
 
@@ -148,11 +148,15 @@ void BackendEGL::run ()
 
 }
 
-std::unique_ptr<Backend> createEGL (const Options & opts)
-{
-  std::unique_ptr<BackendEGL> b (new BackendEGL (opts));
-  b->setup ();
-  return std::move (b);
 }
 
+// Plugin entry points (demo.h)
+const int demo_backend_abi = demo::backendABI;
+
+demo::Backend * demo_backend_create (const demo::Options & opts)
+{
+  using namespace demo;
+  std::unique_ptr<BackendEGL> b (new BackendEGL (opts));
+  b->setup ();
+  return b.release ();
 }

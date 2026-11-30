@@ -1,85 +1,168 @@
-// Run-time choice of the backend (would be glGrib's --render.backend), among the
-// backends compiled in : DEMO_WITH_GLFW, DEMO_WITH_EGL (one of them at least)
+// Run-time choice of the backend (would be glGrib's --render.backend). Backends are
+// plugins, DIR/NAME.so, loaded with dlopen; DIR is $DEMO_BACKEND_PATH, or else
+// demo-backends next to libdemo.so (build/lib/demo-backends, PREFIX/lib/demo-backends)
 
 #include "demo.h"
 
+#include <dlfcn.h>
+
 #include <cstdio>
 #include <cstdlib>
+#include <map>
 #include <stdexcept>
-
-#if (! defined (DEMO_WITH_GLFW)) && (! defined (DEMO_WITH_EGL))
-#error "No backend : define DEMO_WITH_GLFW, DEMO_WITH_EGL, or both"
-#endif
 
 namespace demo
 {
 
-#ifdef DEMO_WITH_GLFW
-static const bool withGLFW = true;
-#else
-static const bool withGLFW = false;
-// Never called : withGLFW is tested first
-std::unique_ptr<Backend> createGLFW (const Options &) { return nullptr; }
-#endif
-
-#ifdef DEMO_WITH_EGL
-static const bool withEGL = true;
-#else
-static const bool withEGL = false;
-std::unique_ptr<Backend> createEGL (const Options &) { return nullptr; }
-#endif
-
-std::string Backend::compiled ()
+namespace
 {
-  std::string list;
-  if (withGLFW)
-    list += "glfw";
-  if (withEGL)
-    list += list.empty () ? "egl" : " egl";
-  return list;
+
+// The backends auto knows of; --backend NAME loads any NAME.so
+const char * const known[] = {"glfw", "egl"};
+
+struct Plugin
+{
+  std::string path;
+  std::string error;                     // why it cannot be used
+  decltype (&demo_backend_create) create = nullptr;
+};
+
+// Load NAME.so once; a plugin is never unloaded, since the Backend objects it
+// creates have their code there
+const Plugin & load (const std::string & name)
+{
+  static std::map<std::string,Plugin> plugins;
+
+  auto it = plugins.find (name);
+  if (it != plugins.end ())
+    return it->second;
+
+  Plugin & p = plugins[name];
+
+  if ((name.find ('/') != std::string::npos) || name.empty ())
+    {
+      p.error = "invalid backend name";
+      return p;
+    }
+
+  p.path = Backend::directory () + "/" + name + ".so";
+
+  // RTLD_LOCAL : the plugin's own dependencies (libglfw, libEGL, ...) stay out of
+  // the global namespace; RTLD_NOW : a missing symbol is reported here, not at
+  // the first call
+  void * handle = dlopen (p.path.c_str (), RTLD_NOW | RTLD_LOCAL);
+  if (handle == nullptr)
+    {
+      // Plugin not installed, or one of its libraries missing; the message of
+      // dlerror names the plugin in the first case only
+      p.error = dlerror ();
+      if (p.error.compare (0, p.path.size (), p.path) != 0)
+        p.error = p.path + ": " + p.error;
+      return p;
+    }
+
+  auto abi = (const int *) dlsym (handle, "demo_backend_abi");
+  auto create = (decltype (&demo_backend_create)) dlsym (handle, "demo_backend_create");
+
+  if ((abi == nullptr) || (create == nullptr))
+    p.error = p.path + ": not a demo backend";
+  else if (*abi != backendABI)
+    p.error = p.path + ": interface version " + std::to_string (*abi)
+            + ", libdemo.so has version " + std::to_string (backendABI);
+
+  if (! p.error.empty ())
+    {
+      dlclose (handle);
+      return p;
+    }
+
+  p.create = create;
+  return p;
+}
+
+std::unique_ptr<Backend> start (const Plugin & p, const Options & opts)
+{
+  return std::unique_ptr<Backend> (p.create (opts));
+}
+
+}
+
+std::string Backend::directory ()
+{
+  if (const char * dir = getenv ("DEMO_BACKEND_PATH"))
+    return dir;
+
+  // The directory of libdemo.so itself, as loaded
+  Dl_info info;
+  if (dladdr ((void *) &Backend::directory, &info) && info.dli_fname)
+    {
+      char * real = realpath (info.dli_fname, nullptr);
+      std::string lib = real ? real : info.dli_fname;
+      free (real);
+      auto slash = lib.rfind ('/');
+      std::string dir = slash == std::string::npos ? "." : lib.substr (0, slash);
+      return dir + "/demo-backends";
+    }
+
+  throw std::runtime_error ("Cannot locate libdemo.so");
+}
+
+std::string Backend::report ()
+{
+  std::string available, missing;
+  for (auto name : known)
+    {
+      const Plugin & p = load (name);
+      if (p.create)
+        available += available.empty () ? name : std::string (" ") + name;
+      else
+        missing += std::string ("Backend ") + name + " not available: " + p.error + "\n";
+    }
+  return "Backend directory: " + directory () + "\n"
+       + "Backends available: " + available + "\n" + missing;
 }
 
 std::unique_ptr<Backend> Backend::create (const Options & opts)
 {
-  if (opts.backend == "egl")
+  if (opts.backend != "auto")
     {
-      if (! withEGL)
-        throw std::runtime_error ("EGL backend not compiled in");
-      return createEGL (opts);
-    }
-
-  if (opts.backend == "glfw")
-    {
-      if (! withGLFW)
-        throw std::runtime_error ("GLFW backend not compiled in");
-      auto b = createGLFW (opts);
+      const Plugin & p = load (opts.backend);
+      if (! p.create)
+        throw std::runtime_error ("Backend " + opts.backend + " not available: " + p.error);
+      auto b = start (p, opts);
       if (! b)
-        throw std::runtime_error ("Cannot start GLFW backend");
+        throw std::runtime_error ("Cannot start backend " + opts.backend);
       return b;
     }
 
-  if (opts.backend != "auto")
-    throw std::runtime_error ("Unknown backend " + opts.backend);
-
   // auto : a window needs GLFW; offscreen rendering, or no display, goes to EGL.
-  // Without EGL, offscreen rendering uses a hidden GLFW window (glgrib's GLFW build today)
+  // Without EGL, offscreen rendering uses a hidden GLFW window (glGrib's GLFW build today)
   bool display = getenv ("DISPLAY") || getenv ("WAYLAND_DISPLAY");
+  const Plugin & glfw = load ("glfw");
+  const Plugin & egl = load ("egl");
 
-  if (withGLFW && display && ((! opts.offscreen) || (! withEGL)))
-    {
-      if (auto b = createGLFW (opts))
-        return b;
-      if (! withEGL)
-        throw std::runtime_error ("Cannot start GLFW backend, and EGL backend not compiled in");
-      fprintf (stderr, "GLFW backend failed, trying EGL\n");
-    }
+  std::string why;
 
-  if (! withEGL)
-    throw std::runtime_error ("No display, and EGL backend not compiled in");
+  if (! display)
+    why = "no display";
+  else if (opts.offscreen && egl.create)
+    why = "offscreen";
+  else if (! glfw.create)
+    why = "GLFW backend not available: " + glfw.error;
+  else if (auto b = start (glfw, opts))
+    return b;
+  else
+    why = "GLFW backend failed";
+
+  if (! egl.create)
+    throw std::runtime_error (why + ", and EGL backend not available: " + egl.error);
+
+  if (why != "offscreen")
+    fprintf (stderr, "%s, using EGL\n", why.c_str ());
 
   Options o = opts;
   o.offscreen = true;
-  return createEGL (o);
+  return start (egl, o);
 }
 
 }

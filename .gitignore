@@ -27,3 +27,5 @@ src/gshhsClean/gshhs_clean
 share/doc/earcut/tools/ext/
 __pycache__/
 check-backends.run/
+/build/
+obj-*/

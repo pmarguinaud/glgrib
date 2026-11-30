@@ -7,13 +7,17 @@
 # whose library is missing, an EGL plugin built for another interface version.
 # Each mode that a set of plugins allows must render the reference image (the
 # first image made); each one it does not allow must fail with a message.
+#
+# Usage : scripts/check-backends.sh [BUILD_DIR]
+# BUILD_DIR : a CMake build directory; default : the source tree (makefile build)
 
 cd $(dirname $0)/..
-TOP=$PWD
+SRC=$PWD
+TOP=$(cd ${1:-.} && pwd)
 
 export GLGRIB_PREFIX=$TOP
 G=$TOP/bin/glgrib
-D=$TOP/check-backends.run
+D=$SRC/check-backends.run
 RENDER=$(ls /dev/dri/renderD* 2>/dev/null | head -1)
 display=$DISPLAY$WAYLAND_DISPLAY
 ARGS="--coast.on --grid.on --render.width 400 --render.height 400 --render.offscreen.frames 1"
@@ -56,7 +60,7 @@ cat > $D/fake/egl.cc << 'EOF'
 const int glgrib_backend_abi = glGrib::backendABI + 1;
 glGrib::Backend * glgrib_backend_create () { return nullptr; }
 EOF
-g++ -std=c++11 -shared -fPIC -I$TOP/include -o $D/fake/egl.so $D/fake/egl.cc
+g++ -std=c++11 -shared -fPIC -I$SRC/include -o $D/fake/egl.so $D/fake/egl.cc
 plugins bad-abi glfw
 cp $D/fake/egl.so $D/bad-abi/
 

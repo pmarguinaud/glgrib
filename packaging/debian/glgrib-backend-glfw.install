@@ -1,2 +1,1 @@
-#!/usr/bin/dh-exec
-usr/lib/glgrib/backends/glfw.so usr/lib/x86_64-linux-gnu/glgrib/backends/
+usr/lib/*/glgrib/backends/glfw.so

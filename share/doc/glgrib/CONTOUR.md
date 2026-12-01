@@ -136,7 +136,7 @@
     253.15 263.15 268.15 270.65 272.15 272.65 273.15 273.65 274.15 275.65 
     278.15 283.15 293.15 303.15 350 }- --coast.on --coast.lines.color 
     black --view.projection LATLON --view.lat 46.7 --view.lon 15 
-    --view.fov 4 --field[1].path share/glgrib/testdata/t850.grb 
+    --view.fov 15 --field[1].path share/glgrib/testdata/t850.grb 
     --field[1].type contour --field[1].palette.colors #95a3c0 
     --colorbar.on --colorbar.font.color.foreground black 
     --field[1].contour.levels 253.15 263.15 268.15 270.65 272.15 272.65 
@@ -160,7 +160,7 @@
     #cc0000ff #ff0000ff #ff6666ff #ff9999ff #ffbfbfff --palette.offset 
     -273.15 --palette.linear.on }- --colorbar.on --coast.on 
     --coast.lines.color black --view.projection LATLON --render.width 1500 
-    --view.lon 10 --view.lat 52 --view.fov 3 --view.clip.xmin 0.15 
+    --view.lon 10 --view.lat 52 --view.fov 11.3 --view.clip.xmin 0.15 
 ```
 ## Z500, T850 -- z500t850
 ![](samples/z500t850/TEST_0000.png)
@@ -183,7 +183,7 @@
     black --grid.labels.font.color.background white 
     --grid.labels.font.color.foreground black 
     --grid.labels.font.bitmap.scale 0.02 --grid.labels.on --grid.on 
-    --grid.resolution 18 --view.fov 5 --view.lat 49 --view.lon 2 
+    --grid.resolution 18 --view.fov 10.5 --view.lat 49 --view.lon 2 
     --view.projection POLAR_NORTH --render.width 1200 
 ```
 ## Joachim storm -- joachim
@@ -202,7 +202,7 @@
     share/glgrib/testdata/joachim_surf.grib%stepRange=24,shortName="10v" 
     --field[1].scale 1.001 --field[1].type vector 
     --field[1].vector.norm.off --field[1].vector.arrow.color black 
-    --field[1].vector.density 20 --field[2].path 
+    --field[1].vector.density 42.6 --field[2].path 
     share/glgrib/testdata/joachim_surf.grib%stepRange=24,shortName="msl" 
     --field[2].scale 1.001 --field[2].type contour 
     --field[2].palette.colors black --field[2].contour.levels 97000 97500 
@@ -220,7 +220,7 @@
     share/glgrib/coastlines/shp/GSHHS_i_L3.shp --land.layers[3].path 
     share/glgrib/coastlines/shp/GSHHS_i_L5.shp --landscape.on 
     --landscape.path  --landscape.color white --landscape.scale 0.999 
-    --view.lon 4 --view.lat 51 --view.fov 3 
+    --view.lon 4 --view.lat 51 --view.fov 6.39 
 ```
 ## Precipitations Europe -- precipeurope
 ![](samples/precipeurope/TEST_0000.png)
@@ -238,7 +238,7 @@
     --field[1].scale 1.001 --field[1].contour.levels 0. 0.0005 0.002 0.004 
     0.010 0.025 0.050 0.100 0.250 --field[1].palette.colors black 
     --colorbar.font.color.foreground white --view.lon 2 --view.lat 46.2 
-    --view.fov 5 --view.projection POLAR_NORTH --grid.on --grid.color 
+    --view.fov 10.3 --view.projection POLAR_NORTH --grid.on --grid.color 
     black --grid.labels.on --grid.labels.font.color.foreground black 
     --grid.labels.font.bitmap.scale 0.03 --grid.resolution 18 
     --field[0].palette.scale 1000 --colorbar.font.color.background black 
@@ -260,7 +260,7 @@
     --grid.labels.font.color.foreground black 
     --grid.labels.font.bitmap.scale 0.03 --grid.resolution 18 
     --field[0].palette.scale 1000 --view.lon 2 --view.lat 46.2 --view.fov 
-    5 --view.projection POLAR_NORTH --grid.on --grid.color black 
+    10.3 --view.projection POLAR_NORTH --grid.on --grid.color black 
     --colorbar.on --colorbar.font.color.background black --view.clip.xmin 
     0.15 --colorbar.font.color.foreground white --field[1].type CONTOUR 
     --field[1].path share/glgrib/testdata/total_precipitation.grib 
@@ -280,7 +280,7 @@
     51600 52200 52800 53400 54000 54600 55200 55800 56400 57000 }- 
     --landscape.on --landscape.scale 0.999 --landscape.color white 
     --coast.on --coast.lines.color black --view.lat 46.2 --view.lon 2 
-    --view.fov 5 --grid.on --grid.color black --grid.resolution 18 
+    --view.fov 10.3 --grid.on --grid.color black --grid.resolution 18 
     --view.projection POLAR_NORTH 
 ```
 ## Temperature, contour, colors -- tempcontour

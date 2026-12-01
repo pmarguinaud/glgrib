@@ -131,6 +131,7 @@ Tested on :
     share/glgrib/testdata/glob01/lfpw_0_3_1_sfc_0_prmsl+0000.grib2 
     share/glgrib/testdata/glob01/lfpw_0_3_1_sfc_0_prmsl+0102.grib2 
     --field[0].scale 1.01 --view.projection MERCATOR --landscape.on 
+    --view.fov 67.2 
 ```
 # [Shell ...](./share/doc/glgrib/SHELL.md)
 ## Test interactive shell -- shell
@@ -148,18 +149,18 @@ Tested on :
 ```
     --field[0].path share/glgrib/testdata/uv200.grib%paramId=131 
     share/glgrib/testdata/uv200.grib%paramId=132 --field[0].type VECTOR 
-    --coast.on --view.lat -37 --view.lon 140 --view.fov 3 
+    --coast.on --view.lat -37 --view.lon 140 --view.fov 11.3 
     --field[0].vector.norm.off --land.on --landscape.on --landscape.color 
     #333333 --landscape.scale 0.999 --coast.on --coast.lines.color black 
     --coast.lines.path share/glgrib/coastlines/gshhg/GSHHS_bin/gshhs_i.b 
     --field[0].vector.scale 1 --render.width 1200 --field[0].scale 1.001 
-    --view.projection LATLON --field[0].vector.density 10 
-    --field[0].palette.colors #1cb8a6 #19c25c #24cb15 #80d511 #e0d50d 
-    #ea7209 #f50408 #ff007f --field[0].palette.values 20 30 40 50 60 70 80 
-    90 100 --field[0].vector.arrow.color #00000000 
+    --view.projection LATLON --field[0].palette.colors #1cb8a6 #19c25c 
+    #24cb15 #80d511 #e0d50d #ea7209 #f50408 #ff007f 
+    --field[0].palette.values 20 30 40 50 60 70 80 90 100 
+    --field[0].vector.arrow.color #00000000 
     --field[0].vector.arrow.fixed.on --field[0].vector.arrow.min 10 
     --land.layers[0].color black --coast.on --coast.lines.color #555555 
-    --colorbar.on --field[0].vector.density 20 --field[0].vector.scale 2 
+    --colorbar.on --field[0].vector.density 75.3 --field[0].vector.scale 2 
 ```
 # [Stream ...](./share/doc/glgrib/STREAM.md)
 ## Streamlines on t1198c2.2 (surface) -- stream_t1198c22
@@ -223,7 +224,7 @@ Tested on :
 ![](./share/doc/glgrib/samples/myproc/TEST_0000.png)
 
 ```
-    --field[0].scalar.discrete.on --field[0].path 
+    --field[0].scalar.discrete.on --field[0].scale 1.01 --field[0].path 
     share/glgrib/testdata/discrete/MYPROC.grb --field[0].palette.colors 
     green --field[0].scalar.discrete.missing_color black 
     --field[0].palette.colors #00000000 --field[1].path 

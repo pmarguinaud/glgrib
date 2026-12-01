@@ -80,7 +80,7 @@
     --land.layers[3].path share/glgrib/coastlines/shp/GSHHS_i_L5.shp 
     --land.layers[0].color grey --grid.on --grid.resolution 18 
     --grid.color black --landscape.on --landscape.path landscape/white.bmp 
-    --landscape.scale 0.99 --view.lon -9.5 --view.lat 46 --view.fov 1.3 
+    --landscape.scale 0.99 --view.lon -9.5 --view.lat 46 --view.fov 4.9 
     --view.projection LATLON --render.width 1200 
 ```
 ## Stream motion -- streammotion

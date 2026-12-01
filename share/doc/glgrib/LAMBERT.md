@@ -22,6 +22,6 @@
 ```
     --field[0].path share/glgrib/testdata/aro2.5/SURFIND.TERREMER.grb 
     --field[0].palette.name cold_hot --field[0].scale 1.00 --view.lat 46.2 
-    --view.lon 2.0 --view.fov 5 --coast.on --grid.on --view.projection 
-    POLAR_NORTH --view.lat 70 --view.fov 12 
+    --view.lon 2.0 --coast.on --grid.on --view.projection POLAR_NORTH 
+    --view.lat 70 --view.fov 27.5 
 ```

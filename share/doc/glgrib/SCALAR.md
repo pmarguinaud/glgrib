@@ -37,7 +37,7 @@
     #ff0d00ff #ff857fff #ffd6d4ff --offset -273.15 }- --colorbar.on 
     --grid.on --landscape.on --landscape.path landscape/black.png 
     --view.lon -150 --view.projection LATLON --render.width 1500 
-    --view.fov 13 --grid.color gray 
+    --view.fov 46.5 --grid.color gray 
 ```
 ## Old ARPEGE -- oldarpege
 ![](samples/oldarpege/TEST_0000.png)
@@ -71,7 +71,7 @@
     #41b6c4 #1d91c0 #225ea8 #253494 #081d58 }- --coast.on 
     --coast.lines.color black --field[0].palette.linear.on 1000. 
     --colorbar.on --render.width 1200 --colorbar.font.color.foreground 
-    black --view.projection LATLON --view.fov 4 --view.lat -20.1373 
+    black --view.projection LATLON --view.fov 15 --view.lat -20.1373 
     --view.lon -60.4499 --grid.on --grid.color black 
 ```
 ## Temperature with fixed palette -- fixedpaltemp

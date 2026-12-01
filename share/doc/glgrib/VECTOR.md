@@ -4,18 +4,18 @@
 ```
     --field[0].path share/glgrib/testdata/uv200.grib%paramId=131 
     share/glgrib/testdata/uv200.grib%paramId=132 --field[0].type VECTOR 
-    --coast.on --view.lat -37 --view.lon 140 --view.fov 3 
+    --coast.on --view.lat -37 --view.lon 140 --view.fov 11.3 
     --field[0].vector.norm.off --land.on --landscape.on --landscape.color 
     #333333 --landscape.scale 0.999 --coast.on --coast.lines.color black 
     --coast.lines.path share/glgrib/coastlines/gshhg/GSHHS_bin/gshhs_i.b 
     --field[0].vector.scale 1 --render.width 1200 --field[0].scale 1.001 
-    --view.projection LATLON --field[0].vector.density 10 
-    --field[0].palette.colors #1cb8a6 #19c25c #24cb15 #80d511 #e0d50d 
-    #ea7209 #f50408 #ff007f --field[0].palette.values 20 30 40 50 60 70 80 
-    90 100 --field[0].vector.arrow.color #00000000 
+    --view.projection LATLON --field[0].palette.colors #1cb8a6 #19c25c 
+    #24cb15 #80d511 #e0d50d #ea7209 #f50408 #ff007f 
+    --field[0].palette.values 20 30 40 50 60 70 80 90 100 
+    --field[0].vector.arrow.color #00000000 
     --field[0].vector.arrow.fixed.on --field[0].vector.arrow.min 10 
     --land.layers[0].color black --coast.on --coast.lines.color #555555 
-    --colorbar.on --field[0].vector.density 20 --field[0].vector.scale 2 
+    --colorbar.on --field[0].vector.density 75.3 --field[0].vector.scale 2 
 ```
 ## Wind on small AROME domain (raster & vector) -- small_aro
 ![](samples/small_aro/TEST_0000.png)
@@ -110,8 +110,9 @@
     vector --field[1].vector.norm.off --field[1].vector.arrow.color black 
     --colorbar.on --coast.on --coast.lines.color black --coast.on 
     --coast.lines.color black --grid.on --grid.color black --view.lat 50 
-    --view.fov 3 --view.projection POLAR_NORTH --view.clip.xmin 0.15 
-    --render.width 1500 --grid.resolution 18 
+    --view.fov 6.35 --view.projection POLAR_NORTH --view.clip.xmin 0.15 
+    --render.width 1500 --grid.resolution 18 --field[1].vector.density 
+    105.8 
 ```
 ## Wind on global lat/lon grid -- windlatlon
 ![](samples/windlatlon/TEST_0000.png)
@@ -124,8 +125,9 @@
     --field[0].palette-{ --min 0 --max 100 }- --field[0].palette.colors 
     #ffffffff #ffff66ff #daff00ff #94ff00ff #6ca631ff #00734bff #005447ff 
     #004247ff #003370ff #0033a3ff --coast.on --coast.lines.color black 
-    --grid.on --grid.color black --grid.resolution 18 --view.fov 10 
+    --grid.on --grid.color black --grid.resolution 18 --view.fov 36.5 
     --view.projection LATLON --render.width 1650 --render.height 750 
+    --field[0].vector.density 182.5 
 ```
 ## Wind Australia -- windaustralia
 ![](samples/windaustralia/TEST_0000.png)
@@ -147,13 +149,13 @@
 ```
     --field[0].path share/glgrib/testdata/uv200.grib%paramId=131 
     share/glgrib/testdata/uv200.grib%paramId=132 --field[0].type VECTOR 
-    --coast.on --view.lat -25 --view.lon 140 --view.fov 2 
+    --coast.on --view.lat -25 --view.lon 140 --view.fov 7.53 
     --field[0].vector.norm.off --land.on --field[0].vector.arrow.color 
     darkgreen --landscape.on --landscape.color white --landscape.scale 
     0.999 --coast.on --coast.lines.color black --coast.lines.path 
     share/glgrib/coastlines/gshhg/GSHHS_bin/gshhs_i.b 
     --field[0].vector.scale 5 --render.width 1200 --field[0].scale 1.001 
-    --view.projection LATLON --field[0].vector.density 10 
+    --view.projection LATLON --field[0].vector.density 37.6 
 ```
 ## Wind Australia -- windaustralia4
 ![](samples/windaustralia4/TEST_0000.png)
@@ -183,8 +185,8 @@
     0.999 --field[1]-{ --type vector --path 
     share/glgrib/testdata/ghtuv.grib%shortName="u" 
     share/glgrib/testdata/ghtuv.grib%shortName="v" --vector-{ --norm.off 
-    --arrow.off --barb.on --barb.color blue --density 20 --scale 0.4 }- 
+    --arrow.off --barb.on --barb.color blue --density 41.2 --scale 0.4 }- 
     --scale 1.001 }- --render.width 1200 --view.lat 46.2 --view.lon -10 
-    --view.fov 5 --view.projection POLAR_NORTH --grid.on --grid.color 
+    --view.fov 10.3 --view.projection POLAR_NORTH --grid.on --grid.color 
     black --grid.resolution 18 
 ```

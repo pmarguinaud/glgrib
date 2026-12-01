@@ -24,6 +24,7 @@
     --geopoints[0].points.palette.max 240 --geopoints[0].lon col_4 
     --geopoints[0].lat col_3 --geopoints[0].val col_5 --render.width 1200 
     --view.lat 62.577 --view.lon 71.4523 --view.projection POLAR_NORTH 
+    --view.fov 43.5 
 ```
 ## SSMI satellite data (lat/lon) -- ssmigeopointlatlon
 ![](samples/ssmigeopointlatlon/TEST_0000.png)
@@ -36,6 +37,6 @@
     --geopoints[0].points.palette.min 200 
     --geopoints[0].points.palette.max 240 --geopoints[0].lon col_4 
     --geopoints[0].lat col_3 --geopoints[0].val col_5 --render.width 1200 
-    --view.fov 10 --view.lat 5.04296 --view.lon -9.39295 --view.projection 
-    LATLON --view.clip.xmin 0.15 
+    --view.fov 36.5 --view.lat 5.04296 --view.lon -9.39295 
+    --view.projection LATLON --view.clip.xmin 0.15 
 ```

@@ -2,11 +2,21 @@
 
 uniform int proj = 0;
 uniform bool isflat = true;
-uniform float lon0 = 180.0; // Longitude of right handside
 const float pi = 3.1415926;
 
 uniform bool apply_coordm = false;
 uniform mat3 COORDM;
+
+// Plane projections : map coordinates are expressed in Earth radii (see View.cc)
+uniform float proj_lonc  = 0.0;     // Central meridian (radians, projection frame)
+uniform int   proj_wrap  = 0;       // 0 : X in [-pi,pi[, 1 : X in [0,2pi[
+uniform float proj_shift = 0.0;     // Shift added to X
+uniform float proj_xmin  = -1.0e+6; // Range of X drawn by the current pass
+uniform float proj_xmax  = +1.0e+6;
+uniform float proj_cut   = 1.4137;  // Primitives within this distance of the cut are dropped
+uniform float proj_ymax  = 3.1313;  // Cylindrical : max |Y|
+uniform float proj_dmin  = 0.1340;  // Polar : min 1 +/- z (excludes the opposite pole)
+uniform float proj_ndc   = 1.0;     // Normalized device units per Earth radius at the centre of the view
 
 vec3 posFromLonLat (vec2 vertexLonLat)
 {
@@ -27,54 +37,92 @@ vec3 compNormedPos (vec3 vertexPos)
   return vec3 (x * r, y * r, z * r);
 }
 
+// Position in the frame of the projection (after the optional rotation)
+vec3 frameFromNormedPos (vec3 normedPos)
+{
+  return apply_coordm ? COORDM * normedPos : normedPos;
+}
+
+// For shaders which do not always call compProjedPos
+void noClip ()
+{
+  gl_ClipDistance[0] = 1.0; gl_ClipDistance[1] = 1.0;
+  gl_ClipDistance[2] = 1.0; gl_ClipDistance[3] = 1.0;
+}
+
+// Plane projections : returns (0, X, Y) and sets the clip distances
+vec3 compMapPos (vec3 p)
+{
+  float X, Y;
+  float c0 = 1.0, c1 = 1.0, c2 = 1.0, c3 = 1.0;
+
+  if ((proj == LATLON) || (proj == MERCATOR))
+    {
+      float lat = asin (clamp (p.z, -1.0, +1.0));
+      float dlon = atan (p.y, p.x) - proj_lonc;
+
+      if (proj_wrap == 0)
+        {
+          X = mod (dlon + pi, 2.0 * pi) - pi;
+          c0 = (pi - abs (X)) - proj_cut;
+        }
+      else
+        {
+          X = mod (dlon, 2.0 * pi);
+          c0 = min (X, 2.0 * pi - X) - proj_cut;
+        }
+
+      c1 = X - proj_xmin;
+      c2 = proj_xmax - X;
+      X = X + proj_shift;
+
+      if (proj == LATLON)
+        {
+          Y = lat;
+        }
+      else
+        {
+          lat = clamp (lat, -1.5690, +1.5690);
+          Y = log (tan (pi / 4.0 + lat / 2.0));
+        }
+      c3 = proj_ymax - abs (Y);
+    }
+  else
+    {
+      // Stereographic, scale 1 at the pole; the central meridian points
+      // downwards from the pole
+      float s = (proj == POLAR_NORTH) ? +1.0 : -1.0;
+      float cosc = cos (proj_lonc), sinc = sin (proj_lonc);
+      float pm = + p.x * cosc + p.y * sinc;
+      float pe = - p.x * sinc + p.y * cosc;
+      float d = 1.0 + s * p.z;
+      c0 = d - proj_dmin;
+      d = max (d, 1.0e-6);
+      X = s * 2.0 * pe / d;
+      Y =   - 2.0 * pm / d;
+    }
+
+  gl_ClipDistance[0] = c0; gl_ClipDistance[1] = c1;
+  gl_ClipDistance[2] = c2; gl_ClipDistance[3] = c3;
+
+  return vec3 (0.0, X, Y);
+}
+
 vec3 compProjedPos (vec3 vertexPos, vec3 normedPos)
 {
   vec3 pos;
   normedPos = applySchmidt (normedPos);
-  switch (proj)
+  if (proj == XYZ)
     {
-      case XYZ:
-        if (isflat)
-          pos = applySchmidt (normedPos);
-        else
-          pos = applySchmidt (vertexPos);
-        break;
-      case POLAR_NORTH:
-        {
-          vec3 p = apply_coordm ? COORDM * normedPos : normedPos;
-          pos =  vec3 (0., p.x / (+p.z + 1.0),
-                       p.y / (+p.z + 1.0));
-        }
-        break;
-      case POLAR_SOUTH:
-        {
-          vec3 p = apply_coordm ? COORDM * normedPos : normedPos;
-          pos =  vec3 (0., p.x / (-p.z + 1.0),
-                       p.y / (-p.z + 1.0));
-        }
-        break;
-      case MERCATOR:
-        {
-          vec3 p = apply_coordm ? COORDM * normedPos : normedPos;
-          float lat = asin (p.z);
-          float lon = mod (atan (p.y, p.x), 2 * pi);
-          float X = (mod (lon - lon0 * pi / 180.0, 2 * pi) - pi) / pi;
-          float Y = log (tan (pi / 4. + lat / 2.)) / pi;
-          pos = vec3 (0., X, Y);
-        }
-        break;
-      case LATLON:
-        {
-          vec3 p = apply_coordm ? COORDM * normedPos : normedPos;
-          float lat = asin (p.z);
-          float lon = mod (atan (p.y, p.x), 2 * pi);
-          float X = (mod (lon - lon0 * pi / 180.0, 2 * pi) - pi) / pi;
-          float Y = lat / pi;
-          pos = vec3 (0., X, Y);
-        }
-        break;
+      if (isflat)
+        pos = applySchmidt (normedPos);
+      else
+        pos = applySchmidt (vertexPos);
     }
-
+  else
+    {
+      pos = compMapPos (frameFromNormedPos (normedPos));
+    }
   return pos;
 }
 

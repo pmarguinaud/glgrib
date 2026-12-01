@@ -704,22 +704,11 @@ void Window::zoom (double xoffset, double yoffset)
 
   OptionsView o = scene.getViewOptions ();
 
+  // Constant ratio per step
   if (yoffset > 0)
-    {
-      if (o.fov < 1.0f)
-        o.fov += 0.1f;
-      else
-        o.fov += 1.0f;
-    }
+    o.fov = std::min (float (o.fov) * 1.05f, 170.0f);
   else 
-    {
-      if (o.fov < 1.0f)
-        o.fov -= 0.1f;
-      else
-        o.fov -= 1.0f;
-      if (o.fov <= 0.0f)
-        o.fov = 0.1f;
-    }
+    o.fov = std::max (float (o.fov) / 1.05f, 0.01f);
 
   scene.setViewOptions (o);
 }

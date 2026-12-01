@@ -1,7 +1,8 @@
 #include "glGrib/Projection.h"
 #include "glGrib/Trigonometry.h"
 
-#include <iostream>
+#include <cmath>
+#include <cctype>
 
 
 namespace glGrib
@@ -10,25 +11,25 @@ namespace glGrib
 namespace
 {
 
-const glm::vec3 intersectPlane 
-  (const glm::vec3 & xa, const glm::vec3 & xb,
-   const glm::vec3 & p, const glm::vec3 & v) 
+// X in [-pi,pi[
+float wrapPi (float x)
 {
-// The plane is defined by the normal v and p which belongs to the plane
-  glm::vec3 u = xb - xa;
-
-  float lambda = glm::dot (v, p - xa) / glm::dot (u, v);
-
-  return xa + lambda * u;
+  return glm::mod (x + pi, 2.0f * pi) - pi;
 }
 
-const glm::vec3 intersectSphere 
-  (const glm::vec3 & xa, const glm::vec3 & xb,
-   const glm::vec3 & c, const float & r) 
+// Max latitude of the Mercator projection (same value as in projection.h)
+const float mercatorLatMax = 1.5690f;
+
+}
+
+int ProjectionXYZ::unproject
+(const glm::vec3 & xa, const glm::vec3 & xb, glm::vec3 * xyz) const
 {
-// The sphere is defined by the radius r and its centre c
+  // Intersection of the line (xa, xb) with the unit sphere
+  // Same arithmetic (double literals) as the original code, so that results are unchanged
   glm::vec3 u = xb - xa;
-  glm::vec3 dx = xa - c;
+  glm::vec3 dx = xa;
+  float r = 1.0f;
 
   float A = glm::dot (u, u);
   float B = 2. * glm::dot (dx, u);
@@ -36,194 +37,83 @@ const glm::vec3 intersectSphere
   float Delta = B * B - 4. * A * C;
 
   if (Delta < 0)
-    return c;
+    return 0;
 
   float lambda = (-B + std::sqrt (Delta)) / (2. * A);
 
-  return xa + lambda * u;
-}
+  *xyz = xa + lambda * u;
 
-const glm::vec3 compNormedPos (const glm::vec3 & xyz)
-{
-  float x = xyz.x;
-  float y = xyz.y;
-  float z = xyz.z;
-  float r = 1.0f / std::sqrt (x * x + y * y + z * z); 
-  return glm::vec3 (x * r, y * r, z * r);
-}
-
-}
-
-const glm::vec3 ProjectionXYZ::project 
-(const glm::vec3 & xyz, const glm::mat3 &) const
-{
-  return xyz;
-}
-
-int ProjectionXYZ::unproject 
-(const glm::vec3 & xa, const glm::vec3 & xb, 
- glm::vec3 * xyz, const glm::mat3 &) const
-{
-  glm::vec3 centre (0.0f, 0.0f, 0.0f);
-  *xyz = intersectSphere (xa, xb, centre, 1.0f);
-  if (centre == *xyz)
-    return 0;
   return 1;
 }
 
-const glm::mat4 ProjectionXYZ::getView 
-(const glm::vec3 & p, const float dist, const glm::mat3 &,
- const glm::vec3 & center, const glm::vec3 & up, const float) const
+const glm::vec2 ProjectionLatLon::map (const glm::vec3 & p, float lonc) const
 {
-  return glm::lookAt (p, center, up);
+  float lat = std::asin (glm::clamp (p.z, -1.0f, +1.0f));
+  float lon = std::atan2 (p.y, p.x);
+  return glm::vec2 (wrapPi (lon - lonc), lat);
 }
 
-const glm::vec3 ProjectionLatLon::project 
-(const glm::vec3 & xyz, const glm::mat3 & coordm) const
+bool ProjectionLatLon::unmap (const glm::vec2 & xy, float lonc, glm::vec3 * p) const
 {
-  float lat, lon;
-  xyz2lonlat (compNormedPos (coordm * xyz), &lon, &lat);
-  lon = glm::mod (lon, 2.0f * pi);
-  float X = (glm::mod (lon - lon0 * pi / 180.0f, 2.0f * pi) - pi) / pi;
-  float Y = lat / pi;
-  return glm::vec3 (0.0f, X, Y);
+  if ((std::abs (xy.x) > pi) || (std::abs (xy.y) > halfpi))
+    return false;
+  *p = lonlat2xyz (xy.x + lonc, xy.y);
+  return true;
 }
 
-int ProjectionLatLon::unproject 
-(const glm::vec3 & xa, const glm::vec3 & xb, 
- glm::vec3 * xyz, const glm::mat3 & coordm) const
+const glm::vec2 ProjectionMercator::map (const glm::vec3 & p, float lonc) const
 {
-  glm::vec3 pos = intersectPlane (xa, xb,  glm::vec3 (0.0f, 0.0f, 0.0f), glm::vec3 (1.0f, 0.0f, 0.0f));
-  float lon = pos.y * pi + lon0 * pi / 180.0f + pi;
-  float lat = pos.z * pi;
-  *xyz = lonlat2xyz (glm::vec2 (lon, lat));
-  *xyz = glm::inverse (coordm) * (*xyz);
-  return 1;
+  float lat = std::asin (glm::clamp (p.z, -1.0f, +1.0f));
+  float lon = std::atan2 (p.y, p.x);
+  lat = glm::clamp (lat, -mercatorLatMax, +mercatorLatMax);
+  return glm::vec2 (wrapPi (lon - lonc), std::log (std::tan (pi / 4.0f + lat / 2.0f)));
 }
 
-const glm::mat4 ProjectionLatLon::getView 
-(const glm::vec3 & p, const float dist, 
- const glm::mat3 & coordm,
- const glm::vec3 & center, const glm::vec3 & up, 
- const float roll) const
+bool ProjectionMercator::unmap (const glm::vec2 & xy, float lonc, glm::vec3 * p) const
 {
-  glm::vec3 co = project (p, coordm);
-  const float cosr = glm::cos (glm::radians (roll)), sinr = glm::sin (glm::radians (roll));
-  return glm::lookAt (glm::vec3 (+dist, co.y, co.z), 
-                      glm::vec3 (0.0f, +co.y, +co.z), 
-                      glm::vec3 (0.0f, sinr, cosr));
+  if (std::abs (xy.x) > pi)
+    return false;
+  float lat = 2.0f * std::atan (std::exp (xy.y)) - halfpi;
+  *p = lonlat2xyz (xy.x + lonc, lat);
+  return true;
 }
 
-const glm::vec3 ProjectionMercator::project 
-(const glm::vec3 & xyz, const glm::mat3 & coordm) const
+float ProjectionMercator::scale (const glm::vec3 & p) const
 {
-  float lon, lat;
-  xyz2lonlat (compNormedPos (coordm * xyz), &lon, &lat);
-  lon = glm::mod (lon, 2.0f * pi);
-  float X = (glm::mod (lon - lon0 * pi / 180.0f, 2.0f * pi) - pi) / pi;
-  float Y = glm::log (glm::tan (pi / 4.0f + lat / 2.0f)) / pi;
-  return glm::vec3 (0.0f, X, Y);
+  return 1.0f / std::max (std::sqrt (1.0f - p.z * p.z), 1.0e-6f);
 }
 
-int ProjectionMercator::unproject 
-(const glm::vec3 & xa, const glm::vec3 & xb, 
- glm::vec3 * xyz, const glm::mat3 & coordm) const
+// Stereographic projection from the opposite pole, scale 1 at the pole;
+// the central meridian points downwards from the pole
+
+const glm::vec2 ProjectionPolar::map (const glm::vec3 & p, float lonc) const
 {
-  glm::vec3 pos = intersectPlane (xa, xb,  glm::vec3 (0.0f, 0.0f, 0.0f), glm::vec3 (1.0f, 0.0f, 0.0f));
-  float lon = pos.y * pi + lon0 * pi / 180.0f + pi;
-  float lat = 2.0f * glm::atan (glm::exp (pos.z * pi)) - pi / 2.0f;
-  *xyz = lonlat2xyz (glm::vec2 (lon, lat));
-  *xyz = glm::inverse (coordm) * (*xyz);
-  return 1;
+  const float s = sign ();
+  const float cosc = std::cos (lonc), sinc = std::sin (lonc);
+  float pm = + p.x * cosc + p.y * sinc;
+  float pe = - p.x * sinc + p.y * cosc;
+  float d = std::max (1.0f + s * p.z, 1.0e-6f);
+  return glm::vec2 (s * 2.0f * pe / d, -2.0f * pm / d);
 }
 
-const glm::mat4 ProjectionMercator::getView 
-(const glm::vec3 & p, const float dist, 
- const glm::mat3 & coordm,
- const glm::vec3 & center, const glm::vec3 & up, 
- const float roll) const
+bool ProjectionPolar::unmap (const glm::vec2 & xy, float lonc, glm::vec3 * p) const
 {
-  glm::vec3 co = project (p, coordm);
-  const float cosr = glm::cos (glm::radians (roll)), sinr = glm::sin (glm::radians (roll));
-  return glm::lookAt (glm::vec3 (+dist, co.y, co.z), 
-                      glm::vec3 (0.0f, +co.y, +co.z), 
-                      glm::vec3 (0.0f, sinr, cosr));
+  const float s = sign ();
+  const float cosc = std::cos (lonc), sinc = std::sin (lonc);
+  // r = 2 tan (c / 2), c = angular distance to the pole
+  float pe = s * xy.x / 2.0f, pm = - xy.y / 2.0f;
+  float r2 = pe * pe + pm * pm;       // tan^2 (c / 2)
+  float d = 2.0f / (1.0f + r2);       // 1 + s * z
+  float z = s * (d - 1.0f);
+  pe *= d; pm *= d;
+  *p = glm::vec3 (pm * cosc - pe * sinc, pm * sinc + pe * cosc, z);
+  return true;
 }
 
-const glm::vec3 ProjectionPolarNorth::project 
-(const glm::vec3 & xyz, const glm::mat3 & coordm) const
+float ProjectionPolar::scale (const glm::vec3 & p) const
 {
-  glm::vec3 normedPos = compNormedPos (coordm * xyz);
-  return glm::vec3 (0.0f, normedPos.x / (+normedPos.z + 1.0f), 
-                    normedPos.y / (+normedPos.z + 1.0f));
+  return 2.0f / std::max (1.0f + sign () * p.z, 1.0e-6f);
 }
-
-int ProjectionPolarNorth::unproject 
-(const glm::vec3 & xa, const glm::vec3 & xb, 
- glm::vec3 * xyz, const glm::mat3 & coordm) const
-{
-  glm::vec3 pos = intersectPlane (xa, xb,  glm::vec3 (0.0f, 0.0f, 0.0f), glm::vec3 (1.0f, 0.0f, 0.0f));
-  float r2 = pos.y * pos.y + pos.z * pos.z;
-  float z = (-r2 + 1.0f) / (+r2 + 1.0f);
-  float x = (1.0f + z) * pos.y;
-  float y = (1.0f + z) * pos.z;
-  *xyz = glm::vec3 (x, y, z);
-  *xyz = glm::inverse (coordm) * (*xyz);
-  return 1;
-}
-
-const glm::mat4 ProjectionPolarNorth::getView 
-(const glm::vec3 & p, const float dist, 
- const glm::mat3 & coordm,
- const glm::vec3 & center, const glm::vec3 & up, 
- const float roll) const
-{
-  glm::vec3 co = project (p, coordm);
-  const float cosr = glm::cos (glm::radians (roll)), sinr = glm::sin (glm::radians (roll));
-  const float uy = -co.y * cosr - co.z * sinr,
-              uz = +co.y * sinr - co.z * cosr;
-  return glm::lookAt (glm::vec3 (+dist, co.y, co.z), 
-                      glm::vec3 (0.0f, +co.y, +co.z), 
-                      glm::vec3 (0.0f, uy, uz));
-}
-
-const glm::vec3 ProjectionPolarSouth::project 
-(const glm::vec3 & xyz, const glm::mat3 & coordm) const
-{
-  glm::vec3 normedPos = compNormedPos (coordm * xyz);
-  return glm::vec3 (0.0f, normedPos.x / (-normedPos.z + 1.0f), 
-                    normedPos.y / (-normedPos.z + 1.0f));
-}
-
-int ProjectionPolarSouth::unproject 
-(const glm::vec3 & xa, const glm::vec3 & xb, 
- glm::vec3 * xyz, const glm::mat3 & coordm) const
-{
-  glm::vec3 pos = intersectPlane (xa, xb,  glm::vec3 (0.0f, 0.0f, 0.0f), glm::vec3 (1.0f, 0.0f, 0.0f));
-  float r2 = pos.y * pos.y + pos.z * pos.z;
-  float z = (+r2 - 1.0f) / (+r2 + 1.0f);
-  float x = (1.0f - z) * pos.y;
-  float y = (1.0f - z) * pos.z;
-  *xyz = glm::vec3 (x, y, z);
-  *xyz = glm::inverse (coordm) * (*xyz);
-  return 1;
-}
-
-const glm::mat4 ProjectionPolarSouth::getView 
-(const glm::vec3 & p, const float dist, 
- const glm::mat3 & coordm,
- const glm::vec3 & center, const glm::vec3 & up, 
- const float roll) const
-{
-  glm::vec3 co = project (p, coordm);
-  const float cosr = glm::cos (glm::radians (roll)), sinr = glm::sin (glm::radians (roll));
-  const float uy = -co.y * cosr - co.z * sinr,
-              uz = +co.y * sinr - co.z * cosr;
-  return glm::lookAt (glm::vec3 (-dist, co.y, co.z), 
-                      glm::vec3 (0.0f, +co.y, +co.z), 
-                      glm::vec3 (0.0f, uy, uz));
-}
-
 
 Projection::type Projection::typeFromString (std::string str)
 {

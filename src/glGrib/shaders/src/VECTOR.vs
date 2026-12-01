@@ -24,7 +24,6 @@ const float deg2rad = pi / 180.0;
 uniform float vscale = 0.01;
 uniform bool  arrow_fixed = false;
 uniform float head = 0.1;
-uniform float posmax = 0.97;
 
 uniform float height_scale = 0.05;
 uniform int arrow_kind = 1;
@@ -176,6 +175,8 @@ vec3 getPos3 (float N, vec2 vertexLonLat)
 
 void main ()
 {
+  noClip ();
+
   vec2 vertexLonLat_ = getVertexLonLat (gl_InstanceID);
   vec3 vertexPos = posFromLonLat (vertexLonLat_);
 
@@ -234,13 +235,6 @@ void main ()
 
       if (proj == XYZ)
         pos = pos * (1.0f + height_scale * vertexHeight);
-
-      if ((proj == LATLON) || (proj == MERCATOR))
-      if ((pos.y < -posmax) || (+posmax < pos.y))
-        {
-          pos.x = -0.1;
-          vector_vs.alpha = 0.0;
-	}
     }
 
   gl_Position =  MVP * vec4 (pos, 1.);

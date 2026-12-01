@@ -17,7 +17,6 @@ uniform mat4 MVP;
 #include "scale.h"
 
 uniform bool do_alpha = false;
-uniform float posmax = 0.97;
 uniform float width = 0.005;
 
 void main ()
@@ -81,21 +80,7 @@ void main ()
       if ((gl_VertexID != 0) && (gl_VertexID != 1))
         posB = posA + width * 0.3 * normalize (posB - posA);
 
-      if ((proj == LATLON) || (proj == MERCATOR))
-      if ((posB.y < -posmax) || (+posmax < posB.y))
-        {
-          posB.x = -0.1;
-          if (do_alpha)
-            frame_vs.alpha = 0.0;
-	}
-      if (proj == LATLON)
-      if ((posB.z > +0.49) || (posB.z < -0.49))
-        frame_vs.alpha = 0.0;
-
-      if (proj == POLAR_SOUTH)
-        posB.x = posB.x - 0.005;
-      else
-        posB.x = posB.x + 0.005;
+      posB.x = posB.x + 0.005;
     }
 
   gl_Position =  MVP * vec4 (posB, 1);

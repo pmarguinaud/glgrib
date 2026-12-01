@@ -70,7 +70,16 @@ void Scene::render (const Object3D * obj) const
     return;
   if (! obj->visible ())
     return;
-  obj->render (d.view, d.opts.scene.light);
+  // Plane projections : objects are clipped by the projection, and cylindrical 
+  // projections need several passes to draw objects across the date line
+  d.view.enableClipping ();
+  for (int pass = 0; pass < d.view.getNumberOfPasses (); pass++)
+    {
+      d.view.setPass (pass);
+      obj->render (d.view, d.opts.scene.light);
+    }
+  d.view.setPass (0);
+  d.view.disableClipping ();
 }
 
 void Scene::render (const Object2D * obj) const
@@ -465,6 +474,7 @@ void Scene::centerOnCurrentField ()
       if (d.opts.scene.center.gridpoint < 0)
         {
           geometry->getView (&d.view);
+          d.view.resetMeridian ();
         }
       else
         {
@@ -474,6 +484,7 @@ void Scene::centerOnCurrentField ()
           view_opts.lat = lat * rad2deg;
           view_opts.lon = lon * rad2deg;
           d.view.setOptions (view_opts);
+          d.view.resetMeridian ();
         }
     }
 }

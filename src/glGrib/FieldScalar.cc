@@ -6,6 +6,7 @@
 
 #include <iostream>
 #include <algorithm>
+#include <vector>
 
 namespace glGrib
 {
@@ -262,37 +263,34 @@ void FieldScalar<N>::setupMpiView (Loader * ld, const OptionsField & o, float sl
 
   int max = static_cast<int> (pmax);
 
-  glm::vec3 Disp[max];
-  glm::vec2 Disl[max];
-  int count[max];
+  std::vector<glm::dvec3> Disp (max, glm::dvec3 (0.0, 0.0, 0.0));
+  std::vector<glm::vec2> Disl (max);
+  std::vector<int> count (max, 0);
 
-#pragma omp parallel for
-  for (int mpi = 0; mpi < max; mpi++)
-    {
-      Disp[mpi] = glm::vec3 (0.0f, 0.0f, 0.0f);
-      count[mpi] = 0;
-    }
+  // Positions of the grid points, computed in parallel
+  std::vector<glm::vec3> xyz (size);
 
 #pragma omp parallel for
   for (int jglo = 0; jglo < size; jglo++)
     {
       float lon, lat;
       geometry->index2latlon (jglo, &lat, &lon);
+      xyz[jglo] = lonlat2xyz (glm::vec2 (lon, lat));
+    }
 
+  // Centre of each task: sum in the order of the grid points, so that the
+  // result does not depend on the number of threads or on their scheduling
+  // (a float sum in thread order changed from run to run)
+  for (int jglo = 0; jglo < size; jglo++)
+    {
       int mpi = static_cast<int> (std::round (mpiview[jglo])) - 1;
-
-      glm::vec3 d = lonlat2xyz (glm::vec2 (lon, lat));
-
-#pragma omp critical
-      {
-        Disp[mpi] += d;
-        count[mpi]++;   
-      }
+      Disp[mpi] += glm::dvec3 (xyz[jglo]);
+      count[mpi]++;
     }
 
 #pragma omp parallel for
   for (int mpi = 0; mpi < max; mpi++)
-    Disl[mpi] = xyz2lonlat (glm::normalize (Disp[mpi] / static_cast<float> (count[mpi])));
+    Disl[mpi] = xyz2lonlat (glm::normalize (glm::vec3 (Disp[mpi] / static_cast<double> (count[mpi]))));
 
   mpivbuffer = OpenGLBufferPtr<float> (3 * size);
 

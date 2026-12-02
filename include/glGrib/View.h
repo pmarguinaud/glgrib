@@ -12,6 +12,13 @@
 namespace glGrib
 {
 
+// Coordinates :
+// - geographic : unit vector, x towards (0E,0N), z towards the North pole
+// - frame : geographic stretched (Schmidt, view.zoom) and rotated (view.trans)
+// - XYZ : the frame is seen by a 3D camera
+// - plane projections : the frame is projected on the map (X, Y), in Earth radii;
+//   the map lies in the plane x = 0 of the 3D world, at (x, X, Y), x being used
+//   for the depth only; a 2D affine transform maps (X, Y) to the screen
 class View
 {
 public:
@@ -36,8 +43,6 @@ public:
   {
     return glm::unProject (xyz, view * model, projection, viewport);
   }
-  const glm::vec3 intersectPlane (const double &, const double &, const glm::vec3 &, const glm::vec3 &) const;
-  const glm::vec3 intersectSphere (const double &, const double &, const glm::vec3 &, const float &) const;
 
   int getLatLonFromScreenCoords (float, float, float *, float *) const;
   int getScreenCoordsFromLatLon (float *, float *, float, float) const;
@@ -46,8 +51,14 @@ public:
   float pixelToDistAtNadir (float) const;
   float fracToDistAtNadir (float) const;
 
-  void nextProjection () { ps.next (); opts.projection = ps.currentName (); calcMVP (); }
+  void nextProjection ()
+  {
+    ps.next ();
+    opts.projection = ps.currentName ();
+    resetMeridian ();
+  }
   Projection * getProjection () const { return ps.current (); }
+  bool isPlane () const { return ps.current ()->isPlane (); }
 
   int getWidth () const { return width; }
   int getHeight () const { return height; }
@@ -59,18 +70,47 @@ public:
   const glm::mat4 & getMVP () const { return MVP; }
 
   const OptionsView & getOptions () const { return opts; }
-  void setOptions (const OptionsView & o) { opts = o; calcMVP (); calcZoom (); }
+  void setOptions (const OptionsView &);
   float getRatio () const { return (float)width/(float)height; }
   void calcZoom ();
+
+  // Plane projections : the orientation of polar projections is taken from the
+  // centre of the view when this method is called (unless view.meridian.on)
+  void resetMeridian ();
+
+  // Move the centre of the view by (dx, dy) steps
+  void move (OptionsView *, int, int) const;
+
+  // Plane projections : several passes are needed to draw objects across the
+  // date line of cylindrical projections
+  int getNumberOfPasses () const;
+  void setPass (int p) const { pass = p; }
+  void enableClipping () const;
+  void disableClipping () const;
+
+  // Geographic coordinates <-> frame of the projection
+  const glm::vec3 toFrame (const glm::vec3 &) const;
+  const glm::vec3 fromFrame (const glm::vec3 &) const;
+
 private:
   const glm::mat3 & getCoordm () const;
+  void calcMVPPlane ();
+  float getHalfHeight0 () const;
   OptionsView opts;
-  int width, height;
+  int width = 1, height = 1;
   ProjectionSet ps;
   glm::mat4 model, view, projection, MVP;
   glm::mat3 zoom_roti, zoom_rotd;
   glm::vec4 viewport;
-  glm::mat3 coordm;
+  glm::mat3 coordm = glm::mat3 (1.0f);
+
+  // Plane projections
+  float lonc = 0.0f;                 // Central meridian (radians, frame)
+  float kc = 1.0f;                   // Scale factor at the centre of the view
+  float halfHeight = 1.0f;           // Half height of the window, map units
+  glm::vec2 centre = glm::vec2 (0.0f);
+  float anchorLon = 0.0f, anchorLat = 0.0f; // Sets the meridian of polar projections
+  mutable int pass = 0;
 };
 
 

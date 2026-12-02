@@ -6,7 +6,6 @@ out
 
 uniform mat4 MVP;
 uniform bool do_alpha = false;
-uniform float posmax = 0.97;
 uniform float scale = 1.005;
 uniform int resolution = 10;
 uniform int nn = 100;
@@ -58,16 +57,7 @@ void main()
       vec3 normedPos = compNormedPos (grid_vs.vertexPos);
       pos = compProjedPos (grid_vs.vertexPos, normedPos);
 
-      if ((proj == LATLON) || (proj == MERCATOR))
-      if ((pos.y < -posmax) || (+posmax < pos.y))
-        {
-          pos.x = -0.1;
-	}
-
-      if (proj == POLAR_SOUTH)
-        pos.x = pos.x - 0.005;
-      else
-        pos.x = pos.x + 0.005;
+      pos.x = pos.x + 0.005;
     }
 
   gl_Position =  MVP * vec4 (pos, 1.);

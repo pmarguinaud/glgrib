@@ -1810,13 +1810,13 @@ class OptionsClip : public OptionsBase
 public:
   DEFINE
   {
-    DESC (on,            Enable Mercator and lat/lon clipping);
-    DESC (dlon,          Amount of longitude to clip);
-    DESC (dlat,          Amount of latitude to clip);
-    DESC (xmin,          Min viewport x coordinate);
-    DESC (xmax,          Max viewport x coordinate);
-    DESC (ymin,          Min viewport y coordinate);
-    DESC (ymax,          Max viewport y coordinate);
+    DESC (on,            Clip the view to the viewport rectangle);
+    DESC (dlon,          Obsolete and ignored);
+    DESC (dlat,          Lat/lon and Mercator : distance in latitude from the poles where the map stops);
+    DESC (xmin,          Min viewport x coordinate (fraction of the window width));
+    DESC (xmax,          Max viewport x coordinate (fraction of the window width));
+    DESC (ymin,          Min viewport y coordinate (fraction of the window height));
+    DESC (ymax,          Max viewport y coordinate (fraction of the window height));
   }
   float dlon = 10.0f;
   float dlat =  5.0f;
@@ -1831,14 +1831,16 @@ public:
   {
     DESC (projection,         Mercator XYZ latlon polar_north polar_south);
     DESC (transformation,     Perspective or orthographic);
-    DESC (lon,                Camera longitude);
-    DESC (lat,                Camera latitude);
+    DESC (lon,                Longitude of the centre of the view);
+    DESC (lat,                Latitude of the centre of the view);
     DESC (roll,               Camera roll);
     DESC (pitch,              Camera pitch);
     DESC (yaw,                Camera yaw);
-    DESC (fov,                Camera field of view);
-    DESC (distance,           Camera distance);
+    DESC (fov,                Camera field of view; also sets the scale of plane projections);
+    DESC (distance,           Camera distance; also sets the scale of plane projections);
     DESC (center.on,          Center view);
+    DESC (meridian.on,        Plane projections : use a fixed central meridian);
+    DESC (meridian.lon,       Plane projections : central meridian; it points downwards from the pole in polar projections);
 
     INCLUDE_N (clip,          Clipping options);
 
@@ -1864,6 +1866,11 @@ public:
   {
     bool on = true;
   } center;
+  struct
+  {
+    bool on = false;
+    OptionLongitude lon = 0.0f;
+  } meridian;
   struct
   {
     bool on = false;

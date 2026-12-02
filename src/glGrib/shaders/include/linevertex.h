@@ -1,5 +1,4 @@
 uniform bool do_alpha = false;
-uniform float posmax = 0.97;
 uniform float width = 0.005;
 uniform float height_scale = 0.05;
 
@@ -65,21 +64,7 @@ void getLineVertex (vec2 vertexLonLat0, vec2 vertexLonLat1, vec2 vertexLonLat2,
     }
   else
     {
-      if ((proj == LATLON) || (proj == MERCATOR))
-      if ((pos.y < -posmax) || (+posmax < pos.y))
-        {
-          pos.x = -0.1;
-          if (do_alpha)
-            alpha = 0.0;
-	}
-      if (proj == LATLON)
-      if ((pos.z > +0.49) || (pos.z < -0.49))
-        alpha = 0.0;
-
-      if (proj == POLAR_SOUTH)
-        pos.x = pos.x - 0.005;
-      else
-        pos.x = pos.x + 0.005;
+      pos.x = pos.x + 0.005;
     }
 
   if ((gl_VertexID == 0) || (gl_VertexID == 2))

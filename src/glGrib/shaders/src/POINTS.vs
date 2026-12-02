@@ -75,13 +75,18 @@ void main()
 
       gl_Position =  MVP * vec4 (pos, 1.);
 
-      pointRad = siz * 0.1;
+      // Same size in pixels as on the globe
+      if (lpointZoo)
+        pointRad = siz * 0.02 * proj_ndc;
+      else
+        pointRad = siz * length10 * proj_ndc;
       centerVec.xy = pointRad * pos2;
       centerVec.z = 0.0f;
 
+      // Points are drawn in front of the map
       gl_Position.x = gl_Position.x + centerVec.x / ratio;
       gl_Position.y = gl_Position.y + centerVec.y;
-      gl_Position.z = 0.0f;
+      gl_Position.z = -0.99f;
 
 
     }

@@ -21,6 +21,8 @@ uniform float ratio = 1.0f;
 
 void main ()
 {
+  noClip ();
+
   vec3 letterXYZ = letterXYZA.xyz;
   float A = letterXYZA.w;
 
@@ -81,9 +83,11 @@ void main ()
 
           float cosA = cos (A), sinA = sin (A);
 
-          gl_Position.x = gl_Position.x + 10. * (+ cosA * pos2.x - sinA * pos2.y) / ratio;
-          gl_Position.y = gl_Position.y + 10. * (+ sinA * pos2.x + cosA * pos2.y);
-          gl_Position.z = 0.0f;
+          // Same size in pixels as on the globe; labels are drawn in front of the map
+          float s = 50.0f * length10 * proj_ndc;
+          gl_Position.x = gl_Position.x + s * (+ cosA * pos2.x - sinA * pos2.y) / ratio;
+          gl_Position.y = gl_Position.y + s * (+ sinA * pos2.x + cosA * pos2.y);
+          gl_Position.z = -0.99f;
         }
     }
   else 

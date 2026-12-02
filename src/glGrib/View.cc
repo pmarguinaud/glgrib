@@ -7,9 +7,47 @@
 #include <glm/gtc/matrix_transform.hpp>
 #include <iostream>
 #include <cctype>
+#include <cmath>
 
 namespace glGrib
 {
+
+namespace
+{
+
+// Number of clip distances written by shaders (see shaders/include/projection.h)
+const int nclip = 4;
+
+// Cylindrical projections : primitives closer to the cut than this are dropped;
+// must be smaller than pi / 2 (distance between the cut and the region drawn by a pass)
+const float cutBand = 0.45f * pi;
+
+// Polar projections : points closer to the opposite pole are not drawn (60 degrees)
+const float polarDmin = 1.0f - std::sin (glm::radians (60.0f));
+
+// Schmidt transform (same formulas as in shaders/include/schmidt.h);
+// the inverse transform is obtained by changing the sign of omc2
+const glm::vec3 schmidt (const glm::vec3 & pos, const glm::mat3 & rotd, const glm::mat3 & roti,
+                         float omc2, float opc2)
+{
+  glm::vec3 xyz = glm::normalize (roti * pos);
+  float lon = std::atan2 (xyz.y, xyz.x);
+  float sinlat = glm::clamp (xyz.z, -1.0f, +1.0f);
+  float w = (omc2 + sinlat * opc2) / (opc2 + sinlat * omc2);
+  float lat = std::asin (glm::clamp (w, -1.0f, +1.0f));
+  xyz = lonlat2xyz (lon, lat);
+  return glm::normalize (rotd * xyz);
+}
+
+// Longitude of p, or lon if p is too close to a pole
+float lonOf (const glm::vec3 & p, float lon)
+{
+  if ((p.x * p.x + p.y * p.y) < 1.0e-10f)
+    return lon;
+  return std::atan2 (p.y, p.x);
+}
+
+}
 
 const glm::mat3 & View::getCoordm () const
 {
@@ -26,8 +64,8 @@ void View::calcCoordm ()
                           glm::vec3 (m[3], m[4], m[5]),
                           glm::vec3 (m[6], m[7], m[8]));
       auto ii = coordm * glm::transpose (coordm) - glm::mat3 (1.0f);
-      float ddd = std::sqrt (glm::dot (ii[0], ii[0]) 
-                         + glm::dot (ii[1], ii[1]) 
+      float ddd = std::sqrt (glm::dot (ii[0], ii[0])
+                         + glm::dot (ii[1], ii[1])
                          + glm::dot (ii[2], ii[2]));
       float eps = 1e-7;
       if (std::fabs (ddd) > eps)
@@ -37,11 +75,58 @@ void View::calcCoordm ()
     }
 }
 
+const glm::vec3 View::toFrame (const glm::vec3 & xyz) const
+{
+  glm::vec3 p = glm::normalize (xyz);
+  if (opts.zoom.on)
+    {
+      float stretch = opts.zoom.stretch;
+      float omc2 = 1.0f - 1.0f / (stretch * stretch);
+      float opc2 = 1.0f + 1.0f / (stretch * stretch);
+      p = schmidt (p, zoom_rotd, zoom_roti, omc2, opc2);
+    }
+  if (opts.trans.on)
+    p = getCoordm () * p;
+  return p;
+}
+
+const glm::vec3 View::fromFrame (const glm::vec3 & xyz) const
+{
+  glm::vec3 p = glm::normalize (xyz);
+  if (opts.trans.on)
+    p = glm::transpose (getCoordm ()) * p;
+  if (opts.zoom.on)
+    {
+      float stretch = opts.zoom.stretch;
+      float omc2 = 1.0f - 1.0f / (stretch * stretch);
+      float opc2 = 1.0f + 1.0f / (stretch * stretch);
+      p = schmidt (p, zoom_rotd, zoom_roti, -omc2, opc2);
+    }
+  return p;
+}
+
 void View::delMVP (Program * program) const
 {
   glDisable (GL_SCISSOR_TEST);
 }
 
+int View::getNumberOfPasses () const
+{
+  return ps.current ()->isCylindrical () ? 3 : 1;
+}
+
+void View::enableClipping () const
+{
+  if (isPlane ())
+    for (int i = 0; i < nclip; i++)
+      glEnable (GL_CLIP_DISTANCE0 + i);
+}
+
+void View::disableClipping () const
+{
+  for (int i = 0; i < nclip; i++)
+    glDisable (GL_CLIP_DISTANCE0 + i);
+}
 
 void View::setMVP (Program * program) const
 {
@@ -69,57 +154,132 @@ void View::setMVP (Program * program) const
       program->set ("COORDM", getCoordm ());
     }
 
-  float lon0 = opts.lon + 180.0f;
+  if (isPlane ())
+    {
+      program->set ("proj_lonc", lonc);
+      program->set ("proj_kc", kc);
+      program->set ("proj_ndc", kc / halfHeight);
 
-  if (ps.current ()->setLon0 (lon0))
-    program->set ("lon0", lon0);
+      int wrap = 0;
+      float shift = 0.0f, xmin = -1.0e+6f, xmax = +1.0e+6f;
 
+      if (ps.current ()->isCylindrical ())
+        {
+          // Pass 0 : X in [-pi,pi[, draw [-pi/2,pi/2], drop primitives near X = +/-pi
+          // Pass 1 : X in [0,2pi[, draw [pi/2,pi], drop primitives near X = 0
+          // Pass 2 : same as pass 1, draw [pi,3pi/2] shifted by -2pi
+          switch (pass)
+            {
+              case 0: wrap = 0; shift = 0.0f;        xmin = -halfpi; xmax = +halfpi;      break;
+              case 1: wrap = 1; shift = 0.0f;        xmin = +halfpi; xmax = pi;           break;
+              case 2: wrap = 1; shift = -twopi;      xmin = pi;      xmax = pi + halfpi;  break;
+            }
+        }
+
+      float latmax = glm::radians (glm::clamp (90.0f - opts.clip.dlat, 1.0f, 89.9f));
+
+      program->set ("proj_wrap", wrap);
+      program->set ("proj_shift", shift);
+      program->set ("proj_xmin", xmin);
+      program->set ("proj_xmax", xmax);
+      program->set ("proj_cut", cutBand);
+      float ymax = ps.current ()->getType () == Projection::LATLON ? latmax 
+                 : std::log (std::tan (pi / 4.0f + latmax / 2.0f));
+      program->set ("proj_ymax", ymax);
+      program->set ("proj_dmin", polarDmin);
+    }
 
   if (opts.clip.on)
     {
-      float xmin = width  * opts.clip.xmin, xmax = width  * opts.clip.xmax, 
+      float xmin = width  * opts.clip.xmin, xmax = width  * opts.clip.xmax,
 	    ymin = height * opts.clip.ymin, ymax = height * opts.clip.ymax;
-      int type = ps.current ()->getType ();
-      if ((type == Projection::LATLON)
-       || (type == Projection::MERCATOR))
-        {
-          float xpos1, xpos2, ypos1, ypos2;
-          float lon1 = lon0 + opts.clip.dlon, lon2 = lon0 - opts.clip.dlon, 
-                lat1 = -90.0f + opts.clip.dlat, lat2 = +90.0f - opts.clip.dlat;
-
-          glm::vec3 pos1 = lonlat2xyz (glm::radians (lon1), glm::radians (lat1)); 
-          glm::vec3 pos2 = lonlat2xyz (glm::radians (lon2), glm::radians (lat2)); 
-          glm::mat3 id3 (1.0f);
-          pos1 = project (ps.current ()->project (pos1, id3));
-          pos2 = project (ps.current ()->project (pos2, id3));
-  
-          xpos1 = pos1.x; ypos1 = pos1.y;
-          xpos2 = pos2.x; ypos2 = pos2.y;
-
-          xmin = std::max (xmin, xpos1); xmax = std::min (xmax, xpos2);
-          ymin = std::max (ymin, ypos1); ymax = std::min (ymax, ypos2);
-        }
       glEnable (GL_SCISSOR_TEST);
       glScissor (xmin, ymin, xmax-xmin, ymax-ymin);
     }
 }
 
-void View::calcMVP () 
+float View::getHalfHeight0 () const
+{
+  // Half height of the window at its centre, in Earth radii, as seen on the globe
+  switch (typeFromString (opts.transformation))
+    {
+      case ORTHOGRAPHIC:
+        return 1.05f * opts.fov / 20.0f;
+      case PERSPECTIVE:
+      default:
+        return std::max (opts.distance - 1.0f, 0.01f) * std::tan (glm::radians (float (opts.fov)) / 2.0f);
+    }
+}
+
+void View::calcMVPPlane ()
+{
+  const Projection * p = ps.current ();
+
+  glm::vec3 pc = toFrame (lonlat2xyz (glm::radians (float (opts.lon)), glm::radians (float (opts.lat))));
+
+  if (opts.meridian.on)
+    {
+      lonc = glm::radians (float (opts.meridian.lon));
+    }
+  else if (p->isCylindrical ())
+    {
+      lonc = lonOf (pc, glm::radians (float (opts.lon)));
+    }
+  else
+    {
+      glm::vec3 pa = toFrame (lonlat2xyz (glm::radians (anchorLon), glm::radians (anchorLat)));
+      lonc = lonOf (pa, glm::radians (anchorLon));
+    }
+
+  centre = p->map (pc, lonc);
+  kc = p->scale (pc);
+  halfHeight = kc * getHalfHeight0 ();
+
+  const float ratio = getRatio ();
+  const float r = glm::radians (float (opts.roll));
+  const float cr = std::cos (r), sr = std::sin (r);
+  const float ax = 1.0f / (ratio * halfHeight), ay = 1.0f / halfHeight;
+
+  // World coordinates are (depth, X, Y); glm matrices are column major
+  glm::mat4 m (0.0f);
+  m[1][0] = +ax * cr; m[2][0] = -ax * sr; m[3][0] = -ax * (cr * centre.x - sr * centre.y);
+  m[1][1] = +ay * sr; m[2][1] = +ay * cr; m[3][1] = -ay * (sr * centre.x + cr * centre.y);
+  m[0][2] = -0.1f;
+  m[3][3] = +1.0f;
+
+  glm::mat4 trans = glm::mat4 (1.0f);
+
+  if ((! opts.center.on) && (ratio > 1.0f))
+    trans = glm::translate (trans, glm::vec3 ((ratio - 1.0f) / 2.0f, 0.0f, 0.0f));
+
+  projection = trans;
+  view       = m;
+  model      = glm::mat4 (1.0f);
+  MVP = projection * view * model;
+}
+
+void View::calcMVP ()
 {
   Projection::type pt = Projection::typeFromString (opts.projection);
   ps.setType (pt);
 
-  float coslon = glm::cos (glm::radians (float (opts.lon))), 
+  viewport   = glm::vec4 (0.0f, 0.0f, static_cast<float> (width), static_cast<float> (height));
+
+  if (isPlane ())
+    {
+      calcMVPPlane ();
+      return;
+    }
+
+  float coslon = glm::cos (glm::radians (float (opts.lon))),
         sinlon = glm::sin (glm::radians (float (opts.lon))),
-        coslat = glm::cos (glm::radians (float (opts.lat))), 
+        coslat = glm::cos (glm::radians (float (opts.lat))),
         sinlat = glm::sin (glm::radians (float (opts.lat)));
 
   glm::vec3 pos
-    (opts.distance * coslon * coslat, 
+    (opts.distance * coslon * coslat,
      opts.distance * sinlon * coslat,
      opts.distance *          sinlat);
-
-  viewport   = glm::vec4 (0.0f, 0.0f, static_cast<float> (width), static_cast<float> (height));
 
   float ratio = static_cast<float> (width) / static_cast<float> (height);
 
@@ -127,7 +287,7 @@ void View::calcMVP ()
 
   if ((! opts.center.on) && (ratio > 1.0f))
     trans = glm::translate (trans, glm::vec3 ((ratio - 1.0f) / 2.0f, 0.0f, 0.0f));
-       
+
 
   // (Roll, pitch, yaw) matrix
   glm::mat3 RPY = glm::rotate (glm::mat4 (1.0f), glm::radians (float (opts.roll )), glm::vec3 (0.0f, 0.0f, 1.0f))
@@ -136,11 +296,11 @@ void View::calcMVP ()
 
 
   // Matrix to go from/to local coordinate system
-  glm::mat3 R = glm::mat3 (glm::vec3 (-sinlon         , +coslon         ,    0.0f), 
+  glm::mat3 R = glm::mat3 (glm::vec3 (-sinlon         , +coslon         ,    0.0f),
                            glm::vec3 (+coslon * sinlat, +sinlon * sinlat, -coslat),
                            glm::vec3 (-coslon * coslat, -sinlon * coslat, -sinlat));
-              
-  glm::vec3 posOR = glm::inverse (R) * - pos; // Coordinates of origin in local system, 
+
+  glm::vec3 posOR = glm::inverse (R) * - pos; // Coordinates of origin in local system,
                                               // should be = glm::vec3 (0.0f, 0.0f, opts.distance)
   glm::vec3 posQR = RPY * posOR;              // Rotate origin in local coordinates system
   glm::vec3 posQr = R * posQR + pos;          // Coordinates of rotated origin back in original system
@@ -156,20 +316,17 @@ void View::calcMVP ()
       case ORTHOGRAPHIC:
         const float margin = 1.05;
 	float zoom = opts.fov / 20.0f;
-        p = glm::ortho (-ratio * margin * zoom, +ratio * margin * zoom, 
-			 -1.0f * margin * zoom,  +1.0f * margin * zoom, 
+        p = glm::ortho (-ratio * margin * zoom, +ratio * margin * zoom,
+			 -1.0f * margin * zoom,  +1.0f * margin * zoom,
 			 0.100f, 100.0f);
 	break;
     }
 
   projection = trans * p;
 
-  view       = ps.current ()->getView (pos, opts.distance, getCoordm (), posQr, up, opts.roll);
+  view       = glm::lookAt (pos, posQr, up);
   model      = glm::mat4 (1.0f);
-  MVP = projection * view * model; 
-
-  float lon0 = opts.lon + 180.0f;
-  ps.current ()->setLon0 (lon0);
+  MVP = projection * view * model;
 }
 
 void View::setViewport (int w, int h)
@@ -181,10 +338,10 @@ void View::setViewport (int w, int h)
 
 int View::getScreenCoordsFromLatLon (float * xpos, float * ypos, float lat, float lon) const
 {
-  lat = glm::radians (lat); 
+  lat = glm::radians (lat);
   lon = glm::radians (lon);
 
-  glm::vec3 pos = lonlat2xyz (lon, lat); 
+  glm::vec3 pos = lonlat2xyz (lon, lat);
 
   return getScreenCoordsFromXYZ (xpos, ypos, pos);
 }
@@ -196,7 +353,7 @@ int View::getLatLonFromScreenCoords (float xpos, float ypos, float * lat, float 
   if (! getXYZFromScreenCoords (xpos, ypos, &pos))
     return 0;
 
-  *lat = glm::degrees (glm::asin (pos.z));
+  *lat = glm::degrees (glm::asin (glm::clamp (pos.z, -1.0f, +1.0f)));
   *lon = glm::degrees (glm::atan (pos.y, pos.x));
 
   return 1;
@@ -204,7 +361,14 @@ int View::getLatLonFromScreenCoords (float xpos, float ypos, float * lat, float 
 
 int View::getScreenCoordsFromXYZ (float * xpos, float * ypos, const glm::vec3 & xyz) const
 {
-  glm::vec3 pos = ps.current ()->project (xyz, getCoordm ());
+  glm::vec3 pos = xyz;
+
+  if (isPlane ())
+    {
+      glm::vec2 XY = ps.current ()->map (toFrame (xyz), lonc);
+      pos = glm::vec3 (0.0f, XY.x, XY.y);
+    }
+
   pos = project (pos);
 
   *xpos = pos.x;
@@ -215,10 +379,23 @@ int View::getScreenCoordsFromXYZ (float * xpos, float * ypos, const glm::vec3 & 
 
 int View::getXYZFromScreenCoords (float xpos, float ypos, glm::vec3 * xyz) const
 {
+  if (isPlane ())
+    {
+      // The transform is affine : any depth will do
+      glm::vec3 w = unproject (glm::vec3 (xpos, ypos, 0.5f));
+      glm::vec3 p;
+      if (! ps.current ()->unmap (glm::vec2 (w.y, w.z), lonc, &p))
+        return 0;
+      *xyz = fromFrame (p);
+      return 1;
+    }
+
   glm::vec3 xa = unproject (glm::vec3 (xpos, ypos, +0.985601f));
   glm::vec3 xb = unproject (glm::vec3 (xpos, ypos, +0.900000f));
 
-  if (! ps.current ()->unproject (xa, xb, xyz, getCoordm ()))
+  const ProjectionXYZ * p = static_cast<const ProjectionXYZ *> (ps.current ());
+
+  if (! p->unproject (xa, xb, xyz))
     return 0;
 
   return 1;
@@ -231,6 +408,9 @@ float View::fracToDistAtNadir (float frac) const
 
 float View::pixelToDistAtNadir (float pixels) const
 {
+  if (isPlane ())
+    return pixels * 2.0f * halfHeight / static_cast<float> (height) / kc;
+
   float lon = deg2rad * opts.lon, lat = deg2rad * opts.lat;
 
   float coslon0 = std::cos (lon), sinlon0 = std::sin (lon);
@@ -240,7 +420,7 @@ float View::pixelToDistAtNadir (float pixels) const
 
   float xpos0, ypos0;
   getScreenCoordsFromXYZ (&xpos0, &ypos0, pos0);
-  
+
   float xpos1 = xpos0, ypos1 = ypos0 + pixels;
 
   glm::vec3 pos1;
@@ -260,12 +440,56 @@ float View::pixelToDistAtNadir (float pixels) const
     }
 }
 
+void View::move (OptionsView * o, int dx, int dy) const
+{
+  if (! isPlane ())
+    {
+      o->lat = float (o->lat) + 5.0f * dy;
+      o->lon = float (o->lon) + 5.0f * dx;
+      return;
+    }
+
+  // Plane projections : move by 10% of the height of the window
+  const float step = 0.2f * halfHeight;
+  const float r = glm::radians (float (opts.roll));
+  const float cr = std::cos (r), sr = std::sin (r);
+  glm::vec2 c = centre + step * (float (dx) * glm::vec2 (cr, -sr) + float (dy) * glm::vec2 (sr, cr));
+
+  glm::vec3 p;
+  if (! ps.current ()->unmap (c, lonc, &p))
+    return;
+
+  p = fromFrame (p);
+
+  o->lat = glm::degrees (std::asin (glm::clamp (p.z, -1.0f, +1.0f)));
+  o->lon = glm::degrees (lonOf (p, glm::radians (float (o->lon))));
+}
+
+void View::resetMeridian ()
+{
+  anchorLon = opts.lon;
+  anchorLat = opts.lat;
+  calcMVP ();
+}
+
+void View::setOptions (const OptionsView & o)
+{
+  bool reset = Projection::typeFromString (o.projection) != Projection::typeFromString (opts.projection);
+  opts = o;
+  calcCoordm ();
+  calcZoom ();
+  if (reset)
+    resetMeridian ();
+  else
+    calcMVP ();
+}
+
 void View::setup (const OptionsView & o)
 {
   opts = o;
-  calcMVP ();
-  calcZoom ();
   calcCoordm ();
+  calcZoom ();
+  resetMeridian ();
 }
 
 View::transform_type View::typeFromString (std::string str)
@@ -279,13 +503,13 @@ View::transform_type View::typeFromString (std::string str)
   return PERSPECTIVE;
 }
 
-void View::toggleTransformType () 
-{ 
-  if (opts.transformation == "PERSPECTIVE")
+void View::toggleTransformType ()
+{
+  if (typeFromString (opts.transformation) == PERSPECTIVE)
     opts.transformation = "ORTHOGRAPHIC";
-  if (opts.transformation == "ORTHOGRAPHIC")
+  else
     opts.transformation = "PERSPECTIVE";
-  calcMVP (); 
+  calcMVP ();
 }
 
 
@@ -295,10 +519,10 @@ void View::calcZoom ()
 
   glm::mat4 zoom4rotd, zoom4roti;
   zoom4rotd = glm::rotate (glm::mat4 (1.0f),
-                           glm::radians (+90.0f-static_cast<float> (latP)), 
+                           glm::radians (+90.0f-static_cast<float> (latP)),
                            glm::vec3 (-sinf (glm::radians (lonP)),
                                       +cosf (glm::radians (lonP)),
-                                      0.0f)) 
+                                      0.0f))
             * glm::rotate (glm::mat4 (1.0f),
                            glm::radians (+180.0f+static_cast<float> (lonP)),
                            glm::vec3 (0.0f, 0.0f, 1.0f));
@@ -308,7 +532,7 @@ void View::calcZoom ()
               glm::radians (-180.0f-static_cast<float> (lonP)),
               glm::vec3 (0.0f, 0.0f, 1.0f))
             * glm::rotate (glm::mat4 (1.0f),
-                           glm::radians (-90.0f+static_cast<float> (latP)), 
+                           glm::radians (-90.0f+static_cast<float> (latP)),
                            glm::vec3 (-sinf (glm::radians (lonP)),
                                       +cosf (glm::radians (lonP)),
                                       0.0f));

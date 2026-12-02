@@ -116,28 +116,28 @@ public:
     o.yaw = float (o.yaw) - 1.; 
     scene.setViewOptions (o);
   }
-  void rotateNorth        () 
+  void rotateNorth () 
   { 
     OptionsView o = scene.getViewOptions ();
-    o.lat = float (o.lat) + 5.; 
+    scene.getView ().move (&o, +0, +1);
     scene.setViewOptions (o);
   }
-  void rotateSouth        () 
+  void rotateSouth () 
   { 
     OptionsView o = scene.getViewOptions ();
-    o.lat = float (o.lat) - 5.; 
+    scene.getView ().move (&o, +0, -1);
     scene.setViewOptions (o);
   }
-  void rotateWest         () 
+  void rotateWest () 
   { 
     OptionsView o = scene.getViewOptions ();
-    o.lon = float (o.lon) - 5.; 
+    scene.getView ().move (&o, -1, +0);
     scene.setViewOptions (o);
   }
-  void rotateEast         () 
+  void rotateEast () 
   { 
     OptionsView o = scene.getViewOptions ();
-    o.lon = float (o.lon) + 5.; 
+    scene.getView ().move (&o, +1, +0);
     scene.setViewOptions (o);
   }
   void toggleWireframe ();

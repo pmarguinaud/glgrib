@@ -2,7 +2,7 @@
 ![](samples/myproc/TEST_0000.png)
 
 ```
-    --field[0].scalar.discrete.on --field[0].path 
+    --field[0].scalar.discrete.on --field[0].scale 1.01 --field[0].path 
     share/glgrib/testdata/discrete/MYPROC.grb --field[0].palette.colors 
     green --field[0].scalar.discrete.missing_color black 
     --field[0].palette.colors #00000000 --field[1].path 
@@ -14,7 +14,7 @@
 ![](samples/myproc22/TEST_0000.png)
 
 ```
-    --field[0].scalar.discrete.on --field[0].path 
+    --field[0].scalar.discrete.on --field[0].scale 1.01 --field[0].path 
     share/glgrib/testdata/discrete_stretched/MYPROC.grb 
     --field[0].palette.colors green 
     --field[0].scalar.discrete.missing_color black 
@@ -36,11 +36,12 @@
 ![](samples/mpihalo/TEST.gif)
 
 ```
-    --field[0].scalar.widen.on --field[0].scalar.widen.values 74.0 2.0 
-    18.0 73.0 51.0 61.0 13.0 17.0 --field[0].scalar.widen.radius 20 
-    --field[0].scalar.discrete.on --field[0].path 
-    share/glgrib/testdata/discrete/MYPROC.grb --field[0].palette.colors 
-    green --field[0].scalar.discrete.missing_color black 
+    --field[0].scale 1.01 --field[0].scalar.widen.on 
+    --field[0].scalar.widen.values 38.0 17.0 6.0 30.0 52.0 47.0 72.0 57.0 
+    --field[0].scalar.widen.radius 20 --field[0].scalar.discrete.on 
+    --field[0].path share/glgrib/testdata/discrete/MYPROC.grb 
+    --field[0].palette.colors green 
+    --field[0].scalar.discrete.missing_color black 
     --field[0].palette.colors #00000000 --field[1].path 
     share/glgrib/testdata/discrete/SURFTEMPERATURE.grb --field[1]-{ 
     --palette.max 313.15 --palette.min 253.15 --palette.name cold_hot_temp 
@@ -50,7 +51,7 @@
 ![](samples/mpitrans/TEST.gif)
 
 ```
-    --field[0].scalar.discrete.on --field[0].path 
+    --field[0].scale 1.01 --field[0].scalar.discrete.on --field[0].path 
     share/glgrib/testdata/discrete/MYPROC.grb 
     --field[0].scalar.discrete.missing_color black 
     --field[0].palette.colors #00000000 --field[1].path 
@@ -62,7 +63,7 @@
 ![](samples/mpihalo1/TEST_0000.png)
 
 ```
-    --field[0].scalar.discrete.on --field[0].path 
+    --field[0].scale 1.01 --field[0].scalar.discrete.on --field[0].path 
     share/glgrib/testdata/discrete/MYPROC.grb 
     --field[0].scalar.discrete.missing_color black 
     --field[0].palette.colors #00000000 --field[1].scalar.widen.on 
@@ -80,15 +81,15 @@
 ![](samples/mpihalo2/TEST_0000.png)
 
 ```
-    --field[0].path share/glgrib/testdata/discrete/SURFTEMPERATURE.grb 
-    --field[0]-{ --palette.max 313.15 --palette.min 253.15 --palette.name 
-    cold_hot_temp }- --field[1].scalar.widen.on 
-    --field[1].scalar.widen.merge.on --field[1].scalar.widen.values 0 2 3 
-    75 68 29 70 32 28 73 51 30 --field[1].scalar.widen.radius 20 
-    --field[1].path share/glgrib/testdata/discrete/MYPROC.grb 
-    --field[1].palette.colors #00000000 #00ff0055 
-    --field[1].palette.values 0 1 80 --field[1].scale 1.02 
-    --field[2].scalar.discrete.on --field[2].path 
+    --field[0].scale 1.01 --field[0].path 
+    share/glgrib/testdata/discrete/SURFTEMPERATURE.grb --field[0]-{ 
+    --palette.max 313.15 --palette.min 253.15 --palette.name cold_hot_temp 
+    }- --field[1].scalar.widen.on --field[1].scalar.widen.merge.on 
+    --field[1].scalar.widen.values 0 2 3 75 68 29 70 32 28 73 51 30 
+    --field[1].scalar.widen.radius 20 --field[1].path 
+    share/glgrib/testdata/discrete/MYPROC.grb --field[1].palette.colors 
+    #00000000 #00ff0055 --field[1].palette.values 0 1 80 --field[1].scale 
+    1.02 --field[2].scalar.discrete.on --field[2].path 
     share/glgrib/testdata/discrete/MYPROC.grb 
     --field[2].scalar.discrete.missing_color black 
     --field[2].palette.colors #00000000 --field[2].scale 1.01 --view.lat 
@@ -99,7 +100,7 @@
 
 ```
     --field[0].path share/glgrib/testdata/t1798c2.2/SFX.HU2M.grb 
-    --field[1].scalar.discrete.on --field[1].path 
+    --field[1].scalar.discrete.on --field[1].scale 1.01 --field[1].path 
     share/glgrib/testdata/discrete/MYPROC.grb 
     --field[1].scalar.discrete.missing_color black 
     --field[1].palette.colors #00000000 --field[1].scale 1.001 

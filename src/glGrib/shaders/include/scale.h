@@ -1,5 +1,6 @@
 uniform float scale0 = 1.0f;
 
+// Plane projections : layers are ordered by depth only (orthographic view)
 vec3 scalePosition (vec3 pos, vec3 normedPos, float scale0)
 {
   normedPos = applySchmidt (normedPos);
@@ -9,10 +10,6 @@ vec3 scalePosition (vec3 pos, vec3 normedPos, float scale0)
       pos.y = scale0 * normedPos.y;
       pos.z = scale0 * normedPos.z;
     }
-  else if (proj == POLAR_SOUTH)
-    {
-      pos.x = pos.x - (scale0 - 1.0f);
-    }
   else
     {
       pos.x = pos.x + (scale0 - 1.0f);
@@ -21,20 +18,25 @@ vec3 scalePosition (vec3 pos, vec3 normedPos, float scale0)
   return pos;
 }
 
+uniform float proj_kc = 1.0; // Scale factor of the projection at the centre of the view
+
+// Ratio between the scale of the projection at normedPos and at the centre of the view;
+// used to convert lengths given at the centre of the view
 float scalingFactor (vec3 normedPos)
 {
+  if (proj == XYZ)
+    return 1.0;
+
+  vec3 p = frameFromNormedPos (normedPos);
+  float k = 1.0;
+
   if (proj == POLAR_SOUTH)
-    {
-      return 1.0 / (1.0 - normedPos.z);
-    }
+    k = 2.0 / max (1.0 - p.z, 1.0e-6);
   else if (proj == POLAR_NORTH)
-    {
-      return 1.0 / (1.0 + normedPos.z);
-    }
+    k = 2.0 / max (1.0 + p.z, 1.0e-6);
   else if (proj == MERCATOR)
-    {
-      return 1.0 / sqrt (1 - normedPos.z * normedPos.z);
-    }
-  return 1.0;
+    k = 1.0 / max (sqrt (1.0 - p.z * p.z), 1.0e-6);
+
+  return k / proj_kc;
 }
 

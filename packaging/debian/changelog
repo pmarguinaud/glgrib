@@ -1,3 +1,21 @@
+glgrib (1.0-9) UNRELEASED; urgency=medium
+
+  * One libglGrib (libglgrib0, libglgrib-dev) instead of libglGrib-glfw and
+    libglGrib-egl; the GLFW and EGL backends are plugins, in the new packages
+    glgrib-backend-glfw and glgrib-backend-egl.
+  * New package glgrib (the program); glgrib-glfw and glgrib-egl hold links to
+    it which choose their backend.
+  * OpenGL through GLVND's libOpenGL, no GLEW.
+
+ -- Philippe Marguinaud <pmarguinaud@hotmail.com>  Mon, 30 Nov 2026 18:00:00 +0100
+
+glgrib (1.0-8) UNRELEASED; urgency=medium
+
+  * Build with CMake (dh --buildsystem=cmake); dh-exec, install.pl and
+    cleanInstall.pl are no longer used.
+
+ -- Philippe Marguinaud <pmarguinaud@hotmail.com>  Fri, 27 Nov 2026 08:03:33 +0100
+
 glgrib (1.0-1) UNRELEASED; urgency=medium
 
   * Initial release (Closes: #1027277)

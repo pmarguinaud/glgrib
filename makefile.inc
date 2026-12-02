@@ -26,15 +26,11 @@ CXXFLAGS_BASE=-fPIC -fopenmp -std=c++11 -Wall $(CXXFLAGS_USER)
 CXXFLAGS=$(CXXFLAGS_BASE) -O0 -g -DGLGRIB_CHECK_BOUND
 CXXFLAGS=$(CXXFLAGS_BASE) -O2 
 
-ifeq ($(BUILD), glfw)
-LIBS_GLGRIB+=-lGLEW -lGL -lglfw
-CXXFLAGS+=-DGLGRIB_USE_GLFW
-endif
+# libglGrib.so links OpenGL (GLVND's libOpenGL, no GLEW) but no backend library; the
+# backends are plugins (src/glGrib/makefile), each with its own libraries
+LIBS_GLGRIB+=-lOpenGL -ldl
+LIBS_BACKEND_glfw=-lglfw -lX11
+LIBS_BACKEND_egl=-lEGL -lgbm
 
-ifeq ($(BUILD), egl)
-LIBS_GLGRIB+=-lEGL -lGL -lgbm
-CXXFLAGS+=-DGLGRIB_USE_EGL
-endif
-
-LDFLAGS=-fopenmp -lglGrib$(SUFFIX) -L$(TOP)/lib $(RPATH) -lLFI $(LDFLAGS_USER)
+LDFLAGS=-fopenmp -lglGrib -L$(TOP)/lib $(RPATH) -lLFI $(LDFLAGS_USER)
 

@@ -47,7 +47,7 @@ sub readme
     {
       $_->print ("
 Display GRIB2 fields with OpenGL. Raster, contour, vector, colorbar, mapscale, coastlines, borders. Lat/lon, lambert, gaussian grid.
-GLFW backend for interactive display, EGL backend for batch processing without X11 display.
+GLFW backend for interactive display, EGL backend for batch processing without X11 display. Backends are plugins, chosen at run time (`--render.backend`; `glgrib --backends` lists those installed).
 
 Perl/Tk interface.
 
@@ -374,7 +374,7 @@ for my $name (@name)
     
     (my $test = $test{$name}) or die ("Unknown test `$name'\n");
     
-    my $exec = "$Bin/../bin/glgrib";
+    my $exec = $ENV{GLGRIB_BIN} || "$Bin/../bin/glgrib";
     
     my @argl = @{ $test->[1] };
 

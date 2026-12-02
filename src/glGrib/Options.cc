@@ -730,8 +730,10 @@ pod += getHelpShort ();
 glgrib is an application to display fields encoded in GRIB edition 2 using OpenGL.
 
 Features : raster, contour, vector, colorbar, mapscale, coastlines, borders. Lat/lon, lambert, 
-gaussian grid. GLFW backend for interactive display (glgrib-glfw), EGL backend (glgrib-egl) for batch processing without 
-X11 display.
+gaussian grid. GLFW backend for interactive display, EGL backend for batch processing without 
+X11 display. Backends are plugins, loaded at run time (--render.backend auto, glfw or egl); 
+glgrib --backends lists those installed. glgrib-glfw and glgrib-egl are glgrib with --render.backend 
+glfw and egl.
 
 Tested on :
 

@@ -47,11 +47,7 @@ if ($debian)
     $LDFLAGS = $ENV{DEB_LDFLAGS};
   }
 
-my $USE_EGL = 'glfw' eq 'egl';
-
-my @lib = $USE_EGL ? qw (-lEGL -lgbm) : qw (-lGLEW -lglfw);
-my @def = $USE_EGL ? '-DGLGRIB_USE_EGL' : '-DGLGRIB_USE_GLFW';
-my $suf = $USE_EGL ? "-egl" : "-glfw";
+# libglGrib loads its backends (GLFW, EGL) as plugins, chosen at run time
 
 &WriteMakefile
 (
@@ -62,10 +58,10 @@ my $suf = $USE_EGL ? "-egl" : "-glfw";
   PREREQ_PM         => {}, 
   ABSTRACT_FROM     => 'lib/glGrib/glfw.pm', 
   AUTHOR            => 'Philippe Marguinaud <pmarguinaud@hotmail.com>',
-  DEFINE            => "-DGLGRIB_PREFIX='\"$prefix\"' @def", 
+  DEFINE            => "-DGLGRIB_PREFIX='\"$prefix\"'", 
   INC               => "-I. -I$TOP/include", 
   OBJECT            => 'glfw.o',
-  LIBS              => "-L$libdir/lib $rpath -lglGrib$suf",
+  LIBS              => "-L$libdir/lib $rpath -lglGrib",
   $debian 
 ?(PREFIX            => "$TOP/debian/tmp/usr",
   INSTALLDIRS       => 'vendor',) 

@@ -1,6 +1,6 @@
 
 Display GRIB2 fields with OpenGL. Raster, contour, vector, colorbar, mapscale, coastlines, borders. Lat/lon, lambert, gaussian grid.
-GLFW backend for interactive display, EGL backend for batch processing without X11 display.
+GLFW backend for interactive display, EGL backend for batch processing without X11 display. Backends are plugins, chosen at run time (`--render.backend`; `glgrib --backends` lists those installed).
 
 Perl/Tk interface.
 

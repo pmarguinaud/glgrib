@@ -1,4 +1,3 @@
-#ifdef GLGRIB_USE_GLFW
 #include "glGrib/WindowOffscreen.h"
 
 #include <iostream>
@@ -35,4 +34,3 @@ void WindowOffscreen::run (class Shell * shell)
 }
 
 }
-#endif

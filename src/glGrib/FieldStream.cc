@@ -152,6 +152,7 @@ void FieldStream::setup (const Field::Privatizer, Loader * ld, const OptionsFiel
         }
     }
 
+
   Program * program = Program::load ("STREAM");
 
   GLint vertexLonLat_attr[3];
@@ -288,6 +289,66 @@ void FieldStream::getFirstPoint
 
 }
 
+namespace
+{
+
+// Exit of the triangle P from M in direction D (the entry edge, marked by two non-zero
+// weights, is skipped); returns the edge (i, i+1) and its parameter, or -1
+int exitEdge (const glm::vec2 & M, const glm::vec2 & D, const std::valarray<float> & w,
+              const glm::vec2 P[3], float * lambda)
+{
+  for (int i = 0; i < 3; i++)
+    {
+      int j = (i + 1) % 3;
+      if ((w[i] != 0.0f) && (w[j] != 0.0f))
+        continue;
+      float l = lineLineIntersect (M, D, P[i], P[j]);
+      if ((l < 0.0f) || (1.0f < l))
+        continue;
+      *lambda = l;
+      return i;
+    }
+  return -1;
+}
+
+// Midpoint step : direction of the wind in the middle of the chord predicted with the 
+// wind V at the entry point M (linear interpolation in the triangle)
+glm::vec2 midpointDirection (const glm::vec2 & M, const glm::vec2 & V, float sign,
+                             const std::valarray<float> & w, const glm::vec2 P[3], const int jglo[3],
+                             const BufferPtr<float> & ru, const BufferPtr<float> & rv)
+{
+  float lambda;
+  int i = exitEdge (M, sign * V, w, P, &lambda);
+  if (i < 0)
+    return V;
+
+  int j = (i + 1) % 3;
+  glm::vec2 E = P[i] * lambda + P[j] * (1.0f - lambda);
+  glm::vec2 Q = 0.5f * (M + E);
+
+  auto cross = [] (const glm::vec2 & a, const glm::vec2 & b) { return a.x * b.y - a.y * b.x; };
+  float den = cross (P[1] - P[0], P[2] - P[0]);
+  if (den == 0.0f)
+    return V;
+
+  float b0 = cross (P[1] - Q, P[2] - Q) / den;
+  float b1 = cross (P[2] - Q, P[0] - Q) / den;
+  float b2 = 1.0f - b0 - b1;
+
+  glm::vec2 Vq (b0 * ru[jglo[0]] + b1 * ru[jglo[1]] + b2 * ru[jglo[2]],
+                b0 * rv[jglo[0]] + b1 * rv[jglo[1]] + b2 * rv[jglo[2]]);
+
+  // Keep the first-order direction if the corrected one turns back or leaves through the entry edge
+  if (glm::dot (Vq, V) <= 0.0f)
+    return V;
+  if (exitEdge (M, sign * Vq, w, P, &lambda) < 0)
+    return V;
+
+  return Vq;
+}
+
+}
+
 void FieldStream::computeStreamLineDir 
   (int it, const BufferPtr<float> & ru, const BufferPtr<float> & rv, 
    const glm::vec2 & M0, const glm::vec2 & V0,
@@ -313,6 +374,11 @@ void FieldStream::computeStreamLineDir
 
       geometry->fixPeriodicity (M, P, 3);
 
+      // Direction in this triangle : wind at the entry point (first order), or wind in the
+      // middle of the predicted chord (midpoint, second order)
+      const glm::vec2 D = opts.stream.midpoint.on 
+                        ? midpointDirection (M, V, sign, w, P, jglo, ru, rv) : V;
+
       // Try all edges : intersection of vector line with triangle edges
       for (int i = 0; i < 3; i++)
         {
@@ -322,7 +388,7 @@ void FieldStream::computeStreamLineDir
           if ((w[i] != 0.0f) && (w[j] != 0.0f)) // Exit triangle through other edge
             continue;
 
-          float lambda = lineLineIntersect (M, sign * V, P[i], P[j]);
+          float lambda = lineLineIntersect (M, sign * D, P[i], P[j]);
 
           if ((lambda < 0.0f) || (1.0f < lambda)) // Cross edge line between P[i] and P[j]
             continue;

@@ -150,3 +150,37 @@
     --view.projection LATLON --render.width 1200 --field[0].stream.even.on 
     --field[0].stream.even.dsep 100 
 ```
+## Lat/lon streamlines, midpoint integration -- stream_midpoint
+![](samples/stream_midpoint/TEST_0000.png)
+
+```
+    --field[0].path share/glgrib/testdata/advection_850.grib%shortName="u" 
+    share/glgrib/testdata/advection_850.grib%shortName="v" --field[0].type 
+    STREAM --field[0].palette.colors darkblue --land.on 
+    --land.layers[0].path share/glgrib/coastlines/shp/GSHHS_i_L1.shp 
+    --land.layers[1].path share/glgrib/coastlines/shp/GSHHS_i_L2.shp 
+    --land.layers[2].path share/glgrib/coastlines/shp/GSHHS_i_L3.shp 
+    --land.layers[3].path share/glgrib/coastlines/shp/GSHHS_i_L5.shp 
+    --land.layers[0].color grey --grid.on --grid.resolution 18 
+    --grid.color black --landscape.on --landscape.path landscape/white.bmp 
+    --landscape.scale 0.99 --view.lon -9.5 --view.lat 46 --view.fov 4.9 
+    --view.projection LATLON --render.width 1200 
+    --field[0].stream.midpoint.on 
+```
+## Evenly-spaced lat/lon streamlines, midpoint integration -- stream_even_midpoint
+![](samples/stream_even_midpoint/TEST_0000.png)
+
+```
+    --field[0].path share/glgrib/testdata/advection_850.grib%shortName="u" 
+    share/glgrib/testdata/advection_850.grib%shortName="v" --field[0].type 
+    STREAM --field[0].palette.colors darkblue --land.on 
+    --land.layers[0].path share/glgrib/coastlines/shp/GSHHS_i_L1.shp 
+    --land.layers[1].path share/glgrib/coastlines/shp/GSHHS_i_L2.shp 
+    --land.layers[2].path share/glgrib/coastlines/shp/GSHHS_i_L3.shp 
+    --land.layers[3].path share/glgrib/coastlines/shp/GSHHS_i_L5.shp 
+    --land.layers[0].color grey --grid.on --grid.resolution 18 
+    --grid.color black --landscape.on --landscape.path landscape/white.bmp 
+    --landscape.scale 0.99 --view.lon -9.5 --view.lat 46 --view.fov 4.9 
+    --view.projection LATLON --render.width 1200 --field[0].stream.even.on 
+    --field[0].stream.even.dsep 100 --field[0].stream.midpoint.on 
+```

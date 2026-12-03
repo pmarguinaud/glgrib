@@ -246,7 +246,7 @@ void FieldParticle::setWindUniforms (Program * program) const
   program->set ("wind_periodic", d.periodic);
 }
 
-void FieldParticle::update () const
+void FieldParticle::update (const View & view) const
 {
   Program * program = Program::load ("PARTICLE_UPDATE");
   program->use ();
@@ -258,7 +258,10 @@ void FieldParticle::update () const
   program->set ("head", static_cast<int> ((d.frame + 1) % d.K));
   program->set ("frame", static_cast<int> (d.frame));
   program->set ("seed", opts.particle.seed);
-  program->set ("dta", opts.particle.dt / a);
+  // Time step : given, or such that the fastest particles move by particle.speed pixels
+  float dta = opts.particle.dt > 0.0f ? opts.particle.dt / a
+            : opts.particle.speed * view.pixelToDistAtNadir (1.0f) / d.speedmax;
+  program->set ("dta", dta);
   program->set ("lifetime", std::max (1.0f, opts.particle.lifetime));
   program->set ("droprate", opts.particle.droprate);
   program->set ("dropbump", opts.particle.dropbump);
@@ -279,7 +282,7 @@ void FieldParticle::render (const View & view, const OptionsLight & light) const
 {
   // Move the particles once per frame (cylindrical maps draw the field several times)
   if (view.getPass () == 0)
-    update ();
+    update (view);
 
   Program * program = Program::load ("PARTICLE");
   program->use ();

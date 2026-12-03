@@ -159,14 +159,17 @@ Phases 0 and 1 hold most of the work; phase 0 validates the GPU cost.
   grids lose their finest resolution (to do in phase 1: texture on the
   computational sphere).
 - Options: `particle.number` (whole globe, scaled by the domain area: same
-  density everywhere), `trail`, `dt`, `lifetime`, `droprate`, `dropbump`,
-  `width`, `resolution`, `seed`.
+  density everywhere), `trail`, `dt`, `speed`, `lifetime`, `droprate`,
+  `dropbump`, `width`, `resolution`, `seed`.
+- Time step: `particle.dt` in seconds, or by default (`dt` 0) from the view: the
+  fastest particles move by `particle.speed` pixels per frame (6), so that the
+  trails have the same length on screen at every zoom and on every grid.
 - Reproducible: two runs give identical frames.
 - Cost (glob025, integrated Intel GPU, 16-point trails): about 5 to 6 ms per
   frame per 100,000 particles.
 - Test case `particle_latlon` (20 frames + GIF).
 
 Seen on the first tests: on small domains (AROME 2.5 km) the global density
-gives few particles and `dt` = 1800 s gives long trails; both should follow the
-grid or the view (phase 2: respawn in the visible area; `dt` from the
-resolution).
+gives few particles (`particle.number 5000000` looks right on the AROME
+domain); the density should follow the view (phase 2: respawn in the visible
+area).

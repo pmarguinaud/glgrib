@@ -827,7 +827,8 @@ public:
   {
     DESC (number,        Number of particles over the whole globe (scaled by the area of the domain));
     DESC (trail,         Number of positions kept for the trail of each particle);
-    DESC (dt,            Time step per frame in seconds);
+    DESC (dt,            Time step per frame in seconds (0 : from the view; the fastest particles move by speed pixels per frame));
+    DESC (speed,         Displacement of the fastest particles in pixels per frame when dt is 0);
     DESC (lifetime,      Mean lifetime of a particle in frames);
     DESC (droprate,      Probability for a particle to be moved to a random place at each frame);
     DESC (dropbump,      Increase of droprate for the fastest particles);
@@ -837,7 +838,8 @@ public:
   }
   int number = 100000;
   int trail = 16;
-  float dt = 1800.0f;
+  float dt = 0.0f;
+  float speed = 6.0f;
   float lifetime = 200.0f;
   float droprate = 0.003f;
   float dropbump = 0.01f;

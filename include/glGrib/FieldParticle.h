@@ -27,7 +27,7 @@ public:
     return (int)opts.path.size () / 2;
   }
 private:
-  void update () const;
+  void update (const View &) const;
   void setWindUniforms (class Program *) const;
 
   class gl_object_t

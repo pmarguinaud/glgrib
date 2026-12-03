@@ -2,6 +2,8 @@
 #include "glGrib/Program.h"
 #include "glGrib/Palette.h"
 #include "glGrib/Clear.h"
+#include "glGrib/GeometryLambert.h"
+#include "glGrib/Trigonometry.h"
 
 #include <iostream>
 #include <algorithm>
@@ -83,7 +85,9 @@ void FieldStream::streamline_t::setup
   d.vertexbuffer   = OpenGLBufferPtr<float> (stream_data.lonlat);
   d.normalbuffer   = OpenGLBufferPtr<float> (stream_data.values);
   d.distancebuffer = OpenGLBufferPtr<float> (stream_data.length);
-  d.size = std::max (0, stream_data.size () - 1);
+  // Instance i draws the segment (i, i + 1) and reads point i + 2; the last point of the buffer
+  // is a separator, so the segment ending on it is not drawn and n - 2 instances are enough
+  d.size = std::max (0, stream_data.size () - 2);
 }
 
 void FieldStream::setup (const Field::Privatizer, Loader * ld, const OptionsField & o)
@@ -105,13 +109,50 @@ void FieldStream::setup (const Field::Privatizer, Loader * ld, const OptionsFiel
 
   const auto & geometry = getGeometry ();
 
+  const int np = geometry->getNumberOfPoints ();
+
+  // The lines are computed with wind components relative to the grid; rotate Earth-relative 
+  // Lambert winds (copies : the buffers of the loader are cached)
+  if ((meta_u.uvRelativeToGrid == 0) && dynamic_cast<const GeometryLambert *> (geometry.get ()))
+    {
+      BufferPtr<float> angle (np), u (np), v (np);
+      for (int i = 0; i < np; i++)
+        angle[i] = 0.0f;
+      geometry->applyUVangle (angle); // Angle of the grid x-axis from the East, degrees
+#pragma omp parallel for
+      for (int i = 0; i < np; i++)
+        if ((data_u[i] == meta_u.valmis) || (data_v[i] == meta_v.valmis))
+          {
+            u[i] = data_u[i];
+            v[i] = data_v[i];
+          }
+        else
+          {
+            float c = std::cos (deg2rad * angle[i]), s = std::sin (deg2rad * angle[i]);
+            u[i] = + c * data_u[i] + s * data_v[i];
+            v[i] = - s * data_u[i] + c * data_v[i];
+          }
+      data_u = u;
+      data_v = v;
+    }
+
   Loader::uv2nd (geometry, data_u, data_v, data_n, data_d, meta_u, meta_v, meta_n, meta_d);
+
+  // Speed of the lines = |(u, v)| * factor, so that the colours match the palette, whose range 
+  // comes from data_n (scaled by the map factor on stretched grids)
+  BufferPtr<float> data_f (np);
+#pragma omp parallel for
+  for (int i = 0; i < np; i++)
+    {
+      float uv = std::sqrt (data_u[i] * data_u[i] + data_v[i] * data_v[i]);
+      data_f[i] = ((data_u[i] == meta_u.valmis) || (uv == 0.0f)) ? 1.0f : data_n[i] / uv;
+    }
 
   palette = Palette (opts.palette, 0.0f, meta_n.valmax);
 
   std::vector<streamline_data_t> stream_data;
 
-  int N = 16;
+  int N = 1;
 
   stream_data.resize (N);
   d.stream.resize (N);
@@ -120,8 +161,7 @@ void FieldStream::setup (const Field::Privatizer, Loader * ld, const OptionsFiel
 
   const int nt = geometry->getNumberOfTriangles ();
 
-  const int np = static_cast<int> (std::sqrt (geometry->getNumberOfPoints ()));
-  int level = static_cast<int> (opts.stream.density * np / 40.0f);
+  int level = static_cast<int> (opts.stream.density * std::sqrt (np) / 40.0f);
 
   {
     BufferPtr<unsigned char> sample (nt);
@@ -135,8 +175,7 @@ void FieldStream::setup (const Field::Privatizer, Loader * ld, const OptionsFiel
         it.push_back (i);
   }
 
-
-  computeStreamLines (it, data_u, data_v, stream_data, geometry);
+  computeStreamLines (it, data_u, data_v, data_f, stream_data, geometry);
 
   Program * program = Program::load ("STREAM");
 
@@ -255,7 +294,7 @@ glm::vec2 midpointDirection (const glm::vec2 & M, const glm::vec2 & V, float sig
 }
 
 void FieldStream::computeStreamLineDir 
-  (int it, const BufferPtr<float> & ru, const BufferPtr<float> & rv, 
+  (int it, const BufferPtr<float> & ru, const BufferPtr<float> & rv, const BufferPtr<float> & rf,
    const glm::vec2 & M0, const glm::vec2 & V0,
    stream_seen_t & seen, float sign, std::valarray<float> w,
    std::vector<glm::vec3> & list, const const_GeometryPtr & geometry,
@@ -322,10 +361,12 @@ void FieldStream::computeStreamLineDir
           V = glm::vec2 (lambda * ru[jglo[i]] + (1.0f - lambda) * ru[jglo[j]],
                          lambda * rv[jglo[i]] + (1.0f - lambda) * rv[jglo[j]]);
  
-          if (! accept (M, it))
+          const float speed = glm::length (V) * (lambda * rf[jglo[i]] + (1.0f - lambda) * rf[jglo[j]]);
+
+          if (! accept (M, speed, it))
             goto last;
 
-          list.push_back (glm::vec3 (M.x, M.y, glm::length (V)));
+          list.push_back (glm::vec3 (M.x, M.y, speed));
 
           glm::vec2 v = glm::normalize (P[j] - P[i]);
 	  glm::vec2 u = P[k] - P[i];
@@ -374,7 +415,7 @@ last:
 
 bool FieldStream::getInteriorPoint 
   (int it, const glm::vec3 & p, const BufferPtr<float> & ru, const BufferPtr<float> & rv, 
-   glm::vec2 & M, glm::vec2 & V, const const_GeometryPtr & geometry)
+   const BufferPtr<float> & rf, glm::vec2 & M, glm::vec2 & V, float & speed, const const_GeometryPtr & geometry)
 {
   // Point p (unit sphere) inside triangle it : conformal coordinates and wind, 
   // from the barycentric weights of p in the plane of the triangle
@@ -404,11 +445,14 @@ bool FieldStream::getInteriorPoint
     return false;
 
   M = glm::vec2 (0.0f); V = glm::vec2 (0.0f);
+  float f = 0.0f;
   for (int k = 0; k < 3; k++)
     {
       M += (w[k] / ws) * P[k];
       V += (w[k] / ws) * glm::vec2 (ru[jglo[k]], rv[jglo[k]]);
+      f += (w[k] / ws) * rf[jglo[k]];
     }
+  speed = glm::length (V) * f;
 
   return glm::length (V) > 0.0f;
 }
@@ -497,7 +541,7 @@ private:
 
 void FieldStream::computeStreamLines 
   (const std::vector<int> & seeds, const BufferPtr<float> & ru, const BufferPtr<float> & rv, 
-   std::vector<streamline_data_t> & stream_data, const const_GeometryPtr & geometry)
+   const BufferPtr<float> & rf, std::vector<streamline_data_t> & stream_data, const const_GeometryPtr & geometry)
 {
   // Evenly-spaced streamlines : B. Jobard, W. Lefer, Creating evenly-spaced streamlines 
   // of arbitrary density, 1997. Lines are computed one at a time; a line stops when it comes
@@ -532,6 +576,8 @@ void FieldStream::computeStreamLines
   const float step = 0.5f * dtest;            // Max distance between samples of a line
   const float gap = 2.0f * dsep;              // Own samples closer than this along the line are ignored
   const float minlen = dsep;                  // Shorter lines are dropped
+  const float maxlen = opts.stream.maxlen / a;  // Longer lines are stopped (0 : no limit)
+  const float minspeed = opts.stream.minspeed;  // Lines stop where the wind is slower (0 : no limit)
 
   stream_samples_t samples (dsep);
 
@@ -544,12 +590,18 @@ void FieldStream::computeStreamLines
   std::vector<line_t> lines;
   std::vector<std::pair<size_t,size_t>> range; // Samples of each line
 
+  stream_seen_t seen (geometry->getNumberOfTriangles ());
+
   // Compute a line from point p in triangle it; returns true if the line is accepted
   auto computeLine = [&] (int it, const glm::vec3 & p) -> bool
   {
     glm::vec2 M, V;
+    float speed;
 
-    if (! getInteriorPoint (it, p, ru, rv, M, V, geometry))
+    if (! getInteriorPoint (it, p, ru, rv, rf, M, V, speed, geometry))
+      return false;
+
+    if (speed < minspeed)
       return false;
 
     const int line = lines.size ();
@@ -557,15 +609,20 @@ void FieldStream::computeStreamLines
 
     glm::vec3 last = p;
     float s = 0.0f, sign = +1.0f;
+    float lmax = maxlen;   // Length left for the current direction
     int itlast = it;
 
     // Add samples between the last point and the new point q, unless one of them is too close to a line
-    auto accept = [&] (const glm::vec3 & q, int itq) -> bool
+    auto accept = [&] (const glm::vec3 & q, float speedq, int itq) -> bool
     {
+      if (speedq < minspeed)
+        return false;
       glm::vec3 d = q - last;
       float len = glm::length (d);
       if (len <= 0.0f)
         return true;
+      if ((maxlen > 0.0f) && (std::abs (s) + len > lmax))
+        return false;
       glm::vec3 t = sign * d / len;
       int n = std::max (1, static_cast<int> (std::ceil (len / step)));
       for (int k = 1; k <= n; k++)
@@ -588,25 +645,25 @@ void FieldStream::computeStreamLines
     std::vector<glm::vec3> listf, listb;
     std::vector<float> normf, normb;
 
-    accept_t acc = [&] (const glm::vec2 & Mq, int itq) -> bool
+    accept_t acc = [&] (const glm::vec2 & Mq, float speedq, int itq) -> bool
     {
-      return accept (geometry->conformal2xyz (Mq), itq);
+      return accept (geometry->conformal2xyz (Mq), speedq, itq);
     };
 
     samples.add ({p, glm::vec3 (0.0f), 0.0f, line, it});
 
-    stream_seen_t seen;
+    seen.reset ();
     std::valarray<float> w (3);
 
     // Forward
-    listf.push_back (glm::vec3 (M.x, M.y, glm::length (V)));
-    computeStreamLineDir (it, ru, rv, M, V, seen, +1.0f, w, listf, geometry, acc);
+    listf.push_back (glm::vec3 (M.x, M.y, speed));
+    computeStreamLineDir (it, ru, rv, rf, M, V, seen, +1.0f, w, listf, geometry, acc);
     float sf = s;
 
     // Backward
-    last = p; s = 0.0f; sign = -1.0f; itlast = it;
+    last = p; s = 0.0f; sign = -1.0f; itlast = it; lmax = maxlen - sf;
     seen.del (it);
-    computeStreamLineDir (it, ru, rv, M, V, seen, -1.0f, w, listb, geometry, acc);
+    computeStreamLineDir (it, ru, rv, rf, M, V, seen, -1.0f, w, listb, geometry, acc);
     float sb = -s;
 
     if ((sf + sb < minlen) || (listf.size () + listb.size () < 2))
@@ -693,7 +750,7 @@ void FieldStream::computeStreamLines
     {
       auto & sd = stream_data[i % N];
       for (size_t k = 0; k < lines[i].xyz.size (); k++)
-        sd.push (lines[i].xyz[k], lines[i].norm[k]);
+        sd.push (lines[i].xyz[k], std::max (lines[i].norm[k], 1.0e-6f)); // 0 marks separators
       sd.push (0.0f, 0.0f, 0.0f, 0.0f);
     }
 

@@ -566,3 +566,74 @@ The evenly-spaced lines with the midpoint step are now the only algorithm:
 
 Check: `latlonstream` with `--field[0].stream.dsep 100` gives the same image
 as the former `stream_even_midpoint` reference (0 pixels differ).
+
+# 11. Limits, small fixes, performance (proposals 3 to 5)
+
+## 11.1 Limits (proposal 3)
+
+```
+--field[0].stream.minspeed 0    # lines stop where the wind is slower (m/s); 0: no limit
+--field[0].stream.maxlen 0      # maximum length of a line (km); 0: no limit
+```
+
+A seed slower than `minspeed` starts no line. `maxlen` is the total length:
+the backward half gets what the forward half left. Both are off by default.
+New test case: `stream_limits` (`latlonstream` with `minspeed 3`, `maxlen 1000`).
+
+![`latlonstream`: defaults, `minspeed 3`, `maxlen 1000`.](fig/limits-latlonstream.png)
+
+![`stream_lambert`: `minspeed 3` empties the calm areas of AROME.](fig/limits-stream_lambert.png)
+
+![`stream_glob025`: `maxlen 1000` cuts the long zonal lines into pieces.](fig/limits-stream_glob025.png)
+
+## 11.2 Small fixes (proposal 5)
+
+| Defect | Fix |
+|---|---|
+| 3: last instance reads past the buffer | `n − 2` instances: the last point of a buffer is always a separator |
+| 4: zero speed = separator | speeds stored as `max (speed, 10⁻⁶)` |
+| 8: Lambert winds assumed grid-relative | `uvRelativeToGrid` read into `FieldMetadata`; Earth-relative Lambert winds are rotated to the grid (angle from `applyUVangle`, on copies of the cached buffers) |
+| 9: colour from the raw speed | the line speed is `|(u, v)|` times the factor `data_n / |(u, v)|`, interpolated like the wind, so colours and palette use the same (map-factor scaled) speed |
+| 10: Earth radius 6000 km in `STREAM.fs` | 6371.229 km |
+
+Fix 9 matters by default: `gaussian.apply_norm_scale.on` is on, so on the
+stretched `stream_t1198c22` grid the colours change (the lines do not).
+
+![`stream_t1198c22`: reference, new, difference.](fig/fixes-t1198c22.png)
+
+Fix 8 was checked with `tools/lambert_earth.pl`, which turns the AROME
+grid-relative winds into Earth-relative ones (angle `−n (lon − LoV)`,
+`n = sin Latin1`) and sets `uvRelativeToGrid = 0`. Rotated back by glgrib,
+they give the reference lines (24,789 pixels differ, from the approximate
+angle of the script and the sensitivity of the evenly-spaced lines);
+grid-relative winds labelled Earth-relative give 309,922.
+
+![AROME winds: grid-relative (reference); Earth-relative, rotated back by glgrib; grid-relative winds labelled Earth-relative.](fig/fixes-lambert.png)
+
+## 11.3 Performance (proposal 4)
+
+- `stream_seen_t` is a flat array of marks (one per triangle, allocated
+  once), cleared in O(1) by a generation counter, instead of a `std::set` per
+  line.
+- One vertex buffer and one draw call instead of 16.
+
+Line computation, best of 3 (seconds):
+
+| Test | Before | After |
+|---|---:|---:|
+| `stream_t1198c22` | 0.3910 | 0.3767 |
+| `stream_glob025` | 0.2459 | 0.2169 |
+| `stream_eurat01` | 0.1078 | 0.0983 |
+| `stream_lambert` | 0.3770 | 0.3546 |
+| `latlonstream` | 0.0248 | 0.0239 |
+
+The gain is small (3 to 12 %): with evenly-spaced lines, the lines are short
+and the set was cheap. The remaining time is the sample hash and the walk.
+
+## 11.4 Differences from the reference images
+
+Pixels differing from the references of section 10 (run-to-run noise: 0 to
+24 pixels): `stream_t1198c22` 68,377 (colours, fix 9), `stream_glob025` 7,
+`stream_eurat01` 60, `stream_lambert` 134 (draw order in a single buffer),
+`latlonstream` 0, `streammotion` about 205,000 per frame (Earth radius, fix 10:
+the wave pattern is scaled by 6371/6000).

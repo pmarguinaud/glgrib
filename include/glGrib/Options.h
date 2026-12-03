@@ -820,6 +820,32 @@ public:
   float maxlen = 0.0f;
 };
 
+class OptionsParticle : public OptionsBase
+{
+public:
+  DEFINE
+  {
+    DESC (number,        Number of particles over the whole globe (scaled by the area of the domain));
+    DESC (trail,         Number of positions kept for the trail of each particle);
+    DESC (dt,            Time step per frame in seconds);
+    DESC (lifetime,      Mean lifetime of a particle in frames);
+    DESC (droprate,      Probability for a particle to be moved to a random place at each frame);
+    DESC (dropbump,      Increase of droprate for the fastest particles);
+    DESC (width,         Trail width (0 : 1 pixel));
+    DESC (resolution,    Resolution of the wind texture in degrees (0 : from the grid));
+    DESC (seed,          Seed of the random generator);
+  }
+  int number = 100000;
+  int trail = 16;
+  float dt = 1800.0f;
+  float lifetime = 200.0f;
+  float droprate = 0.003f;
+  float dropbump = 0.01f;
+  float width = 0.0f;
+  float resolution = 0.0f;
+  int seed = 0;
+};
+
 class OptionsVector : public OptionsBase
 {
 public:
@@ -1151,7 +1177,7 @@ class OptionsField : public OptionsBase
 public:
   DEFINE
   {
-    DESC (type,                Field type : SCALAR VECTOR STREAM CONTOUR VERTICAL);
+    DESC (type,                Field type : SCALAR VECTOR STREAM PARTICLE CONTOUR VERTICAL);
     DESC (visible.on,          Field is visible);
     DESC (user_pref.on,        Lookup field settings in database);
     DESC (path,                List of GRIB files);                    
@@ -1171,6 +1197,7 @@ public:
     INCLUDE (contour);
     INCLUDE (isofill);
     INCLUDE (stream);
+    INCLUDE (particle);
     INCLUDE (vertical);
 
     INCLUDE_N (geometry,   Geometry options);
@@ -1216,6 +1243,7 @@ public:
   OptionsContour contour;
   OptionsIsofill isofill;
   OptionsStream stream;
+  OptionsParticle particle;
   OptionsVertical vertical;
   bool parseUnseen (const char *);
   OptionsGeometry geometry;

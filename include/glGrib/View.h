@@ -85,6 +85,7 @@ public:
   // date line of cylindrical projections
   int getNumberOfPasses () const;
   void setPass (int p) const { pass = p; }
+  int getPass () const { return pass; }
   void enableClipping () const;
   void disableClipping () const;
 

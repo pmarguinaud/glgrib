@@ -1,0 +1,318 @@
+#include "glGrib/FieldParticle.h"
+#include "glGrib/GeometryLambert.h"
+#include "glGrib/Program.h"
+#include "glGrib/Palette.h"
+#include "glGrib/Clear.h"
+#include "glGrib/Trigonometry.h"
+
+#include <random>
+#include <algorithm>
+
+namespace glGrib
+{
+
+namespace
+{
+
+const int particle_state_idx = 4;  // As in shaders/include/particle/buffer_index.h
+const int particle_trail_idx = 5;
+const float a = 6371229.0f;        // Earth radius, m
+
+}
+
+FieldParticle::gl_object_t::~gl_object_t ()
+{
+  if (texture)
+    glDeleteTextures (1, &texture);
+  if (vao)
+    glDeleteVertexArrays (1, &vao);
+}
+
+FieldParticle * FieldParticle::clone () const
+{
+  FieldParticle * fld = new FieldParticle (Field::Privatizer ());
+  *fld = *this;
+  return fld;
+}
+
+void FieldParticle::setup (const Field::Privatizer, Loader * ld, const OptionsField & o)
+{
+  opts = o;
+
+  FieldMetadata meta_u, meta_v, meta_n, meta_d;
+  BufferPtr<float> data_u, data_v, data_n, data_d;
+
+  ld->load (&data_u, opts.path, opts.geometry, opts.slot, &meta_u, 2, 0);
+  ld->load (&data_v, opts.path, opts.geometry, opts.slot, &meta_v, 2, 1);
+
+  setGeometry (Geometry::load (ld, opts.path[int (2 * opts.slot)], opts.geometry));
+
+  const auto & geometry = getGeometry ();
+  const int np = geometry->getNumberOfPoints ();
+
+  Loader::uv2nd (geometry, data_u, data_v, data_n, data_d, meta_u, meta_v, meta_n, meta_d);
+
+  palette = Palette (opts.palette, 0.0f, meta_n.valmax);
+  d.speedmax = std::max (meta_n.valmax, 1.0f);
+
+  // Wind as 3D vectors tangent to the sphere (m/s) : grid-relative components are rotated
+  // to the local East/North (angle of the grid x-axis from applyUVangle), and the speed
+  // is scaled like data_n (map factor)
+
+  BufferPtr<float> angle (np);
+  for (int i = 0; i < np; i++)
+    angle[i] = 0.0f;
+  bool earth_relative = (meta_u.uvRelativeToGrid == 0)
+                     && dynamic_cast<const GeometryLambert *> (geometry.get ());
+  if (! earth_relative)
+    geometry->applyUVangle (angle);
+
+  std::vector<glm::vec3> w (np);
+  std::vector<bool> valid (np);
+
+  float latmin = +pi, latmax = -pi, lonref = 0.0f, dlmin = +2 * pi, dlmax = -2 * pi;
+
+  {
+    float lat, lon;
+    geometry->index2latlon (0, &lat, &lon);
+    lonref = lon;
+  }
+
+#pragma omp parallel for reduction (min:latmin,dlmin) reduction (max:latmax,dlmax)
+  for (int i = 0; i < np; i++)
+    {
+      float lat, lon;
+      geometry->index2latlon (i, &lat, &lon);
+      latmin = std::min (latmin, lat); latmax = std::max (latmax, lat);
+      float dl = std::remainder (lon - lonref, 2.0f * pi);
+      dlmin = std::min (dlmin, dl); dlmax = std::max (dlmax, dl);
+
+      valid[i] = (data_u[i] != meta_u.valmis) && (data_v[i] != meta_v.valmis);
+      if (! valid[i])
+        {
+          w[i] = glm::vec3 (0.0f);
+          continue;
+        }
+      float uv = std::sqrt (data_u[i] * data_u[i] + data_v[i] * data_v[i]);
+      float f = uv > 0.0f ? data_n[i] / uv : 1.0f;
+      float c = std::cos (deg2rad * angle[i]), s = std::sin (deg2rad * angle[i]);
+      float ue = f * (c * data_u[i] - s * data_v[i]);
+      float ve = f * (s * data_u[i] + c * data_v[i]);
+      glm::vec3 e (-std::sin (lon), std::cos (lon), 0.0f);
+      glm::vec3 n (-std::sin (lat) * std::cos (lon), -std::sin (lat) * std::sin (lon), std::cos (lat));
+      w[i] = ue * e + ve * n;
+    }
+
+  // Regular lon/lat texture over the domain
+
+  float res = opts.particle.resolution > 0.0f ? deg2rad * opts.particle.resolution
+                                              : geometry->resolution ();
+  res = std::max (res, 0.01f * deg2rad);
+
+  d.periodic = (dlmax - dlmin) > 2.0f * pi - 3.0f * res;
+
+  if (d.periodic)
+    {
+      d.nx = std::min (8192, static_cast<int> (std::round (2.0f * pi / res)));
+      d.lon0 = -pi;
+      d.dlon = 2.0f * pi / d.nx;
+    }
+  else
+    {
+      d.nx = std::min (8192, static_cast<int> (std::ceil ((dlmax - dlmin) / res)) + 1);
+      d.lon0 = lonref + dlmin;
+      d.dlon = (dlmax - dlmin) / (d.nx - 1);
+    }
+
+  d.ny = std::min (4096, static_cast<int> (std::ceil ((latmax - latmin) / res)) + 1);
+  d.lat0 = latmin;
+  d.dlat = (latmax - latmin) / (d.ny - 1);
+
+  std::vector<float> tex (4 * d.nx * d.ny, 0.0f);
+
+#pragma omp parallel for
+  for (int j = 0; j < d.ny; j++)
+    for (int i = 0; i < d.nx; i++)
+      {
+        float lon = d.lon0 + i * d.dlon, lat = d.lat0 + j * d.dlat;
+        int it = geometry->getTriangle (rad2deg * lon, rad2deg * lat);
+        if (it < 0)
+          continue;
+        int jglo[3], itri[3];
+        glm::vec3 X[3];
+        geometry->getTriangleNeighbours (it, jglo, itri, X);
+        if ((! valid[jglo[0]]) || (! valid[jglo[1]]) || (! valid[jglo[2]]))
+          continue;
+        glm::vec3 p (std::cos (lat) * std::cos (lon), std::cos (lat) * std::sin (lon), std::sin (lat));
+        // Barycentric weights in the plane of the triangle
+        glm::vec3 nt = glm::cross (X[1] - X[0], X[2] - X[0]);
+        float n2 = glm::dot (nt, nt);
+        if (n2 <= 0.0f)
+          continue;
+        glm::vec3 v (0.0f);
+        float ws = 0.0f;
+        for (int k = 0; k < 3; k++)
+          {
+            const glm::vec3 & B = X[(k+1)%3], & C = X[(k+2)%3];
+            float wk = std::max (0.0f, glm::dot (glm::cross (C - B, p - B), nt) / n2);
+            v += wk * w[jglo[k]];
+            ws += wk;
+          }
+        if (ws <= 0.0f)
+          continue;
+        float * t = &tex[4 * (j * d.nx + i)];
+        t[0] = v.x / ws; t[1] = v.y / ws; t[2] = v.z / ws; t[3] = 1.0f;
+      }
+
+  d.gl = std::make_shared<gl_object_t> ();
+
+  glGenTextures (1, &d.gl->texture);
+  glBindTexture (GL_TEXTURE_2D, d.gl->texture);
+  glTexImage2D (GL_TEXTURE_2D, 0, GL_RGBA16F, d.nx, d.ny, 0, GL_RGBA, GL_FLOAT, tex.data ());
+  glTexParameteri (GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+  glTexParameteri (GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+  glTexParameteri (GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, d.periodic ? GL_REPEAT : GL_CLAMP_TO_EDGE);
+  glTexParameteri (GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+  glBindTexture (GL_TEXTURE_2D, 0);
+
+  glGenVertexArrays (1, &d.gl->vao);
+
+  // Particles : random positions in the domain (reproducible), random ages
+
+  // Same density everywhere : particle.number is for the whole globe
+  const float lat1 = d.lat0 + (d.ny - 1) * d.dlat;
+  const float lonw = d.periodic ? 2.0f * pi : (d.nx - 1) * d.dlon;
+  const float area = lonw * (std::sin (lat1) - std::sin (d.lat0)) / (4.0f * pi);
+  d.N = std::max (100, static_cast<int> (opts.particle.number * area));
+  d.K = std::max (2, opts.particle.trail);
+
+  std::vector<float> state (4 * d.N), trail (4 * d.N * d.K);
+  std::mt19937 gen (opts.particle.seed);
+  std::uniform_real_distribution<float> uni (0.0f, 1.0f);
+
+  for (int i = 0; i < d.N; i++)
+    {
+      glm::vec3 p (1.0f, 0.0f, 0.0f);
+      for (int k = 0; k < 100; k++)
+        {
+          float z = std::sin (d.lat0) + uni (gen) * (std::sin (d.lat0 + (d.ny - 1) * d.dlat) - std::sin (d.lat0));
+          float lon = d.lon0 + uni (gen) * lonw, r = std::sqrt (std::max (0.0f, 1.0f - z * z));
+          p = glm::vec3 (r * std::cos (lon), r * std::sin (lon), z);
+          int ix = static_cast<int> (std::round (std::remainder (lon - d.lon0, 2.0f * pi) < 0.0f
+                                    ? (std::remainder (lon - d.lon0, 2.0f * pi) + 2.0f * pi) / d.dlon
+                                    : std::remainder (lon - d.lon0, 2.0f * pi) / d.dlon)) % d.nx;
+          int iy = std::min (d.ny - 1, std::max (0, static_cast<int> (std::round ((std::asin (z) - d.lat0) / d.dlat))));
+          if (tex[4 * (iy * d.nx + ix) + 3] > 0.0f)
+            break;
+        }
+      state[4*i+0] = p.x; state[4*i+1] = p.y; state[4*i+2] = p.z;
+      state[4*i+3] = uni (gen) * opts.particle.lifetime;
+      for (int k = 0; k < d.K; k++)
+        {
+          float * t = &trail[4 * (i * d.K + k)];
+          t[0] = p.x; t[1] = p.y; t[2] = p.z; t[3] = 0.0f;
+        }
+    }
+
+  d.state = OpenGLBufferPtr<float> (state);
+  d.trail = OpenGLBufferPtr<float> (trail);
+
+  meta.push_back (meta_n);
+  meta.push_back (meta_d);
+
+  if (opts.no_value_pointer.on)
+    {
+      clear (data_n);
+      clear (data_d);
+    }
+
+  values.push_back (data_n);
+  values.push_back (data_d);
+
+  setReady ();
+}
+
+void FieldParticle::setWindUniforms (Program * program) const
+{
+  glActiveTexture (GL_TEXTURE0);
+  glBindTexture (GL_TEXTURE_2D, d.gl->texture);
+  program->set ("wind", 0);
+  program->set ("wind_lon0", d.lon0);
+  program->set ("wind_lat0", d.lat0);
+  program->set ("wind_dlon", d.dlon);
+  program->set ("wind_dlat", d.dlat);
+  program->set ("wind_nx", d.nx);
+  program->set ("wind_ny", d.ny);
+  program->set ("wind_periodic", d.periodic);
+}
+
+void FieldParticle::update () const
+{
+  Program * program = Program::load ("PARTICLE_UPDATE");
+  program->use ();
+
+  setWindUniforms (program);
+
+  program->set ("N", d.N);
+  program->set ("K", d.K);
+  program->set ("head", static_cast<int> ((d.frame + 1) % d.K));
+  program->set ("frame", static_cast<int> (d.frame));
+  program->set ("seed", opts.particle.seed);
+  program->set ("dta", opts.particle.dt / a);
+  program->set ("lifetime", std::max (1.0f, opts.particle.lifetime));
+  program->set ("droprate", opts.particle.droprate);
+  program->set ("dropbump", opts.particle.dropbump);
+  program->set ("speedmax", d.speedmax);
+  program->set ("wind_lat1", d.lat0 + (d.ny - 1) * d.dlat);
+  program->set ("wind_lonw", d.periodic ? 2.0f * pi : (d.nx - 1) * d.dlon);
+
+  d.state->bind (GL_SHADER_STORAGE_BUFFER, particle_state_idx);
+  d.trail->bind (GL_SHADER_STORAGE_BUFFER, particle_trail_idx);
+
+  glDispatchCompute ((d.N + 255) / 256, 1, 1);
+  glMemoryBarrier (GL_SHADER_STORAGE_BARRIER_BIT);
+
+  d.frame++;
+}
+
+void FieldParticle::render (const View & view, const OptionsLight & light) const
+{
+  // Move the particles once per frame (cylindrical maps draw the field several times)
+  if (view.getPass () == 0)
+    update ();
+
+  Program * program = Program::load ("PARTICLE");
+  program->use ();
+
+  view.setMVP (program);
+  program->set ("scale0", opts.scale);
+  palette.set (program);
+
+  std::vector<float> valmax = getMaxValue ();
+  program->set ("valmax", valmax[0]);
+  program->set ("K", d.K);
+  program->set ("head", static_cast<int> (d.frame % d.K));
+
+  d.trail->bind (GL_SHADER_STORAGE_BUFFER, particle_trail_idx);
+
+  glBindVertexArray (d.gl->vao);
+
+  const int n = d.N * (d.K - 1);
+
+  if (opts.particle.width > 0.0f)
+    {
+      program->set ("width", view.pixelToDistAtNadir (5.0f * opts.particle.width));
+      unsigned int ind[12] = {1, 0, 2, 3, 1, 2, 1, 3, 4, 1, 4, 5};
+      glDrawElementsInstanced (GL_TRIANGLES, 12, GL_UNSIGNED_INT, ind, n);
+    }
+  else
+    {
+      glDrawArraysInstanced (GL_LINE_STRIP, 0, 2, n);
+    }
+
+  glBindVertexArray (0);
+
+  view.delMVP (program);
+}
+
+}

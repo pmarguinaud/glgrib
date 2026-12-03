@@ -33,6 +33,28 @@ GLuint compileShader (const std::string & name, const std::string & code, GLuint
 
 }
 
+GLuint LoadComputeShader (const std::string & name, const std::string & ComputeShaderCode)
+{
+  GLuint ComputeShaderID = compileShader (name, ComputeShaderCode, GL_COMPUTE_SHADER);
+  GLuint ProgramID = glCreateProgram ();
+  glAttachShader (ProgramID, ComputeShaderID);
+  glLinkProgram (ProgramID);
+
+  int len;
+  glGetProgramiv (ProgramID, GL_INFO_LOG_LENGTH, &len);
+  if (len > 0)
+    {
+      char mess[len+1];
+      glGetProgramInfoLog (ProgramID, len, nullptr, &mess[0]);
+      throw std::runtime_error (std::string ("Error linking program : ") + name + ", " + std::string (mess));
+    }
+
+  glDetachShader (ProgramID, ComputeShaderID);
+  glDeleteShader (ComputeShaderID);
+
+  return ProgramID;
+}
+
 GLuint LoadShader 
   (const std::string & name, const std::string & FragmentShaderCode,
    const std::string & VertexShaderCode, const std::string & GeometryShaderCode)

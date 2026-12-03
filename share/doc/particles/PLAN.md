@@ -178,14 +178,20 @@ Phases 0 and 1 hold most of the work; phase 0 validates the GPU cost.
   - particles respawn uniformly in a spherical cap containing the visible
     points (with a margin), and are respawned when they leave it.
 - Checked on glob025 (globe, and zoomed on France), AROME and the lat/lon test.
+- Plane projections checked on glob025: LATLON, MERCATOR, POLAR_NORTH, and
+  LATLON centred on the date line (3-pass cylindrical maps: no seam; the
+  particles are moved once per frame, at pass 0).
 
 ## Still to do
 
 - Phase 1: wind texture on the computational sphere for stretched grids
   (t1198c2.2, t1798c2.2 lose their finest resolution with the regular lon/lat
   texture).
-- Phase 2: check the plane projections (LATLON, MERCATOR, POLAR) and the
-  3-pass cylindrical maps; the interactive window (rotation, zoom).
+- Phase 2: the interactive window (rotation, zoom) is not tested.
+- Phase 1 note: `GeometryGaussian::xyz2conformal` returns the plain Mercator of
+  its argument while `conformal2xyz` applies the stretching; the inverse
+  transform (geographic to computational sphere) must be written and checked on
+  the CPU against the grid before the GPU version.
 - Phase 3: even density (per-cell counters), tail options, overlay on STREAM,
   report with comparisons and timings; test cases on glob025, t1198c22, AROME.
 

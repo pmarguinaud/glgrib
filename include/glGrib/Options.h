@@ -803,11 +803,7 @@ public:
     DESC (motion.on,     Enable stream lines motion);
     DESC (motion.timeaccel, Time acceleration);
     DESC (motion.nwaves,    Number of waves over 1000km);
-    DESC (midpoint.on,   Second-order integration (midpoint step in each triangle));
-    DESC (even.on,       Evenly-spaced stream lines (Jobard-Lefer));
-    DESC (even.dsep,     Distance between evenly-spaced lines in km (0 : from density and domain size));
-    DESC (even.dtest,    A line stops when closer than dtest * dsep to another line);
-    DESC (even.minlen,   Lines shorter than minlen * dsep are dropped);
+    DESC (dsep,          Distance between stream lines in km (0 : from density and domain size));
   }
   float width = 0.0f;
   float density = 1.0f;
@@ -817,17 +813,7 @@ public:
     float timeaccel = 10000.0f;
     float nwaves = 10.f;
   } motion;
-  struct
-  {
-    bool on = false;
-  } midpoint;
-  struct
-  {
-    bool on = false;
-    float dsep = 0.0f;
-    float dtest = 0.5f;
-    float minlen = 1.0f;
-  } even;
+  float dsep = 0.0f;
 };
 
 class OptionsVector : public OptionsBase

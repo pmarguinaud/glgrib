@@ -136,22 +136,7 @@ void FieldStream::setup (const Field::Privatizer, Loader * ld, const OptionsFiel
   }
 
 
-  if (opts.stream.even.on)
-    {
-      computeEvenStreamLines (it, data_u, data_v, stream_data, geometry);
-    }
-  else
-    {
-#pragma omp parallel for
-      for (int j = 0; j < N; j++)
-        {
-          int i0 = ((j + 0) * it.size ()) / N;
-          int i1 = ((j + 1) * it.size ()) / N;
-          for (int i = i0; i < i1; i++)
-            computeStreamLine (it[i], data_u, data_v, &stream_data[j], geometry);
-        }
-    }
-
+  computeStreamLines (it, data_u, data_v, stream_data, geometry);
 
   Program * program = Program::load ("STREAM");
 
@@ -208,86 +193,6 @@ float lineLineIntersect (const glm::vec2 & P1, const glm::vec2 & V1,
   return lambda;
 }
 
-
-void FieldStream::getFirstPoint 
-  (int it, const BufferPtr<float> & ru, const BufferPtr<float> & rv, 
-   glm::vec2 & M, glm::vec2 & Vp, glm::vec2 & Vm,
-   std::valarray<float> & wp, std::valarray<float> & wm, 
-   int & itp, int & itm, const const_GeometryPtr & geometry)
-{
-  // First point of the list; see which segment to start with, initialize weights, V and M
-  int jglo[3], itri[3];
-
-  std::valarray<float> w (3);
-  glm::vec2 P[3];
-
-  w[0] = w[1] = w[2] = 0.0f;
-
-  geometry->getTriangleNeighbours (it, jglo, itri, P);
-
-  // Find best edge to start with
-  int i0 = std::numeric_limits<int>::max ();
-  float s0 = std::numeric_limits<float>::max ();
-  for (int i = 0; i < 3; i++)
-    {
-      int j = (i + 1) % 3;
-      int k = (i + 2) % 3;
-      w[i] = w[j] = 0.5f; w[k] = 0.0f;
-      glm::vec2 V = glm::vec2 (w[0] * ru[jglo[0]] + w[1] * ru[jglo[1]] + w[2] * ru[jglo[2]],
-                               w[0] * rv[jglo[0]] + w[1] * rv[jglo[1]] + w[2] * rv[jglo[2]]) / w.sum ();
-      V = glm::normalize (V);
-      glm::vec2 U = glm::normalize (P[j] - P[i]);
-      float s = glm::dot (U, V);
-      if (std::abs (s) < std::abs (s0))
-        {
-          s0 = s;
-          i0 = i;
-        }
-    }
-
-  
-  int j0 = (i0 + 1) % 3;
-  int k0 = (i0 + 2) % 3;
-  
-  w[i0] = w[j0] = 0.5f; w[k0] = 0.0f;
-  
-  // Starting point, starting vector
-  M = (w[0] * P[0] + w[1] * P[1] + w[2] * P[2]) / w.sum ();
-
-  glm::vec2 V = glm::vec2 (w[0] * ru[jglo[0]] + w[1] * ru[jglo[1]] + w[2] * ru[jglo[2]],
-                           w[0] * rv[jglo[0]] + w[1] * rv[jglo[1]] + w[2] * rv[jglo[2]]) 
-	                 / w.sum ();
-
-  Vp = V; itp = it; wp = w;
-
-  // Opposite triangle
-  if ((itm = itri[i0]) >= 0)
-    {
-      int jglom[3], itrim[3];
-      glm::vec3 xyzm[3];
-      geometry->getTriangleNeighbours (itm, jglom, itrim, xyzm);
-
-      wm[0] = wm[1] = wm[2] = 0.0f;
-
-      for (int i = 0; i < 3; i++)
-      for (int im = 0; im < 3; im++)
-        if (jglom[im] == jglo[i])
-          wm[im] = w[i];
-
-      Vm = Vp;
-    }
-
-  glm::vec2 v = glm::normalize (P[j0] - P[i0]);
-  glm::vec2 u = P[k0] - P[i0];
-  u = glm::normalize (u - glm::dot (u, v) * v);
-
-  // Pointing outside of triangle
-  if (glm::dot (u, Vp) < 0.0f)
-    {
-      std::swap (Vp, Vm); std::swap (wp, wm); std::swap (itp, itm);
-    }
-
-}
 
 namespace
 {
@@ -354,7 +259,7 @@ void FieldStream::computeStreamLineDir
    const glm::vec2 & M0, const glm::vec2 & V0,
    stream_seen_t & seen, float sign, std::valarray<float> w,
    std::vector<glm::vec3> & list, const const_GeometryPtr & geometry,
-   const accept_t * accept)
+   const accept_t & accept)
 {
   glm::vec2 V = V0, M = M0;
   bool again_flag = false;
@@ -374,10 +279,9 @@ void FieldStream::computeStreamLineDir
 
       geometry->fixPeriodicity (M, P, 3);
 
-      // Direction in this triangle : wind at the entry point (first order), or wind in the
-      // middle of the predicted chord (midpoint, second order)
-      const glm::vec2 D = opts.stream.midpoint.on 
-                        ? midpointDirection (M, V, sign, w, P, jglo, ru, rv) : V;
+      // Direction in this triangle : wind in the middle of the chord predicted with the wind
+      // at the entry point (midpoint, second order)
+      const glm::vec2 D = midpointDirection (M, V, sign, w, P, jglo, ru, rv);
 
       // Try all edges : intersection of vector line with triangle edges
       for (int i = 0; i < 3; i++)
@@ -418,7 +322,7 @@ void FieldStream::computeStreamLineDir
           V = glm::vec2 (lambda * ru[jglo[i]] + (1.0f - lambda) * ru[jglo[j]],
                          lambda * rv[jglo[i]] + (1.0f - lambda) * rv[jglo[j]]);
  
-          if (accept && (! (*accept) (M, it)))
+          if (! accept (M, it))
             goto last;
 
           list.push_back (glm::vec3 (M.x, M.y, glm::length (V)));
@@ -467,43 +371,6 @@ last:
   return;
 }
 
-
-void FieldStream::computeStreamLine 
-  (int it0, const BufferPtr<float> & ru, const BufferPtr<float> & rv, 
-   streamline_data_t * stream, const const_GeometryPtr & geometry)
-{
-  std::vector<glm::vec3> listf, listb;
-
-  stream_seen_t seen;
-  
-  int itp, itm;
-  std::valarray<float> wp (3), wm (3);
-  glm::vec2 Vp, Vm, M;
-
-  getFirstPoint (it0, ru, rv, M, Vp, Vm, wp, wm, itp, itm, geometry);
-
-  // Forward 
-  listf.push_back (glm::vec3 (M.x, M.y, glm::length (Vp)));
-
-  if (itp >= 0)
-    computeStreamLineDir (itp, ru, rv, M, Vp, seen, +1.0f, wp, listf, geometry);
-
-  // Backward
-  
-  if (itm >= 0)
-    computeStreamLineDir (itm, ru, rv, M, Vm, seen, -1.0f, wm, listb, geometry);
-
-  // Add points to stream
-  for (int i = listb.size () - 1; i >= 0; i--)
-    stream->push (geometry->conformal2xyz (glm::vec2 (listb[i].x, listb[i].y)), listb[i].z);
-  for (size_t i = 0; i < listf.size (); i++)
-    stream->push (geometry->conformal2xyz (glm::vec2 (listf[i].x, listf[i].y)), listf[i].z);
-
-  if (listb.size () + listf.size () > 0)
-    stream->push (0.0f, 0.0f, 0.0f, 0.0f);
-
-  return;
-}
 
 bool FieldStream::getInteriorPoint 
   (int it, const glm::vec3 & p, const BufferPtr<float> & ru, const BufferPtr<float> & rv, 
@@ -628,7 +495,7 @@ private:
 
 }
 
-void FieldStream::computeEvenStreamLines 
+void FieldStream::computeStreamLines 
   (const std::vector<int> & seeds, const BufferPtr<float> & ru, const BufferPtr<float> & rv, 
    std::vector<streamline_data_t> & stream_data, const const_GeometryPtr & geometry)
 {
@@ -639,7 +506,7 @@ void FieldStream::computeEvenStreamLines
 
   const float a = 6371.229f; // Earth radius, km
 
-  float dsep = opts.stream.even.dsep / a;
+  float dsep = opts.stream.dsep / a;
 
   if (dsep <= 0.0f)
     {
@@ -661,10 +528,10 @@ void FieldStream::computeEvenStreamLines
       dsep = opts.stream.density * std::sqrt (area) / 80.0;
     }
 
-  const float dtest = opts.stream.even.dtest * dsep;
+  const float dtest = 0.5f * dsep;              // A line stops when closer than dtest to another line
   const float step = 0.5f * dtest;            // Max distance between samples of a line
   const float gap = 2.0f * dsep;              // Own samples closer than this along the line are ignored
-  const float minlen = opts.stream.even.minlen * dsep;
+  const float minlen = dsep;                  // Shorter lines are dropped
 
   stream_samples_t samples (dsep);
 
@@ -733,13 +600,13 @@ void FieldStream::computeEvenStreamLines
 
     // Forward
     listf.push_back (glm::vec3 (M.x, M.y, glm::length (V)));
-    computeStreamLineDir (it, ru, rv, M, V, seen, +1.0f, w, listf, geometry, &acc);
+    computeStreamLineDir (it, ru, rv, M, V, seen, +1.0f, w, listf, geometry, acc);
     float sf = s;
 
     // Backward
     last = p; s = 0.0f; sign = -1.0f; itlast = it;
     seen.del (it);
-    computeStreamLineDir (it, ru, rv, M, V, seen, -1.0f, w, listb, geometry, &acc);
+    computeStreamLineDir (it, ru, rv, M, V, seen, -1.0f, w, listb, geometry, acc);
     float sb = -s;
 
     if ((sf + sb < minlen) || (listf.size () + listb.size () < 2))

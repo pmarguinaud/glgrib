@@ -43,7 +43,9 @@ Section 6 proposes improvements, the main one being evenly-spaced streamlines
 (Jobard & Lefer); section 7 describes their implementation (option
 `stream.even.on`) and compares them with the current algorithm; section 8
 does the same for a second-order (midpoint) step (option
-`stream.midpoint.on`).
+`stream.midpoint.on`). Since then the old algorithm has been removed
+(section 10): glgrib now always draws evenly-spaced lines with the midpoint
+step, and both options are gone.
 
 # 2. Usage and options
 
@@ -526,14 +528,16 @@ in, as the converging flow at 850 hPa does.
 
 The midpoint step costs nothing measurable and is much more accurate; it
 could become the default (the reference images of the stream tests would
-change).
+change). This was done, see section 10.
 
 # 9. Reproducing
 
 - Figures 3 and 4: `python3 share/doc/stream/tools/figures.py share/doc/stream/fig`.
 - Synthetic vortex of section 8: `perl share/doc/stream/tools/vortex.pl --out DIR/vortex [--res 0.25]`.
 - Comparisons of sections 7 and 8: `perl share/doc/stream/tools/compare.pl --out DIR`
-  `[--variant 'label=options' ...]`
+  `[--variant 'label=options' ...]`, with glgrib built from commit 8b2c2d8f
+  (branch `stream-midpoint`, before section 10: the options it compares no
+  longer exist)
   (side-by-side images; the statistics need a temporary `STREAMSTATS` print
   in `FieldStream::setup`).
 - Figures 1 and 2: `AUTO=1 NAME=stream_glob025 perl scripts/runtest.pl` (and
@@ -542,3 +546,23 @@ change).
   around loading, `uv2nd`, sampling, line computation and buffer creation;
   per-triangle crossing counters), environment variable
   `GLGRIB_STREAM_STATS`, `OMP_NUM_THREADS` 1 to 14. Not committed.
+
+# 10. Old algorithm removed
+
+The evenly-spaced lines with the midpoint step are now the only algorithm:
+
+- removed: the regular seeding with 16 parallel chunks
+  (`FieldStream::computeStreamLine`, `getFirstPoint`), the first-order step,
+  and the options `stream.even.on`, `stream.midpoint.on`,
+  `stream.even.dtest` (now fixed at 0.5) and `stream.even.minlen` (now fixed
+  at 1);
+- `stream.even.dsep` becomes `stream.dsep` (km; 0, the default: from
+  `stream.density` and the area of the domain, as in 7.1);
+- `stream.density`, `stream.width` and `stream.motion.*` are unchanged;
+- the test cases `stream_even_*`, `stream_midpoint` and
+  `stream_even_midpoint` are removed; the remaining stream tests
+  (`stream_t1198c22`, `stream_glob025`, `stream_eurat01`, `stream_lambert`,
+  `latlonstream`, `streammotion`) have new reference images.
+
+Check: `latlonstream` with `--field[0].stream.dsep 100` gives the same image
+as the former `stream_even_midpoint` reference (0 pixels differ).

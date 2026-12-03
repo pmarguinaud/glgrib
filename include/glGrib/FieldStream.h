@@ -134,23 +134,16 @@ private:
     }
   };
 
-  void getFirstPoint (int, const BufferPtr<float> &, const BufferPtr<float> &, 
-		      glm::vec2 &, glm::vec2 &, glm::vec2 &,
-		      std::valarray<float> &, std::valarray<float> &, 
-		      int &, int &, const const_GeometryPtr &);
-  void computeStreamLine (int, const BufferPtr<float> &, 
-                          const BufferPtr<float> &, streamline_data_t *,
-                          const const_GeometryPtr &);
   // Called for each new point of a line (conformal coordinates, triangle); returns false to stop the line
   typedef std::function<bool (const glm::vec2 &, int)> accept_t;
   void computeStreamLineDir (int, const BufferPtr<float> &, const BufferPtr<float> &, 
                              const glm::vec2 &, const glm::vec2 &,
                              stream_seen_t &, float, std::valarray<float>,
                              std::vector<glm::vec3> &, const const_GeometryPtr &,
-                             const accept_t * = nullptr);
+                             const accept_t &);
   bool getInteriorPoint (int, const glm::vec3 &, const BufferPtr<float> &, const BufferPtr<float> &,
                          glm::vec2 &, glm::vec2 &, const const_GeometryPtr &);
-  void computeEvenStreamLines (const std::vector<int> &, const BufferPtr<float> &, const BufferPtr<float> &,
+  void computeStreamLines (const std::vector<int> &, const BufferPtr<float> &, const BufferPtr<float> &,
                                std::vector<streamline_data_t> &, const const_GeometryPtr &);
 
   struct

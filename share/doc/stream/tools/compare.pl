@@ -7,19 +7,19 @@ use Getopt::Long;
 use Text::ParseWords qw (shellwords);
 use File::Path qw (make_path);
 
-# Run the stream test cases of scripts/runtest.pl with the current algorithm and with
-# evenly-spaced streamlines, and make side-by-side images.
+# Run the stream test cases of scripts/runtest.pl with several variants of the options
+# (by default : the current algorithm and evenly-spaced streamlines), and make side-by-side images.
 # Statistics are printed when glgrib is built with the STREAMSTATS output (temporary).
 
 my $top = "$Bin/../../../..";
 my $out = 'compare';
-my $even = '';
+my @variant;
 my $tests = 'stream_t1198c22,stream_glob025,stream_eurat01,stream_lambert,latlonstream';
 
 &GetOptions
 (
   'out=s'   => \$out,
-  'even=s'  => \$even,
+  'variant=s' => \@variant,
   'tests=s' => \$tests,
 );
 
@@ -54,25 +54,35 @@ sub run
   return ($file, \%stats);
 }
 
+# Variant : label=options
+@variant = ('current=', 'evenly-spaced=--field[0].stream.even.on') unless (@variant);
+@variant = map { [split (m/=/, $_, 2)] } @variant;
+
 &make_path ($out);
 
 chdir ($top) or die ("Cannot chdir to $top: $!");
 
-my $fmt = "%-16s %8s %10s %8s   %8s %10s %8s\n";
-
-printf ($fmt, 'test', 'lines', 'points', 'time', 'lines', 'points', 'time');
+printf ("%-16s", 'test');
+printf (" | %-28s", $_->[0]) for (@variant);
+print "\n";
 
 for my $name (split (m/,/, $tests))
   {
     my $args = &testArgs ($name);
-    my ($old, $sold) = &run ($args, "$out/$name-old_%N.png");
-    my ($new, $snew) = &run ([@$args, '--field[0].stream.even.on', &shellwords ($even)], "$out/$name-even_%N.png");
+    my @image;
+    printf ("%-16s", $name);
+    for my $v (@variant)
+      {
+        my ($label, $opts) = @$v;
+        (my $tag = $label) =~ s/\W+/-/g;
+        my ($file, $stats) = &run ([@$args, &shellwords ($opts)], "$out/$name-${tag}_%N.png");
+        printf (" | %7s %9s %10s", map { $_ // '-' } @{$stats}{qw (lines points t_lines)});
+        push (@image, '-label', $label, $file);
+      }
+    print "\n";
 
-    my @row = ($name, map { $_ // '-' } (@{$sold}{qw (lines points t_lines)}, @{$snew}{qw (lines points t_lines)}));
-    printf ($fmt, @row);
-
-    system ('montage', '-label', 'current', $old, '-label', 'evenly-spaced', $new,
-            '-tile', '2x1', '-geometry', '+6+6', '-pointsize', '28', "$out/$name.png") == 0
+    my $tile = @variant == 4 ? '2x2' : scalar (@variant) . 'x1';
+    system ('montage', @image, '-tile', $tile, '-geometry', '+6+6', '-pointsize', '28', "$out/$name.png") == 0
       or die ("montage failed");
   }
 

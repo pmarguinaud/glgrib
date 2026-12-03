@@ -41,7 +41,9 @@ Main findings:
 
 Section 6 proposes improvements, the main one being evenly-spaced streamlines
 (Jobard & Lefer); section 7 describes their implementation (option
-`stream.even.on`) and compares them with the current algorithm.
+`stream.even.on`) and compares them with the current algorithm; section 8
+does the same for a second-order (midpoint) step (option
+`stream.midpoint.on`).
 
 # 2. Usage and options
 
@@ -297,6 +299,7 @@ same.
 | 9 | Colour from the raw speed, palette range from the scaled speed | colours off by the map factor when `--field[0].geometry.gaussian.apply_norm_scale.on` is used on stretched grids | `FieldStream::setup`, `Loader::uv2nd` |
 | 10 | Earth radius 6000 km in the motion shader | wave speed 5 % off | `STREAM.fs` |
 | 11 | Lines computed once, in grid units | density does not follow the zoom | `FieldStream::setup` |
+| 12 | Sampling stride 0 on small lat/lon grids | floating-point exception (fixed, section 8.4) | `GeometryLatLon::sampleTriangle` |
 
 # 6. Proposals
 
@@ -314,7 +317,7 @@ In order of benefit:
    points: on `stream_glob025`, 80 % of the current crossings would not be
    done. The algorithm is sequential; it can be parallelized by tiles with a
    halo, but the expected time is already low once redundancy is gone.
-2. **Second-order integration.** Inside a triangle the field is linear
+2. **Second-order integration** (implemented, section 8). Inside a triangle the field is linear
    (barycentric interpolation). A midpoint step per crossing (predict the
    exit point, evaluate the wind in the middle of the chord, recompute the
    exit) costs about twice as much and removes most of the drift. The exact
@@ -441,10 +444,96 @@ Three test cases are added to `scripts/runtest.pl`, with reference images:
 - A spacing in pixels recomputed on zoom.
 - Parallel line computation.
 
-# 8. Reproducing
+# 8. Second-order integration (branch `stream-midpoint`)
+
+Proposal 2 is implemented behind a new option, for both the current and the
+evenly-spaced algorithms; without the option the lines are unchanged.
+
+## 8.1 Option and method
+
+```
+--field[0].stream.midpoint.on          # midpoint step in each triangle
+```
+
+In each triangle, the walk now first predicts the exit point E with the wind
+V at the entry point M (as before), evaluates the wind Vq at the middle of
+the chord, Q = (M + E) / 2, by linear (barycentric) interpolation in the
+triangle, and uses Vq as the direction from M (`midpointDirection`,
+`FieldStream.cc`). If Vq turns back (Vq · V ≤ 0) or would leave through the
+entry edge, the first-order direction is kept. The cost is one more
+edge intersection and one interpolation per triangle crossing.
+
+## 8.2 Accuracy on a synthetic vortex
+
+`tools/vortex.pl` writes U and V GRIB files of a solid-body rotation of the
+atmosphere around an axis through 47° N, 10° W, on the grid of
+`advection_850.grib` (0.5°) or on the same domain at another spacing. The
+exact streamlines are circles around that point. The drift of a line is the
+range of its angular distance to the axis, in km, divided by the number of
+turns (temporary instrumentation; evenly-spaced lines with `dsep 150`):
+
+| Grid | Current | Current + midpoint | Even | Even + midpoint |
+|---|---:|---:|---:|---:|
+| 1° | 142.6 | 3.2 | 51.9 | 6.0 |
+| 0.5° | 77.1 | 0.76 | 74.8 | 0.89 |
+| 0.25° | 39.7 | 0.20 | 38.2 | 0.46 |
+
+(mean drift in km per turn.) The first-order walk halves its drift when the
+spacing is halved; the midpoint step divides it by about 4 (second order) and
+is 100 to 200 times more accurate at 0.5° and 0.25°.
+
+![Synthetic vortex, 0.5° grid (LATLON view, so the circles look like ellipses): the first-order lines spiral outwards; with the midpoint step they close.](fig/midpoint-vortex.png)
+
+## 8.3 Real fields
+
+| Test | Current: lines / points / s | + midpoint | Even | Even + midpoint |
+|---|---|---|---|---|
+| `stream_t1198c22` | 1,683 / 1,230,310 / 0.18 | 1,683 / 1,201,790 / 0.17 | 908 / 188,258 / 0.39 | 915 / 188,852 / 0.40 |
+| `stream_glob025` | 543 / 7,067,827 / 0.54 | 543 / 7,108,846 / 0.48 | 275 / 202,430 / 0.23 | 277 / 207,493 / 0.25 |
+| `stream_eurat01` | 518 / 244,739 / 0.022 | 518 / 242,212 / 0.016 | 817 / 103,906 / 0.10 | 851 / 105,003 / 0.12 |
+| `stream_lambert` | 190 / 149,284 / 0.020 | 190 / 154,559 / 0.017 | 2,150 / 262,306 / 0.37 | 2,197 / 261,795 / 0.38 |
+| `latlonstream` | 208 / 31,460 / 0.003 | 208 / 31,382 / 0.003 | 336 / 12,364 / 0.024 | 282 / 13,012 / 0.026 |
+
+The midpoint step does not change the time measurably. On real fields the
+difference is mostly in the cores of lows: with the first-order walk, the
+outward drift balances the inward convergence of the real flow, and the lines
+pile up on a ring around an empty core; with the midpoint step they spiral
+in, as the converging flow at 850 hPa does.
+
+![Cores of lows: `latlonstream` (top) and the southern low of `stream_glob025` (bottom).](fig/midpoint-crops.png)
+
+![`latlonstream`, four variants.](fig/midpoint-latlonstream.png)
+
+![`stream_glob025`, four variants.](fig/midpoint-stream_glob025.png)
+
+![`stream_t1198c22`, four variants.](fig/midpoint-stream_t1198c22.png)
+
+![`stream_eurat01`, four variants.](fig/midpoint-stream_eurat01.png)
+
+![`stream_lambert`, four variants.](fig/midpoint-stream_lambert.png)
+
+## 8.4 Other change and tests
+
+- `GeometryLatLon::sampleTriangle` divided by zero (floating-point exception)
+  on lat/lon grids small enough for the sampling level to be 0, for instance
+  the 1° vortex (41 × 31 points). A stride of 0 is now replaced by 1; other
+  strides are unchanged (they can be negative, for domains that cross
+  longitude 0, and the modulo still works).
+- New test cases: `stream_midpoint` (`latlonstream` with the midpoint step)
+  and `stream_even_midpoint` (`stream_even_latlon` with the midpoint step).
+
+## 8.5 Suggestion
+
+The midpoint step costs nothing measurable and is much more accurate; it
+could become the default (the reference images of the stream tests would
+change).
+
+# 9. Reproducing
 
 - Figures 3 and 4: `python3 share/doc/stream/tools/figures.py share/doc/stream/fig`.
-- Comparisons of section 7: `perl share/doc/stream/tools/compare.pl --out DIR`
+- Synthetic vortex of section 8: `perl share/doc/stream/tools/vortex.pl --out DIR/vortex [--res 0.25]`.
+- Comparisons of sections 7 and 8: `perl share/doc/stream/tools/compare.pl --out DIR`
+  `[--variant 'label=options' ...]`
   (side-by-side images; the statistics need a temporary `STREAMSTATS` print
   in `FieldStream::setup`).
 - Figures 1 and 2: `AUTO=1 NAME=stream_glob025 perl scripts/runtest.pl` (and

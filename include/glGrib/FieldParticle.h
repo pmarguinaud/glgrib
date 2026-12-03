@@ -28,6 +28,7 @@ public:
   }
 private:
   void update (const View &) const;
+  bool defined (const glm::vec3 &) const;
   void setWindUniforms (class Program *) const;
 
   class gl_object_t
@@ -46,6 +47,7 @@ private:
     int nx = 0, ny = 0;
     float lon0 = 0.0f, lat0 = 0.0f, dlon = 0.0f, dlat = 0.0f;
     bool periodic = false;
+    std::vector<unsigned char> mask;   // Wind defined (texture points)
     float speedmax = 1.0f;
     mutable unsigned int frame = 0;
   } d;

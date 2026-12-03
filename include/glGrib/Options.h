@@ -825,7 +825,7 @@ class OptionsParticle : public OptionsBase
 public:
   DEFINE
   {
-    DESC (number,        Number of particles over the whole globe (scaled by the area of the domain));
+    DESC (number,        Number of particles when the domain fills the screen (the density on the screen does not depend on the zoom));
     DESC (trail,         Number of positions kept for the trail of each particle);
     DESC (dt,            Time step per frame in seconds (0 : from the view; the fastest particles move by speed pixels per frame));
     DESC (speed,         Displacement of the fastest particles in pixels per frame when dt is 0);
@@ -836,7 +836,7 @@ public:
     DESC (resolution,    Resolution of the wind texture in degrees (0 : from the grid));
     DESC (seed,          Seed of the random generator);
   }
-  int number = 100000;
+  int number = 30000;
   int trail = 16;
   float dt = 0.0f;
   float speed = 6.0f;

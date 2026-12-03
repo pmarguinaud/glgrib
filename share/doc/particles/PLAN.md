@@ -158,8 +158,7 @@ Phases 0 and 1 hold most of the work; phase 0 validates the GPU cost.
   `particle.resolution` or the grid resolution, at most 8192 × 4096. Stretched
   grids lose their finest resolution (to do in phase 1: texture on the
   computational sphere).
-- Options: `particle.number` (whole globe, scaled by the domain area: same
-  density everywhere), `trail`, `dt`, `speed`, `lifetime`, `droprate`,
+- Options: `particle.number`, `trail`, `dt`, `speed`, `lifetime`, `droprate`,
   `dropbump`, `width`, `resolution`, `seed`.
 - Time step: `particle.dt` in seconds, or by default (`dt` 0) from the view: the
   fastest particles move by `particle.speed` pixels per frame (6), so that the
@@ -169,7 +168,24 @@ Phases 0 and 1 hold most of the work; phase 0 validates the GPU cost.
   frame per 100,000 particles.
 - Test case `particle_latlon` (20 frames + GIF).
 
-Seen on the first tests: on small domains (AROME 2.5 km) the global density
-gives few particles (`particle.number 5000000` looks right on the AROME
-domain); the density should follow the view (phase 2: respawn in the visible
-area).
+## Phase 2, first part (done, 2026-12-03)
+
+- The density follows the view. Each frame, 16 × 16 screen points are projected
+  back onto the sphere (`View::getXYZFromScreenCoords`):
+  - the number of active particles is `particle.number` (30,000) times the
+    fraction of the screen covered by the domain, so the density on the screen
+    does not depend on the zoom or the grid;
+  - particles respawn uniformly in a spherical cap containing the visible
+    points (with a margin), and are respawned when they leave it.
+- Checked on glob025 (globe, and zoomed on France), AROME and the lat/lon test.
+
+## Still to do
+
+- Phase 1: wind texture on the computational sphere for stretched grids
+  (t1198c2.2, t1798c2.2 lose their finest resolution with the regular lon/lat
+  texture).
+- Phase 2: check the plane projections (LATLON, MERCATOR, POLAR) and the
+  3-pass cylindrical maps; the interactive window (rotation, zoom).
+- Phase 3: even density (per-cell counters), tail options, overlay on STREAM,
+  report with comparisons and timings; test cases on glob025, t1198c22, AROME.
+

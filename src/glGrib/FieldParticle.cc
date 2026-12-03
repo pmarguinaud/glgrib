@@ -177,13 +177,15 @@ void FieldParticle::setup (const Field::Privatizer, Loader * ld, const OptionsFi
 
   glGenVertexArrays (1, &d.gl->vao);
 
+  d.mask.resize (d.nx * d.ny);
+  for (int k = 0; k < d.nx * d.ny; k++)
+    d.mask[k] = tex[4 * k + 3] > 0.0f;
+
   // Particles : random positions in the domain (reproducible), random ages
 
-  // Same density everywhere : particle.number is for the whole globe
-  const float lat1 = d.lat0 + (d.ny - 1) * d.dlat;
+  // Buffers for particle.number particles; the number of active particles depends on the view
   const float lonw = d.periodic ? 2.0f * pi : (d.nx - 1) * d.dlon;
-  const float area = lonw * (std::sin (lat1) - std::sin (d.lat0)) / (4.0f * pi);
-  d.N = std::max (100, static_cast<int> (opts.particle.number * area));
+  d.N = std::max (100, opts.particle.number);
   d.K = std::max (2, opts.particle.trail);
 
   std::vector<float> state (4 * d.N), trail (4 * d.N * d.K);
@@ -246,14 +248,72 @@ void FieldParticle::setWindUniforms (Program * program) const
   program->set ("wind_periodic", d.periodic);
 }
 
+bool FieldParticle::defined (const glm::vec3 & p) const
+{
+  float lon = std::atan2 (p.y, p.x), lat = std::asin (std::max (-1.0f, std::min (1.0f, p.z)));
+  float x = std::fmod (lon - d.lon0 + 4.0f * pi, 2.0f * pi) / d.dlon;
+  float y = (lat - d.lat0) / d.dlat;
+  int ix = static_cast<int> (std::round (x)), iy = static_cast<int> (std::round (y));
+  if (d.periodic)
+    ix = ix % d.nx;
+  if ((ix < 0) || (ix >= d.nx) || (iy < 0) || (iy >= d.ny))
+    return false;
+  return d.mask[iy * d.nx + ix];
+}
+
 void FieldParticle::update (const View & view) const
 {
+  // Visible part of the domain : screen points sampled on a regular grid. The number of
+  // active particles follows the fraction of the screen covered by the domain; particles
+  // respawn in a spherical cap containing the visible points, and die when they leave it
+  const int ns = 16;
+  int nin = 0;
+  std::vector<glm::vec3> vis;
+  for (int j = 0; j < ns; j++)
+  for (int i = 0; i < ns; i++)
+    {
+      glm::vec3 p;
+      float x = (i + 0.5f) * view.getWidth () / ns, y = (j + 0.5f) * view.getHeight () / ns;
+      if (! view.getXYZFromScreenCoords (x, y, &p))
+        continue;
+      p = glm::normalize (p);
+      if (defined (p))
+        {
+          nin++;
+          vis.push_back (p);
+        }
+    }
+
+  glm::vec3 cap_c (0.0f, 0.0f, 1.0f);
+  float cap_cos = -1.0f;   // Whole sphere
+  if (vis.size () > 0)
+    {
+      glm::vec3 s (0.0f);
+      for (const auto & p : vis)
+        s += p;
+      if (glm::length (s) > 0.0f)
+        {
+          cap_c = glm::normalize (s);
+          float cmin = 1.0f;
+          for (const auto & p : vis)
+            cmin = std::min (cmin, glm::dot (p, cap_c));
+          // Margin of one sample interval
+          float r = std::acos (std::max (-1.0f, cmin)) * (1.0f + 2.0f / ns);
+          cap_cos = r >= pi ? -1.0f : std::cos (r);
+        }
+    }
+
+  int Nactive = std::max (std::min (d.N, 100), static_cast<int> (static_cast<float> (d.N) * nin / (ns * ns)));
+
   Program * program = Program::load ("PARTICLE_UPDATE");
   program->use ();
 
   setWindUniforms (program);
 
   program->set ("N", d.N);
+  program->set ("Nactive", Nactive);
+  program->set ("cap_c", cap_c);
+  program->set ("cap_cos", cap_cos);
   program->set ("K", d.K);
   program->set ("head", static_cast<int> ((d.frame + 1) % d.K));
   program->set ("frame", static_cast<int> (d.frame));
@@ -266,8 +326,6 @@ void FieldParticle::update (const View & view) const
   program->set ("droprate", opts.particle.droprate);
   program->set ("dropbump", opts.particle.dropbump);
   program->set ("speedmax", d.speedmax);
-  program->set ("wind_lat1", d.lat0 + (d.ny - 1) * d.dlat);
-  program->set ("wind_lonw", d.periodic ? 2.0f * pi : (d.nx - 1) * d.dlon);
 
   d.state->bind (GL_SHADER_STORAGE_BUFFER, particle_state_idx);
   d.trail->bind (GL_SHADER_STORAGE_BUFFER, particle_trail_idx);

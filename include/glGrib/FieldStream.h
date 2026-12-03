@@ -2,6 +2,7 @@
 
 #include "glGrib/Field.h"
 #include <bits/stdc++.h> 
+#include <functional>
 
 namespace glGrib
 {
@@ -112,38 +113,44 @@ private:
     OpenGLVertexArray<streamline_t> VAID;
   };
 
-  class stream_seen_t : public std::set<int>
+  // Triangles already crossed by the current line : flat marks, cleared in O(1) by reset
+  class stream_seen_t
   {
   public:
-    bool has (const int & k)
+    explicit stream_seen_t (int n) : mark (n, 0) {}
+    void reset ()
     {
-      return end () != find (k);
+      gen++;
     }
-    bool operator[] (const int & k)
+    bool operator[] (const int & k) const
     {
-      return has (k);
+      return mark[k] == gen;
     }
     void add (const int & k)
     {
-      insert (k);
+      mark[k] = gen;
     }
     void del (const int & k)
     {
-      erase (k);
+      mark[k] = 0;
     }
+  private:
+    std::vector<int> mark;
+    int gen = 1;
   };
 
-  void getFirstPoint (int, const BufferPtr<float> &, const BufferPtr<float> &, 
-		      glm::vec2 &, glm::vec2 &, glm::vec2 &,
-		      std::valarray<float> &, std::valarray<float> &, 
-		      int &, int &, const const_GeometryPtr &);
-  void computeStreamLine (int, const BufferPtr<float> &, 
-                          const BufferPtr<float> &, streamline_data_t *,
-                          const const_GeometryPtr &);
-  void computeStreamLineDir (int, const BufferPtr<float> &, const BufferPtr<float> &, 
+  // Called for each new point of a line (conformal coordinates, wind speed, triangle); returns false to stop the line
+  typedef std::function<bool (const glm::vec2 &, float, int)> accept_t;
+  void computeStreamLineDir (int, const BufferPtr<float> &, const BufferPtr<float> &, const BufferPtr<float> &,
                              const glm::vec2 &, const glm::vec2 &,
                              stream_seen_t &, float, std::valarray<float>,
-                             std::vector<glm::vec3> &, const const_GeometryPtr &);
+                             std::vector<glm::vec3> &, const const_GeometryPtr &,
+                             const accept_t &);
+  bool getInteriorPoint (int, const glm::vec3 &, const BufferPtr<float> &, const BufferPtr<float> &,
+                         const BufferPtr<float> &, glm::vec2 &, glm::vec2 &, float &, const const_GeometryPtr &);
+  void computeStreamLines (const std::vector<int> &, const BufferPtr<float> &, const BufferPtr<float> &,
+                           const BufferPtr<float> &,
+                           std::vector<streamline_data_t> &, const const_GeometryPtr &);
 
   struct
   {

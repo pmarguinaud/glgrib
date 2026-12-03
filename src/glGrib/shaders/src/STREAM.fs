@@ -28,7 +28,7 @@ void main ()
 
   if (motion)
     {
-      const float ra = 6000000.0f;
+      const float ra = 6371229.0f; // Earth radius, m
       const float distref = 1000000.0f; // = 1000 km
       float distrefovervalmax = distref / valmax;
       float tscale = distrefovervalmax / nwaves;

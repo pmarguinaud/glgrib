@@ -497,6 +497,8 @@ const
   float lat0 = deg2rad * misc_latlon.latitudeOfFirstGridPointInDegrees;
 
   int lat_stride = abs (level * pi / Dlat);
+  if (lat_stride == 0) // Small grids : level is 0
+    lat_stride = 1;
 
   int ntpr = misc_latlon.periodic ? 2 * Ni : 2 * (Ni - 1);
 
@@ -512,6 +514,8 @@ const
       float coslat = std::cos (lat);
 
       int lon_stride = 2.0f * (level * 2.0f * Dlat) / (Dlon * coslat);
+      if (lon_stride == 0)
+        lon_stride = 1;
 
       for (int jlon = 0; jlon < Ni-1; jlon++)
         if ((jlat % lat_stride == 0) && (jlon % lon_stride == 0))

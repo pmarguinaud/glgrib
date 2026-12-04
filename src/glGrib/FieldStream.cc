@@ -436,8 +436,7 @@ void FieldStream::streamline_t::render
     {
       float width = view.pixelToDistAtNadir (Width);
       program->set ("width", width);
-      unsigned int ind[12] = {1, 0, 2, 3, 1, 2, 1, 3, 4, 1, 4, 5};
-      glDrawElementsInstanced (GL_TRIANGLES, 12, GL_UNSIGNED_INT, ind, d.size);
+      drawElementsInstanced (GL_TRIANGLES, {1, 0, 2, 3, 1, 2, 1, 3, 4, 1, 4, 5}, d.size);
     }
   else
     {

@@ -214,8 +214,7 @@ void FieldContour::isoline_t::render (const View & view, const OptionsLight & li
     {
       float width = view.pixelToDistAtNadir (this->d.width);
       program->set ("width", width);
-      unsigned int ind[12] = {1, 0, 2, 3, 1, 2, 1, 3, 4, 1, 4, 5};
-      glDrawElementsInstanced (GL_TRIANGLES, 12, GL_UNSIGNED_INT, ind, d.size);
+      drawElementsInstanced (GL_TRIANGLES, {1, 0, 2, 3, 1, 2, 1, 3, 4, 1, 4, 5}, d.size);
     }
   else
     {

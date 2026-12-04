@@ -618,7 +618,7 @@ void Scene::setTextOptions (const OptionsText & o)
                           d.opts.scene.text.y[i], d.opts.scene.text.font.bitmap.scale, a);
           d.str[i].setForegroundColor (d.opts.scene.text.font.color.foreground);
           d.str[i].setBackgroundColor (d.opts.scene.text.font.color.background);
-          d.str[i].setSide (Object2D::RIGHT);
+          d.str[i].setSide (d.opts.scene.text.side == "LEFT" ? Object2D::LEFT : Object2D::RIGHT);
         }
     }
 }

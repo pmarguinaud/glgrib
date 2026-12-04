@@ -107,9 +107,7 @@ void Points::render (const View & view, const OptionsLight &, const int offset, 
   view.setMVP (program);
 
   VAID.bind ();
-  unsigned int ind[6] = {0, 1, 2, 2, 3, 0}; 
-  glDrawElementsInstancedBaseInstance 
-    (GL_TRIANGLES, 6, GL_UNSIGNED_INT, ind, length, offset);
+  drawElementsInstanced (GL_TRIANGLES, {0, 1, 2, 2, 3, 0}, length, offset);
   VAID.unbind ();
 
   view.delMVP (program);

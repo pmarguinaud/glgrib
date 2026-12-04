@@ -224,22 +224,11 @@ template <bool OK>
 typename std::enable_if<OK,void>::type
 String<SHARED,CHANGE>::do_update (const string_v & str)
 {
-  if (str.size () > d.data.size ())
-    return;
-  for (size_t i = 0; i < str.size (); i++)
-    if (str[i].size () > d.data[i].size ())
-      return;
-
-  for (size_t i = 0; i < str.size (); i++)
-    {
-      for (size_t j = 0; j < str[i].size (); j++)
-        d.data[i][j] = str[i][j];
-      for (size_t j = str[i].size (); j < d.data[i].size (); j++)
-        d.data[i][j] = ' ';
-    }
-  for (size_t i = str.size (); i < d.data.size (); i++)
+  // The number and the lengths of the strings are fixed at setup : longer
+  // strings are truncated, extra strings dropped, missing ones left blank
+  for (size_t i = 0; i < d.data.size (); i++)
     for (size_t j = 0; j < d.data[i].size (); j++)
-      d.data[i][j] = ' ';
+      d.data[i][j] = ((i < str.size ()) && (j < str[i].size ())) ? str[i][j] : ' ';
 
   auto let = d.letterbuffer->map ();
 
@@ -273,8 +262,8 @@ void String2D<SHARED,CHANGE>::render (const glm::mat4 & MVP) const
   program->set ("color1", str.d.color1);
 
   str.VAID.bind ();
-  unsigned int ind[12] = {0, 1, 2, 2, 3, 0};
-  glDrawElementsInstanced (GL_TRIANGLES, 6, GL_UNSIGNED_INT, ind, str.d.len);
+  // Triangles (0, 1, 2) and (0, 2, 3), corners from gl_VertexID
+  glDrawArraysInstanced (GL_TRIANGLE_FAN, 0, 4, str.d.len);
   str.VAID.unbind ();
 }
 
@@ -304,8 +293,8 @@ const
   program->set ("scaleXYZ", str.d.scaleXYZ);
 
   str.VAID.bind ();
-  unsigned int ind[6] = {0, 1, 2, 2, 3, 0};
-  glDrawElementsInstanced (GL_TRIANGLES, 6, GL_UNSIGNED_INT, ind, str.d.len);
+  // Triangles (0, 1, 2) and (0, 2, 3), corners from gl_VertexID
+  glDrawArraysInstanced (GL_TRIANGLE_FAN, 0, 4, str.d.len);
   str.VAID.unbind ();
 
   view.delMVP (program);

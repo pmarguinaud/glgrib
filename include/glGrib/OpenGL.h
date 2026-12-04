@@ -376,6 +376,11 @@ void glInit ();
 
 void glStart (const OptionsRender &);
 void glStop ();
+
+// Draw a small constant list of indices (instanced or not); the indices are kept
+// in an element buffer (client-side index arrays are not allowed in a core profile)
+void drawElements (GLenum, const std::vector<unsigned int> &);
+void drawElementsInstanced (GLenum, const std::vector<unsigned int> &, GLsizei, GLuint baseInstance = 0);
 void glSetupDebug (const OptionsRender & opts);
 
 template <typename T> GLenum getOpenGLType ();

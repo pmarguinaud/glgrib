@@ -195,3 +195,25 @@ Phases 0 and 1 hold most of the work; phase 0 validates the GPU cost.
 - Phase 3: even density (per-cell counters), tail options, overlay on STREAM,
   report with comparisons and timings; test cases on glob025, t1198c22, AROME.
 
+
+## Gaussian grids (note, 2026-12-03)
+
+- Checked on t1198c2.2 (reduced, rotated, stretched 2.2): works, on the globe and
+  zoomed on France; the flow matches the `stream_t1198c22` streamlines. Test case
+  `particle_t1198c22`.
+- How: grid-relative winds rotated with `applyUVangle`, map factor applied
+  (speed scaled like `data_n`), 3D vectors resampled into the lon/lat texture
+  with `getTriangle` and barycentric weights; the GPU code does not depend on
+  the grid.
+- Phase 1 (to do): texture on the computational sphere. The CPU fills each texel
+  through the forward transform (rotation, stretching); the GPU maps a position
+  back with the transposed rotation and the inverse latitude map
+  `s = (opc2 w - omc2) / (opc2 - omc2 w)` (`s`, `w`: sines of the computational
+  and geographic latitudes). Check the inverse on the CPU first
+  (`xyz2conformal` and `conformal2xyz` are not symmetric).
+- `GeometryGaussian::resolution ()` returns `pi / Nj`, the unstretched spacing:
+  the lon/lat texture is 2.2 times too coarse over France and 2.2 times too fine
+  at the antipode (barely visible on the surface wind).
+- The computational north pole is the stretching pole (over France): a lon/lat
+  texture in computational coordinates would put its pole there. Use a cube map
+  indexed by the computational direction instead (uniform, no pole, no seam).

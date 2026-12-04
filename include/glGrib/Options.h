@@ -1712,9 +1712,10 @@ public:
   {
     DESC (on,             Enable text);
     DESC (s,              Strings to be displayed);
-    DESC (x,              Coordinates of strings);
-    DESC (y,              Coordinates of strings);
+    DESC (x,              Coordinates of strings : x in window heights from the side given by side);
+    DESC (y,              Coordinates of strings : y from 0 at the bottom to 1 at the top);
     DESC (a,              Text alignment);
+    DESC (side,           Side of the window x refers to : RIGHT for x from 1 - width / height to 1 or LEFT for x from 0 to width / height);
     INCLUDE (font);
   }
   bool on = false;
@@ -1722,6 +1723,7 @@ public:
   std::vector<float> x;
   std::vector<float> y;
   std::vector<std::string> a;
+  std::string side = "RIGHT";
   OptionsFont font;
 };
 
@@ -1751,7 +1753,7 @@ public:
   }
   bool on = false;
   float x = 0.;
-  float y = 1.;
+  float y = 0.99;  // Margin above the capitals
   std::string a = "NW";
   std::string text = "";
   OptionsFont font;

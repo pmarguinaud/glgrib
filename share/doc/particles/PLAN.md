@@ -207,11 +207,27 @@ Phases 0 and 1 hold most of the work; phase 0 validates the GPU cost.
   same flow; no seam on the cube edges (antipode view). Visual gain over France
   small on the surface wind (smooth at that scale).
 
+## Phase 2, second part (done, 2026-12-04)
+
+- The interactive window (rotation, zoom) works (tested by hand).
+
+## Phase 3 (done, 2026-12-04)
+
+- Even density (`particle.even.on`, default on; `even.cell`, `even.crowd`):
+  particles counted per cell each frame (atomic counters, Lambert azimuthal
+  equal-area cells centred on the respawn cap, two buffers swapped each frame),
+  respawn in the emptiest of 8 candidates, extra drop in crowded cells.
+- Tail options: `particle.fade`, `particle.opacity`.
+- Overlay on `STREAM`: test case `particle_stream`.
+- Test cases `particle_glob025`, `particle_lambert` (AROME 2.5 km),
+  `particle_stream`; references of `particle_latlon` and `particle_t1198c22`
+  updated (even density changes the frames).
+- Report with comparisons and timings: `PARTICLES.md` / `PARTICLES.pdf`,
+  figures by `tools/figures.sh`.
+
 ## Still to do
 
-- Phase 2: the interactive window (rotation, zoom) works (tested by hand, 2026-12-04).
-- Phase 3: even density (per-cell counters), tail options, overlay on STREAM,
-  report with comparisons and timings; test cases on glob025, t1198c22, AROME.
+- Phase 4 (optional): WebGL2 port (see `PARTICLES.md`, section 8).
 
 
 ## Gaussian grids (note, 2026-12-03)

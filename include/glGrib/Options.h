@@ -833,6 +833,11 @@ public:
     DESC (droprate,      Probability for a particle to be moved to a random place at each frame);
     DESC (dropbump,      Increase of droprate for the fastest particles);
     DESC (width,         Trail width (0 : 1 pixel));
+    DESC (fade,          Opacity along the trail : (1 - s) ^ fade (s from 0 at the head to 1 at the tail; 0 : no fading));
+    DESC (opacity,       Opacity of the trails);
+    DESC (even.on,       Even density : particles are counted in cells of equal area each frame; respawn in the emptiest cells and drop from crowded cells);
+    DESC (even.cell,     Mean number of particles per cell);
+    DESC (even.crowd,    A cell is crowded above crowd times the mean number of particles per cell);
     DESC (resolution,    Resolution of the wind texture in degrees (0 : from the grid; Gaussian grids : on the computational sphere));
     DESC (seed,          Seed of the random generator);
   }
@@ -844,6 +849,14 @@ public:
   float droprate = 0.003f;
   float dropbump = 0.01f;
   float width = 0.0f;
+  float fade = 1.0f;
+  float opacity = 1.0f;
+  struct
+  {
+    bool on = true;
+    float cell = 8.0f;
+    float crowd = 2.0f;
+  } even;
   float resolution = 0.0f;
   int seed = 0;
 };

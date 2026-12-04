@@ -17,6 +17,8 @@ namespace
 
 const int particle_state_idx = 4;  // As in shaders/include/particle/buffer_index.h
 const int particle_trail_idx = 5;
+const int particle_count0_idx = 6;
+const int particle_count1_idx = 7;
 const float a = 6371229.0f;        // Earth radius, m
 
 // Cube maps (OpenGL conventions) : direction of the centre of texel (i, j) of face f, and texel
@@ -95,6 +97,8 @@ FieldParticle::gl_object_t::~gl_object_t ()
     glDeleteTextures (1, &texture);
   if (vao)
     glDeleteVertexArrays (1, &vao);
+  if (counts[0])
+    glDeleteBuffers (2, counts);
 }
 
 FieldParticle * FieldParticle::clone () const
@@ -337,6 +341,19 @@ void FieldParticle::setup (const Field::Privatizer, Loader * ld, const OptionsFi
         }
     }
 
+  // Even density : G x G cells of equal area (Lambert azimuthal projection centred on the
+  // respawn cap), about even.cell particles per cell when the domain fills the cap; element 0
+  // of each buffer counts the occupied cells
+  d.G = std::max (4, static_cast<int> (std::ceil (std::sqrt (4.0f * d.N / (pi * std::max (1.0f, opts.particle.even.cell))))));
+  glGenBuffers (2, d.gl->counts);
+  for (int k = 0; k < 2; k++)
+    {
+      std::vector<GLuint> zero (1 + d.G * d.G, 0);
+      glBindBuffer (GL_SHADER_STORAGE_BUFFER, d.gl->counts[k]);
+      glBufferData (GL_SHADER_STORAGE_BUFFER, zero.size () * sizeof (GLuint), zero.data (), GL_DYNAMIC_COPY);
+    }
+  glBindBuffer (GL_SHADER_STORAGE_BUFFER, 0);
+
   d.state = OpenGLBufferPtr<float> (state);
   d.trail = OpenGLBufferPtr<float> (trail);
 
@@ -464,6 +481,20 @@ void FieldParticle::update (const View & view) const
   program->set ("dropbump", opts.particle.dropbump);
   program->set ("speedmax", d.speedmax);
 
+  // Particles per cell : counts of the previous frame (read), counts of this frame (cleared, written)
+  program->set ("even", opts.particle.even.on);
+  program->set ("G", d.G);
+  program->set ("cell_R", std::sqrt (std::max (1e-12f, 2.0f * (1.0f - cap_cos))));   // Radius of the cap in the projection
+  program->set ("crowd", opts.particle.even.crowd);
+  const GLuint cprev = d.gl->counts[d.frame % 2], ccur = d.gl->counts[(d.frame + 1) % 2];
+  // (counted also without even density : cheap, and useful for diagnostics)
+  GLuint zero = 0;
+  glBindBuffer (GL_SHADER_STORAGE_BUFFER, ccur);
+  glClearBufferData (GL_SHADER_STORAGE_BUFFER, GL_R32UI, GL_RED_INTEGER, GL_UNSIGNED_INT, &zero);
+  glBindBuffer (GL_SHADER_STORAGE_BUFFER, 0);
+  glBindBufferBase (GL_SHADER_STORAGE_BUFFER, particle_count0_idx, cprev);
+  glBindBufferBase (GL_SHADER_STORAGE_BUFFER, particle_count1_idx, ccur);
+
   d.state->bind (GL_SHADER_STORAGE_BUFFER, particle_state_idx);
   d.trail->bind (GL_SHADER_STORAGE_BUFFER, particle_trail_idx);
 
@@ -490,6 +521,8 @@ void FieldParticle::render (const View & view, const OptionsLight & light) const
   program->set ("valmax", valmax[0]);
   program->set ("K", d.K);
   program->set ("head", static_cast<int> (d.frame % d.K));
+  program->set ("fade", opts.particle.fade);
+  program->set ("opacity", opts.particle.opacity);
 
   d.trail->bind (GL_SHADER_STORAGE_BUFFER, particle_trail_idx);
 

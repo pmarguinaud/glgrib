@@ -39,6 +39,7 @@ private:
     ~gl_object_t ();
     GLuint texture = 0;   // Wind (lon/lat texture or cube map)
     GLuint vao = 0;       // Empty vertex array, for the trail draws
+    GLuint counts[2] = {0, 0};   // Particles per cell (even density), previous and current frames
   };
 
   struct
@@ -46,6 +47,7 @@ private:
     std::shared_ptr<gl_object_t> gl;
     OpenGLBufferPtr<float> state, trail;
     int N = 0, K = 0;
+    int G = 0;            // Even density : G x G cells
     int nx = 0, ny = 0;
     float lon0 = 0.0f, lat0 = 0.0f, dlon = 0.0f, dlat = 0.0f;
     bool periodic = false;

@@ -16,6 +16,8 @@ out
 uniform mat4 MVP;
 uniform int K;
 uniform int head;
+uniform float fade;
+uniform float opacity;
 
 #include "schmidt.h"
 #include "projection.h"
@@ -36,7 +38,7 @@ void main ()
   vec4 b = trail[p * K + (head - s + K) % K];           // Newer end
   vec3 c = s > 0 ? trail[p * K + (head - s + 1 + K) % K].xyz : normalize (2.0f * b.xyz - a.xyz);
 
-  float alpha = ((a.w > 0.0f) && (b.w > 0.0f)) ? 1.0f - float (s) / float (K - 1) : 0.0f;
+  float alpha = ((a.w > 0.0f) && (b.w > 0.0f)) ? opacity * pow (1.0f - float (s) / float (K - 1), fade) : 0.0f;
 
   vec3 pos;
   float dist;

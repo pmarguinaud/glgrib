@@ -46,7 +46,7 @@ my $TOP = shift (@ARGV) || '.';
 
 mkdir ("$TOP/share/glgrib/shaders");
 
-for my $f (<shaders/src/*.vs>, <shaders/src/*.fs>, <shaders/src/*.gs>)
+for my $f (<shaders/src/*.vs>, <shaders/src/*.fs>, <shaders/src/*.gs>, <shaders/src/*.cs>)
   {
     my @text = &load ($f);
     my @code;

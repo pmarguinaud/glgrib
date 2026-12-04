@@ -32,7 +32,15 @@ public:
   { 
     if (level == 0) 
     level = grid_gaussian.Nj; 
-    return M_PI / level; 
+    return M_PI / level;
+  }
+  // Computational sphere to geographic sphere : xyz = rot * (cos (lat) cos (lon), cos (lat) sin (lon), sin (lat)),
+  // sin (lat) = (omc2 + opc2 * sin (coordy)) / (opc2 + omc2 * sin (coordy)), lon = coordx
+  void getStretching (glm::mat3 * rot, float * omc2, float * opc2) const
+  {
+    *rot = misc_gaussian.rot;
+    *omc2 = misc_gaussian.omc2;
+    *opc2 = misc_gaussian.opc2;
   }
   void getTriangleNeighbours (int, int [3], int [3], glm::vec3 xyz[3]) const override;
   void getTriangleNeighbours (int, int [3], int [3], glm::vec2 [3]) const override;

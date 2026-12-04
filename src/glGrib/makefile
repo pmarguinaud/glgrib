@@ -35,7 +35,7 @@ OBJECTS=$(BUILD)/Grok.o $(BUILD)/DBase.o $(BUILD)/ShellInterpreter.o $(BUILD)/Sh
 	$(BUILD)/String.o $(BUILD)/GeometryLatLon.o $(BUILD)/WindowOffscreen.o $(BUILD)/Geometry.o $(BUILD)/GeometryGaussian.o $(BUILD)/Window.o \
 	$(BUILD)/Options.o $(BUILD)/Shell.o $(BUILD)/Bitmap.o $(BUILD)/LandScape.o $(BUILD)/Palette.o $(BUILD)/Field.o $(BUILD)/Loader.o \
 	$(BUILD)/Polygon.o $(BUILD)/Program.o $(BUILD)/View.o $(BUILD)/OpenGL.o $(BUILD)/Png.o $(BUILD)/Scene.o $(BUILD)/Coast.o $(BUILD)/Grid.o \
-	$(BUILD)/Shader.o $(BUILD)/FieldStream.o $(BUILD)/WindowReviewSet.o $(BUILD)/GeoPoints.o $(BUILD)/Batch.o $(BUILD)/Render.o $(BUILD)/MD5.o \
+	$(BUILD)/Shader.o $(BUILD)/FieldStream.o $(BUILD)/FieldParticle.o $(BUILD)/WindowReviewSet.o $(BUILD)/GeoPoints.o $(BUILD)/Batch.o $(BUILD)/Render.o $(BUILD)/MD5.o \
 	$(BUILD)/KdTree.o $(BUILD)/FieldVertical.o
 
 $(TOP)/lib/libglGrib$(SUFFIX).so.0: $(OBJECTS)

@@ -60,6 +60,7 @@ public:
     STREAM=3,
     ISOFILL=4,
     VERTICAL=5,
+    PARTICLE=6,
   } kind;
 
 
@@ -234,6 +235,7 @@ private:
   friend class FieldScalar<32>;
   friend class FieldIsoFill;
   friend class FieldStream;
+  friend class FieldParticle;
   friend class FieldContour;
   friend class FieldVertical;
 };
@@ -266,6 +268,7 @@ private:
   friend class FieldScalar<32>;
   friend class FieldIsoFill;
   friend class FieldStream;
+  friend class FieldParticle;
   friend class FieldContour;
   friend class FieldVertical;
 };

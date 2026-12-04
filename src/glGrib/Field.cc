@@ -8,6 +8,7 @@
 #include "glGrib/FieldContour.h"
 #include "glGrib/FieldIsoFill.h"
 #include "glGrib/FieldStream.h"
+#include "glGrib/FieldParticle.h"
 #include "glGrib/FieldVertical.h"
 
 #include "glGrib/Resolve.h"
@@ -195,6 +196,8 @@ glGrib::Field * glGrib::Field::create (const glGrib::OptionsField & opts, glGrib
         fld = new glGrib::FieldVector (priv);
       else if (type == "STREAM")
         fld = new glGrib::FieldStream (priv);
+      else if (type == "PARTICLE")
+        fld = new glGrib::FieldParticle (priv);
       else if (type == "CONTOUR")
         fld = new glGrib::FieldContour (priv);
       else if (type == "SCALAR")

@@ -820,6 +820,47 @@ public:
   float maxlen = 0.0f;
 };
 
+class OptionsParticle : public OptionsBase
+{
+public:
+  DEFINE
+  {
+    DESC (number,        Number of particles when the domain fills the screen (the density on the screen does not depend on the zoom));
+    DESC (trail,         Number of positions kept for the trail of each particle);
+    DESC (dt,            Time step per frame in seconds (0 : from the view; the fastest particles move by speed pixels per frame));
+    DESC (speed,         Displacement of the fastest particles in pixels per frame when dt is 0);
+    DESC (lifetime,      Mean lifetime of a particle in frames);
+    DESC (droprate,      Probability for a particle to be moved to a random place at each frame);
+    DESC (dropbump,      Increase of droprate for the fastest particles);
+    DESC (width,         Trail width (0 : 1 pixel));
+    DESC (fade,          Opacity along the trail : (1 - s) ^ fade (s from 0 at the head to 1 at the tail; 0 : no fading));
+    DESC (opacity,       Opacity of the trails);
+    DESC (even.on,       Even density : particles are counted in cells of equal area each frame; respawn in the emptiest cells and drop from crowded cells);
+    DESC (even.cell,     Mean number of particles per cell);
+    DESC (even.crowd,    A cell is crowded above crowd times the mean number of particles per cell);
+    DESC (resolution,    Resolution of the wind texture in degrees (0 : from the grid; Gaussian grids : on the computational sphere));
+    DESC (seed,          Seed of the random generator);
+  }
+  int number = 30000;
+  int trail = 16;
+  float dt = 0.0f;
+  float speed = 6.0f;
+  float lifetime = 200.0f;
+  float droprate = 0.003f;
+  float dropbump = 0.01f;
+  float width = 0.0f;
+  float fade = 1.0f;
+  float opacity = 1.0f;
+  struct
+  {
+    bool on = true;
+    float cell = 8.0f;
+    float crowd = 2.0f;
+  } even;
+  float resolution = 0.0f;
+  int seed = 0;
+};
+
 class OptionsVector : public OptionsBase
 {
 public:
@@ -1151,7 +1192,7 @@ class OptionsField : public OptionsBase
 public:
   DEFINE
   {
-    DESC (type,                Field type : SCALAR VECTOR STREAM CONTOUR VERTICAL);
+    DESC (type,                Field type : SCALAR VECTOR STREAM PARTICLE CONTOUR VERTICAL);
     DESC (visible.on,          Field is visible);
     DESC (user_pref.on,        Lookup field settings in database);
     DESC (path,                List of GRIB files);                    
@@ -1171,6 +1212,7 @@ public:
     INCLUDE (contour);
     INCLUDE (isofill);
     INCLUDE (stream);
+    INCLUDE (particle);
     INCLUDE (vertical);
 
     INCLUDE_N (geometry,   Geometry options);
@@ -1216,6 +1258,7 @@ public:
   OptionsContour contour;
   OptionsIsofill isofill;
   OptionsStream stream;
+  OptionsParticle particle;
   OptionsVertical vertical;
   bool parseUnseen (const char *);
   OptionsGeometry geometry;

@@ -1,5 +1,6 @@
 #include "glGrib/FieldParticle.h"
 #include "glGrib/GeometryLambert.h"
+#include "glGrib/GeometryGaussian.h"
 #include "glGrib/Program.h"
 #include "glGrib/Palette.h"
 #include "glGrib/Clear.h"
@@ -18,6 +19,74 @@ const int particle_state_idx = 4;  // As in shaders/include/particle/buffer_inde
 const int particle_trail_idx = 5;
 const float a = 6371229.0f;        // Earth radius, m
 
+// Cube maps (OpenGL conventions) : direction of the centre of texel (i, j) of face f, and texel
+// containing a direction
+
+glm::vec3 cubeDirection (int f, int i, int j, int nf)
+{
+  float u = 2.0f * (i + 0.5f) / nf - 1.0f, v = 2.0f * (j + 0.5f) / nf - 1.0f;
+  glm::vec3 r;
+  switch (f)
+    {
+      case 0: r = glm::vec3 (+1.0f, -v, -u); break;
+      case 1: r = glm::vec3 (-1.0f, -v, +u); break;
+      case 2: r = glm::vec3 (+u, +1.0f, +v); break;
+      case 3: r = glm::vec3 (+u, -1.0f, -v); break;
+      case 4: r = glm::vec3 (+u, -v, +1.0f); break;
+      default: r = glm::vec3 (-u, -v, -1.0f); break;
+    }
+  return glm::normalize (r);
+}
+
+int cubeTexel (const glm::vec3 & r, int nf)
+{
+  float ax = std::abs (r.x), ay = std::abs (r.y), az = std::abs (r.z);
+  int f;
+  float sc, tc, ma;
+  if ((ax >= ay) && (ax >= az))
+    {
+      f = r.x > 0.0f ? 0 : 1; ma = ax;
+      sc = r.x > 0.0f ? -r.z : +r.z; tc = -r.y;
+    }
+  else if (ay >= az)
+    {
+      f = r.y > 0.0f ? 2 : 3; ma = ay;
+      sc = r.x; tc = r.y > 0.0f ? +r.z : -r.z;
+    }
+  else
+    {
+      f = r.z > 0.0f ? 4 : 5; ma = az;
+      sc = r.z > 0.0f ? +r.x : -r.x; tc = -r.y;
+    }
+  int i = static_cast<int> (0.5f * (sc / ma + 1.0f) * nf);
+  int j = static_cast<int> (0.5f * (tc / ma + 1.0f) * nf);
+  i = std::max (0, std::min (nf - 1, i));
+  j = std::max (0, std::min (nf - 1, j));
+  return (f * nf + j) * nf + i;
+}
+
+}
+
+glm::vec3 FieldParticle::fromComputational (const glm::vec3 & c) const
+{
+  // Stretching of the latitude, then rotation
+  // (cos (lat) / cos (coordy) = sqrt (opc2^2 - omc2^2) / (opc2 + omc2 * sin (coordy)), exact near the poles)
+  float sc = std::max (-1.0f, std::min (1.0f, c.z));
+  float den = d.opc2 + d.omc2 * sc;
+  float sg = (d.omc2 + d.opc2 * sc) / den;
+  float h = std::sqrt (d.opc2 * d.opc2 - d.omc2 * d.omc2) / den;
+  return d.rot * glm::vec3 (h * c.x, h * c.y, sg);
+}
+
+glm::vec3 FieldParticle::toComputational (const glm::vec3 & p) const
+{
+  // Inverse of fromComputational : rotation by the transpose, then inverse stretching
+  glm::vec3 q = glm::transpose (d.rot) * p;
+  float sg = std::max (-1.0f, std::min (1.0f, q.z));
+  float den = d.opc2 - d.omc2 * sg;
+  float sc = (d.opc2 * sg - d.omc2) / den;
+  float h = std::sqrt (d.opc2 * d.opc2 - d.omc2 * d.omc2) / den;
+  return glm::vec3 (h * q.x, h * q.y, sc);
 }
 
 FieldParticle::gl_object_t::~gl_object_t ()
@@ -103,88 +172,144 @@ void FieldParticle::setup (const Field::Privatizer, Loader * ld, const OptionsFi
       w[i] = ue * e + ve * n;
     }
 
-  // Regular lon/lat texture over the domain
+  // Wind at a point (radians) : barycentric interpolation in the triangle of the grid
+  // containing the point; false where the wind is not defined
+  auto windAt = [&] (float lon, float lat, glm::vec3 * v) -> bool
+  {
+    int it = geometry->getTriangle (rad2deg * lon, rad2deg * lat);
+    if (it < 0)
+      return false;
+    int jglo[3], itri[3];
+    glm::vec3 X[3];
+    geometry->getTriangleNeighbours (it, jglo, itri, X);
+    if ((! valid[jglo[0]]) || (! valid[jglo[1]]) || (! valid[jglo[2]]))
+      return false;
+    glm::vec3 p (std::cos (lat) * std::cos (lon), std::cos (lat) * std::sin (lon), std::sin (lat));
+    // Barycentric weights in the plane of the triangle
+    glm::vec3 nt = glm::cross (X[1] - X[0], X[2] - X[0]);
+    float n2 = glm::dot (nt, nt);
+    if (n2 <= 0.0f)
+      return false;
+    glm::vec3 s (0.0f);
+    float ws = 0.0f;
+    for (int k = 0; k < 3; k++)
+      {
+        const glm::vec3 & B = X[(k+1)%3], & C = X[(k+2)%3];
+        float wk = std::max (0.0f, glm::dot (glm::cross (C - B, p - B), nt) / n2);
+        s += wk * w[jglo[k]];
+        ws += wk;
+      }
+    if (ws <= 0.0f)
+      return false;
+    *v = s / ws;
+    return true;
+  };
 
   float res = opts.particle.resolution > 0.0f ? deg2rad * opts.particle.resolution
                                               : geometry->resolution ();
   res = std::max (res, 0.01f * deg2rad);
 
-  d.periodic = (dlmax - dlmin) > 2.0f * pi - 3.0f * res;
+  d.gl = std::make_shared<gl_object_t> ();
+  glGenTextures (1, &d.gl->texture);
 
-  if (d.periodic)
+  std::vector<float> tex;
+
+  const GeometryGaussian * gg = dynamic_cast<const GeometryGaussian *> (geometry.get ());
+  d.cube = gg != nullptr;
+
+  if (d.cube)
     {
-      d.nx = std::min (8192, static_cast<int> (std::round (2.0f * pi / res)));
-      d.lon0 = -pi;
-      d.dlon = 2.0f * pi / d.nx;
+      // Cube map on the computational sphere, where the grid is uniform (no pole over the
+      // stretching pole); res is the spacing of the grid on this sphere, and the texels at the
+      // centre of the faces, the largest ones, measure 2 / nf
+      gg->getStretching (&d.rot, &d.omc2, &d.opc2);
+      d.nf = std::min (4096, static_cast<int> (std::ceil (2.0f / res)));
+
+      const int nf = d.nf;
+      tex.resize (6 * 4 * nf * nf, 0.0f);
+
+#pragma omp parallel for collapse (2)
+      for (int f = 0; f < 6; f++)
+      for (int j = 0; j < nf; j++)
+        for (int i = 0; i < nf; i++)
+          {
+            glm::vec3 p = fromComputational (cubeDirection (f, i, j, nf));
+            float lon = std::atan2 (p.y, p.x), lat = std::asin (std::max (-1.0f, std::min (1.0f, p.z)));
+            glm::vec3 v;
+            if (! windAt (lon, lat, &v))
+              continue;
+            float * t = &tex[4 * ((f * nf + j) * nf + i)];
+            t[0] = v.x; t[1] = v.y; t[2] = v.z; t[3] = 1.0f;
+          }
+
+      glBindTexture (GL_TEXTURE_CUBE_MAP, d.gl->texture);
+      for (int f = 0; f < 6; f++)
+        glTexImage2D (GL_TEXTURE_CUBE_MAP_POSITIVE_X + f, 0, GL_RGBA16F, nf, nf, 0, GL_RGBA, GL_FLOAT, &tex[4 * f * nf * nf]);
+      glTexParameteri (GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+      glTexParameteri (GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+      glTexParameteri (GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+      glTexParameteri (GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+      glTexParameteri (GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_R, GL_CLAMP_TO_EDGE);
+      glBindTexture (GL_TEXTURE_CUBE_MAP, 0);
     }
   else
     {
-      d.nx = std::min (8192, static_cast<int> (std::ceil ((dlmax - dlmin) / res)) + 1);
-      d.lon0 = lonref + dlmin;
-      d.dlon = (dlmax - dlmin) / (d.nx - 1);
-    }
+      // Regular lon/lat texture over the domain
+      d.periodic = (dlmax - dlmin) > 2.0f * pi - 3.0f * res;
 
-  d.ny = std::min (4096, static_cast<int> (std::ceil ((latmax - latmin) / res)) + 1);
-  d.lat0 = latmin;
-  d.dlat = (latmax - latmin) / (d.ny - 1);
+      if (d.periodic)
+        {
+          d.nx = std::min (8192, static_cast<int> (std::round (2.0f * pi / res)));
+          d.lon0 = -pi;
+          d.dlon = 2.0f * pi / d.nx;
+        }
+      else
+        {
+          d.nx = std::min (8192, static_cast<int> (std::ceil ((dlmax - dlmin) / res)) + 1);
+          d.lon0 = lonref + dlmin;
+          d.dlon = (dlmax - dlmin) / (d.nx - 1);
+        }
 
-  std::vector<float> tex (4 * d.nx * d.ny, 0.0f);
+      d.ny = std::min (4096, static_cast<int> (std::ceil ((latmax - latmin) / res)) + 1);
+      d.lat0 = latmin;
+      d.dlat = (latmax - latmin) / (d.ny - 1);
+
+      tex.resize (4 * d.nx * d.ny, 0.0f);
 
 #pragma omp parallel for
-  for (int j = 0; j < d.ny; j++)
-    for (int i = 0; i < d.nx; i++)
-      {
-        float lon = d.lon0 + i * d.dlon, lat = d.lat0 + j * d.dlat;
-        int it = geometry->getTriangle (rad2deg * lon, rad2deg * lat);
-        if (it < 0)
-          continue;
-        int jglo[3], itri[3];
-        glm::vec3 X[3];
-        geometry->getTriangleNeighbours (it, jglo, itri, X);
-        if ((! valid[jglo[0]]) || (! valid[jglo[1]]) || (! valid[jglo[2]]))
-          continue;
-        glm::vec3 p (std::cos (lat) * std::cos (lon), std::cos (lat) * std::sin (lon), std::sin (lat));
-        // Barycentric weights in the plane of the triangle
-        glm::vec3 nt = glm::cross (X[1] - X[0], X[2] - X[0]);
-        float n2 = glm::dot (nt, nt);
-        if (n2 <= 0.0f)
-          continue;
-        glm::vec3 v (0.0f);
-        float ws = 0.0f;
-        for (int k = 0; k < 3; k++)
+      for (int j = 0; j < d.ny; j++)
+        for (int i = 0; i < d.nx; i++)
           {
-            const glm::vec3 & B = X[(k+1)%3], & C = X[(k+2)%3];
-            float wk = std::max (0.0f, glm::dot (glm::cross (C - B, p - B), nt) / n2);
-            v += wk * w[jglo[k]];
-            ws += wk;
+            glm::vec3 v;
+            if (! windAt (d.lon0 + i * d.dlon, d.lat0 + j * d.dlat, &v))
+              continue;
+            float * t = &tex[4 * (j * d.nx + i)];
+            t[0] = v.x; t[1] = v.y; t[2] = v.z; t[3] = 1.0f;
           }
-        if (ws <= 0.0f)
-          continue;
-        float * t = &tex[4 * (j * d.nx + i)];
-        t[0] = v.x / ws; t[1] = v.y / ws; t[2] = v.z / ws; t[3] = 1.0f;
-      }
 
-  d.gl = std::make_shared<gl_object_t> ();
-
-  glGenTextures (1, &d.gl->texture);
-  glBindTexture (GL_TEXTURE_2D, d.gl->texture);
-  glTexImage2D (GL_TEXTURE_2D, 0, GL_RGBA16F, d.nx, d.ny, 0, GL_RGBA, GL_FLOAT, tex.data ());
-  glTexParameteri (GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-  glTexParameteri (GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-  glTexParameteri (GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, d.periodic ? GL_REPEAT : GL_CLAMP_TO_EDGE);
-  glTexParameteri (GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-  glBindTexture (GL_TEXTURE_2D, 0);
+      glBindTexture (GL_TEXTURE_2D, d.gl->texture);
+      glTexImage2D (GL_TEXTURE_2D, 0, GL_RGBA16F, d.nx, d.ny, 0, GL_RGBA, GL_FLOAT, tex.data ());
+      glTexParameteri (GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+      glTexParameteri (GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+      glTexParameteri (GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, d.periodic ? GL_REPEAT : GL_CLAMP_TO_EDGE);
+      glTexParameteri (GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+      glBindTexture (GL_TEXTURE_2D, 0);
+    }
 
   glGenVertexArrays (1, &d.gl->vao);
 
-  d.mask.resize (d.nx * d.ny);
-  for (int k = 0; k < d.nx * d.ny; k++)
+  d.mask.resize (tex.size () / 4);
+  for (size_t k = 0; k < d.mask.size (); k++)
     d.mask[k] = tex[4 * k + 3] > 0.0f;
 
   // Particles : random positions in the domain (reproducible), random ages
 
   // Buffers for particle.number particles; the number of active particles depends on the view
   const float lonw = d.periodic ? 2.0f * pi : (d.nx - 1) * d.dlon;
+  const float zmin = d.cube ? -1.0f : std::sin (d.lat0);
+  const float zmax = d.cube ? +1.0f : std::sin (d.lat0 + (d.ny - 1) * d.dlat);
+  const float lonmin = d.cube ? -pi : d.lon0;
+  const float lonlen = d.cube ? 2.0f * pi : lonw;
   d.N = std::max (100, opts.particle.number);
   d.K = std::max (2, opts.particle.trail);
 
@@ -197,14 +322,10 @@ void FieldParticle::setup (const Field::Privatizer, Loader * ld, const OptionsFi
       glm::vec3 p (1.0f, 0.0f, 0.0f);
       for (int k = 0; k < 100; k++)
         {
-          float z = std::sin (d.lat0) + uni (gen) * (std::sin (d.lat0 + (d.ny - 1) * d.dlat) - std::sin (d.lat0));
-          float lon = d.lon0 + uni (gen) * lonw, r = std::sqrt (std::max (0.0f, 1.0f - z * z));
+          float z = zmin + uni (gen) * (zmax - zmin);
+          float lon = lonmin + uni (gen) * lonlen, r = std::sqrt (std::max (0.0f, 1.0f - z * z));
           p = glm::vec3 (r * std::cos (lon), r * std::sin (lon), z);
-          int ix = static_cast<int> (std::round (std::remainder (lon - d.lon0, 2.0f * pi) < 0.0f
-                                    ? (std::remainder (lon - d.lon0, 2.0f * pi) + 2.0f * pi) / d.dlon
-                                    : std::remainder (lon - d.lon0, 2.0f * pi) / d.dlon)) % d.nx;
-          int iy = std::min (d.ny - 1, std::max (0, static_cast<int> (std::round ((std::asin (z) - d.lat0) / d.dlat))));
-          if (tex[4 * (iy * d.nx + ix) + 3] > 0.0f)
+          if (defined (p))
             break;
         }
       state[4*i+0] = p.x; state[4*i+1] = p.y; state[4*i+2] = p.z;
@@ -236,9 +357,23 @@ void FieldParticle::setup (const Field::Privatizer, Loader * ld, const OptionsFi
 
 void FieldParticle::setWindUniforms (Program * program) const
 {
+  // Lon/lat texture on unit 0, cube map on unit 1 (samplers of different types)
+  program->set ("wind", 0);
+  program->set ("wind_cube", 1);
+  program->set ("wind_is_cube", d.cube);
+  if (d.cube)
+    {
+      glEnable (GL_TEXTURE_CUBE_MAP_SEAMLESS);
+      glActiveTexture (GL_TEXTURE1);
+      glBindTexture (GL_TEXTURE_CUBE_MAP, d.gl->texture);
+      glActiveTexture (GL_TEXTURE0);
+      program->set ("wind_rot", d.rot);
+      program->set ("wind_omc2", d.omc2);
+      program->set ("wind_opc2", d.opc2);
+      return;
+    }
   glActiveTexture (GL_TEXTURE0);
   glBindTexture (GL_TEXTURE_2D, d.gl->texture);
-  program->set ("wind", 0);
   program->set ("wind_lon0", d.lon0);
   program->set ("wind_lat0", d.lat0);
   program->set ("wind_dlon", d.dlon);
@@ -250,6 +385,8 @@ void FieldParticle::setWindUniforms (Program * program) const
 
 bool FieldParticle::defined (const glm::vec3 & p) const
 {
+  if (d.cube)
+    return d.mask[cubeTexel (toComputational (p), d.nf)];
   float lon = std::atan2 (p.y, p.x), lat = std::asin (std::max (-1.0f, std::min (1.0f, p.z)));
   float x = std::fmod (lon - d.lon0 + 4.0f * pi, 2.0f * pi) / d.dlon;
   float y = (lat - d.lat0) / d.dlat;

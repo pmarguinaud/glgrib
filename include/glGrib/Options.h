@@ -833,7 +833,7 @@ public:
     DESC (droprate,      Probability for a particle to be moved to a random place at each frame);
     DESC (dropbump,      Increase of droprate for the fastest particles);
     DESC (width,         Trail width (0 : 1 pixel));
-    DESC (resolution,    Resolution of the wind texture in degrees (0 : from the grid));
+    DESC (resolution,    Resolution of the wind texture in degrees (0 : from the grid; Gaussian grids : on the computational sphere));
     DESC (seed,          Seed of the random generator);
   }
   int number = 30000;

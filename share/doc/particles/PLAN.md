@@ -155,9 +155,8 @@ Phases 0 and 1 hold most of the work; phase 0 validates the GPU cost.
   to a regular lon/lat texture (RGBA16F) covering the domain (global grids:
   periodic), with `Geometry::getTriangle` and barycentric weights; this works for
   all geometries at once (lat/lon, Gaussian, Lambert). Resolution:
-  `particle.resolution` or the grid resolution, at most 8192 × 4096. Stretched
-  grids lose their finest resolution (to do in phase 1: texture on the
-  computational sphere).
+  `particle.resolution` or the grid resolution, at most 8192 × 4096. Gaussian
+  grids: cube map since phase 1.
 - Options: `particle.number`, `trail`, `dt`, `speed`, `lifetime`, `droprate`,
   `dropbump`, `width`, `resolution`, `seed`.
 - Time step: `particle.dt` in seconds, or by default (`dt` 0) from the view: the
@@ -182,16 +181,35 @@ Phases 0 and 1 hold most of the work; phase 0 validates the GPU cost.
   LATLON centred on the date line (3-pass cylindrical maps: no seam; the
   particles are moved once per frame, at pass 0).
 
+## Phase 1 (done, 2026-12-04)
+
+- Gaussian grids (stretched or not, rotated or not): the wind is a cube map
+  (`samplerCube`, RGBA16F, seamless filtering) indexed by the direction on the
+  computational sphere, where the grid is uniform. Other geometries keep the
+  lon/lat texture (limited areas would need huge cube faces).
+- Why a cube map: the computational north pole is the stretching pole (over
+  France); a lon/lat texture in computational coordinates would put its pole
+  and its seam there.
+- Face size: `nf = ceil (2 / res)`, `res` = `pi / Nj` (or `particle.resolution`,
+  then read on the computational sphere): the texels at the centre of a face,
+  the largest ones, match the grid spacing. t1198c2.2: 764 × 764 × 6 = 3.5 M
+  texels (28 MB), against 2398 × 1199 = 2.9 M for the lon/lat texture, which
+  was 2.2 times too coarse over France. Same load time (3 s for the whole run).
+- Transforms (`FieldParticle::fromComputational`, `toComputational`, and
+  `windAt` in `shaders/include/particle/wind.h`): rotation `rot` (transpose for
+  the inverse), latitude `sin (lat) = (omc2 + opc2 s) / (opc2 + omc2 s)`, and
+  horizontal scale `cos (lat) / cos (coordy) = sqrt (opc2^2 - omc2^2) / (opc2 +
+  omc2 s)` (exact near the poles, unlike `sqrt (1 - s^2)`).
+  `GeometryGaussian::getStretching` gives `rot`, `omc2`, `opc2`.
+- Checked on the CPU (temporary code): round trip over all texels 1.3e-6, over
+  grid points 5e-7; the texel lookup inverts the texel directions exactly.
+- Results: `particle_latlon` unchanged (pixel-identical); `particle_t1198c22`
+  same flow; no seam on the cube edges (antipode view). Visual gain over France
+  small on the surface wind (smooth at that scale).
+
 ## Still to do
 
-- Phase 1: wind texture on the computational sphere for stretched grids
-  (t1198c2.2, t1798c2.2 lose their finest resolution with the regular lon/lat
-  texture).
 - Phase 2: the interactive window (rotation, zoom) is not tested.
-- Phase 1 note: `GeometryGaussian::xyz2conformal` returns the plain Mercator of
-  its argument while `conformal2xyz` applies the stretching; the inverse
-  transform (geographic to computational sphere) must be written and checked on
-  the CPU against the grid before the GPU version.
 - Phase 3: even density (per-cell counters), tail options, overlay on STREAM,
   report with comparisons and timings; test cases on glob025, t1198c22, AROME.
 
@@ -205,7 +223,7 @@ Phases 0 and 1 hold most of the work; phase 0 validates the GPU cost.
   (speed scaled like `data_n`), 3D vectors resampled into the lon/lat texture
   with `getTriangle` and barycentric weights; the GPU code does not depend on
   the grid.
-- Phase 1 (to do): texture on the computational sphere. The CPU fills each texel
+- Phase 1 (done, see section 7): texture on the computational sphere. The CPU fills each texel
   through the forward transform (rotation, stretching); the GPU maps a position
   back with the transposed rotation and the inverse latitude map
   `s = (opc2 w - omc2) / (opc2 - omc2 w)` (`s`, `w`: sines of the computational

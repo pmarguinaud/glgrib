@@ -29,13 +29,15 @@ public:
 private:
   void update (const View &) const;
   bool defined (const glm::vec3 &) const;
+  glm::vec3 toComputational (const glm::vec3 &) const;
+  glm::vec3 fromComputational (const glm::vec3 &) const;
   void setWindUniforms (class Program *) const;
 
   class gl_object_t
   {
   public:
     ~gl_object_t ();
-    GLuint texture = 0;   // Wind
+    GLuint texture = 0;   // Wind (lon/lat texture or cube map)
     GLuint vao = 0;       // Empty vertex array, for the trail draws
   };
 
@@ -47,7 +49,13 @@ private:
     int nx = 0, ny = 0;
     float lon0 = 0.0f, lat0 = 0.0f, dlon = 0.0f, dlat = 0.0f;
     bool periodic = false;
-    std::vector<unsigned char> mask;   // Wind defined (texture points)
+    // Cube map on the computational sphere (Gaussian grids) : nf x nf texels per face;
+    // computational to geographic : rotation rot, stretching omc2, opc2
+    bool cube = false;
+    int nf = 0;
+    glm::mat3 rot = glm::mat3 (1.0f);
+    float omc2 = 0.0f, opc2 = 2.0f;
+    std::vector<unsigned char> mask;   // Wind defined (texels)
     float speedmax = 1.0f;
     mutable unsigned int frame = 0;
   } d;

@@ -5,6 +5,7 @@
 #include "glGrib/Font.h"
 
 #include <iostream>
+#include <map>
 #include <fcntl.h>
 #include <unistd.h>
 
@@ -331,8 +332,56 @@ void glStart (const OptionsRender & opts)
 #endif
 }
 
+namespace
+{
+// Element buffers of drawElements, drawElementsInstanced, one per list of indices
+std::map<std::vector<unsigned int>,GLuint> indexBuffers;
+
+// Bind the element buffer holding ind; return the previous binding, which
+// belongs to the vertex array object and must be restored
+GLint bindIndexBuffer (const std::vector<unsigned int> & ind)
+{
+  GLint save = 0;
+  glGetIntegerv (GL_ELEMENT_ARRAY_BUFFER_BINDING, &save);
+
+  GLuint & buffer = indexBuffers[ind];
+  if (buffer == 0)
+    {
+      glGenBuffers (1, &buffer);
+      glBindBuffer (GL_ELEMENT_ARRAY_BUFFER, buffer);
+      glBufferData (GL_ELEMENT_ARRAY_BUFFER, ind.size () * sizeof (unsigned int), ind.data (), GL_STATIC_DRAW);
+    }
+  else
+    {
+      glBindBuffer (GL_ELEMENT_ARRAY_BUFFER, buffer);
+    }
+
+  return save;
+}
+}
+
+void drawElements (GLenum mode, const std::vector<unsigned int> & ind)
+{
+  GLint save = bindIndexBuffer (ind);
+  glDrawElements (mode, ind.size (), GL_UNSIGNED_INT, nullptr);
+  glBindBuffer (GL_ELEMENT_ARRAY_BUFFER, save);
+}
+
+void drawElementsInstanced (GLenum mode, const std::vector<unsigned int> & ind, GLsizei count, GLuint baseInstance)
+{
+  GLint save = bindIndexBuffer (ind);
+  if (baseInstance == 0)
+    glDrawElementsInstanced (mode, ind.size (), GL_UNSIGNED_INT, nullptr, count);
+  else
+    glDrawElementsInstancedBaseInstance (mode, ind.size (), GL_UNSIGNED_INT, nullptr, count, baseInstance);
+  glBindBuffer (GL_ELEMENT_ARRAY_BUFFER, save);
+}
+
 void glStop ()
 {
+  for (auto & b : indexBuffers)
+    glDeleteBuffers (1, &b.second);
+  indexBuffers.clear ();
   Geometry::clearCache ();
   Font::clearCache ();
   Program::clearCache ();

@@ -480,9 +480,7 @@ void glGrib::Field::frame_t::render (const glGrib::View & view) const
     {
       float width = view.pixelToDistAtNadir (opts.geometry.frame.width);
       program->set ("width", width);
-      unsigned int ind[12] = {1, 0, 2, 3, 1, 2, 1, 3, 4, 1, 4, 5};
-      glDrawElementsInstanced (GL_TRIANGLES, 12, GL_UNSIGNED_INT, ind, 
-                               geom->getFrameNumberOfPoints ());
+      drawElementsInstanced (GL_TRIANGLES, {1, 0, 2, 3, 1, 2, 1, 3, 4, 1, 4, 5}, geom->getFrameNumberOfPoints ());
     }
   else
     {

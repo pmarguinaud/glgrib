@@ -273,8 +273,8 @@ void String2D<SHARED,CHANGE>::render (const glm::mat4 & MVP) const
   program->set ("color1", str.d.color1);
 
   str.VAID.bind ();
-  unsigned int ind[12] = {0, 1, 2, 2, 3, 0};
-  glDrawElementsInstanced (GL_TRIANGLES, 6, GL_UNSIGNED_INT, ind, str.d.len);
+  // Triangles (0, 1, 2) and (0, 2, 3), corners from gl_VertexID
+  glDrawArraysInstanced (GL_TRIANGLE_FAN, 0, 4, str.d.len);
   str.VAID.unbind ();
 }
 
@@ -304,8 +304,8 @@ const
   program->set ("scaleXYZ", str.d.scaleXYZ);
 
   str.VAID.bind ();
-  unsigned int ind[6] = {0, 1, 2, 2, 3, 0};
-  glDrawElementsInstanced (GL_TRIANGLES, 6, GL_UNSIGNED_INT, ind, str.d.len);
+  // Triangles (0, 1, 2) and (0, 2, 3), corners from gl_VertexID
+  glDrawArraysInstanced (GL_TRIANGLE_FAN, 0, 4, str.d.len);
   str.VAID.unbind ();
 
   view.delMVP (program);

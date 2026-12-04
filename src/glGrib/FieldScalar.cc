@@ -340,8 +340,7 @@ void FieldScalar<N>::points_t::render (const View & view) const
   program->set ("factor", field->opts.scalar.points.size.factor.on);
   
   const int numberOfPoints = geometry->getNumberOfPoints ();
-  unsigned int ind[6] = {0, 1, 2, 2, 3, 0}; 
-  glDrawElementsInstanced (GL_TRIANGLES, 6, GL_UNSIGNED_INT, ind, numberOfPoints);
+  drawElementsInstanced (GL_TRIANGLES, {0, 1, 2, 2, 3, 0}, numberOfPoints);
 }
 
 template <int N>

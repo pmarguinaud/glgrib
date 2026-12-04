@@ -224,22 +224,11 @@ template <bool OK>
 typename std::enable_if<OK,void>::type
 String<SHARED,CHANGE>::do_update (const string_v & str)
 {
-  if (str.size () > d.data.size ())
-    return;
-  for (size_t i = 0; i < str.size (); i++)
-    if (str[i].size () > d.data[i].size ())
-      return;
-
-  for (size_t i = 0; i < str.size (); i++)
-    {
-      for (size_t j = 0; j < str[i].size (); j++)
-        d.data[i][j] = str[i][j];
-      for (size_t j = str[i].size (); j < d.data[i].size (); j++)
-        d.data[i][j] = ' ';
-    }
-  for (size_t i = str.size (); i < d.data.size (); i++)
+  // The number and the lengths of the strings are fixed at setup : longer
+  // strings are truncated, extra strings dropped, missing ones left blank
+  for (size_t i = 0; i < d.data.size (); i++)
     for (size_t j = 0; j < d.data[i].size (); j++)
-      d.data[i][j] = ' ';
+      d.data[i][j] = ((i < str.size ()) && (j < str[i].size ())) ? str[i][j] : ' ';
 
   auto let = d.letterbuffer->map ();
 

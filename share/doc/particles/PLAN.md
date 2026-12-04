@@ -209,7 +209,7 @@ Phases 0 and 1 hold most of the work; phase 0 validates the GPU cost.
 
 ## Still to do
 
-- Phase 2: the interactive window (rotation, zoom) is not tested.
+- Phase 2: the interactive window (rotation, zoom) works (tested by hand, 2026-12-04).
 - Phase 3: even density (per-cell counters), tail options, overlay on STREAM,
   report with comparisons and timings; test cases on glob025, t1198c22, AROME.
 

@@ -3,7 +3,7 @@
 #include "version.h"
 
 layout (location = 0) in vec4  letterPos;
-layout (location = 1) in float letterVal;
+layout (location = 1) in vec4  letterUV;
 layout (location = 2) in vec4  letterXYZA;
 
 out
@@ -106,8 +106,9 @@ void main ()
       gl_Position =  MVP * vec4 (0., rpos2.x, rpos2.y, 1.);
     }
   font_vs.fragmentPos = pos2;
-  font_vs.fletterVal  = letterVal;
   font_vs.fletterPos  = vec2 (xx, yy);
+  font_vs.fletterSize = vec2 (dx, dy);
+  font_vs.fletterUV   = letterUV;
 }
 
 

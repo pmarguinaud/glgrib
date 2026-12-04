@@ -44,11 +44,6 @@ void Font::select () const
 {
   Program * program = Program::load ("FONT");
   program->use ();
-  program->set ("xoff", xoff);
-  program->set ("yoff", yoff);
-  program->set ("nx", nx);
-  program->set ("ny", ny);
-  program->set ("aspect", aspect);
   texture->bind (0);
   program->set ("tex", 0);
 
@@ -60,6 +55,7 @@ void Font::setup (const OptionsFont & o)
   BufferPtr<unsigned char> rgb;
   int w, h;
   std::vector<int> ioff, joff;
+  std::vector<float> xoff, yoff;
 
   Bitmap (Resolve (opts.bitmap.path), rgb, &w, &h);
 
@@ -127,6 +123,20 @@ found_u:
 
   
   aspect = (static_cast<float> (w) / static_cast<float> (nx)) / (static_cast<float> (h) / static_cast<float> (ny));
+
+  // One glyph per cell : the cell is the box of the glyph, and all glyphs 
+  // have the same advance
+  glyphs.resize (nx * ny);
+  for (int iy = 0; iy < ny; iy++)
+    for (int ix = 0; ix < nx; ix++)
+      {
+        glyph_t & g = glyphs[iy * nx + ix];
+        g.u0 = xoff[ix]; g.u1 = xoff[ix+1];
+        g.v0 = yoff[iy]; g.v1 = yoff[iy+1];
+        g.w = aspect; g.h = 1.0f;
+        g.advance = aspect;
+      }
+  fixedAdvance = aspect;
 
   texture = OpenGLTexturePtr (w, h, rgb, GL_RED);
 

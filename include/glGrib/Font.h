@@ -2,6 +2,8 @@
 
 #include <vector>
 #include <memory>
+#include <map>
+#include <unordered_map>
 #include "glGrib/OpenGL.h"
 #include "glGrib/Options.h"
 #include "glGrib/Program.h"
@@ -32,7 +34,15 @@ public:
   void setup (const OptionsFont &);
   const glyph_t & getGlyph (char32_t c) const
   {
-    return glyphs[map (c)];
+    return glyphs[index (c)];
+  }
+  // Kerning between two consecutive characters (units of the font size)
+  float getKerning (char32_t a, char32_t b) const
+  {
+    if (kerning.empty ())
+      return 0.0f;
+    auto it = kerning.find (std::make_pair (a, b));
+    return it == kerning.end () ? 0.0f : it->second;
   }
   Program * getProgram () const { return Program::load ("FONT"); }
   void select () const;
@@ -43,6 +53,22 @@ public:
   float getPosAbove () const { return posu; }
   const OptionsFont & getOptions () const { return opts; }
 private:
+  // Atlas with its metrics (fontatlas) : NAME.txt and NAME.png
+  void setupMetrics (const std::string &);
+
+  // Rank of the glyph of a character
+  int index (char32_t c) const
+  {
+    if (cmap.empty ())
+      return map (c);
+    auto it = cmap.find (c);
+    if (it != cmap.end ())
+      return it->second;
+    if ((c < 32) || (c == 127))
+      return blank;
+    return box;
+  }
+
   // Rank of the cell of a character in the bitmap atlas (bottom row first);
   // space, control characters and no-break space map to the empty cell of 127,
   // characters out of ASCII to the box
@@ -58,6 +84,9 @@ private:
   }
   OptionsFont opts;
   std::vector<glyph_t> glyphs;
+  std::unordered_map<char32_t,int> cmap;                 // Code point -> glyph (atlases with metrics)
+  std::map<std::pair<char32_t,char32_t>,float> kerning;  // Kerning pairs
+  int blank = 0;  // Glyph of control characters
   int nx, ny;  // Array of letters dimension
   int box = 15; // Glyph drawn for missing characters
   bool ready = false;

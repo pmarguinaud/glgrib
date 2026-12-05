@@ -157,7 +157,11 @@ void String<SHARED,CHANGE>::layout (float_v * xy, float_v * uv, float_v * xyz) c
         width = str.size () * (d.scale * d.font->getFixedAdvance ());
       else
         for (size_t i = 0; i < str.size (); i++)
-          width = width + d.scale * d.font->getGlyph (str[i]).advance;
+          {
+            if (i > 0)
+              width = width + d.scale * d.font->getKerning (str[i-1], str[i]);
+            width = width + d.scale * d.font->getGlyph (str[i]).advance;
+          }
 
       align_t _align;
 
@@ -197,6 +201,10 @@ void String<SHARED,CHANGE>::layout (float_v * xy, float_v * uv, float_v * xyz) c
       for (size_t i = 0; i < str.size (); i++)
         {
           const Font::glyph_t & g = d.font->getGlyph (str[i]);
+
+          // Kerning with the previous letter
+          if (i > 0)
+            xx = xx + d.scale * d.font->getKerning (str[i-1], str[i]);
      
           // Box of the glyph, relative to the pen on the baseline
           xy->push_back (xx + d.scale * g.bx);

@@ -3,8 +3,12 @@
 #include "glGrib/Bitmap.h"
 #include "glGrib/Resolve.h"
 #include "glGrib/Buffer.h"
+#include "glGrib/Png.h"
 
 #include <map>
+#include <fstream>
+#include <sstream>
+#include <stdexcept>
 
 namespace glGrib
 {
@@ -49,9 +53,127 @@ void Font::select () const
 
 }
 
+void Font::setupMetrics (const std::string & path)
+{
+  std::ifstream fh (path);
+  if (! fh)
+    throw std::runtime_error (std::string ("Cannot open font ") + path);
+
+  std::string dir = path.substr (0, path.find_last_of ('/') + 1);
+
+  // Metrics in em units, atlas rectangles in pixels (top-left origin)
+  struct entry_t { unsigned cp; int x, y, w, h; float bx, by, advance; };
+  std::vector<entry_t> entries;
+  std::string atlas;
+  int W = 0, H = 0, em = 0;
+  float ascender = 0.0f, descender = 0.0f, capheight = 0.0f;
+  std::vector<std::pair<std::pair<unsigned,unsigned>,float>> kerns;
+
+  std::string line;
+  while (std::getline (fh, line))
+    {
+      std::istringstream is (line);
+      std::string key;
+      if (! (is >> key) || (key[0] == '#'))
+        continue;
+      if (key == "atlas")
+        is >> atlas >> W >> H;
+      else if (key == "em")
+        is >> em;
+      else if (key == "ascender")
+        is >> ascender;
+      else if (key == "descender")
+        is >> descender;
+      else if (key == "capheight")
+        is >> capheight;
+      else if (key == "glyph")
+        {
+          entry_t e;
+          is >> e.cp >> e.x >> e.y >> e.w >> e.h >> e.bx >> e.by >> e.advance;
+          entries.push_back (e);
+        }
+      else if (key == "kern")
+        {
+          unsigned a, b; float k;
+          is >> a >> b >> k;
+          kerns.push_back (std::make_pair (std::make_pair (a, b), k));
+        }
+    }
+
+  if ((atlas == "") || (em == 0) || entries.empty ())
+    throw std::runtime_error (std::string ("Bad font ") + path);
+
+  BufferPtr<unsigned char> rgb;
+  int w, h;
+  ReadPng (dir + atlas, &w, &h, rgb, GL_RGB);
+  if ((w != W) || (h != H))
+    throw std::runtime_error (std::string ("Bad atlas size in ") + path);
+
+  // Unit of length : the height of a line; the pen is at the bottom of the
+  // line, posb below the baseline
+  float lh = ascender - descender;
+  posb = - descender / lh;
+  posu = (ascender - capheight) / lh;
+
+  glyphs.clear ();
+  for (const auto & e : entries)
+    {
+      glyph_t g;
+      // The image is stored bottom row first
+      g.u0 = static_cast<float> (e.x) / W;
+      g.u1 = static_cast<float> (e.x + e.w) / W;
+      g.v0 = static_cast<float> (H - e.y - e.h) / H;
+      g.v1 = static_cast<float> (H - e.y) / H;
+      g.bx = e.bx / lh;
+      g.by = e.by / lh + posb;
+      g.w = static_cast<float> (e.w) / em / lh;
+      g.h = static_cast<float> (e.h) / em / lh;
+      g.advance = e.advance / lh;
+      cmap[e.cp] = glyphs.size ();
+      glyphs.push_back (g);
+    }
+
+  for (const auto & k : kerns)
+    kerning[std::make_pair (static_cast<char32_t> (k.first.first), static_cast<char32_t> (k.first.second))] = k.second / lh;
+
+  blank = cmap.count (U' ') ? cmap[U' '] : 0;
+
+  // Typical width : the advance of a digit
+  aspect = cmap.count (U'0') ? glyphs[cmap[U'0']].advance : 0.5f;
+
+  // Fixed width font : all advances equal
+  fixedAdvance = glyphs[0].advance;
+  for (const auto & g : glyphs)
+    if (g.advance != fixedAdvance)
+      fixedAdvance = 0.0f;
+
+  // Box for missing characters
+  {
+    glyph_t g;
+    g.u0 = -0.1f; g.v0 = posb; g.u1 = 1.0f - posu; g.v1 = 0.06f;
+    g.bx = 0.0f; g.by = 0.0f; g.w = aspect; g.h = 1.0f;
+    g.advance = aspect;
+    box = glyphs.size ();
+    glyphs.push_back (g);
+  }
+
+  texture = OpenGLTexturePtr (w, h, rgb, GL_RED);
+
+  ready = true;
+}
+
 void Font::setup (const OptionsFont & o)
 {
   opts = o;
+
+  // Atlas with metrics
+  const std::string & path = opts.bitmap.path;
+  if ((path.size () > 4) && (path.substr (path.size () - 4) == ".txt"))
+    {
+      setupMetrics (Resolve (path));
+      return;
+    }
+
   BufferPtr<unsigned char> rgb;
   int w, h;
   std::vector<int> ioff, joff;

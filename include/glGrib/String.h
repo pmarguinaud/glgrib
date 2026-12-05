@@ -118,7 +118,8 @@ private:
   do_update (const string_v &);
 
   // Position (and size), atlas rectangle, anchor of each letter
-  void layout (float_v *, float_v *, float_v *) const;
+  // and cell of each letter (from the pen, its advance, the height of a line)
+  void layout (float_v *, float_v *, float_v *, float_v *) const;
 
   bool _visible = true;
   const bool & getVisibleRef () const 
@@ -141,7 +142,7 @@ private:
     float scale;
     float scaleXYZ = 1.0f;
     int len;    // Total number of characters (code points)
-    OpenGLBufferPtr<float> xyzbuffer, vertexbuffer, uvbuffer;
+    OpenGLBufferPtr<float> xyzbuffer, vertexbuffer, uvbuffer, cellbuffer;
     const_FontPtr font;
   } d;
   OpenGLVertexArray<String> VAID;

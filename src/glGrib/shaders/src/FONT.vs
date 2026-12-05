@@ -5,6 +5,7 @@
 layout (location = 0) in vec4  letterPos;
 layout (location = 1) in vec4  letterUV;
 layout (location = 2) in vec4  letterXYZA;
+layout (location = 3) in vec4  letterCell;
 
 out
 #include "FONT_VS.h"
@@ -14,6 +15,7 @@ uniform bool l3d = false;
 uniform float length10;
 uniform float scaleXYZ = 1.0f;
 uniform float ratio = 1.0f;
+uniform int pass = 1;  // 0 : cells (background), 1 : glyphs
 
 #include "schmidt.h"
 #include "projection.h"
@@ -26,10 +28,11 @@ void main ()
   vec3 letterXYZ = letterXYZA.xyz;
   float A = letterXYZA.w;
 
-  float xx = letterPos.x;
-  float yy = letterPos.y;
-  float dx = letterPos.z;
-  float dy = letterPos.w;
+  vec4 box = pass == 0 ? letterCell : letterPos;
+  float xx = box.x;
+  float yy = box.y;
+  float dx = box.z;
+  float dy = box.w;
 
   vec2 pos2 = vec2 (0.0f, 0.0f);
 

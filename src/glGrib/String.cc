@@ -9,6 +9,30 @@
 namespace glGrib
 {
 
+namespace
+{
+
+// Draw the letters : triangles (0, 1, 2) and (0, 2, 3), corners from gl_VertexID.
+// With a background color, the cells of the letters are filled first, then 
+// the ink is drawn slightly in front, so that letters (which may overlap,
+// with kerning) never hide each other
+void drawLetters (Program * program, bool background, int len)
+{
+  if (background)
+    {
+      program->set ("pass", 0);
+      glDrawArraysInstanced (GL_TRIANGLE_FAN, 0, 4, len);
+      glEnable (GL_POLYGON_OFFSET_FILL);
+      glPolygonOffset (-1.0f, -1.0f);
+    }
+  program->set ("pass", 1);
+  glDrawArraysInstanced (GL_TRIANGLE_FAN, 0, 4, len);
+  if (background)
+    glDisable (GL_POLYGON_OFFSET_FILL);
+}
+
+}
+
 StringTypes::align_t StringTypes::str2align 
   (const std::string & str)
 {
@@ -88,12 +112,13 @@ void String<SHARED,CHANGE>::setup
       d.len += d.text[i].size ();
     }
 
-  float_v xy, uv, xyz;
-  layout (&xy, &uv, &xyz);
+  float_v xy, uv, xyz, cell;
+  layout (&xy, &uv, &xyz, &cell);
 
   d.vertexbuffer = OpenGLBufferPtr<float> (xy);
   d.uvbuffer = OpenGLBufferPtr<float> (uv);
   d.xyzbuffer = OpenGLBufferPtr<float> (xyz);
+  d.cellbuffer = OpenGLBufferPtr<float> (cell);
 
   d.ready = true;
   
@@ -109,13 +134,14 @@ void String<SHARED,CHANGE>::setup
 }
 
 template <bool SHARED, bool CHANGE>
-void String<SHARED,CHANGE>::layout (float_v * xy, float_v * uv, float_v * xyz) const
+void String<SHARED,CHANGE>::layout (float_v * xy, float_v * uv, float_v * xyz, float_v * cell) const
 {
   using namespace StringTypes;
 
   xy->reserve (4 * d.len);
   uv->reserve (4 * d.len);
   xyz->reserve (4 * d.len);
+  cell->reserve (4 * d.len);
 
   float dy = d.scale;
      
@@ -202,9 +228,17 @@ void String<SHARED,CHANGE>::layout (float_v * xy, float_v * uv, float_v * xyz) c
         {
           const Font::glyph_t & g = d.font->getGlyph (str[i]);
 
-          // Kerning with the previous letter
+          // Kerning with the previous letter; the cell of the previous letter
+          // extends to the pen
           if (i > 0)
-            xx = xx + d.scale * d.font->getKerning (str[i-1], str[i]);
+            {
+              float k = d.scale * d.font->getKerning (str[i-1], str[i]);
+              if (k != 0.0f)
+                {
+                  xx = xx + k;
+                  (*cell)[cell->size () - 2] += k;
+                }
+            }
      
           // Box of the glyph, relative to the pen on the baseline
           xy->push_back (xx + d.scale * g.bx);
@@ -219,6 +253,11 @@ void String<SHARED,CHANGE>::layout (float_v * xy, float_v * uv, float_v * xyz) c
           xyz->push_back (Y); 
           xyz->push_back (Z); 
           xyz->push_back (A * deg2rad); 
+          // Cell of the letter, filled with the background color
+          cell->push_back (xx);
+          cell->push_back (yy);
+          cell->push_back (d.scale * g.advance);
+          cell->push_back (d.scale);
      
           // Advance
           xx = xx + d.scale * g.advance;
@@ -250,6 +289,12 @@ void String<SHARED,CHANGE>::setupVertexAttributes () const
   glEnableVertexAttribArray (xattr); 
   glVertexAttribPointer (xattr, 4, GL_FLOAT, GL_FALSE, 0, nullptr); 
   glVertexAttribDivisor (xattr, 1);
+
+  auto cattr = program->getAttributeLocation ("letterCell");
+  d.cellbuffer->bind (GL_ARRAY_BUFFER);
+  glEnableVertexAttribArray (cattr); 
+  glVertexAttribPointer (cattr, 4, GL_FLOAT, GL_FALSE, 0, nullptr); 
+  glVertexAttribDivisor (cattr, 1);
 }
 
 template <bool SHARED, bool CHANGE>
@@ -270,8 +315,8 @@ String<SHARED,CHANGE>::do_update (const string_v & str)
 
   // Lay the letters out again : with a proportional font, the positions
   // depend on the text
-  float_v xy, uv, xyz;
-  layout (&xy, &uv, &xyz);
+  float_v xy, uv, xyz, cell;
+  layout (&xy, &uv, &xyz, &cell);
 
   {
     auto b = d.vertexbuffer->map ();
@@ -287,6 +332,11 @@ String<SHARED,CHANGE>::do_update (const string_v & str)
     auto b = d.xyzbuffer->map ();
     for (size_t i = 0; i < xyz.size (); i++)
       b[i] = xyz[i];
+  }
+  {
+    auto b = d.cellbuffer->map ();
+    for (size_t i = 0; i < cell.size (); i++)
+      b[i] = cell[i];
   }
 }
 
@@ -311,8 +361,7 @@ void String2D<SHARED,CHANGE>::render (const glm::mat4 & MVP) const
   program->set ("color1", str.d.color1);
 
   str.VAID.bind ();
-  // Triangles (0, 1, 2) and (0, 2, 3), corners from gl_VertexID
-  glDrawArraysInstanced (GL_TRIANGLE_FAN, 0, 4, str.d.len);
+  drawLetters (program, str.d.color1.a > 0, str.d.len);
   str.VAID.unbind ();
 }
 
@@ -341,8 +390,7 @@ const
   program->set ("scaleXYZ", str.d.scaleXYZ);
 
   str.VAID.bind ();
-  // Triangles (0, 1, 2) and (0, 2, 3), corners from gl_VertexID
-  glDrawArraysInstanced (GL_TRIANGLE_FAN, 0, 4, str.d.len);
+  drawLetters (program, str.d.color1.a > 0, str.d.len);
   str.VAID.unbind ();
 
   view.delMVP (program);

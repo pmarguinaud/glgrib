@@ -13,6 +13,8 @@ fontatlas: fontatlas.cc
 fonts: fontatlas
 	./fontatlas $(FONTS)/DejaVuSans.ttf $(TOP)/share/glgrib/fonts/dejavu-sans
 	./fontatlas $(FONTS)/DejaVuSansMono.ttf $(TOP)/share/glgrib/fonts/dejavu-sans-mono
+	./fontatlas --sdf 8 $(FONTS)/DejaVuSans.ttf $(TOP)/share/glgrib/fonts/dejavu-sans.sdf
+	./fontatlas --sdf 8 $(FONTS)/DejaVuSansMono.ttf $(TOP)/share/glgrib/fonts/dejavu-sans-mono.sdf
 
 clean:
 	rm -f fontatlas

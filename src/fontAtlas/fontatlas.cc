@@ -4,7 +4,11 @@
 // background, as the bitmap atlases) and NAME.txt (metrics : font, glyphs,
 // kerning pairs; lengths in em units). See share/doc/string/PLAN.md.
 //
-// usage : fontatlas FONT.ttf NAME [EM]
+// With --sdf SPREAD, the image holds a signed distance field (FreeType SDF
+// renderer): 128 on the outline, brighter inside, 128 / SPREAD per pixel of
+// the atlas, 0 beyond SPREAD pixels outside.
+//
+// usage : fontatlas [--sdf SPREAD] FONT.ttf NAME [EM]
 //   EM : size of the em in the atlas, in pixels (default 48)
 //
 // The character set is set S2 of PLAN.md (5.1). Characters missing from the
@@ -12,6 +16,7 @@
 
 #include <ft2build.h>
 #include FT_FREETYPE_H
+#include FT_MODULE_H
 
 #include <png.h>
 
@@ -88,8 +93,17 @@ void writePng (const std::string & file, int width, int height, const std::vecto
 
 int main (int argc, char * argv[])
 {
+  int spread = 0;  // SDF if > 0
+  if ((argc > 2) && (std::string (argv[1]) == "--sdf"))
+    {
+      spread = atoi (argv[2]);
+      if ((spread < 2) || (spread > 32))
+        die ("the spread must be between 2 and 32");
+      argc -= 2; argv += 2;
+    }
+
   if ((argc < 3) || (argc > 4))
-    die ("usage : fontatlas FONT.ttf NAME [EM]");
+    die ("usage : fontatlas [--sdf SPREAD] FONT.ttf NAME [EM]");
 
   const std::string ttf = argv[1], name = argv[2];
   const int em = argc > 3 ? atoi (argv[3]) : 48;
@@ -99,6 +113,12 @@ int main (int argc, char * argv[])
   FT_Face face;
   if (FT_Init_FreeType (&lib))
     die ("cannot initialize FreeType");
+  if (spread > 0)
+    {
+      FT_Int s = spread;
+      if (FT_Property_Set (lib, "sdf", "spread", &s))
+        die ("cannot set the spread");
+    }
   if (FT_New_Face (lib, ttf.c_str (), 0, &face))
     die ("cannot open " + ttf);
   if (FT_Set_Pixel_Sizes (face, 0, em))
@@ -113,7 +133,7 @@ int main (int argc, char * argv[])
       FT_UInt index = FT_Get_Char_Index (face, cp);
       if (index == 0)
         continue;
-      if (FT_Load_Glyph (face, index, FT_LOAD_DEFAULT) || FT_Render_Glyph (face->glyph, FT_RENDER_MODE_NORMAL))
+      if (FT_Load_Glyph (face, index, FT_LOAD_DEFAULT) || FT_Render_Glyph (face->glyph, spread > 0 ? FT_RENDER_MODE_SDF : FT_RENDER_MODE_NORMAL))
         die ("cannot render a glyph");
       const FT_GlyphSlot slot = face->glyph;
       const FT_Bitmap & bm = slot->bitmap;
@@ -129,11 +149,11 @@ int main (int argc, char * argv[])
       glyphs.push_back (g);
     }
 
-  // Cap height : top of 'H'
+  // Cap height : top of 'H' (the SDF bitmap extends spread pixels beyond the outline)
   float capHeight = 0.0f;
   for (const auto & g : glyphs)
     if (g.cp == U'H')
-      capHeight = g.top / static_cast<float> (em);
+      capHeight = (g.top - spread) / static_cast<float> (em);
 
   // Shelf packing, tallest glyphs first, into the smallest square (multiple of 64)
   std::vector<glyph_t *> order;
@@ -166,12 +186,12 @@ int main (int argc, char * argv[])
       side += 64;
     }
 
-  // Atlas : white background, black ink
-  std::vector<unsigned char> atlas (side * side, 255);
+  // Atlas : white background, black ink; SDF : as rendered, 0 outside
+  std::vector<unsigned char> atlas (side * side, spread > 0 ? 0 : 255);
   for (const auto & g : glyphs)
     for (int j = 0; j < g.h; j++)
       for (int i = 0; i < g.w; i++)
-        atlas[(g.y + j) * side + g.x + i] = 255 - g.pixels[j * g.w + i];
+        atlas[(g.y + j) * side + g.x + i] = spread > 0 ? g.pixels[j * g.w + i] : 255 - g.pixels[j * g.w + i];
 
   writePng (name + ".png", side, side, atlas);
 
@@ -186,11 +206,15 @@ int main (int argc, char * argv[])
            ttf.substr (ttf.find_last_of ('/') + 1).c_str (), face->family_name, face->style_name);
   fprintf (fp, "# Lengths in em units; glyph : code point, rectangle in the atlas (pixels, top-left origin),\n");
   fprintf (fp, "# box of the rectangle relative to the pen on the baseline (left, bottom), advance\n");
+  if (spread > 0)
+    fprintf (fp, "# Signed distance field : 128 on the outline, 128 / spread per pixel, brighter inside\n");
   fprintf (fp, "atlas %s.png %d %d\n", base.c_str (), side, side);
   fprintf (fp, "em %d\n", em);
   fprintf (fp, "ascender %.6f\n", face->ascender / upem);
   fprintf (fp, "descender %.6f\n", face->descender / upem);
   fprintf (fp, "capheight %.6f\n", capHeight);
+  if (spread > 0)
+    fprintf (fp, "sdf %d\n", spread);
 
   for (const auto & g : glyphs)
     {

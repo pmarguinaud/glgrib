@@ -128,6 +128,7 @@ void glGrib::Field::setupHilo (glGrib::BufferPtr<float> data)
   hilo.setup (font, lhilo.L, lhilo.X, lhilo.Y, lhilo.Z, lhilo.A, 
               opts.hilo.font.bitmap.scale, glGrib::StringTypes::C);
   hilo.setForegroundColor (opts.hilo.font.color.foreground);
+  hilo.setCollision (opts.hilo.collision.on);
   hilo.setScale (opts.scale);
 
 }

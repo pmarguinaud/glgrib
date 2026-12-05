@@ -57,6 +57,17 @@
     --scene.text.side LEFT --scene.text.font.bitmap.scale 0.08 
     --scene.text.font.color.foreground white 
 ```
+## Unicode text (UTF-8), missing characters drawn as boxes -- text_unicode
+![](samples/text_unicode/TEST_0000.png)
+
+```
+    --render.width 900 --render.height 260 --scene.text.on --scene.text.s 
+    ASCII : Meteo-France, 25 C UTF-8 : Météo-France, 25°C, Łódź, Δp 
+    --scene.text.x 0.05 0.05 --scene.text.y 0.7 0.3 --scene.text.a W W 
+    --scene.text.side LEFT --scene.text.font.bitmap.scale 0.15 
+    --scene.text.font.color.foreground black 
+    --scene.text.font.color.background white 
+```
 ## Contour with labels (dummy field) -- contourlabels
 ![](samples/contourlabels/TEST_0000.png)
 

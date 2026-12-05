@@ -138,6 +138,17 @@ found_u:
       }
   fixedAdvance = aspect;
 
+  // Box for missing characters : outline from the baseline to the top of the
+  // capitals, in a cell
+  {
+    glyph_t g;
+    g.u0 = -0.1f; g.v0 = posb; g.u1 = 1.0f - posu; g.v1 = 0.06f;
+    g.bx = 0.0f; g.by = 0.0f; g.w = aspect; g.h = 1.0f;
+    g.advance = aspect;
+    box = glyphs.size ();
+    glyphs.push_back (g);
+  }
+
   texture = OpenGLTexturePtr (w, h, rgb, GL_RED);
 
   ready = true;

@@ -17,13 +17,31 @@ void main ()
   float ty = (font_vs.fragmentPos.y - font_vs.fletterPos.y) / font_vs.fletterSize.y;
 
   vec4 uv = font_vs.fletterUV;
-  tx = uv.x + tx * (uv.z - uv.x);
-  ty = uv.y + ty * (uv.w - uv.y);
+  float a;
 
-  vec4 col = texture (tex, vec2 (tx, ty));
+  // Derivatives outside of the branch below
+  float fx = max (fwidth (tx), 1e-6f), fy = max (fwidth (ty), 1e-6f);
 
-
-  float a = col.r;
+  if (uv.x < 0.0f)
+    {
+      // Box drawn for a missing character : outline from x = - uv.x to 
+      // 1 + uv.x, from y = uv.y to uv.z, edges of width uv.w (relative to the
+      // height); distances in pixels, antialiased over one pixel
+      float mx = - uv.x;
+      float ey = uv.w, ex = uv.w * font_vs.fletterSize.y / font_vs.fletterSize.x;
+      float dx = min (tx - mx, 1.0f - mx - tx) / fx;
+      float dy = min (ty - uv.y, uv.z - ty) / fy;
+      float outer = clamp (min (dx, dy) + 0.5f, 0.0f, 1.0f);
+      float inner = clamp (min (dx - ex / fx, dy - ey / fy) + 0.5f, 0.0f, 1.0f);
+      a = 1.0f - (outer - inner);
+    }
+  else
+    {
+      tx = uv.x + tx * (uv.z - uv.x);
+      ty = uv.y + ty * (uv.w - uv.y);
+      vec4 col = texture (tex, vec2 (tx, ty));
+      a = col.r;
+    }
 
   bool usebg = color1.a > 0.0f;
 

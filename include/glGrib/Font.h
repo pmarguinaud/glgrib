@@ -15,7 +15,11 @@ class Font
 public:
   // A glyph : its rectangle in the atlas (texture coordinates), its box 
   // relative to the pen position on the baseline and the advance of the pen;
-  // lengths are in units of the font size (the height of a line)
+  // lengths are in units of the font size (the height of a line). The box 
+  // drawn for missing characters has no rectangle in the atlas : its glyph 
+  // covers a whole cell (so that the background is continuous), and the 
+  // outline is drawn inside : u0 = - side margin, v0 = bottom, u1 = top,
+  // v1 = width of the edges (relative to the width and height of the glyph)
   class glyph_t
   {
   public:
@@ -40,11 +44,14 @@ public:
   const OptionsFont & getOptions () const { return opts; }
 private:
   // Rank of the cell of a character in the bitmap atlas (bottom row first);
-  // characters out of 33-126 map to the empty cell of 127
+  // space, control characters and no-break space map to the empty cell of 127,
+  // characters out of ASCII to the box
   int map (char32_t c) const
   { 
-    if ((c <= 32) || (c >= 127))
+    if ((c <= 32) || (c == 127) || (c == 0xA0))
       return 15; 
+    if (c > 127)
+      return box;
     int ix =     (c - 32) % 16; 
     int iy = 5 - (c - 32) / 16;
     return iy * nx + ix;
@@ -52,6 +59,7 @@ private:
   OptionsFont opts;
   std::vector<glyph_t> glyphs;
   int nx, ny;  // Array of letters dimension
+  int box = 15; // Glyph drawn for missing characters
   bool ready = false;
   OpenGLTexturePtr texture;
   float aspect;

@@ -9,16 +9,20 @@ import sys
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 from scipy import ndimage
+from fontTools.ttLib import TTFont
 
 OUT = sys.argv[1]
 TTF = '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf'
 TTFM = '/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf'
 
-# Character set : ASCII, Latin-1, Latin Extended-A, Greek, Cyrillic, symbols used in meteorology
-cps = list (range (0x20, 0x7f)) + list (range (0xa0, 0x100)) + list (range (0x100, 0x180)) \
-    + list (range (0x391, 0x3ca)) + list (range (0x401, 0x460)) \
+# Character set S2 of PLAN.md (5.1) : ASCII, Latin-1, Latin Extended-A, Romanian comma below,
+# Greek, Cyrillic (+ Ukrainian Ghe with upturn), superscripts and subscripts, symbols of meteorology
+R = lambda a, b: list (range (a, b + 1))
+cps = R (0x20, 0x7e) + R (0xa0, 0xff) + R (0x100, 0x17f) + R (0x218, 0x21b) \
+    + R (0x384, 0x3ce) + R (0x400, 0x45f) + [0x490, 0x491] \
+    + [0x2070, 0x2071] + R (0x2074, 0x207f) + R (0x2080, 0x208e) \
     + [0x2030, 0x2032, 0x2033, 0x2190, 0x2191, 0x2192, 0x2193, 0x2196, 0x2197, 0x2198, 0x2199,
-       0x2212, 0x2248, 0x2260, 0x2264, 0x2265, 0x221e, 0x2103, 0x00b0, 0x2022, 0x2026]
+       0x2212, 0x2248, 0x2260, 0x2264, 0x2265, 0x221e, 0x2103, 0x2022, 0x2026]
 cps = sorted (set (cps))
 
 EM = 48            # Atlas em size (pixels)
@@ -26,6 +30,7 @@ SPREAD = 6         # Distance range encoded around the outline (pixels)
 HI = 8             # Supersampling for the distance computation
 
 font_hi = ImageFont.truetype (TTF, EM * HI)
+cmap = TTFont (TTF).getBestCmap ()                            # code points defined by the font
 
 def sdf_glyph (ch):
     # Glyph mask at HI x resolution, distance to the outline, down-sampled; value 0.5 on the outline.
@@ -45,8 +50,8 @@ def sdf_glyph (ch):
 
 glyphs, metrics = {}, {}
 for cp in cps:
-    if font_hi.getmask (chr (cp)).getbbox () is None and cp != 0x20:
-        continue                                              # not in the font
+    if (cp not in cmap) or ((font_hi.getmask (chr (cp)).getbbox () is None) and (cp != 0x20)):
+        continue                                              # not in the font, or blank
     l, t, r, b = font_hi.getbbox (chr (cp), anchor = 'ls')
     glyphs[cp] = sdf_glyph (chr (cp)).astype (np.uint8)
     # Metrics in atlas pixels : left bearing and top of the SDF box (spread included), advance
@@ -69,7 +74,7 @@ while True:
     if ok:
         break
     side += 64
-print (f'{len (glyphs)} glyphs with ink, {len (cps)} requested (no-break space and soft hyphen are blank), em {EM} px, spread {SPREAD} px : '
+print (f'{len (glyphs)} glyphs with ink, {len (cps)} requested (the others are blank or not in Unicode : no-break space, soft hyphen, 3 Greek), em {EM} px, spread {SPREAD} px : '
        f'atlas {side} x {side} (R8, {side * side / 1e6:.2f} MB), fill {area / side ** 2:.0%}')
 
 # Rendering of a word from its SDF glyph, at several sizes, as the shader would

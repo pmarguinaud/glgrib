@@ -107,6 +107,7 @@ void FieldContour::isoline_t::setupLabels (const OptionsField & opts,
   d.labels.setForegroundColor (opts.contour.labels.font.color.foreground);
   d.labels.setBackgroundColor (opts.contour.labels.font.color.background);
   d.labels.setHalo (opts.contour.labels.font.halo.width);
+  d.labels.setCollision (opts.contour.labels.collision.on);
 
   d.labels.setScale (opts.scale * 1.001);
 

@@ -93,6 +93,8 @@ private:
   {
     d.color1 = color;
   }
+  // Show or hide each string (collision handling)
+  void setVisibility (const std::vector<bool> &) const;
   // Halo of the background color around the letters instead of a filled
   // box (SDF fonts only; units of the font size)
   void setHalo (float halo)
@@ -126,6 +128,8 @@ private:
   // Position (and size), atlas rectangle, anchor of each letter
   // and cell of each letter (from the pen, its advance, the height of a line)
   void layout (float_v *, float_v *, float_v *, float_v *) const;
+  // Boxes of the strings, from the cells of the letters
+  void boxes (const float_v &);
 
   bool _visible = true;
   const bool & getVisibleRef () const 
@@ -150,6 +154,8 @@ private:
     float scaleXYZ = 1.0f;
     int len;    // Total number of characters (code points)
     OpenGLBufferPtr<float> xyzbuffer, vertexbuffer, uvbuffer, cellbuffer;
+    OpenGLBufferPtr<float> visbuffer;  // Visibility of letters (collision handling)
+    float_v box;  // Box of each string, relative to its anchor : x0, y0, x1, y1
     const_FontPtr font;
   } d;
   OpenGLVertexArray<String> VAID;
@@ -266,7 +272,18 @@ public:
         _y.push_back (0.0f);
       }
     this->str.setup (ff, str, _x, _y, s, align_v{_align}, _X, _Y, _Z, _A);
+    // Anchors, kept for collision handling
+    collision.X = _X; collision.Y = _Y; collision.Z = _Z; collision.A = _A;
+    collision.visible.clear ();
     setReady ();
+  }
+
+  // Collision handling : labels which would overlap a label of higher
+  // priority (larger value; by default, the first ones) are hidden
+  void setCollision (bool on, const float_v & priority = float_v{})
+  {
+    collision.on = on;
+    collision.priority = priority;
   }
 
   void setForegroundColor (const OptionColor & color)
@@ -318,7 +335,20 @@ private:
     return str.getVisibleRef ();
   }
 
+  // Hide the labels which overlap on the screen
+  void collide (const View &) const;
+
   String<SHARED,CHANGE> str;
+
+  mutable struct
+  {
+    bool on = false;
+    float_v priority;
+    float_v X, Y, Z, A;          // Anchors
+    std::vector<bool> visible;   // Result for the last view
+    glm::mat4 MVP = glm::mat4 (0.0f);
+    int width = 0, height = 0;   // Last view
+  } collision;
 };
 
 }

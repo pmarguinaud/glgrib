@@ -51,7 +51,7 @@
     --landscape.on --cities.on --cities.points.scale 1.01 
     --cities.points.size.value 1 --cities.points.size.variable.on 
     --cities.labels.on --cities.labels.font.color.foreground white 
-    --cities.labels.font.bitmap.scale 0.04 --view.lat 51.3 --view.lon 6.5 
+    --cities.labels.font.bitmap.scale 0.025 --view.lat 51.3 --view.lon 6.5 
     --view.fov 1.5 --scene.text.on --scene.text.s OVERLAP XXXXXXX 
     --scene.text.x 0.05 0.12 --scene.text.y 0.88 0.9 --scene.text.a W W 
     --scene.text.side LEFT --scene.text.font.bitmap.scale 0.08 
@@ -89,7 +89,7 @@
     --landscape.on --cities.on --cities.points.scale 1.01 
     --cities.points.size.value 1 --cities.points.size.variable.on 
     --cities.labels.on --cities.labels.font.color.foreground white 
-    --cities.labels.font.bitmap.scale 0.04 
+    --cities.labels.font.bitmap.scale 0.025 
     --cities.labels.font.bitmap.path fonts/dejavu-sans.txt --view.lat 51.3 
     --view.lon 6.5 --view.fov 1.5 
 ```
@@ -120,8 +120,21 @@
     --cities.labels.on --cities.labels.font.color.foreground white 
     --cities.labels.font.color.background black 
     --cities.labels.font.halo.width 0.12 --cities.labels.font.bitmap.scale 
-    0.04 --cities.labels.font.bitmap.path fonts/dejavu-sans.sdf.txt 
+    0.025 --cities.labels.font.bitmap.path fonts/dejavu-sans.sdf.txt 
     --view.lat 51.3 --view.lon 6.5 --view.fov 1.5 
+```
+## City labels, collision handling (larger cities first) -- cities_collision
+![](samples/cities_collision/TEST_0000.png)
+
+```
+    --landscape.on --cities.on --cities.points.scale 1.01 
+    --cities.points.size.value 1 --cities.points.size.variable.on 
+    --cities.labels.on --cities.labels.population_min 300000 
+    --cities.labels.collision.on --cities.labels.font.color.foreground 
+    white --cities.labels.font.color.background black 
+    --cities.labels.font.halo.width 0.12 --cities.labels.font.bitmap.scale 
+    0.025 --cities.labels.font.bitmap.path fonts/dejavu-sans.sdf.txt 
+    --view.lat 48 --view.lon 8 --view.fov 6 
 ```
 ## Contour with labels (dummy field) -- contourlabels
 ![](samples/contourlabels/TEST_0000.png)

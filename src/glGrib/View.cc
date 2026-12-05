@@ -377,6 +377,15 @@ int View::getScreenCoordsFromXYZ (float * xpos, float * ypos, const glm::vec3 & 
   return 1;
 }
 
+bool View::isOnVisibleSide (const glm::vec3 & xyz) const
+{
+  if (isPlane ())
+    return true;
+  glm::vec4 c = glm::inverse (view * model) * glm::vec4 (0.0f, 0.0f, 0.0f, 1.0f);
+  glm::vec3 camera = glm::vec3 (c) / c.w;
+  return glm::dot (xyz, camera - xyz) > 0.0f;
+}
+
 int View::getXYZFromScreenCoords (float xpos, float ypos, glm::vec3 * xyz) const
 {
   if (isPlane ())

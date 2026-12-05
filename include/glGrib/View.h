@@ -47,6 +47,8 @@ public:
   int getLatLonFromScreenCoords (float, float, float *, float *) const;
   int getScreenCoordsFromLatLon (float *, float *, float, float) const;
   int getScreenCoordsFromXYZ (float *, float *, const glm::vec3 &) const;
+  // A point of the sphere faces the camera (always true for plane projections)
+  bool isOnVisibleSide (const glm::vec3 &) const;
   int getXYZFromScreenCoords (float, float, glm::vec3 *) const;
   float pixelToDistAtNadir (float) const;
   float fracToDistAtNadir (float) const;

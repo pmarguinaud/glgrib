@@ -6,6 +6,7 @@ layout (location = 0) in vec4  letterPos;
 layout (location = 1) in vec4  letterUV;
 layout (location = 2) in vec4  letterXYZA;
 layout (location = 3) in vec4  letterCell;
+layout (location = 4) in float letterVisible;
 
 out
 #include "FONT_VS.h"
@@ -108,6 +109,10 @@ void main ()
       );
       gl_Position =  MVP * vec4 (0., rpos2.x, rpos2.y, 1.);
     }
+  // Hidden label (collision handling) : outside of the clip volume
+  if (letterVisible < 0.5f)
+    gl_Position = vec4 (2.0f, 2.0f, 2.0f, 1.0f);
+
   font_vs.fragmentPos = pos2;
   font_vs.fletterPos  = vec2 (xx, yy);
   font_vs.fletterSize = vec2 (dx, dy);

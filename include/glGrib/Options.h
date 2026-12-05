@@ -761,6 +761,7 @@ public:
     BLOC (labels,        Contour labels);
     DESC (labels.on,     Enable labels);
     INCLUDE (labels.font);
+    DESC (labels.collision.on, Hide labels which overlap a label drawn before);
     DESC (labels.distmin, Minimal length in degrees for labelled lines);
     DESC (labels.format,  Format to print labels);
   }
@@ -775,6 +776,10 @@ public:
   {
     bool on = false;
     OptionsFont font = OptionsFont (0.03125f);  // 3D labels : 25 pixels at 800 pixels
+    struct
+    {
+      bool on = false;
+    } collision;
     float distmin = 3.0f;
     std::string format = "%12.2f";
   } labels;
@@ -1162,6 +1167,7 @@ public:
     DESC (hilo.on,             Display low & high);
     DESC (hilo.radius,         High/low radius in degrees);
     INCLUDE (hilo.font);
+    DESC (hilo.collision.on,   Hide labels which overlap a label drawn before);
 
     INCLUDE_N (palette, Field palette);
 
@@ -1192,6 +1198,10 @@ public:
     bool on = false;
     OptionsFont font = OptionsFont (0.03125f);  // 3D labels : 25 pixels at 800 pixels
     float radius = 10.0f;
+    struct
+    {
+      bool on = false;
+    } collision;
   } hilo;
 
   OptionFieldType type = "SCALAR";
@@ -1326,6 +1336,7 @@ public:
     DESC (labels.lat,        Latitude of longitude labels);
     DESC (labels.angle,      Angle of labels);
     INCLUDE (labels.font);
+    DESC (labels.collision.on, Hide labels which overlap a label drawn before);
   }
 
   struct
@@ -1346,6 +1357,10 @@ public:
     OptionLatitude lat = 0.0f;
     float angle = 0.0f;
     OptionsFont font = OptionsFont (0.03125f);  // 3D labels : 25 pixels at 800 pixels
+    struct
+    {
+      bool on = false;
+    } collision;
   } labels;
 };
 
@@ -2069,6 +2084,7 @@ public:
     DESC (labels.on, Enable city names display);
     DESC (labels.population_min, Minimum population of a city to display its name);
     INCLUDE (labels.font);
+    DESC (labels.collision.on, Hide names which overlap the name of a larger city);
   }
   bool on = false;
   OptionsPoints points;
@@ -2077,6 +2093,10 @@ public:
     OptionsFont font = OptionsFont (0.03125f);  // 3D labels : 25 pixels at 800 pixels
     bool on = false;
     int population_min = 1000000;
+    struct
+    {
+      bool on = false;
+    } collision;
   } labels;
 };
 

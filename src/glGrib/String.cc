@@ -126,6 +126,8 @@ void String<SHARED,CHANGE>::setup
   d.uvbuffer = OpenGLBufferPtr<float> (uv);
   d.xyzbuffer = OpenGLBufferPtr<float> (xyz);
   d.cellbuffer = OpenGLBufferPtr<float> (cell);
+  d.visbuffer = OpenGLBufferPtr<float> (float_v (d.len, 1.0f));
+  boxes (cell);
 
   d.ready = true;
   
@@ -138,6 +140,40 @@ void String<SHARED,CHANGE>::setup
       d.Z.clear ();
       d.A.clear ();
     }
+}
+
+template <bool SHARED, bool CHANGE>
+void String<SHARED,CHANGE>::boxes (const float_v & cell)
+{
+  // Box of each string : union of the cells of its letters
+  d.box.assign (4 * d.text.size (), 0.0f);
+  size_t k = 0;
+  for (size_t i = 0; i < d.text.size (); i++)
+    {
+      float x0 = +1e30f, y0 = +1e30f, x1 = -1e30f, y1 = -1e30f;
+      for (size_t j = 0; j < d.text[i].size (); j++, k++)
+        {
+          x0 = std::min (x0, cell[4*k+0]); y0 = std::min (y0, cell[4*k+1]);
+          x1 = std::max (x1, cell[4*k+0] + cell[4*k+2]); y1 = std::max (y1, cell[4*k+1] + cell[4*k+3]);
+        }
+      if (x0 <= x1)
+        {
+          d.box[4*i+0] = x0; d.box[4*i+1] = y0;
+          d.box[4*i+2] = x1; d.box[4*i+3] = y1;
+        }
+    }
+}
+
+template <bool SHARED, bool CHANGE>
+void String<SHARED,CHANGE>::setVisibility (const std::vector<bool> & visible) const
+{
+  if (d.len == 0)
+    return;
+  auto b = d.visbuffer->map ();
+  size_t k = 0;
+  for (size_t i = 0; i < d.text.size (); i++)
+    for (size_t j = 0; j < d.text[i].size (); j++, k++)
+      b[k] = ((i >= visible.size ()) || visible[i]) ? 1.0f : 0.0f;
 }
 
 template <bool SHARED, bool CHANGE>
@@ -302,6 +338,12 @@ void String<SHARED,CHANGE>::setupVertexAttributes () const
   glEnableVertexAttribArray (cattr); 
   glVertexAttribPointer (cattr, 4, GL_FLOAT, GL_FALSE, 0, nullptr); 
   glVertexAttribDivisor (cattr, 1);
+
+  auto hattr = program->getAttributeLocation ("letterVisible");
+  d.visbuffer->bind (GL_ARRAY_BUFFER);
+  glEnableVertexAttribArray (hattr); 
+  glVertexAttribPointer (hattr, 1, GL_FLOAT, GL_FALSE, 0, nullptr); 
+  glVertexAttribDivisor (hattr, 1);
 }
 
 template <bool SHARED, bool CHANGE>
@@ -345,6 +387,7 @@ String<SHARED,CHANGE>::do_update (const string_v & str)
     for (size_t i = 0; i < cell.size (); i++)
       b[i] = cell[i];
   }
+  boxes (cell);
 }
 
 template void String<1,1>::do_update (const string_v &);
@@ -380,6 +423,9 @@ const
   if (! isReady ())
     return;
 
+  if (collision.on)
+    collide (view);
+
   str.d.font->select ();
 
   Program * program = str.d.font->getProgram ();
@@ -405,6 +451,105 @@ const
   view.delMVP (program);
 }
 
+
+template <bool SHARED, bool CHANGE>
+void String3D<SHARED,CHANGE>::collide (const View & view) const
+{
+  // Only when the view changed
+  if ((view.getMVP () == collision.MVP) && (view.getWidth () == collision.width)
+   && (view.getHeight () == collision.height) && (! collision.visible.empty ()))
+    return;
+  collision.MVP = view.getMVP ();
+  collision.width = view.getWidth (); collision.height = view.getHeight ();
+
+  const size_t n = str.d.text.size ();
+  const float H = view.getHeight ();
+  const float margin = 1.0f;  // Pixels between labels
+  const float cs = 64.0f;     // Size of the cells of the screen grid
+  const int nx = view.getWidth () / cs + 1, ny = view.getHeight () / cs + 1;
+
+  // Order of the labels : priority, then labels already shown (so that they do
+  // not flicker at the threshold while zooming), then rank
+  std::vector<size_t> rank (n);
+  for (size_t i = 0; i < n; i++)
+    rank[i] = i;
+  if (collision.priority.size () == n)
+    std::stable_sort (rank.begin (), rank.end (), [this] (size_t a, size_t b) 
+                      { return collision.priority[a] > collision.priority[b]; });
+  std::vector<float> key (n);
+  for (size_t r = 0; r < n; r++)
+    {
+      size_t i = rank[r];
+      bool shown = (collision.visible.size () == n) && collision.visible[i];
+      key[i] = static_cast<float> (r) / n - (shown ? 0.1f : 0.0f);
+    }
+  std::vector<size_t> order = rank;
+  std::stable_sort (order.begin (), order.end (), [&key] (size_t a, size_t b) { return key[a] < key[b]; });
+
+  // Screen boxes of the labels shown, in a grid of cells
+  std::vector<glm::vec4> kept;
+  std::vector<std::vector<int>> grid (nx * ny);
+
+  std::vector<bool> visible (n, false);
+
+  for (size_t i : order)
+    {
+      if (str.d.text[i].empty () || (i >= collision.X.size ()))
+        continue;
+
+      glm::vec3 xyz = str.d.scaleXYZ * glm::vec3 (collision.X[i], collision.Y[i], collision.Z[i]);
+      if (! view.isOnVisibleSide (xyz))
+        continue;
+
+      float sx, sy;
+      view.getScreenCoordsFromXYZ (&sx, &sy, xyz);
+
+      // Box of the label (units of the window height; letters are 1 / 50 of the
+      // height per unit of the shader), rotated by its angle
+      const float * b = &str.d.box[4*i];
+      float A = deg2rad * collision.A[i];
+      float c = std::cos (A), s = std::sin (A);
+      float x0 = +1e30f, y0 = +1e30f, x1 = -1e30f, y1 = -1e30f;
+      for (int corner = 0; corner < 4; corner++)
+        {
+          float px = b[corner & 1 ? 2 : 0], py = b[corner & 2 ? 3 : 1];
+          float qx = H * (c * px - s * py), qy = H * (s * px + c * py);
+          x0 = std::min (x0, qx); x1 = std::max (x1, qx);
+          y0 = std::min (y0, qy); y1 = std::max (y1, qy);
+        }
+      glm::vec4 r (sx + x0 - margin, sy + y0 - margin, sx + x1 + margin, sy + y1 + margin);
+
+      int i0 = std::max (0, std::min (nx - 1, static_cast<int> (r.x / cs)));
+      int i1 = std::max (0, std::min (nx - 1, static_cast<int> (r.z / cs)));
+      int j0 = std::max (0, std::min (ny - 1, static_cast<int> (r.y / cs)));
+      int j1 = std::max (0, std::min (ny - 1, static_cast<int> (r.w / cs)));
+
+      bool free = true;
+      for (int jj = j0; free && (jj <= j1); jj++)
+        for (int ii = i0; free && (ii <= i1); ii++)
+          for (int k : grid[jj * nx + ii])
+            {
+              const glm::vec4 & q = kept[k];
+              if ((r.x < q.z) && (q.x < r.z) && (r.y < q.w) && (q.y < r.w))
+                {
+                  free = false;
+                  break;
+                }
+            }
+
+      if (! free)
+        continue;
+
+      visible[i] = true;
+      for (int jj = j0; jj <= j1; jj++)
+        for (int ii = i0; ii <= i1; ii++)
+          grid[jj * nx + ii].push_back (kept.size ());
+      kept.push_back (r);
+    }
+
+  collision.visible = visible;
+  str.setVisibility (visible);
+}
 
 #define DEF(SHARED,CHANGE) \
 template class String<SHARED,CHANGE>; \

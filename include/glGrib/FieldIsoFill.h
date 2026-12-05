@@ -24,37 +24,22 @@ public:
   }
 private:
 
-  // Single color band
-  class isoband_t
-  {
-  public:
-    isoband_t () : VAID (this) {}
-    explicit isoband_t (const isoband_t & iso) : VAID (this)
-    {
-      d = iso.d;
-    }
-    void setupVertexAttributes () const;
-    void render () const;
-    struct
-    {
-      OptionColor color;
-      OpenGLBufferPtr<float> vertexbuffer;
-      OpenGLBufferPtr<unsigned int> elementbuffer;
-      int size;
-    } d;
-    OpenGLVertexArray<isoband_t> VAID;
-  };
+  void setupFragment (const BufferPtr<float> &, const FieldMetadata &, std::vector<float>);
+  void renderFragment (const View &, const OptionsLight &) const;
 
   class _d
   {
   public:
     _d (FieldIsoFill * f) : VAID (f) {}
-    // Triangles with a single color
+    // Triangles of the grid, band chosen per fragment
     OpenGLVertexArray<FieldIsoFill> VAID;
-    OpenGLBufferPtr<T> colorbuffer;
 
-    // Isoband
-    std::vector<isoband_t> isoband;
+    // Values, levels (sorted), colors of the bands
+    OpenGLBufferPtr<float> valuebuffer;
+    OpenGLBufferPtr<float> levelbuffer;
+    OpenGLBufferPtr<glm::vec4> bandcolorbuffer;
+    int nlevels = 0;
+    float valmis = 0.0f;
   };
   _d d;
 

@@ -49,3 +49,44 @@
     --coast.on --grid.on --colorbar.on --render.width 1200 
     --coast.lines.scale 1.02 --coast.lines.color black 
 ```
+## Isofill, level equal to data values (cloud cover, level 100) -- isofill_level
+![](samples/isofill_level/TEST_0000.png)
+
+```
+    --landscape.on --field[0].path share/glgrib/testdata/t1198c2.2/N.grb 
+    --field[0].type ISOFILL --field[0].scale 1.01 --field[0].palette.name 
+    cold_hot --field[0].palette.min 0 --field[0].palette.max 100 
+    --field[0].isofill.levels 10 30 50 70 90 100 --view.lat 50 --view.lon 
+    0 --view.fov 25 --colorbar.on --render.width 1200 
+```
+## Isofill, missing values -- isofill_missing
+![](samples/isofill_missing/TEST_0000.png)
+
+```
+    --field[0].path share/glgrib/testdata/t49/SFX.CLAY.grb --field[0].type 
+    ISOFILL --coast.on --grid.on --field[0].user_pref.off --view.lat 20 
+    --view.lon 10 --colorbar.on --render.width 1200 
+```
+## Isofill, negative levels, levels not sorted -- isofill_negative
+![](samples/isofill_negative/TEST_0000.png)
+
+```
+    --field[0].diff.on --field[0].type ISOFILL --field[0].path 
+    share/glgrib/testdata/glob01/lfpw_0_3_1_sfc_0_prmsl+0000.grib2 
+    share/glgrib/testdata/glob01/lfpw_0_3_1_sfc_0_prmsl+0102.grib2 
+    --field[0].user_pref.off --field[0].palette.name cold_hot 
+    --field[0].palette.min -2500 --field[0].palette.max 2500 
+    --field[0].isofill.levels 0 -1500 1500 -1000 -500 500 1000 --view.lat 
+    45 --view.lon -10 --view.fov 25 --coast.on --coast.lines.color black 
+    --colorbar.on --render.width 1200 
+```
+## Isofill with light -- isofill_light
+![](samples/isofill_light/TEST_0000.png)
+
+```
+    --field[0].path 
+    share/glgrib/testdata/wind+temp/t1798/S105TEMPERATURE.grb 
+    --field[0].type ISOFILL --field[0]-{ --palette.name cold_hot_temp }- 
+    --colorbar.on --render.width 1200 --coast.on --coast.lines.color black 
+    --scene.light.on --scene.light.lon 20 --scene.light.lat 20 
+```

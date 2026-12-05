@@ -1,0 +1,249 @@
+diff --git a/include/glGrib/FieldIsoFill.h b/include/glGrib/FieldIsoFill.h
+index 09cf1057..cf149e8a 100644
+--- a/include/glGrib/FieldIsoFill.h
++++ b/include/glGrib/FieldIsoFill.h
+@@ -52,6 +52,12 @@ private:
+     // Triangles with a single color
+     OpenGLVertexArray<FieldIsoFill> VAID;
+     OpenGLBufferPtr<T> colorbuffer;
++    // Prototype : bands computed per fragment (GLGRIB_ISOFILL_GPU)
++    OpenGLBufferPtr<float> valbuffer;
++    std::vector<float> levels;
++    std::vector<float> colors;
++    float valmis = 0.0f;
++    bool hasmis = false;
+ 
+     // Isoband
+     std::vector<isoband_t> isoband;
+diff --git a/include/glGrib/Program.h b/include/glGrib/Program.h
+index 339c7d52..c550ead4 100644
+--- a/include/glGrib/Program.h
++++ b/include/glGrib/Program.h
+@@ -10,6 +10,7 @@ namespace glGrib
+ 
+ class Program
+ {
++  friend class FieldIsoFill;
+ public:
+   static void clearCache ();
+ 
+diff --git a/src/glGrib/FieldIsoFill.cc b/src/glGrib/FieldIsoFill.cc
+index d863c640..bc289947 100644
+--- a/src/glGrib/FieldIsoFill.cc
++++ b/src/glGrib/FieldIsoFill.cc
+@@ -9,6 +9,8 @@
+ 
+ #include <glm/glm.hpp>
+ #include <omp.h>
++#include <chrono>
++#include <cstdlib>
+ 
+ 
+ namespace glGrib
+@@ -37,6 +39,20 @@ void FieldIsoFill::isoband_t::setupVertexAttributes () const
+ 
+ void FieldIsoFill::setupVertexAttributes () const
+ {
++  if (getenv ("GLGRIB_ISOFILL_GPU"))
++    {
++      Program * program = Program::load ("ISOFILL3");
++      const auto & geometry = getGeometry ();
++      geometry->bindTriangles ();
++      auto pattr = program->getAttributeLocation ("vertexLonLat");
++      geometry->bindCoordinates (pattr);
++      auto vattr = program->getAttributeLocation ("vertexVal");
++      d.valbuffer->bind (GL_ARRAY_BUFFER);
++      glEnableVertexAttribArray (vattr);
++      glVertexAttribPointer (vattr, 1, GL_FLOAT, GL_FALSE, 0, nullptr);
++      return;
++    }
++
+   Program * program = Program::load ("ISOFILL1");
+ 
+   const auto & geometry = getGeometry ();
+@@ -321,6 +337,43 @@ void FieldIsoFill::setup (const Field::Privatizer, Loader * ld, const OptionsFie
+   d.isoband.resize (levels.size () + 1);
+  
+ 
++  if (getenv ("GLGRIB_ISOFILL_GPU"))
++    {
++      auto t0 = std::chrono::steady_clock::now ();
++      d.levels = levels;
++      for (size_t i = 0; i < levels.size () + 1; i++)
++        {
++          float v;
++          if (i == 0)
++            v = levels.front () * 0.99f - 1.0f;
++          else if (i == levels.size ())
++            v = levels.back  () * 1.01f + 1.0f;
++          else
++            v = (levels[i-1] + levels[i+0]) / 2.0f;
++          OptionColor c = palette.getColor (v);
++          d.colors.push_back (c.r / 255.0f); d.colors.push_back (c.g / 255.0f);
++          d.colors.push_back (c.b / 255.0f); d.colors.push_back (c.a / 255.0f);
++        }
++      d.valmis = meta1.valmis;
++      d.hasmis = getenv ("GLGRIB_ISOFILL_MISSING") != nullptr;
++      d.valbuffer = OpenGLBufferPtr<float> (size);
++      {
++        auto val = d.valbuffer->map ();
++#pragma omp parallel for
++        for (int i = 0; i < size; i++)
++          val[i] = data[i];
++      }
++      auto t1 = std::chrono::steady_clock::now ();
++      if (getenv ("GLGRIB_ISOFILL_STATS"))
++        fprintf (stderr, "ISOFILL GPU points %d levels %zu time %.3f s\n", size, levels.size (),
++                 std::chrono::duration<double> (t1 - t0).count ());
++      if (opts.no_value_pointer.on)
++        clear (data);
++      values.push_back (data);
++      setReady ();
++      return;
++    }
++
+   int nth = omp_get_max_threads ();
+   std::vector<isoband_maker_t> isomake[nth];
+ 
+@@ -346,6 +399,7 @@ void FieldIsoFill::setup (const Field::Privatizer, Loader * ld, const OptionsFie
+ 
+ 
+   const int nt = geometry->getNumberOfTriangles ();
++  auto t0 = std::chrono::steady_clock::now ();
+ #pragma omp parallel for
+   for (int it = 0; it < nt; it++)
+     {
+@@ -434,6 +488,22 @@ void FieldIsoFill::setup (const Field::Privatizer, Loader * ld, const OptionsFie
+ 
+     }
+ 
++  {
++    auto t1 = std::chrono::steady_clock::now ();
++    long nv = 0, ni = 0;
++    for (size_t i = 0; i < d.isoband.size (); i++)
++      {
++        for (int ith = 0; ith < nth; ith++)
++          {
++            nv += isomake[ith][i].lonlat.size () / 2;
++            ni += isomake[ith][i].indice.size ();
++          }
++      }
++    if (getenv ("GLGRIB_ISOFILL_STATS"))
++      fprintf (stderr, "ISOFILL points %d triangles %d levels %zu split-vertices %ld split-triangles %ld time %.3f s\n",
++               size, nt, levels.size (), nv, ni / 3, std::chrono::duration<double> (t1 - t0).count ());
++  }
++
+   if (opts.no_value_pointer.on)
+     clear (data);
+ 
+@@ -456,6 +526,26 @@ void FieldIsoFill::render (const View & view, const OptionsLight & light) const
+     glPolygonMode (GL_FRONT_AND_BACK, GL_LINE);
+   
+ 
++  if (getenv ("GLGRIB_ISOFILL_GPU"))
++    {
++      Program * program = Program::load ("ISOFILL3");
++      program->use ();
++      view.setMVP (program);
++      program->set ("scale0", opts.scale);
++      glUniform1i (program->getUniformLocation ("nlevels"), d.levels.size ());
++      glUniform1fv (program->getUniformLocation ("levels"), d.levels.size (), d.levels.data ());
++      glUniform4fv (program->getUniformLocation ("colors"), d.levels.size () + 1, d.colors.data ());
++      glUniform1f (program->getUniformLocation ("valmis"), d.valmis);
++      glUniform1i (program->getUniformLocation ("hasmis"), d.hasmis);
++      d.VAID.bind ();
++      getGeometry ()->renderTriangles ();
++      d.VAID.unbind ();
++      view.delMVP (program);
++      if (opts.scalar.wireframe.on)
++        glPolygonMode (GL_FRONT_AND_BACK, GL_FILL);
++      return;
++    }
++
+   Program * program = Program::load ("ISOFILL1");
+   program->use ();
+ 
+@@ -465,9 +555,13 @@ void FieldIsoFill::render (const View & view, const OptionsLight & light) const
+ 
+   auto geometry = getGeometry ();
+ 
++  const char * skip = getenv ("GLGRIB_ISOFILL_SKIP");
++  if ((skip == nullptr) || (skip[0] != '1'))
++    {
+   d.VAID.bind ();
+   geometry->renderTriangles ();
+   d.VAID.unbind ();
++    }
+ 
+   view.delMVP (program);
+ 
+@@ -477,6 +571,7 @@ void FieldIsoFill::render (const View & view, const OptionsLight & light) const
+   view.setMVP (program2);
+   program2->set ("scale0", opts.scale);
+ 
++  if ((skip == nullptr) || (skip[0] != '2'))
+   for (const auto & ib : d.isoband)
+     ib.VAID.render ();
+ 
+diff --git a/src/glGrib/shaders/src/ISOFILL3.fs b/src/glGrib/shaders/src/ISOFILL3.fs
+new file mode 100644
+index 00000000..492fea15
+--- /dev/null
++++ b/src/glGrib/shaders/src/ISOFILL3.fs
+@@ -0,0 +1,21 @@
++#include "version.h"
++
++in float fragmentVal;
++in float fragmentMis;
++
++out vec4 color;
++
++uniform int nlevels = 0;
++uniform float levels[256];
++uniform vec4 colors[257];
++
++void main ()
++{
++  if (fragmentMis > 0.0)
++    discard;
++  int band = 0;
++  for (int i = 0; i < nlevels; i++)
++    if (levels[i] <= fragmentVal)
++      band = i + 1;
++  color = colors[band];
++}
+diff --git a/src/glGrib/shaders/src/ISOFILL3.vs b/src/glGrib/shaders/src/ISOFILL3.vs
+new file mode 100644
+index 00000000..8535a117
+--- /dev/null
++++ b/src/glGrib/shaders/src/ISOFILL3.vs
+@@ -0,0 +1,29 @@
++
++#include "version.h"
++
++layout(location = 0) in vec2  vertexLonLat;
++layout(location = 1) in float vertexVal;
++
++out float fragmentVal;
++out float fragmentMis;
++
++uniform mat4 MVP;
++uniform float valmis;
++uniform bool hasmis = false;
++
++#include "schmidt.h"
++#include "projection.h"
++#include "scale.h"
++
++void main ()
++{
++  fragmentVal = vertexVal;
++  fragmentMis = (hasmis && (vertexVal == valmis)) ? 1.0 : 0.0;
++
++  vec3 vertexPos = posFromLonLat (vertexLonLat);
++  vec3 normedPos = compNormedPos (vertexPos);
++  vec3 pos = compProjedPos (vertexPos, normedPos);
++  pos = scalePosition (pos, normedPos, scale0);
++
++  gl_Position =  MVP * vec4 (pos, 1.);
++}

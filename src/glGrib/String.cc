@@ -2,6 +2,7 @@
 #include "glGrib/Trigonometry.h"
 #include "glGrib/Clear.h"
 #include "glGrib/Utf8.h"
+#include <algorithm>
 
 #include <iostream>
 #include <stdexcept>
@@ -16,8 +17,13 @@ namespace
 // With a background color, the cells of the letters are filled first, then 
 // the ink is drawn slightly in front, so that letters (which may overlap,
 // with kerning) never hide each other
-void drawLetters (Program * program, bool background, int len)
+void drawLetters (Program * program, const Font & font, const OptionColor & color1, float halo, int len)
 {
+  // Halo (SDF fonts) or box of the background color
+  halo = font.isSDF () ? std::min (halo, font.getMaxHalo ()) : 0.0f;
+  program->set ("halo", halo);
+  bool background = (color1.a > 0) && (halo <= 0.0f);
+
   if (background)
     {
       program->set ("pass", 0);
@@ -81,6 +87,7 @@ void String<0,1>::do_copy (const String & str)
          str.d.align, str.d.X, str.d.Y, str.d.Z, str.d.A);
   d.color0 = str.d.color0;
   d.color1 = str.d.color1;
+  d.halo = str.d.halo;
   d.shared = str.d.shared;
   d.change = str.d.change;
 }
@@ -361,7 +368,7 @@ void String2D<SHARED,CHANGE>::render (const glm::mat4 & MVP) const
   program->set ("color1", str.d.color1);
 
   str.VAID.bind ();
-  drawLetters (program, str.d.color1.a > 0, str.d.len);
+  drawLetters (program, *str.d.font, str.d.color1, str.d.halo, str.d.len);
   str.VAID.unbind ();
 }
 
@@ -390,7 +397,7 @@ const
   program->set ("scaleXYZ", str.d.scaleXYZ);
 
   str.VAID.bind ();
-  drawLetters (program, str.d.color1.a > 0, str.d.len);
+  drawLetters (program, *str.d.font, str.d.color1, str.d.halo, str.d.len);
   str.VAID.unbind ();
 
   view.delMVP (program);

@@ -50,6 +50,7 @@ void Font::select () const
   program->use ();
   texture->bind (0);
   program->set ("tex", 0);
+  program->set ("sdf", sdf);
 
 }
 
@@ -67,6 +68,7 @@ void Font::setupMetrics (const std::string & path)
   std::string atlas;
   int W = 0, H = 0, em = 0;
   float ascender = 0.0f, descender = 0.0f, capheight = 0.0f;
+  int spread = 0;
   std::vector<std::pair<std::pair<unsigned,unsigned>,float>> kerns;
 
   std::string line;
@@ -86,6 +88,8 @@ void Font::setupMetrics (const std::string & path)
         is >> descender;
       else if (key == "capheight")
         is >> capheight;
+      else if (key == "sdf")
+        is >> spread;
       else if (key == "glyph")
         {
           entry_t e;
@@ -114,6 +118,14 @@ void Font::setupMetrics (const std::string & path)
   float lh = ascender - descender;
   posb = - descender / lh;
   posu = (ascender - capheight) / lh;
+
+  // SDF : texture value 128 / 255 on the outline, 128 / spread per pixel
+  // of the atlas (em pixels per em)
+  if (spread > 0)
+    {
+      sdf = (255.0f * spread) / (128.0f * em * lh);
+      maxHalo = 0.8f * spread / (em * lh);
+    }
 
   glyphs.clear ();
   for (const auto & e : entries)

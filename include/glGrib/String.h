@@ -93,6 +93,12 @@ private:
   {
     d.color1 = color;
   }
+  // Halo of the background color around the letters instead of a filled
+  // box (SDF fonts only; units of the font size)
+  void setHalo (float halo)
+  {
+    d.halo = halo;
+  }
 
   ENABLE_IF_CHANGE
   update (const string_v & str)
@@ -139,6 +145,7 @@ private:
     align_v align;
     OptionColor color0 = OptionColor (255, 255, 255, 255);
     OptionColor color1 = OptionColor (  0,   0,   0,   0);
+    float halo = 0.0f;
     float scale;
     float scaleXYZ = 1.0f;
     int len;    // Total number of characters (code points)
@@ -209,6 +216,11 @@ public:
     str.setBackgroundColor (color);
   }
 
+  void setHalo (float halo)
+  {
+    str.setHalo (halo);
+  }
+
   ENABLE_IF_CHANGE
   update (const string_v & str)
   {
@@ -265,6 +277,11 @@ public:
   void setBackgroundColor (const OptionColor & color)
   {
     str.setBackgroundColor (color);
+  }
+
+  void setHalo (float halo)
+  {
+    str.setHalo (halo);
   }
 
   ENABLE_IF_CHANGE

@@ -52,6 +52,10 @@ public:
   float getPosBelow () const { return posb; }
   float getPosAbove () const { return posu; }
   const OptionsFont & getOptions () const { return opts; }
+  // Signed distance field atlas
+  bool isSDF () const { return sdf > 0.0f; }
+  // Widest halo of an SDF atlas (units of the font size)
+  float getMaxHalo () const { return maxHalo; }
 private:
   // Atlas with its metrics (fontatlas) : NAME.txt and NAME.png
   void setupMetrics (const std::string &);
@@ -93,6 +97,8 @@ private:
   OpenGLTexturePtr texture;
   float aspect;
   float fixedAdvance = 0.0f;
+  float sdf = 0.0f;      // SDF atlas : distance (units of the font size) per unit of texture value
+  float maxHalo = 0.0f;  // SDF atlas : distance covered by the field outside the outline
   float posu;  // Size above line
   float posb;  // Size below line
 };

@@ -726,7 +726,12 @@ public:
     DESC (bitmap.scale,     Bitmap scale);
     DESC (color.foreground, Foreground color);
     DESC (color.background, Background color);
+    DESC (halo.width,       Halo of the background color around letters instead of a box (SDF fonts; fraction of the font size));
   }
+  struct
+  {
+    float width = 0.0f;
+  } halo;
   struct 
   {
     OptionPath path = "fonts/08.bmp";

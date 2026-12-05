@@ -62,6 +62,7 @@ void Cities::setup (const OptionsCities & o)
                   opts.labels.font.bitmap.scale, StringTypes::C);
   d.labels.setForegroundColor (opts.labels.font.color.foreground);
   d.labels.setBackgroundColor (opts.labels.font.color.background);
+  d.labels.setHalo (opts.labels.font.halo.width);
 
 
 }

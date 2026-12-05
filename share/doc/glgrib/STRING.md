@@ -93,6 +93,36 @@
     --cities.labels.font.bitmap.path fonts/dejavu-sans.txt --view.lat 51.3 
     --view.lon 6.5 --view.fov 1.5 
 ```
+## SDF font (DejaVu Sans) at several sizes, halo -- text_sdf
+![](samples/text_sdf/TEST_0000.png)
+
+```
+    --render.width 900 --render.height 400 --landscape.on --view.lat 24 
+    --view.lon 10 --view.fov 4 --scene.title.y 0.95 --scene.text.on 
+    --scene.text.s Météo-France 25°C, halo 
+    Łódź, Москва, Αθήνα --scene.text.x 0.02 0.02 
+    --scene.text.y 0.12 0.04 --scene.text.a W W --scene.text.side LEFT 
+    --scene.text.font.bitmap.path fonts/dejavu-sans.sdf.txt 
+    --scene.text.font.bitmap.scale 0.05 --scene.text.font.color.foreground 
+    white --scene.text.font.color.background black 
+    --scene.text.font.halo.width 0.1 --scene.title.on --scene.title.text 
+    Δp=−3 hPa (box) --scene.title.font.bitmap.path 
+    fonts/dejavu-sans.sdf.txt --scene.title.font.bitmap.scale 0.16 
+    --scene.title.font.color.foreground black 
+    --scene.title.font.color.background white 
+```
+## City labels with an SDF font and a halo -- cities_sdf
+![](samples/cities_sdf/TEST_0000.png)
+
+```
+    --landscape.on --cities.on --cities.points.scale 1.01 
+    --cities.points.size.value 1 --cities.points.size.variable.on 
+    --cities.labels.on --cities.labels.font.color.foreground white 
+    --cities.labels.font.color.background black 
+    --cities.labels.font.halo.width 0.12 --cities.labels.font.bitmap.scale 
+    0.04 --cities.labels.font.bitmap.path fonts/dejavu-sans.sdf.txt 
+    --view.lat 51.3 --view.lon 6.5 --view.fov 1.5 
+```
 ## Contour with labels (dummy field) -- contourlabels
 ![](samples/contourlabels/TEST_0000.png)
 

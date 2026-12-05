@@ -160,6 +160,7 @@ void Colorbar::update (const Palette & p)
   d.label.setup (font, str, x, y, d.opts.font.bitmap.scale, StringTypes::SE);
   d.label.setForegroundColor (d.opts.font.color.foreground);
   d.label.setBackgroundColor (d.opts.font.color.background);
+  d.label.setHalo (d.opts.font.halo.width);
   
   d.label.update (str);
 

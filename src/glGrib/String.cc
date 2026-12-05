@@ -1,6 +1,7 @@
 #include "glGrib/String.h"
 #include "glGrib/Trigonometry.h"
 #include "glGrib/Clear.h"
+#include "glGrib/Utf8.h"
 
 #include <iostream>
 #include <stdexcept>
@@ -78,9 +79,14 @@ void String<SHARED,CHANGE>::setup
   d.font = ff;
   d.scale = s;
 
+  // Strings are UTF-8; the letters are the code points
+  d.text.clear ();
   d.len = 0; // Total number of letters
   for (size_t i = 0; i < d.data.size (); i++)
-    d.len += d.data[i].size ();
+    {
+      d.text.push_back (utf8::decode (d.data[i]));
+      d.len += d.text[i].size ();
+    }
 
   float_v xy, uv, xyz;
   layout (&xy, &uv, &xyz);
@@ -120,9 +126,9 @@ void String<SHARED,CHANGE>::layout (float_v * xy, float_v * uv, float_v * xyz) c
   float x0 = 0.0f, y0 = 0.0f; // last coordinates used
 
   // For each string
-  for (size_t j = 0; j < d.data.size (); j++)
+  for (size_t j = 0; j < d.text.size (); j++)
     {
-      const std::string & str = d.data[j];
+      const std::u32string & str = d.text[j];
      
       float xx, yy; // Base position
 
@@ -243,11 +249,16 @@ template <bool OK>
 typename std::enable_if<OK,void>::type
 String<SHARED,CHANGE>::do_update (const string_v & str)
 {
-  // The number and the lengths of the strings are fixed at setup : longer
-  // strings are truncated, extra strings dropped, missing ones left blank
-  for (size_t i = 0; i < d.data.size (); i++)
-    for (size_t j = 0; j < d.data[i].size (); j++)
-      d.data[i][j] = ((i < str.size ()) && (j < str[i].size ())) ? str[i][j] : ' ';
+  // The number and the lengths (in characters) of the strings are fixed at
+  // setup : longer strings are truncated, extra strings dropped, missing ones 
+  // left blank
+  for (size_t i = 0; i < d.text.size (); i++)
+    {
+      std::u32string t = i < str.size () ? utf8::decode (str[i]) : std::u32string ();
+      t.resize (d.text[i].size (), U' ');
+      d.text[i] = t;
+      d.data[i] = utf8::encode (t);
+    }
 
   // Lay the letters out again : with a proportional font, the positions
   // depend on the text

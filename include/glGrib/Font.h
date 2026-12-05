@@ -26,7 +26,7 @@ public:
 
   static void clearCache ();
   void setup (const OptionsFont &);
-  const glyph_t & getGlyph (char c) const
+  const glyph_t & getGlyph (char32_t c) const
   {
     return glyphs[map (c)];
   }
@@ -41,9 +41,9 @@ public:
 private:
   // Rank of the cell of a character in the bitmap atlas (bottom row first);
   // characters out of 33-126 map to the empty cell of 127
-  int map (char c) const
+  int map (char32_t c) const
   { 
-    if (c <= 32) 
+    if ((c <= 32) || (c >= 127))
       return 15; 
     int ix =     (c - 32) % 16; 
     int iy = 5 - (c - 32) / 16;

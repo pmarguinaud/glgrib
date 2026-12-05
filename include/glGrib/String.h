@@ -131,7 +131,8 @@ private:
     bool shared = SHARED;
     bool change = CHANGE;
     bool ready = false;
-    string_v data;
+    string_v data;                   // Strings (UTF-8)
+    std::vector<std::u32string> text; // Strings (code points)
     float_v x, y;       // Position of letters vertices
     float_v X, Y, Z, A; // Position & angle of each letter on the sphere
     align_v align;
@@ -139,7 +140,7 @@ private:
     OptionColor color1 = OptionColor (  0,   0,   0,   0);
     float scale;
     float scaleXYZ = 1.0f;
-    int len;    // Total number of characters
+    int len;    // Total number of characters (code points)
     OpenGLBufferPtr<float> xyzbuffer, vertexbuffer, uvbuffer;
     const_FontPtr font;
   } d;

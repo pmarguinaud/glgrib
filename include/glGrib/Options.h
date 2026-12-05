@@ -734,7 +734,7 @@ public:
   } halo;
   struct 
   {
-    OptionPath path = "fonts/08.bmp";
+    OptionPath path = "fonts/dejavu-sans.sdf.txt";
     float scale = 0.05f;
   } bitmap;
   struct
@@ -1914,7 +1914,7 @@ public:
     DESC (position.ymax, Colorbar ymax);
   }
   bool on = false;
-  OptionsFont font = OptionsFont ("fonts/16.bmp", 0.02f);
+  OptionsFont font = OptionsFont ("fonts/dejavu-sans.sdf.txt", 0.02f);
   std::string format = "%6.4g";
   struct
   {
@@ -1949,7 +1949,7 @@ public:
     DESC (color2, Second color);
   }
   bool on = false;
-  OptionsFont font = OptionsFont ("fonts/16.bmp", 0.02f);
+  OptionsFont font = OptionsFont ("fonts/dejavu-sans.sdf.txt", 0.02f);
   OptionColor color1 = OptionColor (255, 255, 255);
   OptionColor color2 = OptionColor ( 80,  80,  80);
   struct position

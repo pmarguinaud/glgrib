@@ -386,7 +386,9 @@ const
 
   view.setMVP (program);
 
-  float length = view.pixelToDistAtNadir (10);
+  // The size of the letters is a fraction of the window height, as for 2D
+  // text : 50 * length10 is the window height
+  float length = view.fracToDistAtNadir (0.02f);
 
   program->set ("texture", 0);
   program->set ("l3d", 1);

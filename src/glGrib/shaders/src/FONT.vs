@@ -12,7 +12,7 @@ out
 
 uniform mat4 MVP;
 uniform bool l3d = false;
-uniform float length10;
+uniform float length10;  // 1 / 50 of the window height
 uniform float scaleXYZ = 1.0f;
 uniform float ratio = 1.0f;
 uniform int pass = 1;  // 0 : cells (background), 1 : glyphs

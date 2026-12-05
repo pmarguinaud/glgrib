@@ -774,7 +774,7 @@ public:
   struct
   {
     bool on = false;
-    OptionsFont font;
+    OptionsFont font = OptionsFont (0.03125f);  // 3D labels : 25 pixels at 800 pixels
     float distmin = 3.0f;
     std::string format = "%12.2f";
   } labels;
@@ -1190,7 +1190,7 @@ public:
   struct 
   {
     bool on = false;
-    OptionsFont font;
+    OptionsFont font = OptionsFont (0.03125f);  // 3D labels : 25 pixels at 800 pixels
     float radius = 10.0f;
   } hilo;
 
@@ -1345,7 +1345,7 @@ public:
     OptionLongitude lon = 0.0f;
     OptionLatitude lat = 0.0f;
     float angle = 0.0f;
-    OptionsFont font;
+    OptionsFont font = OptionsFont (0.03125f);  // 3D labels : 25 pixels at 800 pixels
   } labels;
 };
 
@@ -2074,7 +2074,7 @@ public:
   OptionsPoints points;
   struct
   {
-    OptionsFont font;
+    OptionsFont font = OptionsFont (0.03125f);  // 3D labels : 25 pixels at 800 pixels
     bool on = false;
     int population_min = 1000000;
   } labels;

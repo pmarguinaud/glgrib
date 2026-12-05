@@ -177,12 +177,12 @@
     53500 54000 54500 55000 55500 56000 56500 57000 57500 
     --field[1].contour.widths 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 1 0 0 0 0 0 
     0 --field[1].hilo.font.color.foreground black 
-    --field[1].hilo.font.bitmap.scale 0.02 --field[1].hilo.on 
+    --field[1].hilo.font.bitmap.scale 0.0125 --field[1].hilo.on 
     --field[1].palette.colors black --field[1].path 
     share/glgrib/testdata/z500.grb --field[1].type CONTOUR --grid.color 
     black --grid.labels.font.color.background white 
     --grid.labels.font.color.foreground black 
-    --grid.labels.font.bitmap.scale 0.02 --grid.labels.on --grid.on 
+    --grid.labels.font.bitmap.scale 0.0125 --grid.labels.on --grid.on 
     --grid.resolution 18 --view.fov 10.5 --view.lat 49 --view.lon 2 
     --view.projection POLAR_NORTH --render.width 1200 
 ```
@@ -240,7 +240,7 @@
     --colorbar.font.color.foreground white --view.lon 2 --view.lat 46.2 
     --view.fov 10.3 --view.projection POLAR_NORTH --grid.on --grid.color 
     black --grid.labels.on --grid.labels.font.color.foreground black 
-    --grid.labels.font.bitmap.scale 0.03 --grid.resolution 18 
+    --grid.labels.font.bitmap.scale 0.01875 --grid.resolution 18 
     --field[0].palette.scale 1000 --colorbar.font.color.background black 
     --view.clip.xmin 0.15 
 ```
@@ -258,7 +258,7 @@
     --coast.lines.color black --landscape.color white --landscape.scale 
     0.999 --landscape.on --render.width 1200 --grid.labels.on 
     --grid.labels.font.color.foreground black 
-    --grid.labels.font.bitmap.scale 0.03 --grid.resolution 18 
+    --grid.labels.font.bitmap.scale 0.01875 --grid.resolution 18 
     --field[0].palette.scale 1000 --view.lon 2 --view.lat 46.2 --view.fov 
     10.3 --view.projection POLAR_NORTH --grid.on --grid.color black 
     --colorbar.on --colorbar.font.color.background black --view.clip.xmin 

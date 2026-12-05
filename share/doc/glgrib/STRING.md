@@ -68,6 +68,31 @@
     --scene.text.font.color.foreground black 
     --scene.text.font.color.background white 
 ```
+## Proportional font (DejaVu Sans), alignments, kerning -- text_proportional
+![](samples/text_proportional/TEST_0000.png)
+
+```
+    --render.width 900 --render.height 300 --scene.text.on --scene.text.s 
+    + AVATAR Wy (SW) + Météo 25°C (S) + Δp=−3 hPa (SE) + 
+    Москва (NW) + Αθήνα (C) + m s⁻¹ (NE) --scene.text.x 0.1 
+    0.1 1.5 1.5 2.9 2.9 0.1 0.1 1.5 1.5 2.9 2.9 --scene.text.y 0.75 0.75 
+    0.75 0.75 0.75 0.75 0.3 0.3 0.3 0.3 0.3 0.3 --scene.text.a C SW C S C 
+    SE C NW C C C NE --scene.text.side LEFT --scene.text.font.bitmap.path 
+    fonts/dejavu-sans.txt --scene.text.font.bitmap.scale 0.12 
+    --scene.text.font.color.foreground black 
+    --scene.text.font.color.background white 
+```
+## City labels with a proportional font (DejaVu Sans) -- cities_proportional
+![](samples/cities_proportional/TEST_0000.png)
+
+```
+    --landscape.on --cities.on --cities.points.scale 1.01 
+    --cities.points.size.value 1 --cities.points.size.variable.on 
+    --cities.labels.on --cities.labels.font.color.foreground white 
+    --cities.labels.font.bitmap.scale 0.04 
+    --cities.labels.font.bitmap.path fonts/dejavu-sans.txt --view.lat 51.3 
+    --view.lon 6.5 --view.fov 1.5 
+```
 ## Contour with labels (dummy field) -- contourlabels
 ![](samples/contourlabels/TEST_0000.png)
 

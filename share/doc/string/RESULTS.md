@@ -21,7 +21,7 @@ The phases of the final version:
 | D | atlases made by `fontatlas` (FreeType) from DejaVu Sans and DejaVu Sans Mono, character set S2; proportional layout and kerning |
 | E | signed distance field (SDF) atlases; option `font.halo.width` |
 | F | labels on the map: `scale` is a fraction of the window height, as for 2D text |
-| — | default font: DejaVu Sans, SDF (`fonts/dejavu-sans.sdf.txt`) |
+| — | default font: DejaVu Sans, SDF (`fonts/dejavu-sans.sdf.txt`); default title scale 0.035 |
 | G | optional collision handling of labels on the map, off by default |
 
 All scenes were rendered with both builds (`tools/results.sh`, figures by `tools/results.py`).
@@ -52,9 +52,9 @@ letters readable, and the longest line is 16 % shorter.](fig/results/results_sma
 
 ## Default fonts: title, colour bar
 
-![Title and colour bar with default options (1200 × 800, crop). The title is larger in the final
-version: DejaVu Sans has taller capitals for the same line height, and its bottom now touches the
-top label of the colour bar ("100"). See the last section.](fig/results/results_default.png)
+![Title and colour bar with default options (1200 × 800, crop). With DejaVu Sans at the old
+default scale (0.05), the title came down onto the top label of the colour bar ("100"), because
+of the margin above the capitals (phase A); its default scale is now 0.035, which clears it.](fig/results/results_default.png)
 
 ![Grid labels with default options (crop of the same scene). Sizes are comparable.](fig/results/results_grid.png)
 
@@ -109,9 +109,6 @@ overlap, as they should at a single point.](fig/results/results_pole.png)
 
 # Open points
 
-- **Title against the colour bar**: with default options, the bottom of the title touches the
-  top label of the colour bar (figure above). Possible fixes: a smaller default title scale, or
-  starting the colour bar lower.
 - **Collision handling**: label boxes are computed as seen from the nadir: labels near the edge of
   the globe look smaller on screen than their box. The rotation of labels in polar plane
   projections is ignored. The behaviour while zooming was not tested interactively.

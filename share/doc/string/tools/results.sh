@@ -18,7 +18,7 @@ run ()
   shift
   $G "$@" --render.offscreen.on --render.offscreen.frames 1 \
     --render.offscreen.format "$OUT/${name}_%N.png" > /dev/null 2>&1
-  mv "$OUT/${name}_0000.png" "$OUT/$name.png"
+  \mv -f "$OUT/${name}_0000.png" "$OUT/$name.png"
 }
 
 # Scale of the labels on the map for a window of 800 pixels

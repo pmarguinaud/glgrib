@@ -1776,7 +1776,7 @@ public:
   float y = 0.99;  // Margin above the capitals
   std::string a = "NW";
   std::string text = "";
-  OptionsFont font;
+  OptionsFont font = OptionsFont (0.035f);  // Clear of the colour bar labels
 };
 
 class OptionsScene : public OptionsBase

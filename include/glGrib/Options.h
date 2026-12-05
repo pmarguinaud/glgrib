@@ -786,11 +786,16 @@ public:
     DESC (levels,        List of levels);
     DESC (min,           Min level);
     DESC (max,           Max level);
+    DESC (smooth.on,     Blend the edges of the bands over one pixel);
   }
   int number = 10;
   std::vector<float> levels;
   float min = defaultMin ();
   float max = defaultMax ();
+  struct
+  {
+    bool on = true;
+  } smooth;
 };
 
 class OptionsStream : public OptionsBase

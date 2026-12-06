@@ -26,4 +26,4 @@ do
     echo "$(basename $f) $n $m" | tee -a "$OUT"
   done
 done
-\rm -f "$S"/cost_0000.png
+\rm -f "$S"/cost_[0-9]*.png

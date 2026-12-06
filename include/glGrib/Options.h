@@ -1099,7 +1099,13 @@ public:
     DESC (height.constant.on, Enable constant height);
     DESC (height.constant.levels, Levels for constant height);
     DESC (height.uniform.on, Enable uniform height);
-    DESC (height.uniform.dz, Uniform height increment);
+    DESC (height.uniform.dz, Uniform height increment (Earth radii; 0 : top of the wall at height.top));
+    DESC (height.level.on, Height of each level from its GRIB level (pressure : standard atmosphere));
+    DESC (height.path, Geopotential or height files : one per level);
+    DESC (height.factor, Multiply the height fields by this factor to get metres (0 : from the field name));
+    DESC (height.exaggeration, Vertical exaggeration of heights in metres (0 : automatic));
+    DESC (height.top, Height of the top of the wall with automatic exaggeration (Earth radii));
+    DESC (height.ground.path, Ground height or geopotential : points below the ground are hidden);
     DESC (rough.on, Follow grid);
   }
 
@@ -1130,9 +1136,21 @@ public:
     } constant;
     struct
     {
-      float dz = 0.05f;
-      bool on = false;
+      float dz = 0.0f;
+      bool on = true;
     } uniform;
+    struct
+    {
+      bool on = false;
+    } level;
+    std::vector<OptionFieldRef> path;
+    float factor = 0.0f;
+    float exaggeration = 0.0f;
+    float top = 0.1f;
+    struct
+    {
+      OptionFieldRef path;
+    } ground;
   } height;
   struct
   {

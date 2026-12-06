@@ -32,6 +32,17 @@ private:
     return _visible;
   }
 
+  // Source of the heights of the levels
+  enum height_mode
+  {
+    HEIGHT_UNIFORM,  // k x dz (Earth radii)
+    HEIGHT_CONSTANT, // list of heights (Earth radii)
+    HEIGHT_LEVEL,    // from the GRIB level of each file (one height per level)
+    HEIGHT_FIELD,    // from geopotential or height fields (one height per point and level)
+  };
+  height_mode heightMode = HEIGHT_UNIFORM;
+  float dz = 0.05f; // Uniform height step (Earth radii)
+
   int numberOfPoints;
   unsigned int numberOfTriangles;
   int Nx = -1, Nz = -1;

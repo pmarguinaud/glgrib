@@ -7,6 +7,11 @@
 #include "shaders/include/vertical.h"
 
 #include <stdio.h>
+#include <algorithm>
+#include <cmath>
+#include <stdexcept>
+#include <cctype>
+#include <functional>
 
 namespace glGrib
 {
@@ -28,6 +33,76 @@ int intPow<0> (int x)
 
 const int bits = 16;
 const int Nmax = intPow<bits> (2);
+
+const float earthRadius = 6371000.0f; // m
+const float gravity = 9.80665f;       // m/s2
+
+// Geopotential height (m) of the pressure p (hPa) in the ICAO standard atmosphere
+float standardAtmosphereHeight (const double p)
+{
+  const double R = 287.05287, g = gravity;
+  // Layers : base height (m), lapse rate (K/m)
+  const double H[] = {0.0, 11000.0, 20000.0, 32000.0}, L[] = {-0.0065, 0.0, 0.001, 0.0028};
+  double Hb = 0.0, Tb = 288.15, pb = 1013.25;
+  for (int i = 0; i < 4; i++)
+    {
+      const bool last = (i == 3);
+      // Pressure at the top of the layer
+      double pt = 0.0;
+      if (! last)
+        {
+          const double dH = H[i+1] - H[i], Tt = Tb + L[i] * dH;
+          pt = L[i] == 0.0 ? pb * std::exp (-g * dH / (R * Tb)) : pb * std::pow (Tt / Tb, -g / (L[i] * R));
+        }
+      if (last || (p >= pt))
+        {
+          if (L[i] == 0.0)
+            return Hb + R * Tb / g * std::log (pb / p);
+          return Hb + Tb / L[i] * (std::pow (p / pb, -L[i] * R / g) - 1.0);
+        }
+      Tb = Tb + L[i] * (H[i+1] - H[i]);
+      Hb = H[i+1];
+      pb = pt;
+    }
+  return Hb;
+}
+
+// Height (m) of the level of a field, from its GRIB (or FA) metadata
+float levelHeight (const FieldMetadata & meta)
+{
+  const std::string & t = meta.typeOfLevel;
+  const std::string & n = meta.CLNOMA;
+
+  if ((t == "heightAboveGround") || (t == "heightAboveSea"))
+    return meta.level;
+  if (t == "isobaricInhPa")
+    return standardAtmosphereHeight (meta.level);
+  if (t == "isobaricInPa")
+    return standardAtmosphereHeight (meta.level / 100.0);
+  if ((t == "surface") || (t == "meanSea"))
+    return 0.0f;
+
+  // FA names : P00500TEMPERATURE (hPa), H00020TEMPERATURE (m)
+  if ((n.size () > 6) && ((n[0] == 'P') || (n[0] == 'H'))
+   && std::all_of (n.begin () + 1, n.begin () + 6, [] (char c) { return std::isdigit (c); }))
+    {
+      const double v = std::stod (n.substr (1, 5));
+      return n[0] == 'P' ? standardAtmosphereHeight (v) : v;
+    }
+
+  throw std::runtime_error ("vertical.height.level.on : no height for level type '" + t + 
+                            (n != "" ? "' (" + n + ")" : "'") + "; use vertical.height.path");
+}
+
+// Factor converting a height field to metres
+float heightFactor (const FieldMetadata & meta)
+{
+  if ((meta.units == "m**2 s**-2") || (meta.CLNOMA.find ("GEOPOTENTIEL") != std::string::npos))
+    return 1.0f / gravity;
+  if ((meta.units == "m") || (meta.units == "gpm"))
+    return 1.0f;
+  throw std::runtime_error ("Height field in unknown units '" + meta.units + "'; use vertical.height.factor");
+}
 
 }
 
@@ -58,9 +133,9 @@ void FieldVertical::render (const View & view, const OptionsLight & light) const
   program->set ("palmin", palette.getMin ());
   program->set ("palmax", palette.getMax ());
 
-  program->set ("dz", opts.vertical.height.uniform.dz);
-  program->set ("luniformz", opts.vertical.height.uniform.on);
-  program->set ("lconstantz", opts.vertical.height.constant.on);
+  program->set ("dz", dz);
+  program->set ("luniformz", heightMode == HEIGHT_UNIFORM);
+  program->set ("lconstantz", (heightMode == HEIGHT_CONSTANT) || (heightMode == HEIGHT_LEVEL));
   program->set ("scale0", opts.scale);
   program->set ("Nmax", Nmax-1);
     
@@ -376,137 +451,223 @@ void FieldVertical::setup (const Field::Privatizer, Loader * ld, const OptionsFi
      }
 
   Nz = opts.path.size ();
+
+  const auto & hopts = opts.vertical.height;
+
+  // Source of the heights : height fields, GRIB levels, list of heights, uniform step
+  if (hopts.path.size () > 0)
+    heightMode = HEIGHT_FIELD;
+  else if (hopts.level.on)
+    heightMode = HEIGHT_LEVEL;
+  else if (hopts.constant.on)
+    heightMode = HEIGHT_CONSTANT;
+  else
+    heightMode = HEIGHT_UNIFORM;
+
+  // Uniform step : given, or the top of the wall at height.top
+  dz = hopts.uniform.dz > 0.0f ? hopts.uniform.dz : hopts.top / std::max (Nz - 1, 1);
+
+  if ((heightMode == HEIGHT_FIELD) && (static_cast<int> (hopts.path.size ()) < Nz))
+    throw std::runtime_error ("vertical.height.path : one height file per level is needed");
+
   d.valuesbuffer = OpenGLBufferPtr<float> (Nx * Nz);
 
-  if (opts.vertical.height.constant.on)
-    d.heightbuffer = OpenGLBufferPtr<float> (Nz);
-  else if (! opts.vertical.height.uniform.on)
+  if (heightMode == HEIGHT_FIELD)
     d.heightbuffer = OpenGLBufferPtr<float> (Nx * Nz);
+  else if ((heightMode == HEIGHT_CONSTANT) || (heightMode == HEIGHT_LEVEL))
+    d.heightbuffer = OpenGLBufferPtr<float> (Nz);
   else
     d.heightbuffer = OpenGLBufferPtr<float> (0);
 
   auto values = d.valuesbuffer->map ();
   auto height = d.heightbuffer->map ();
 
-  bool heightgrid = (! opts.vertical.height.uniform.on) && (! opts.vertical.height.constant.on);
-
   OptionsMissing opts_missing;
   opts_missing.on = true;
   opts_missing.value = +std::numeric_limits<float>::max ();
+  const float valmis = opts_missing.value;
 
-  // Setup values & height
+  auto jglo2xyz = [&geometry] (const int jglo)
+  {
+    float lat, lon;
+    geometry->index2latlon (jglo, &lat, &lon);
+    return lonlat2xyz (lon, lat);
+  };
+
+  // Value of a field at a point of a section; vmis if a vertex is missing
+  auto interp = [&] (const BufferPtr<float> & data, const float vmis, const vertical_coords & c)
+  {
+    // End point (begin or end of arc) : barycentric weights in its triangle
+    if (c.a < 0.0f)
+      {
+        const auto B = glm::inverse (glm::mat3 (jglo2xyz (c.jgloA), jglo2xyz (c.jgloB), jglo2xyz (c.jgloC)));
+        auto cABC = B * c.xyz;
+        cABC = cABC / (cABC.x + cABC.y + cABC.z);
+        if ((data[c.jgloA] == vmis) || (data[c.jgloB] == vmis) || (data[c.jgloC] == vmis))
+          return valmis;
+        return cABC.x * data[c.jgloA] + cABC.y * data[c.jgloB] + cABC.z * data[c.jgloC];
+      }
+
+    // Regular point, on edge AB
+    float aA, aB;
+    if (opts.vertical.rough.on)
+      {
+        aA = c.a > 0.5f ? 0.f : 1.f;
+        aB = c.a > 0.5f ? 1.f : 0.f;
+      }
+    else
+      {
+        aA = 1.0f - c.a;
+        aB = c.a;
+      }
+    if ((data[c.jgloA] == vmis) || (data[c.jgloB] == vmis))
+      return valmis;
+    return aA * data[c.jgloA] + aB * data[c.jgloB];
+  };
+
+  // Apply f (n, i, j) to every point i of every section n; j is its rank in the array of points
+  auto forEachPoint = [&] (const std::function<void (const vertical_coords &, int)> & f)
+  {
+#pragma omp parallel for if (! dbg)
+    for (int n = 0; n < N; n++)
+      {
+        const auto & coords = isoh[n].getCoords ();
+        const int nx = coords.size ();
+        for (int i = 0; i < nx; i++)
+          f (coords[i], Nx_offset[n] + i);
+      }
+  };
+
+  // Load level k of a list of files, on the grid of the values
+  auto loadLevel = [&] (const std::vector<OptionFieldRef> & path, int k, BufferPtr<float> * data, FieldMetadata * meta_k)
+  {
+    ld->load (data, path, opts_geom, k, meta_k, 1, 0, false, opts_missing);
+    const auto geometry_k = Geometry::load (ld, path[k], opts_geom);
+    if (! geometry->isEqual (*geometry_k))
+      throw std::runtime_error (std::string ("Geometry mismatch : ") + path[k]);
+  };
+
+  // Heights in metres (HEIGHT_FIELD : per point; HEIGHT_LEVEL : per level)
+  std::vector<float> hm;
+  if (heightMode == HEIGHT_FIELD)
+    hm.resize (Nx * Nz, 0.0f);
+  else if (heightMode == HEIGHT_LEVEL)
+    hm.resize (Nz, 0.0f);
+
+  // Setup values & heights
   for (int k = 0; k < Nz; k++)
     {
       FieldMetadata meta_k;
-
       BufferPtr<float> data_k;
-      ld->load (&data_k, opts.path, opts_geom, k, &meta_k, 1, 0, false, opts_missing);
-      const auto geometry_k = Geometry::load (ld, opts.path[k], opts_geom);
+      loadLevel (opts.path, k, &data_k, &meta_k);
 
       if (k == 0)
         {
           meta[0] = meta_k;
-	}
+        }
       else
         {
           meta[0].valmin = std::min (meta_k.valmin, meta[0].valmin);
           meta[0].valmax = std::max (meta_k.valmax, meta[0].valmax);
         }
 
-      if (! geometry->isEqual (*geometry_k))
-        throw std::runtime_error (std::string ("Geometry mismatch"));
-
-      if (opts.vertical.height.constant.on)
+      if (heightMode == HEIGHT_CONSTANT)
         {
-          const int l = opts.vertical.height.constant.levels.size ();
-	  if (k < l)
-            {
-              height[k] = opts.vertical.height.constant.levels[k];
-	    }
-	  else if (l >= 2)
-            {
-              height[k] = 2 * opts.vertical.height.constant.levels[l-1] - opts.vertical.height.constant.levels[l-2];
-	    }
-	  else
-            {
-              height[k] = k * 0.05f;
-            }
-	} 
-
-      float z = static_cast<float> (k) / static_cast<float> (Nz - 1);
-#pragma omp parallel for if (! dbg)
-      for (int n = 0; n < N; n++)
+          const int l = hopts.constant.levels.size ();
+          if (k < l)
+            height[k] = hopts.constant.levels[k];
+          else if (l >= 2)
+            height[k] = 2 * hopts.constant.levels[l-1] - hopts.constant.levels[l-2];
+          else
+            height[k] = k * 0.05f;
+        }
+      else if (heightMode == HEIGHT_LEVEL)
         {
-          const auto & coords = isoh[n].getCoords ();
-          const auto & xyz1 = isoh[n].getXYZ1 ();
-          const auto & xyz2 = isoh[n].getXYZ2 ();
-          const int nx = coords.size ();
-     
-          float angle0 = std::acos (glm::dot (xyz1, xyz2));
-          int j = Nx*k+Nx_offset[n];
-          for (int i = 0; i < nx; i++)
-            {
-              const auto & c = coords[i];
-
-	      // Discontinuity
-              if (c.isNull ())
-                {
-                  values[j+i] = 0.0f;
-                  if (heightgrid)
-                    height[j+i] = 0.0f;
-                }
-              else
-                {
-                  float angle = std::acos (glm::dot (xyz1, c.xyz));
-                  float x = angle / angle0;
-
-		  // End point (begin or end arc)
-                  if (c.a < 0.0f)
-                    {
-                      auto jglo2xyz = [&geometry,this] (const int jglo)
-		      {
-                        float lat, lon;
-                        geometry->index2latlon (jglo, &lat, &lon);
-                        return lonlat2xyz (lon, lat);
-		      };
-		      const auto xyzA = jglo2xyz (c.jgloA);
-		      const auto xyzB = jglo2xyz (c.jgloB);
-		      const auto xyzC = jglo2xyz (c.jgloC);
-                      const auto B = glm::inverse (glm::mat3 (xyzA, xyzB, xyzC));
-                      auto cABC = B * c.xyz;
-		      cABC = cABC / (cABC.x + cABC.y + cABC.z);
-
-		      if ((data_k[c.jgloA] == meta_k.valmis) || (data_k[c.jgloB] == meta_k.valmis) || (data_k[c.jgloC] == meta_k.valmis))
-                        values[j+i] = meta_k.valmis;
-		      else
-                        values[j+i] = cABC.x * data_k[c.jgloA] + cABC.y * data_k[c.jgloB] + cABC.z * data_k[c.jgloC];
-
-		    }
-		  // Regular point
-		  else
-		    {
-                      float aA, aB;
-                      if (opts.vertical.rough.on)
-                        {
-                          aA = c.a > 0.5f ? 0.f : 1.f;
-		          aB = c.a > 0.5f ? 1.f : 0.f;
-			}
-		      else
-                        {
-                          aA = 1.0f - c.a;
-			  aB = c.a;
-			}
-		      if ((data_k[c.jgloA] == meta_k.valmis) || (data_k[c.jgloB] == meta_k.valmis))
-                        values[j+i] = meta_k.valmis;
-		      else
-                        values[j+i] = aA * data_k[c.jgloA] + aB * data_k[c.jgloB];
-		    }
-                  if (heightgrid)
-                    height[j+i] = z * (0.1f + (1.0f - x) * x);
-                }
-	    }
+          hm[k] = levelHeight (meta_k);
         }
 
+      forEachPoint ([&] (const vertical_coords & c, int j)
+      {
+        values[Nx*k+j] = c.isNull () ? 0.0f : interp (data_k, meta_k.valmis, c);
+      });
+
+      if (heightMode == HEIGHT_FIELD)
+        {
+          FieldMetadata hmeta_k;
+          BufferPtr<float> hdata_k;
+          loadLevel (hopts.path, k, &hdata_k, &hmeta_k);
+          const float factor = hopts.factor > 0.0f ? hopts.factor : heightFactor (hmeta_k);
+          forEachPoint ([&] (const vertical_coords & c, int j)
+          {
+            float h = c.isNull () ? 0.0f : interp (hdata_k, hmeta_k.valmis, c);
+            if (h == valmis)
+              {
+                // Unknown height : hide the point
+                values[Nx*k+j] = valmis;
+                h = 0.0f;
+              }
+            hm[Nx*k+j] = h * factor;
+          });
+        }
+    }
+
+  if ((heightMode == HEIGHT_FIELD) || (heightMode == HEIGHT_LEVEL))
+    {
+      // Levels given in any order : sort them by height
+      if (heightMode == HEIGHT_LEVEL)
+        {
+          std::vector<int> rank (Nz);
+          for (int k = 0; k < Nz; k++)
+            rank[k] = k;
+          std::stable_sort (rank.begin (), rank.end (), [&hm] (int a, int b) { return hm[a] < hm[b]; });
+          std::vector<float> v (&values[0], &values[0] + Nx * Nz), h = hm;
+          for (int k = 0; k < Nz; k++)
+            {
+              hm[k] = h[rank[k]];
+              std::copy (v.begin () + Nx * rank[k], v.begin () + Nx * (rank[k] + 1), &values[0] + Nx * k);
+            }
+        }
+
+      // Points below the ground are hidden
+      if (hopts.ground.path != "")
+        {
+          FieldMetadata gmeta;
+          BufferPtr<float> gdata;
+          loadLevel (std::vector<OptionFieldRef> {hopts.ground.path}, 0, &gdata, &gmeta);
+          const float factor = heightFactor (gmeta);
+          forEachPoint ([&] (const vertical_coords & c, int j)
+          {
+            if (c.isNull ())
+              return;
+            const float g = interp (gdata, gmeta.valmis, c);
+            if (g == valmis)
+              return;
+            for (int k = 0; k < Nz; k++)
+              {
+                const float h = heightMode == HEIGHT_FIELD ? hm[Nx*k+j] : hm[k];
+                if (h < g * factor)
+                  values[Nx*k+j] = valmis;
+              }
+          });
+        }
+
+      // Never below the surface of the globe
+      for (auto & h : hm)
+        h = std::max (h, 0.0f);
+
+      // Metres to Earth radii
+      float exaggeration = hopts.exaggeration;
+      if (exaggeration <= 0.0f)
+        {
+          const float hmax = *std::max_element (hm.begin (), hm.end ());
+          exaggeration = hmax > 0.0f ? hopts.top * earthRadius / hmax : 1.0f;
+        }
+
+      for (size_t i = 0; i < hm.size (); i++)
+        height[i] = exaggeration * hm[i] / earthRadius;
+
+      if (dbg)
+        printf (" exaggeration = %f\n", exaggeration);
     }
 
   palette = Palette (opts.palette, meta[0].valmin, meta[0].valmax);

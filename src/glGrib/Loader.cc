@@ -237,6 +237,27 @@ void Loader::load (BufferPtr<float> * ptr, const OptionFieldRef & file,
       meta->CLNOMA = std::string (CLNOMA);
     }
 
+  // Vertical level
+  meta->typeOfLevel = "";
+  meta->level = 0;
+  if (codes_is_defined (h, "typeOfLevel"))
+    {
+      char typeOfLevel[128];
+      size_t len = sizeof (typeOfLevel);
+      if (codes_get_string (h, "typeOfLevel", typeOfLevel, &len) == 0)
+        meta->typeOfLevel = std::string (typeOfLevel);
+    }
+  if (codes_is_defined (h, "level"))
+    codes_get_double (h, "level", &meta->level);
+  meta->units = "";
+  if (codes_is_defined (h, "units"))
+    {
+      char units[128];
+      size_t len = sizeof (units);
+      if (codes_get_string (h, "units", units, &len) == 0)
+        meta->units = std::string (units);
+    }
+
 #define CODES_GET(attr) \
   do {                                             \
     meta->attr = 255;                              \

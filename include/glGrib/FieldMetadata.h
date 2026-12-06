@@ -17,6 +17,9 @@ public:
   long int indicatorOfUnitOfTimeRange = 255;
   long int forecastTime = 0;
   double forecastTerm = 0;
+  std::string typeOfLevel = ""; // GRIB key typeOfLevel (isobaricInhPa, heightAboveGround, ...)
+  double level = 0;              // GRIB key level, in the unit of typeOfLevel
+  std::string units = "";        // GRIB key units
   const std::string & getName () const 
   {
     if (name == "") 

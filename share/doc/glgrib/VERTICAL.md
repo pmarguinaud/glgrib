@@ -189,3 +189,14 @@
     share/glgrib/testdata/glob025/sfc_2500_tke.grib2 
     share/glgrib/testdata/glob025/sfc_3000_tke.grib2 
 ```
+## Vertical sections shorter than 1 degree -- verticalshort
+![](samples/verticalshort/TEST_0000.png)
+
+```
+    --field[0].type VERTICAL --field[0].path 
+    share/glgrib/testdata/glob025/pl_1000_t.grib2 
+    share/glgrib/testdata/glob025/pl_500_t.grib2 --field[0].palette.name 
+    cold_hot --field[0].vertical.lon 10 10 9999 10 10 9999 10 10 9999 10 
+    10 --field[0].vertical.lat -30 -29.1 9999 0 0.6 9999 20 20.3 9999 40 
+    40.1 --coast.on --grid.on --view.lat 0 --view.lon 100 --view.fov 30 
+```

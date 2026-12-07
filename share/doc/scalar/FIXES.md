@@ -1,0 +1,112 @@
+---
+title: "glgrib scalar fields: the fixes"
+subtitle: "Branch scalar-fixes against master (ed37a516)"
+date: 2026-12-07
+---
+
+# Summary
+
+Every problem of `SCALAR.pdf` is fixed except S11 (mask interpolation), as asked. The figures
+compare master with the branch, on the cases of the study (`tools/run.sh`, both builds).
+
+| # | Problem | Fix |
+|---|---------------------------|-------------------------------------------------|
+| S1 | values on a threshold take the class below | `<` in `Palette::getColorIndex`, as `getColor`; the linear colour bar takes the colour of the middle of each class |
+| S2 | fixed palettes: class index interpolated | the value is packed for every palette; the shader looks the thresholds up (binary search in a second palette buffer); `smooth.on` blends the class boundaries over one pixel |
+| S3 | false classes on the rims of categorical fields | new option `scalar.nearest.on`: each fragment takes the value of the nearest corner of its triangle |
+| S4 | points draw nothing with a fixed palette | gone with S2 (the buffer always holds packed values) |
+| S5 | `pack.bits 32`: one colour | `Nmax` is a float, from `std::numeric_limits<T>::max ()` |
+| S6 | 8-bit steps | `pack.bits` is 16 by default |
+| S7 | constant field all red | packed as the middle level; named palettes built on the user range when given; a zero range is widened (1 %, or 1 around 0) |
+| S8 | a cell lost at missing edges | the triangle is cut half-way along its edges, and the value interpolated between its valid corners |
+| S9 | `discrete.integer` gives the first or last colour | the value is unpacked, then rounded |
+| S10 | light ignores the relief | normal of the relief from the screen-space derivatives of the position (one per triangle) |
+| S12 | code | `widenRegion` uses a `std::vector`; `packUnpack` removed; the relief of fixed palettes comes from values (S2) |
+
+New tests: `ptypefixed` (S1), `ptypenearest` (S3), `reliefshading` (S10).
+
+The whole test suite was run with master and with the branch. Many reference images of
+`share/doc/glgrib/samples` were already out of date on master (the cloud tests, for instance,
+differ from their references by up to 15 % of the pixels with both builds); they are left alone.
+The references of the 37 tests that differ between master and the branch (more than 0.01 % of
+the pixels, colour tolerance 2 %) are updated, except `streammotion`, whose images depend on the
+clock:
+
+| Change | Tests (largest share of pixels changed) |
+|-------------------------|---------------------------------------------------------------|
+| light on the relief (S10) | `tharmonic4`, `harmonic_stretch`, `harmonic`, `tharmonic2` (about 50 %), `orography_height`, `contour_height`, `height_scalar` |
+| fixed palettes (S2) | `fixedpalscalsmooth` (5.9 %), `fixedpalscalrough` (1.4 %) |
+| 16 bits (S6) | `wind4` (11 %), `southamerica` (8 %), `shading`, `palette_values`, `palette_values_grad`, `contour9`, `contour5`, `z500t850`, `glob01`, `windlatlon`, `joachim`, `interpolation`, `zoomschmidt1`, `gauss_octahedral`, `contour_latlon4` (0.02 to 3 %) |
+| missing edges (S8) | `small` (5 %), `missingvalue` (4.5 %), `sst` (2.9 %) |
+| MPI views, discrete boundaries (S8, S9, 16 bits) | `mpihalo`, `mpihalo1`, `mpihalo2`, `mpitrans`, `mpiview`, `myproc`, `myproc22`, `scalar_diff` (0.1 to 2 %) |
+| vertical sections (shared shader) | `wirevertical`, `roughvertical` (0.03 %) |
+
+# S1. Values on the thresholds
+
+![Precipitation type, fixed palette with thresholds 0, 1, ..., 9: rain (green) is drawn, snow is white.](fig/fixes/ptype.png)
+
+# S2. Fixed palettes
+
+The fixed palette now gives the same picture as the same colours without `fixed.on`: the class
+boundaries are the isolines of the field, interpolated in the triangles. `ISOFILL` (master's
+algorithm) differs slightly, because it cuts each triangle along straight lines.
+
+![T224 temperature, thresholds 260 270 280 290 300 320 K.](fig/fixes/fixed.png)
+
+# S3, S4. Categorical fields, points
+
+`scalar.nearest.on` uses the program `SCALAR_NEAREST`, with a geometry shader that passes the
+three corner values and the barycentric coordinates of the fragment; the fragment takes the value
+of the corner with the largest coordinate. The boundaries run half-way between grid points, with
+no false class. It works with every palette, and a missing nearest corner leaves the fragment out.
+
+![Precipitation type, thresholds half-way. Top: rough, and nearest.on. Bottom: points.on.](fig/fixes/nearest.png)
+
+# S5, S6. Packing
+
+![850 hPa temperature, palette 270-275 K.](fig/fixes/bits.png)
+
+# S7. Constant fields
+
+![A constant field (280 K), palette cold_hot.](fig/fixes/constant.png)
+
+# S8. Missing values
+
+The fragment shader keeps the part of a triangle where the weight of its missing corners is below
+one half, and divides the interpolated value by the weight of its valid corners (missing corners
+hold 0). This is the cut of `ISOFILL`: half-way along each edge between a valid and a missing
+corner. The valid area grows by half a cell.
+
+![SST at 0.1° around Brittany.](fig/fixes/missing.png)
+
+# S9. Discrete integer
+
+![MPI task number, discrete.on and integer.on: the boundaries take the colour of one of the two tasks.](fig/fixes/discrete.png)
+
+# S10. Light on the relief
+
+The normal is computed in the fragment shader from `dFdx` and `dFdy` of the position with the
+relief (`reliefLight`, set when the light and `geometry.height` are on). It is constant over a
+triangle, so the shading is faceted at close range. It works in every projection, the relief
+itself being drawn only in the orthographic view.
+
+![T1798 orography, relief scale 0.03, light from 60° W, 20° N.](fig/fixes/light.png)
+
+# Not done
+
+- S11 (mask interpolation), as asked.
+- Points still support neither the mask, nor the MPI view, nor discrete boundaries; relief is still
+  drawn only in the orthographic view (S12, last two items: limits rather than bugs).
+
+# Reproducing
+
+From the top of the tree, with master built, then the branch built:
+
+```
+share/doc/scalar/tools/run.sh OLD     # master
+share/doc/scalar/tools/run.sh NEW     # scalar-fixes
+python3 share/doc/scalar/tools/fixes.py OLD NEW share/doc/scalar/fig/fixes
+```
+
+The images `pt_half_nearest` and `sst_nearest` are rendered by `run.sh` with the option
+`scalar.nearest.on` (unknown to master).

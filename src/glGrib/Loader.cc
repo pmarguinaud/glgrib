@@ -258,6 +258,20 @@ void Loader::load (BufferPtr<float> * ptr, const OptionFieldRef & file,
         meta->units = std::string (units);
     }
 
+  // Coefficients of the hybrid levels
+  meta->pv.clear ();
+  long PVPresent = 0;
+  if (codes_is_defined (h, "PVPresent"))
+    codes_get_long (h, "PVPresent", &PVPresent);
+  if (PVPresent)
+    {
+      size_t pv_len = 0;
+      codes_get_size (h, "pv", &pv_len);
+      meta->pv.resize (pv_len);
+      if ((pv_len == 0) || (codes_get_double_array (h, "pv", &meta->pv[0], &pv_len) != 0))
+        meta->pv.clear ();
+    }
+
 #define CODES_GET(attr) \
   do {                                             \
     meta->attr = 255;                              \

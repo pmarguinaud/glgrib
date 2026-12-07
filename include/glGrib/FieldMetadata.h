@@ -2,6 +2,7 @@
 
 #include "glGrib/Options.h"
 #include <string>
+#include <vector>
 
 namespace glGrib
 {
@@ -20,6 +21,7 @@ public:
   std::string typeOfLevel = ""; // GRIB key typeOfLevel (isobaricInhPa, heightAboveGround, ...)
   double level = 0;              // GRIB key level, in the unit of typeOfLevel
   std::string units = "";        // GRIB key units
+  std::vector<double> pv;        // GRIB key pv : coefficients A (Pa), then B of the half levels (hybrid levels)
   const std::string & getName () const 
   {
     if (name == "") 

@@ -17,7 +17,9 @@ void main()
     }
   else
     {
-      color = enlightFragment (scalar_vs.fragmentPos, scalar_vs.fragmentVal, 
+      // Normal of the wall, turned towards the light : both faces are lit
+      vec3 n = dot (scalar_vs.fragmentPos, lightDir) < 0.0f ? -scalar_vs.fragmentPos : scalar_vs.fragmentPos;
+      color = enlightFragment (n, scalar_vs.fragmentVal, 
                                scalar_vs.missingFlag, scalar_vs.fragmentValFlat);
     }
 }

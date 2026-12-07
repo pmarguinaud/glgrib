@@ -200,3 +200,82 @@
     10 --field[0].vertical.lat -30 -29.1 9999 0 0.6 9999 20 20.3 9999 40 
     40.1 --coast.on --grid.on --view.lat 0 --view.lon 100 --view.fov 30 
 ```
+## Vertical section of a single level (ribbon) -- verticalsingle
+![](samples/verticalsingle/TEST_0000.png)
+
+```
+    --field[0].type VERTICAL --field[0].path 
+    share/glgrib/testdata/glob025/pl_850_t.grib2 --field[0].palette.name 
+    cold_hot --field[0].vertical.lon -30 30 60 --field[0].vertical.lat 50 
+    10 40 --coast.on --grid.on --view.lat 30 --view.lon 15 --view.fov 25 
+```
+## Vertical sections are not drawn in plane projections -- verticalplane
+![](samples/verticalplane/TEST_0000.png)
+
+```
+    --field[0].type VERTICAL --field[0].path 
+    share/glgrib/testdata/glob025/pl_1000_t.grib2 
+    share/glgrib/testdata/glob025/pl_500_t.grib2 --field[0].palette.name 
+    cold_hot --field[0].vertical.lon -30 30 60 --field[0].vertical.lat 50 
+    10 40 --coast.on --grid.on --view.projection MERCATOR --view.lat 30 
+    --view.lon 15 --view.fov 25 
+```
+## Vertical section with light -- verticallight
+![](samples/verticallight/TEST_0000.png)
+
+```
+    --field[0].type VERTICAL --field[0].path 
+    share/glgrib/testdata/glob025/pl_1000_t.grib2 
+    share/glgrib/testdata/glob025/pl_850_t.grib2 
+    share/glgrib/testdata/glob025/pl_700_t.grib2 
+    share/glgrib/testdata/glob025/pl_500_t.grib2 --field[0].palette.name 
+    cold_hot --field[0].vertical.lon -30 30 60 --field[0].vertical.lat 50 
+    10 40 --field[0].vertical.height.level.on --coast.on --grid.on 
+    --view.lat 30 --view.lon 15 --view.fov 25 --scene.light.on 
+    --scene.light.lon -30 --scene.light.lat 30 
+```
+## Vertical section, model levels and surface pressure -- verticalhybrid
+![](samples/verticalhybrid/TEST_0000.png)
+
+```
+    --field[0].type VERTICAL --field[0].path 
+    share/glgrib/testdata/wind+temp/glob025/SURFTEMPERATURE.grb 
+    share/glgrib/testdata/wind+temp/glob025/P900TEMPERATURE.grb 
+    share/glgrib/testdata/wind+temp/glob025/S032TEMPERATURE.grb 
+    --field[0].palette.name cold_hot --field[0].vertical.lon -85 -45 
+    --field[0].vertical.lat -20 -20 --field[0].vertical.height.level.on 
+    --field[0].vertical.height.surface.path 
+    share/glgrib/testdata/glob025/sfc_20_pres.grib2 
+    --field[0].vertical.height.exaggeration 100 --coast.on --grid.on 
+    --view.lat 10 --view.lon -65 --view.fov 25 
+```
+## Vertical section on the relief -- verticalrelief
+![](samples/verticalrelief/TEST_0000.png)
+
+```
+    --field[0].path share/glgrib/testdata/t1798/Z.grb 
+    --field[0].palette.name topo --field[0].geometry.height.on 
+    --field[0].geometry.height.path share/glgrib/testdata/t1798/Z.grb 
+    --field[0].geometry.height.scale 0.03 --field[1].type VERTICAL 
+    --field[1].path 
+    share/glgrib/testdata/wind+temp/t1798/S105TEMPERATURE.grb 
+    share/glgrib/testdata/wind+temp/t1798/S105TEMPERATURE.grb 
+    --field[1].palette.name cold_hot --field[1].vertical.lon 3 14 
+    --field[1].vertical.lat 45 46.5 --field[1].vertical.height.top 0.03 
+    --field[1].geometry.height.on --field[1].geometry.height.path 
+    share/glgrib/testdata/t1798/Z.grb --field[1].geometry.height.scale 
+    0.03 --view.lat 28 --view.lon 8 --view.fov 9 
+```
+## Vertical section across the polar cap of a stretched grid -- verticalcap
+![](samples/verticalcap/TEST_0000.png)
+
+```
+    --field[0].type VERTICAL --field[0].path 
+    share/glgrib/testdata/t31c2.4/S015WIND.U.PHYS.grb 
+    share/glgrib/testdata/t31c2.4/S015WIND.U.PHYS.grb 
+    --field[0].palette.name cold_hot --field[0].vertical.lon -177.42 
+    -177.42 --field[0].vertical.lat -6.47 -86.47 
+    --field[0].vertical.height.constant.on 
+    --field[0].vertical.height.constant.levels 0 0.1 --grid.on --coast.on 
+    --view.lat -20 --view.lon 120 --view.fov 30 
+```

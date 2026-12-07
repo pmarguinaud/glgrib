@@ -1087,13 +1087,8 @@ class OptionsVertical : public OptionsBase
 public:
   DEFINE
   {
-    INCLUDE_N (palette, Points palette);
     DESC (lat, List of latitudes);
     DESC (lon, List of longitudes);
-    DESC (path, List of GRIB files);
-    DESC (scale, Scale);
-    DESC (contour.fracdx, Fraction of dx required to keep points);
-    DESC (contour.skipmax, Max number of points to skip);
     DESC (wireframe.on, Enable wireframe mode);
     DESC_H (debug.on, Debug);
     DESC (height.constant.on, Enable constant height);
@@ -1106,19 +1101,12 @@ public:
     DESC (height.exaggeration, Vertical exaggeration of heights in metres (0 : automatic));
     DESC (height.top, Height of the top of the wall with automatic exaggeration (Earth radii));
     DESC (height.ground.path, Ground height or geopotential : points below the ground are hidden);
+    DESC (height.surface.path, Surface pressure (Pa) or its logarithm : heights of model and surface levels at each point);
     DESC (rough.on, Follow grid);
   }
 
-  OptionsPalette palette = OptionsPalette ("none");
   std::vector<float> lat;
   std::vector<float> lon;
-  std::vector<OptionFieldRef> path;
-  float scale = 1.0f;
-  struct
-  {
-    float fracdx = 0.4f;
-    int skipmax = 3;
-  } contour;
   struct
   {
     bool on = false;
@@ -1151,6 +1139,10 @@ public:
     {
       OptionFieldRef path;
     } ground;
+    struct
+    {
+      OptionFieldRef path;
+    } surface;
   } height;
   struct
   {

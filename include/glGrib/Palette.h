@@ -89,6 +89,7 @@ private:
   }
   void computergba_255 ();
   void createByName (const std::string &, const float, const float);
+  static void widenRange (float *, float *);
   void createByOpts (const glGrib::OptionsPalette &, float, float);
   void createValueLinearRange (const float, const float, const int);
   void createRainbow ();
@@ -96,6 +97,7 @@ private:
   void createDiscrete ();
   OptionsPalette opts;
   OpenGLBufferPtr<glm::vec4> rgba_buffer;
+  OpenGLBufferPtr<float> values_buffer;
 };
 
 }

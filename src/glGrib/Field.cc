@@ -417,13 +417,17 @@ void glGrib::FieldPacked<N>::pack
    const float valmax, const float valmis, glGrib::OpenGLBufferPtr<T> & bp)
 {
   const T nmax = std::numeric_limits<T>::max () - 1;
+  // Constant field: middle level (unpacked as valmin whatever the level)
+  const bool constant = ! (valmax > valmin);
   auto b = bp->map ();
 #pragma omp parallel for
   for (int i = 0; i < n; i++)
     if (f[i] == valmis)
       b[i] = 0;
+    else if (constant)
+      b[i] = 1 + nmax / 2;
     else
-      b[i] = 1 + (T)round (nmax * (f[i] - valmin)/(valmax - valmin));
+      b[i] = 1 + (T)std::round (static_cast<double> (nmax) * (f[i] - valmin) / (valmax - valmin));
 }
 
 template <int N>
@@ -440,25 +444,6 @@ void glGrib::FieldPacked<N>::unpack
     else
       f[i] = valmin + (valmax - valmin) * (b[i] - 1) / nmax;
 }
-
-template <int N>
-void glGrib::FieldPacked<N>::packUnpack 
-  (const glGrib::BufferPtr<float> & g, glGrib::BufferPtr<float> & f, 
-   const int n, const float valmin, const float valmax, const float valmis)
-{
-  const T nmax = std::numeric_limits<T>::max () - 1;
-#pragma omp parallel for
-  for (int i = 0; i < n; i++)
-    {
-      if (g[i] != valmis)
-        {
-          T b = 1 + (T)round ((nmax - 1) * (g[i] - valmin)/(valmax - valmin));
-          f[i] = valmin + (valmax - valmin) * (b - 1) / nmax;
-        }
-    }
-
-}
-
 
 void glGrib::Field::frame_t::render (const glGrib::View & view) const
 {

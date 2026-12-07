@@ -175,7 +175,7 @@ const
   program->set ("palmin", palette.getMin ());
   program->set ("palmax", palette.getMax ());
   program->set ("height_scale", opts.geometry.height.scale);
-  program->set ("Nmax", 255);
+  program->set ("Nmax", 255.0f);
   program->set ("discrete", false);
   program->set ("mpiview_scale", 0.0f);
 

@@ -952,7 +952,9 @@ public:
     DESC (points.size.variable.on,  Variable field point size);
     DESC (points.size.factor.on,  Apply scale factor to point size);
 
-    DESC (pack.bits,    Number of bytes used to pack field);
+    DESC (pack.bits,    Number of bits used to pack field: 8 16 or 32);
+
+    DESC (nearest.on,   Each point takes the value of the nearest grid point (categorical fields));
 
     DESC (discrete.on,  Plot as a discrete field);
     DESC (discrete.integer.on,    Values are integers);
@@ -1002,8 +1004,12 @@ public:
   } points;
   struct
   {
-    int bits = 8;
+    int bits = 16;
   } pack;
+  struct
+  {
+    bool on = false;
+  } nearest;
   struct
   {
     bool on = false;

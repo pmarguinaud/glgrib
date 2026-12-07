@@ -252,8 +252,6 @@ private:
                const float, const float, const OpenGLBufferPtr<T> &);
   void pack (const BufferPtr<float> &, const int, const float, 
              const float, const float, OpenGLBufferPtr<T> &);
-  void packUnpack (const BufferPtr<float> &, BufferPtr<float> &, const int, 
-		   const float, const float, const float);
   void loadHeight (OpenGLBufferPtr<T>, Loader *);
   void createMask (glGrib::Loader *);
   void bindHeight (int) const;

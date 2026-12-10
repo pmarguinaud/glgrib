@@ -46,7 +46,7 @@
     --field[0].type VECTOR --field[0].path 
     share/glgrib/testdata/arpt1798_wind/glob25_+1.grb 
     share/glgrib/testdata/arpt1798_wind/glob25_+1.grb --field[0].scale 
-    1.01 --coast.on --grid.on 
+    1.01 --coast.on --grid.on --field[0].vector.norm.off 
 ```
 ## Vector arrow, stretched/rotated gaussian geometry -- vector_t1798
 ![](samples/vector_t1798/TEST_0000.png)
@@ -56,7 +56,7 @@
     share/glgrib/testdata/arpt1798_wind/+1.grb --field[0].type VECTOR 
     --field[0].path share/glgrib/testdata/arpt1798_wind/+1.grb 
     share/glgrib/testdata/arpt1798_wind/+1.grb --field[0].scale 1.01 
-    --coast.on --grid.on 
+    --coast.on --grid.on --field[0].vector.norm.off 
 ```
 ## Display wind on stretched/rotated gaussian geometry -- wind_arp
 ![](samples/wind_arp/TEST_0000.png)
@@ -66,7 +66,7 @@
     share/glgrib/testdata/t31c2.4/Z.grb --field[0].type VECTOR 
     --field[0].path share/glgrib/testdata/t31c2.4/S015WIND.U.PHYS.grb 
     share/glgrib/testdata/t31c2.4/S015WIND.V.PHYS.grb --field[0].scale 
-    1.01 --coast.on --grid.on 
+    1.01 --coast.on --grid.on --field[0].vector.norm.off 
 ```
 ## Wind on global lat/lon geometry -- wind_glob25
 ![](samples/wind_glob25/TEST_0000.png)
@@ -77,7 +77,32 @@
     --field[0].type VECTOR --field[0].path 
     share/glgrib/testdata/arpt1798_wind/lfpw_0_2_2_sfc_20_u.grib2 
     share/glgrib/testdata/arpt1798_wind/lfpw_0_2_3_sfc_20_v.grib2 
-    --field[0].scale 1.01 --coast.on --grid.on 
+    --field[0].scale 1.01 --coast.on --grid.on --field[0].vector.norm.off 
+```
+## Wind with missing values in v only -- vector_missing_v
+![](samples/vector_missing_v/TEST_0000.png)
+
+```
+    --field[0].path 
+    share/glgrib/testdata/wind+temp/glob15/lfpw_0_2_2_pl_850_u.grib2 
+    share/glgrib/testdata/wind+temp/glob15/lfpw_0_2_3_pl_850_v_box.grib2 
+    --field[0].type VECTOR --field[0].vector.arrow.color black 
+    --field[0].palette.name cold_hot --field[0].scale 1.02 --landscape.on 
+    --view.lat 35 --view.lon -35 --view.fov 15 --coast.on 
+```
+## Vector norm after a scalar field with a mask -- vector_norm_mask
+![](samples/vector_norm_mask/TEST.gif)
+
+```
+    --field[0].path 
+    share/glgrib/testdata/wind+temp/glob025/P900TEMPERATURE.grb 
+    --field[0].palette.name cold_hot --field[0].scalar.mask.on 
+    --field[0].scalar.mask.frames 10 --field[0].scale 1.02 --field[1].path 
+    share/glgrib/testdata/wind+temp/glob025/P900WIND.U.PHYS.grb 
+    share/glgrib/testdata/wind+temp/glob025/P900WIND.V.PHYS.grb 
+    --field[1].type VECTOR --field[1].vector.arrow.off 
+    --field[1].palette.name summer --render.offscreen.on 
+    --render.offscreen.frames 6 
 ```
 ## Wind on stretched/rotated gaussian geometry -- wind_t1798
 ![](samples/wind_t1798/TEST_0000.png)
@@ -88,7 +113,7 @@
     --field[0].type VECTOR --field[0].path 
     share/glgrib/testdata/arpt1798_wind/S105WIND.U.PHYS.grb 
     share/glgrib/testdata/arpt1798_wind/S105WIND.V.PHYS.grb 
-    --field[0].scale 1.01 --coast.on --grid.on 
+    --field[0].scale 1.01 --coast.on --grid.on --field[0].vector.norm.off 
 ```
 ## Wind & vorticity -- wind4
 ![](samples/wind4/TEST_0000.png)

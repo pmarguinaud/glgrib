@@ -207,7 +207,6 @@ void main ()
     pos = getPos0 ();
     
 
-  vector_vs.alpha = 1.;
   if (defined)
     {
       D = D * deg2rad;

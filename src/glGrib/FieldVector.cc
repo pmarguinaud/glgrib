@@ -136,7 +136,8 @@ void FieldVector::setup
   values.push_back (data_n);
   values.push_back (data_d);
 
-  d.vscale = opts.vector.scale * (pi / npts) / (meta_n.valmax || 1.0f);
+  // Length of the longest arrow (the shader multiplies by N / valmax_n)
+  d.vscale = opts.vector.scale * (pi / npts);
 
   palette = Palette (opts.palette, getNormedMinValue (), getNormedMaxValue ());
   
@@ -167,8 +168,12 @@ const
   program->set (light);
   field->palette.set (program);
 
-  scale0 *= 0.99;
+  // The norm is drawn at the scale of the field, like a scalar field, but its
+  // depth is pushed back a little, so that lines at the same scale (arrows,
+  // streamlines, coastlines) stay in front of it
 
+  // SCALAR is shared with the scalar fields : every uniform is set, so that
+  // none keeps the value of the last scalar field drawn
   program->set ("scale0", scale0);
   program->set ("valmin", valmin[0]);
   program->set ("valmax", valmax[0]);
@@ -177,9 +182,18 @@ const
   program->set ("height_scale", opts.geometry.height.scale);
   program->set ("Nmax", 255);
   program->set ("discrete", false);
+  program->set ("dinteger", false);
+  program->set ("smoothed", false);
+  program->set ("lreverse", false);
+  program->set ("RGBAM", OptionColor (0, 0, 0, 0));
   program->set ("mpiview_scale", 0.0f);
+  program->set ("useVertexMask", false);
+  program->set ("frame", 0);
 
+  glEnable (GL_POLYGON_OFFSET_FILL);
+  glPolygonOffset (1.0f, 64.0f);
   geometry->renderTriangles ();
+  glDisable (GL_POLYGON_OFFSET_FILL);
 
   view.delMVP (program);
 }
@@ -338,7 +352,6 @@ void FieldVector::reSample (const View & view)
   if (! values[1].allocated ())
     return; 
 
-  const FieldMetadata & meta_n = meta[0];
   const FieldMetadata & meta_d = meta[1];
 
   const OptionsView & view_opts = view.getOptions ();
@@ -354,7 +367,7 @@ void FieldVector::reSample (const View & view)
 
   geometry->sample (d.buffer_d, 0, npts);
 
-  d.vscale = opts.vector.scale * (pi / npts) / (meta_n.valmax || 1.0f);
+  d.vscale = opts.vector.scale * (pi / npts);
 }
 
 void FieldVector::reSize (const View & view)

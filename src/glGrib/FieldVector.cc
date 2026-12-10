@@ -276,6 +276,8 @@ const
       program->set ("arrow_fixed", opts.vector.arrow.fixed.on);
       program->set ("arrow_min", opts.vector.arrow.min);
       program->set ("head", opts.vector.arrow.head_size);
+      // Minimum head size, from pixels to a distance on the sphere
+      program->set ("head_min", view.pixelToDistAtNadir (opts.vector.arrow.head_min));
      
       static const std::vector<arrow_t> arrows =
       {

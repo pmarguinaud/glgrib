@@ -826,7 +826,8 @@ public:
     BLOC (arrow,           Arrow parameters);
     DESC (arrow.on,        Show arrows);                
     DESC (arrow.color,     Color for arrows);
-    DESC (arrow.head_size, Vector head size);
+    DESC (arrow.head_size, Vector head size (fraction of the arrow length));
+    DESC (arrow.head_min,  Minimum head size in pixels);
     DESC (arrow.kind,      Arrow kind);
     DESC (arrow.fill.on,   Fill arrow);
     DESC (arrow.fixed.on,  Fixed sized arrow);
@@ -845,7 +846,8 @@ public:
   struct
   {
     bool on = true;
-    float head_size = 0.1f;
+    float head_size = 0.2f;
+    float head_min = 4.0f;
     int kind = 0;
     struct
     {

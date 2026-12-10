@@ -23,7 +23,10 @@ const float deg2rad = pi / 180.0;
 
 uniform float vscale = 0.01;
 uniform bool  arrow_fixed = false;
-uniform float head = 0.1;
+uniform float head = 0.1;      // Head size, fraction of the arrow length
+uniform float head_min = 0.;   // Minimum head size, distance on the sphere
+
+float headf = 0.1;             // Head size of this arrow, fraction of its length
 
 uniform float height_scale = 0.05;
 uniform int arrow_kind = 1;
@@ -34,8 +37,8 @@ vec3 getPos0 ()
   vec3 pos;
        if (gl_VertexID == 0) pos = vec3 (+0.0     ,  +0.0, +0.0);
   else if (gl_VertexID == 1) pos = vec3 (+1.0     ,  +0.0, +0.0);
-  else if (gl_VertexID == 2) pos = vec3 (+1.0-head, +head, +0.0);
-  else if (gl_VertexID == 3) pos = vec3 (+1.0-head, -head, +0.0);
+  else if (gl_VertexID == 2) pos = vec3 (+1.0-headf, +headf, +0.0);
+  else if (gl_VertexID == 3) pos = vec3 (+1.0-headf, -headf, +0.0);
   else if (gl_VertexID == 4) pos = vec3 (+1.0     ,  +0.0, +0.0);
   return pos;
 }
@@ -44,12 +47,12 @@ vec3 getPos1 ()
 {
   vec3 pos;
        if (gl_VertexID == 0) pos = vec3 (+0.0     ,  +0.0, +0.0);
-  else if (gl_VertexID == 1) pos = vec3 (+0.0     , +head, +0.0);
+  else if (gl_VertexID == 1) pos = vec3 (+0.0     , +headf, +0.0);
   else if (gl_VertexID == 2) pos = vec3 (+1.0     ,  +0.0, +0.0);
-  else if (gl_VertexID == 3) pos = vec3 (+1.0-head, +head, +0.0);
-  else if (gl_VertexID == 4) pos = vec3 (+1.0-head, -head, +0.0);
+  else if (gl_VertexID == 3) pos = vec3 (+1.0-headf, +headf, +0.0);
+  else if (gl_VertexID == 4) pos = vec3 (+1.0-headf, -headf, +0.0);
   else if (gl_VertexID == 5) pos = vec3 (+1.0     ,  +0.0, +0.0);
-  else if (gl_VertexID == 6) pos = vec3 (+0.0     , -head, +0.0);
+  else if (gl_VertexID == 6) pos = vec3 (+0.0     , -headf, +0.0);
   else if (gl_VertexID == 7) pos = vec3 (+0.0     ,  +0.0, +0.0);
   return pos;
 }
@@ -58,9 +61,9 @@ vec3 getPos2 ()
 {
   vec3 pos;
        if (gl_VertexID == 0) pos = vec3 (+0.0     ,  +0.0, +0.0);
-  else if (gl_VertexID == 1) pos = vec3 (+0.0     , +head, +0.0);
+  else if (gl_VertexID == 1) pos = vec3 (+0.0     , +headf, +0.0);
   else if (gl_VertexID == 2) pos = vec3 (+1.0     ,  +0.0, +0.0);
-  else if (gl_VertexID == 3) pos = vec3 (+0.0     , -head, +0.0);
+  else if (gl_VertexID == 3) pos = vec3 (+0.0     , -headf, +0.0);
   else if (gl_VertexID == 4) pos = vec3 (+0.0     ,  +0.0, +0.0);
   return pos;
 }
@@ -192,6 +195,16 @@ void main ()
   bool defined = (vertexVal_d != 0) && (N > arrow_min);
 //defined = gl_InstanceID == 830859;
   vec3 pos;
+
+  // Head size : a fraction of the length, at least head_min, at most half the arrow
+  {
+    float len = arrow_fixed ? vscale : vscale * N / valmax_n;
+    len = len / scalingFactor (compNormedPos (vertexPos));
+    headf = head;
+    if (len > 0.)
+      headf = max (headf, head_min / len);
+    headf = min (headf, max (head, 0.5));
+  }
 
   if (! defined)
     pos = vec3 (+0.0, +0.0, +0.0);

@@ -1,5 +1,5 @@
 ---
-title: "glgrib vector fields: fixes of V1, V2, V3, V5, V8, V9 and V11"
+title: "glgrib vector fields: fixes of V1 to V5, V8, V9 and V11"
 subtitle: "branch vector-fixes, against master (ed37a516)"
 date: 2026-12-10
 ---
@@ -168,10 +168,34 @@ would belong to V4 (length of the arrows). With long arrows (`arrow.fixed.on`, l
 `vector.scale`) the heads are now larger: `--field[N].vector.arrow.head_size 0.1
 --field[N].vector.arrow.head_min 0` gives the old arrows.
 
+# V4: arrow length
+
+The length of an arrow of the maximum speed was `vector.scale × pi / npts`, the requested
+distance between arrows. But `sample` keeps one row out of a whole number of rows: the real
+distance is smaller than requested by up to a factor 2, and past the resolution of the grid
+(one row out of one) the arrows are as far apart as the grid points, however small the requested
+distance. Arrows and barbs then shrank to dots when zooming in.
+
+- `Geometry::sample` now returns the real distance between the arrows it keeps
+  (`lat_stride × dlat` on lat/lon grids, the real distance on Gaussian grids, `lat_stride × Dy`
+  on Lambert grids), and the length of the arrows is that distance times `vector.scale`.
+- New option `vector.arrow.ref`: a speed drawn as long as the distance between arrows; the same
+  speed then has the same length on two fields or two dates. Default 0: the maximum of the
+  field, as before.
+
+![0.5° wind at 200 hPa over Australia, arrows and barbs at `fov 2` and `fov 0.6` (past the resolution of the grid): before (left) and after (right).](fig/v4_zoom_grid.png)
+
+![0.25° wind at 900 hPa, zoom from `fov 10` to `fov 0.3`: before and after.](fig/v4_zoom_g25.png)
+
+![Surface and 900 hPa winds on the 0.25° grid, each with its own maximum (before, after), and with `arrow.ref 20` (right): the same speed has the same length.](fig/v4_ref.png)
+
+Barbs now have the length of the distance between them, and their shafts touch the next barb
+along the wind (V7, not fixed). No reference arrow is drawn on the screen yet.
+
 # Tests
 
-With the new head defaults, the 19 tests with arrows change, and their references are updated
-(`streammotion`, not deterministic, excepted). The list below is about V8, V9 and V11.
+With the new head defaults (V5) and lengths (V4), the 21 tests with arrows change, and their
+references are updated (`streammotion`, not deterministic, excepted). The list below is about V8, V9 and V11.
 
 The 23 tests with a vector or stream field were run with master and with this branch:
 

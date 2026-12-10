@@ -180,7 +180,33 @@ heads ()
   done
 }
 
-S=${*:-density sampling seam barbs rotation norm arrows missing shared fixes lambert heads}
+# 13. Arrow length (V4) : zoom past the 0.5 degree grid (arrows and barbs), zoom on the
+#     0.25 degree grid, surface and 900 hPa winds with their own maximum and with arrow.ref 20
+lengths ()
+{
+  J="--field[0].path share/glgrib/testdata/uv200.grib%paramId=131 share/glgrib/testdata/uv200.grib%paramId=132
+     --field[0].type VECTOR --field[0].user_pref.off --field[0].vector.norm.off $C
+     --landscape.on --landscape.color white --landscape.scale 0.999 --view.lat -30 --view.lon 140"
+  for fov in 2 0.6
+  do
+    $R $O len_jet_$fov "$J --field[0].vector.arrow.color black --view.fov $fov"
+    $R $O len_jetb_$fov "$J --field[0].vector.arrow.off --field[0].vector.barb.on
+      --field[0].vector.barb.color black --view.fov $fov"
+  done
+  for fov in 10 3 1 0.3
+  do
+    $R $O len_g25_$fov "$G25 $A $C --view.lat 45 --view.lon 0 --view.fov $fov"
+  done
+  for l in SURF P900
+  do
+    L="--field[0].path $W/glob025/${l}WIND.U.PHYS.grb $W/glob025/${l}WIND.V.PHYS.grb --field[0].type VECTOR
+       --field[0].user_pref.off $A $C --view.lat 45 --view.lon 0 --view.fov 10"
+    $R $O len_${l}_max "$L"
+    $R $O len_${l}_ref "$L --field[0].vector.arrow.ref 20"
+  done
+}
+
+S=${*:-density sampling seam barbs rotation norm arrows missing shared fixes lambert heads lengths}
 for s in $S
 do
   $s

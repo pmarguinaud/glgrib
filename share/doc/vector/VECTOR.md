@@ -92,12 +92,12 @@ The arrows should be about as far apart east-west as north-south. Each geometry 
   the division by `cos lat` is applied twice: the ratio is 1.3 at 45°, 1.9 at 60°, 2.7 at 70°
   (T1798), and goes past 20 near the poles.
 - **V3, stretched grids**: the sampling is done in the computational grid. A stretched grid
-  (T1798c2.4 below) gets arrows 2.4 times closer near the pole of stretching and 2.4 times
+  (T1798c2.2 below) gets arrows 2.2 times closer near the pole of stretching and 2.2 times
   further at the antipode, in each direction, than asked for.
 - `GeometryLambert::sample` uses the extents in latitude and longitude of the corners, not the
   grid spacing; on the AROME 2.5 km domain of the tests the arrows look regular.
 
-![T1798c2.4 (red) over the 0.25° grid (black), same date, arrows of fixed length, density 25.](fig/stretched.png)
+![T1798c2.2 (red) over the 0.25° grid (black), same date, arrows of fixed length, density 25.](fig/stretched.png)
 
 The directions of the two grids agree within a few degrees wherever their arrows are close
 (the rotated grid is corrected by `applyUVangle`):

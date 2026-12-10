@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 # Figures of share/doc/vector/FIXES.md : before (master) and after (branch vector-fixes)
 # usage : fixes.py BEFORE AFTER OUTDIR
-#   BEFORE, AFTER : outputs of "tools/run.sh DIR missing shared fixes" with each build
+#   BEFORE, AFTER : outputs of "tools/run.sh DIR sampling missing shared fixes" with each build,
+#   AFTER also holds sampling_fix.png from tools/sampling.py
 import sys, os
 from PIL import Image, ImageDraw, ImageFont
 
@@ -54,3 +55,16 @@ sheet ('fix_shared', [(load (B, 'shared_mask'), 'master: norm after a masked sca
                       (load (A, 'shared_mask'), 'fixed: same'),
                       (load (B, 'shared_alone'), 'master: norm alone'),
                       (load (A, 'shared_alone'), 'fixed: norm alone')])
+
+C = (200, 150, 400, 400)
+def crop (d, name):
+    im = load (d, name)
+    return im.crop ((C[0], C[1], C[0] + C[2], C[1] + C[3]))
+sheet ('fix_sampling', [t for g, label in (('EUR', '0.1° lat/lon, Europe (eurat01)'),
+                                           ('T1798', 'reduced Gaussian T1798'),
+                                           ('T499', 'reduced Gaussian T499'),
+                                           ('G25', '0.25° lat/lon'))
+                          for t in ((crop (B, f'samp_{g}'), f'master: {label}'),
+                                    (crop (A, f'samp_{g}'), f'fixed: {label}'))])
+import shutil
+shutil.copy (f'{A}/sampling_fix.png', f'{OUT}/sampling_fix.png')

@@ -1,5 +1,5 @@
 ---
-title: "glgrib vector fields: fixes of V8, V9 and V11"
+title: "glgrib vector fields: fixes of V1, V2, V3, V8, V9 and V11"
 subtitle: "branch vector-fixes, against master (ed37a516)"
 date: 2026-12-10
 ---
@@ -62,6 +62,94 @@ The test `vector_norm_mask` renders this case over 6 frames.
 - `d.vscale = ... / (meta_n.valmax || 1.0f)`: `||` gives a boolean, so the division was by 1.
   The shader divides by the maximum of the norm itself. The division is removed.
 - `vector_vs.alpha` was always 1, and its test in `VECTOR.fs` never discarded. Removed.
+
+# V1, V2, V3: choice of the arrows (work in progress, not committed)
+
+`Geometry*::sample` keeps one row out of `lat_stride`, and in these rows one point out of
+`lon_stride`. The arrows should be as far apart along the rows as between them:
+`lon_stride = lat_stride × (distance between rows) / (distance between points of the row)`.
+
+| Geometry | master | fixed |
+|----------|--------|-------|
+| lat/lon | `2 × Dlat / (Dlon cos lat)`; `Dlon` < 0 when the grid crosses 0°; factor 2 right for global grids only | real steps `Dlat/(Nj−1)`, `Dlon/(Ni−1)`, `Dlon` in (0°, 360°] |
+| Gaussian | `lat_stride / cos lat`, assumes `2 Nj` points per row | `lat_stride × pl / (2 Nj cos lat)` |
+| Lambert | from the latitudes and longitudes of two corners | `lat_stride × Dy / Dx` (conformal projection) |
+| all | `lon_stride` truncated | `lon_stride` rounded |
+
+`tools/sampling.py` and `tools/measure.py` replay the choice of master and of the fix, and
+measure the real distance between neighbouring arrows.
+
+## Better: lat/lon and reduced Gaussian grids
+
+![Ratio of the east-west to the north-south distance between arrows, density of a `fov 10` view.](fig/sampling_fix.png)
+
+EURAT01 had arrows 3 times closer east-west than north-south (ratio 0.35); the reduced Gaussian
+grids had arrows too far apart east-west away from the equator (2.7 times at 70°, 20 times near
+the poles). All grids now have a ratio between 0.93 and 1.08; the remaining steps come from
+integer strides.
+
+![Arrows of fixed length seen from 60° N, fov 12: master (left) and fixed (right).](fig/fix_sampling.png)
+
+![EURAT01 and two tests: master (left) and fixed (right).](fig/v12_latlon.png)
+
+## Better: Lambert grids
+
+On the AROME grids the old formula is almost right (ratio 1.01 to 1.015) and the images do not
+change. But the truncation of a ratio just below 1 gives `lon_stride = lat_stride − 1`: on the
+small domain `aro_small` (ratio 0.99) and on the 8 km southern-hemisphere grid `aro_lambert`
+(0.99), the arrows are up to twice as close east-west when the strides are small.
+
+![Ratio of the east-west to the north-south distance on the Lambert grids of the tests.](fig/measure_lambert.png)
+
+![Master (left) and fixed (right). `aro_lambert` has no wind: its temperature is given as u and v, so that all arrows point north-east.](fig/v12_lambert.png)
+
+## With V1/V2 only, worse: near the pole of stretching
+
+The stretched grid T1798c2.2 (pole of stretching over France) is sampled in its computational
+coordinates, where the points are evenly spaced (V3, not fixed). Near the pole of stretching
+the grid is 2.2 times finer, and the arrows 2.2 times closer, than requested; near the
+antipode, 2.2 times further apart.
+
+On master, the extra `1/cos` used the computational latitude: near the pole of stretching it
+thinned the arrows out east-west, and hid part of V3. Near France, master had arrows 91 km apart
+north-south and 250 to 510 km apart east-west; they are now 91 km apart both ways. The pattern
+is regular but more crowded than on master (requested: 211 km). Away from the pole the fix
+is better: at 15,000 km, 400 km both ways, against 390 km and 950 km.
+
+![Distance between arrows on T1798c2.2 against the distance from the pole of stretching (`tools/measure.py`).](fig/measure_stretched.png)
+
+![T1798c2.2 in red over the 0.25° lat/lon grid in black: master (left), fixed (right).](fig/v12_stretched.png)
+
+## V3: arrows chosen by real distance on stretched grids
+
+`GeometryGaussian::sample` now works with real distances. The stretching is conformal, so the
+ratio of the real distance to the distance in the computational grid is the same along and
+across the rows; it depends on the computational latitude only:
+`sqrt (opc2^2 − omc2^2) / (opc2 + sin (lat) omc2)` (`1/c` at the pole of stretching, `c` at the
+antipode).
+
+- Rows: the real distances between rows are added, and a row is kept when the sum reaches
+  the requested distance (`lat_stride × pi / Nj`).
+- In a kept row: `lon_stride = requested distance / real distance between the points of the row`,
+  with that distance `2pi / pl × cos (lat) × ratio`.
+
+Without stretching the ratio is 1 and the rows kept are one out of `lat_stride`, as before.
+The latitudes of the rows are now the Gaussian latitudes (`latgauss`) instead of an
+approximation: on T499 and T1798 a few arrows move (fewer than 2,000 pixels of the sampling
+images), the lat/lon and Lambert grids are unchanged.
+
+On T1798c2.2 the arrows are now 193 to 205 km apart everywhere, both ways (requested
+distance 200 km, a whole number of rows); master had 91 to 6,151 km.
+
+![Distance between arrows on T1798c2.2 against the distance from the pole of stretching: master, V1/V2, V3.](fig/measure_stretched.png)
+
+![T1798c2.2 (red) over the 0.25° lat/lon grid (black), fixed number of arrows per screen area requested for both: master, V1/V2 and V3. With V3 both grids give the same density.](fig/v3_stretched.png)
+
+The tests on stretched grids (`vector_t1798`, `wind_t1798`, `stream_t1198c22`, `wind_arp`)
+change; the other tests give the images of the V1/V2 fix. `wind_arp` is a T31c2.4 grid: far from
+the pole of stretching it has fewer points than arrows requested.
+
+![Tests on stretched grids: master, V1/V2 and V3.](fig/v3_tests.png)
 
 # Tests
 

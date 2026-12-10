@@ -7,6 +7,7 @@ shift
 mkdir -p "$O"
 R=share/doc/vector/tools/render.sh
 W=share/glgrib/testdata/wind+temp
+T0=share/glgrib/testdata
 uv () { echo "--field[0].path $1/${2}WIND.U.PHYS.grb $1/${2}WIND.V.PHYS.grb --field[0].type VECTOR --field[0].user_pref.off"; }
 G25=$(uv $W/glob025 P900)
 T499=$(uv $W/t0499 S105)
@@ -69,7 +70,7 @@ barbs ()
   $R $O jet_norm "${J/--field[0].vector.norm.off/} --field[0].vector.barb.off --field[0].palette.name cold_hot --colorbar.on"
 }
 
-# 5. Direction on a rotated grid : T1798c2.4 (red) over the 0.25 degree grid (black), same date
+# 5. Direction on a rotated grid : T1798c2.2 (red) over the 0.25 degree grid (black), same date
 rotation ()
 {
   D=share/glgrib/testdata/arpt1798_wind
@@ -153,7 +154,22 @@ fixes ()
     --field[0].vector.arrow.color black $C --view.lat 35 --view.lon -35 --view.fov 15"
 }
 
-S=${*:-density sampling seam barbs rotation norm arrows missing shared fixes}
+# 11. Sampling on Lambert grids (V1/V2 fix) : the small domain of aro_small, and the 8 km
+#     southern-hemisphere grid of aro_lambert (temperature as u and v : arrows all point north-east)
+lambert ()
+{
+  L=$T0/aro_small
+  $R $O lamb_small "--field[0].path $L/S041WIND.U.PHYS.grb $L/S041WIND.V.PHYS.grb --field[0].type VECTOR
+    --field[0].user_pref.off $A $F $C --view.lat 67.4 --view.lon 26.6 --view.fov 0.8"
+  L=$T0/aro_lambert/SURFTEMPERATURE.grb
+  for fov in 1 3
+  do
+    $R $O lamb_south_$fov "--field[0].path $L $L --field[0].type VECTOR
+      --field[0].user_pref.off $A $F $C --view.lat -50 --view.lon -70 --view.fov $fov"
+  done
+}
+
+S=${*:-density sampling seam barbs rotation norm arrows missing shared fixes lambert}
 for s in $S
 do
   $s

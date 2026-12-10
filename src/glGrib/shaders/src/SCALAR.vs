@@ -16,7 +16,6 @@ out float maskFlag;
 
 uniform mat4 MVP;
 uniform float height_scale = 0.05;
-uniform float mpiview_scale = 0.0f;
 uniform int frame = 0;
 uniform bool useVertexMask = false;
 
@@ -28,18 +27,11 @@ const float rad2deg = 180.0 / pi;
 const float deg2rad = pi / 180.0;
 
 #include "geometry.h"
+#include "mpiview.h"
 
 void main ()
 {
-  vec3 vertexDisp = vec3 (0.0f, 0.0f, 0.0f);
-
   vec2 vertexLonLat_ = getVertexLonLat (gl_VertexID);
-
-  if (mpiview_scale > 0.0f)
-    {
-      float lon = vertexMPIView.y, lat = vertexMPIView.z;
-      vertexDisp = posFromLonLat (vec2 (lon, lat));
-    }
 
   scalar_vs.fragmentValFlat = vertexVal;
   scalar_vs.fragmentMPIFlat = vertexMPIView.x;
@@ -50,11 +42,9 @@ void main ()
   pos = scalePosition (pos, normedPos, scale0);
 
   if (proj == XYZ)
-    {
-      pos = pos * (1.0f + height_scale * vertexHeight);
-      if (mpiview_scale > 0.0f)
-        pos = pos + mpiview_scale * vertexDisp;
-    }
+    pos = pos * (1.0f + height_scale * vertexHeight);
+
+  pos = mpiviewDisplace (pos, vertexMPIView.yz);
     
   gl_Position =  MVP * vec4 (pos, 1.);
 

@@ -88,3 +88,24 @@ if os.path.exists (f'{OLD}/mask_0000.png'):
     ax.spines[['top', 'right']].set_visible (False)
     fig.tight_layout ()
     fig.savefig (f'{OUT}/mask_curve.png', dpi = 150)
+
+# S12 : points (mask, MPI view, discrete) and MPI view in plane projections,
+# images of tools/points.sh (OLDDIR/mpi_*.png, NEWDIR/mpi_*.png)
+if os.path.exists (f'{OLD}/mpi_xyz_points.png'):
+    sheet ('points_mpi', [(OLD, 'mpi_xyz', 'triangles (unchanged)'),
+                          (NEW, 'mpi_xyz_points', 'scalar-fixes, points.on'),
+                          (OLD, 'mpi_xyz_points', 'master, points.on')], ncol = 3)
+    sheet ('points_mask', [(OLD, 'mask', 'triangles (unchanged)'),
+                           (NEW, 'mask_points', 'scalar-fixes, points.on'),
+                           (OLD, 'mask_points', 'master, points.on')], ncol = 3)
+    sheet ('points_discrete', [(OLD, 'discrete', 'triangles (unchanged)'),
+                               (NEW, 'discrete_points', 'scalar-fixes, points.on'),
+                               (OLD, 'discrete_points', 'master, points.on')], ncol = 3)
+    sheet ('mpi_latlon', [(OLD, 'mpi_latlon', 'master, LATLON'),
+                          (NEW, 'mpi_latlon', 'scalar-fixes, LATLON'),
+                          (OLD, 'mpi_latlon_points', 'master, LATLON, points.on'),
+                          (NEW, 'mpi_latlon_points', 'scalar-fixes, LATLON, points.on')])
+    sheet ('mpi_plane', [(OLD, 'mpi_mercator', 'master, MERCATOR'),
+                         (NEW, 'mpi_mercator', 'scalar-fixes, MERCATOR'),
+                         (OLD, 'mpi_polar', 'master, POLAR_NORTH'),
+                         (NEW, 'mpi_polar', 'scalar-fixes, POLAR_NORTH')])

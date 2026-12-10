@@ -29,6 +29,7 @@ public:
 private:
 
   void setupMpiView (Loader *, const OptionsField &, float = 0);
+  void setupBoundaries (const BufferPtr<float> &);
 
   class field_t
   {
@@ -93,6 +94,7 @@ private:
   int nframes = 0;
 
   OpenGLBufferPtr<float> mpivbuffer;
+  OpenGLBufferPtr<float> boundbuffer; // Points in discrete mode: 1 where a neighbour has another value
   OpenGLBufferPtr<T> colorbuffer;
 };
 

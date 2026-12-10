@@ -23,8 +23,11 @@ compare master with the branch, on the cases of the study (`tools/run.sh`, both 
 | S10 | light ignores the relief | normal of the relief from the screen-space derivatives of the position (one per triangle) |
 | S11 | `mask.x`/`mask.y` stay on the first segment | the segment search advances while `X[j+1] < x`; the sizes and the order of `mask.x` are checked |
 | S12 | code | `widenRegion` uses a `std::vector`; `packUnpack` removed; the relief of fixed palettes comes from values (S2) |
+| S12 | points: no mask, no MPI view, no discrete boundaries | the point program reads the mask, the MPI view and a boundary flag (a neighbour has another value) |
+| S12 | MPI view ignored by plane projections | each task is shrunk towards the projection of its centre (`mpiview.h`, shared by triangles and points) |
 
-New tests: `ptypefixed` (S1), `ptypenearest` (S3), `reliefshading` (S10).
+New tests: `ptypefixed` (S1), `ptypenearest` (S3), `reliefshading` (S10), `mpiviewlatlon`,
+`mpiviewpoints`, `myprocpoints` (S12).
 
 The whole test suite was run with master and with the branch. Many reference images of
 `share/doc/glgrib/samples` were already out of date on master (the cloud tests, for instance,
@@ -111,10 +114,45 @@ still drawn at the last frame.
 ![Fraction of the map drawn at each frame, measured on the images. The small offset from the
 expected line is the half cell between the last drawn and the first hidden grid points.](fig/fixes/mask_curve.png){ width=70% }
 
+# S12. Points and MPI view in plane projections
+
+**Points.** `SCALAR_POINTS` now reads the same attributes as the triangles:
+
+- the mask: a point is hidden from the frame given by its mask, as a triangle corner;
+- the MPI view: the point is moved with its task;
+- discrete mode: a point has one value, so there is no band between two values inside a point.
+  The band drawn by the triangles is replaced by the points that lie on it: a point is a boundary
+  point when one of its neighbours (`Geometry::getPointNeighbours`) has another value. Boundary
+  points are drawn with `discrete.missing_color` (or the rounded value with `integer.on`). The
+  flags are computed once, when `points.on` and `discrete.on` are both set.
+
+![MPI view (MYPROC, scale 0.2): triangles, points.](fig/fixes/points_mpi.png)
+
+![Default mask over 100 frames, frame 50: the grid points north of the equator are hidden.](fig/fixes/points_mask.png)
+
+![Boundaries of the MPI tasks (`discrete.on`, transparent palette, black missing colour) over the
+temperature, at a corner of three tasks. Points: size 1.5.](fig/fixes/points_discrete.png)
+
+**MPI view in plane projections.** In the orthographic view, the whole field is drawn smaller by
+`1/(1+s)` (`s` = `mpiview.scale`) and each task is pushed along the direction of its centre: each
+task shrinks around its centre by `1/(1+s)`, and gaps open between tasks. The same shrinking is
+now applied in the plane: each map position is brought towards the projection of the centre of
+its task by `1/(1+s)`. In cylindrical projections, the centre is taken on the same side of the
+date line as the point, so that tasks cut by the edge of the map shrink on both sides. The code
+moved to `shaders/include/mpiview.h`, used by `SCALAR`, `SCALAR_NEAREST` and `SCALAR_POINTS`.
+
+![MPI view in LATLON: triangles and points (size 0.3). The default point size, about 10 pixels,
+fills gaps of this width.](fig/fixes/mpi_latlon.png)
+
+![MPI view in MERCATOR and POLAR_NORTH.](fig/fixes/mpi_plane.png)
+
+The triangles in the orthographic view are unchanged (identical images).
+
 # Not done
 
-- Points still support neither the mask, nor the MPI view, nor discrete boundaries; relief is still
-  drawn only in the orthographic view (S12, last two items: limits rather than bugs).
+- Relief is still drawn only in the orthographic view (left out, as asked).
+- The two polar caps in LATLON and MERCATOR: their centre is the pole, whose projection is a
+  line; they shrink towards one point of that line, and a small gap opens at one edge of the map.
 
 # Reproducing
 
@@ -125,6 +163,8 @@ share/doc/scalar/tools/run.sh OLD     # master
 share/doc/scalar/tools/run.sh NEW     # scalar-fixes
 share/doc/scalar/tools/mask.sh OLD mask   # S11, master
 share/doc/scalar/tools/mask.sh NEW mask   # S11, scalar-fixes
+share/doc/scalar/tools/points.sh OLD      # S12, master
+share/doc/scalar/tools/points.sh NEW      # S12, scalar-fixes
 python3 share/doc/scalar/tools/fixes.py OLD NEW share/doc/scalar/fig/fixes
 ```
 

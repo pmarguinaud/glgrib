@@ -84,6 +84,66 @@ void FieldScalar<N>::points_t::setupVertexAttributes () const
   auto hattr = program->getAttributeLocation ("vertexHeight");
   field->bindHeight (hattr);
   glVertexAttribDivisor (hattr, 1);
+
+  // MPI view
+  auto mattr = program->getAttributeLocation ("vertexMPIView");
+  if (field->opts.mpiview.on)
+    {
+      field->mpivbuffer->bind (GL_ARRAY_BUFFER);
+      glEnableVertexAttribArray (mattr); 
+      glVertexAttribPointer (mattr, 3, GL_FLOAT, GL_FALSE, 0, nullptr); 
+      glVertexAttribDivisor (mattr, 1);
+    }
+  else
+    {
+      glDisableVertexAttribArray (mattr);
+      glVertexAttrib3f (mattr, 0.0f, 0.0f, 0.0f);
+    }
+
+  // Mask
+  auto kattr = program->getAttributeLocation ("vertexMask");
+  field->bindMask (kattr);
+  glVertexAttribDivisor (kattr, 1);
+
+  // Boundaries (discrete mode)
+  auto battr = program->getAttributeLocation ("vertexBound");
+  if (field->boundbuffer)
+    {
+      field->boundbuffer->bind (GL_ARRAY_BUFFER);
+      glEnableVertexAttribArray (battr); 
+      glVertexAttribPointer (battr, 1, GL_FLOAT, GL_FALSE, 0, nullptr); 
+      glVertexAttribDivisor (battr, 1);
+    }
+  else
+    {
+      glDisableVertexAttribArray (battr);
+      glVertexAttrib1f (battr, 0.0f);
+    }
+}
+
+// Points in discrete mode: a point lies on a boundary when one of its
+// neighbours has another value (the triangles draw a band there)
+template <int N>
+void FieldScalar<N>::setupBoundaries (const BufferPtr<float> & data)
+{
+  const auto & geometry = this->getGeometry ();
+  const int size = geometry->getNumberOfPoints ();
+
+  boundbuffer = OpenGLBufferPtr<float> (size);
+  auto bound = boundbuffer->map ();
+
+#pragma omp parallel 
+  {
+    std::vector<int> neigh;
+#pragma omp for
+    for (int jglo = 0; jglo < size; jglo++)
+      {
+        geometry->getPointNeighbours (jglo, &neigh);
+        bound[jglo] = std::any_of (neigh.begin (), neigh.end (), 
+                                   [&] (int jglh) { return data[jglh] != data[jglo]; }) 
+                    ? 1.0f : 0.0f;
+      }
+  }
 }
 
 static void mergeRegion (const std::vector<float> & values, const_GeometryPtr geometry, 
@@ -214,6 +274,9 @@ void FieldScalar<N>::setup (const Field::Privatizer, Loader * ld, const OptionsF
       if (opts.scalar.widen.merge.on)
         mergeRegion (opts.scalar.widen.values, geometry, data, meta1, opts);
     }
+
+  if (opts.scalar.points.on && opts.scalar.discrete.on)
+    setupBoundaries (data);
 
   this->pack (data, geometry->getNumberOfPoints (), meta1.valmin, 
               meta1.valmax, meta1.valmis, colorbuffer);

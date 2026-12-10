@@ -1464,18 +1464,56 @@ void GeometryGaussian::applyUVangle (BufferPtr<float> & angle) const
 void GeometryGaussian::sample (OpenGLBufferPtr<unsigned char> & pp, const unsigned char p0, const int level) const
 {
   auto p = pp->map ();
-  int lat_stride = static_cast<float> (grid_gaussian.Nj) / static_cast<float> (level);
+  const int Nj = grid_gaussian.Nj;
+
+  int lat_stride = static_cast<float> (Nj) / static_cast<float> (level);
   if (lat_stride == 0)
     lat_stride = 1;
-#pragma omp parallel for 
-  for (int jlat = 0; jlat < grid_gaussian.Nj; jlat++)
+
+  // Requested distance between arrows (radians of great circle)
+  const double dist = lat_stride * pi / Nj;
+
+  // Ratio of the real distance to the distance in the computational grid ;
+  // the stretching is conformal, the ratio is the same along and across the rows
+  const bool stretched = misc_gaussian.stretchingFactor != 1.0f;
+  auto scale = [&] (double coordy)
+  {
+    if (! stretched)
+      return 1.0;
+    double s = std::sin (coordy);
+    double omc2 = misc_gaussian.omc2, opc2 = misc_gaussian.opc2;
+    return std::sqrt ((opc2 * opc2 - omc2 * omc2)) / (opc2 + s * omc2);
+  };
+
+  // Rows : add the real distance between rows, keep a row when the sum reaches dist
+  // (without stretching : one row out of lat_stride)
+  std::vector<bool> keep (Nj, false);
+  double acc = dist;
+  for (int jlat = 0; jlat < Nj; jlat++)
     {
-      float lat = pi * (0.5 - static_cast<float> (jlat+1) / static_cast<float> (grid_gaussian.Nj + 1));
-      int lon_stride = lat_stride / std::cos (lat);
-      if (lon_stride == 0)
-        lon_stride = 1;
+      double step = (pi / Nj) * scale (misc_gaussian.latgauss[jlat]);
+      if (jlat > 0)
+        acc += step;
+      if (acc + 0.5 * step >= dist)
+        {
+          keep[jlat] = true;
+          acc = 0.0;
+        }
+    }
+
+#pragma omp parallel for 
+  for (int jlat = 0; jlat < Nj; jlat++)
+    {
+      int lon_stride = 0;
+      if (keep[jlat])
+        {
+          // Real distance between the points of the row : 2 pi / pl * cos (lat) * scale
+          double coordy = misc_gaussian.latgauss[jlat];
+          double dx = 2.0 * pi / grid_gaussian.pl[jlat] * std::max (std::cos (coordy), 1e-6) * scale (coordy);
+          lon_stride = std::max (1L, std::lround (dist / dx));
+        }
       for (int jlon = 0; jlon < grid_gaussian.pl[jlat]; jlon++)
-        if ((jlat % lat_stride != 0) || (jlon % lon_stride != 0))
+        if ((! keep[jlat]) || (jlon % lon_stride != 0))
           p[grid_gaussian.jglooff[jlat]+jlon] = p0;
     }
 }

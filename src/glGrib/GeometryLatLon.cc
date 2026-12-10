@@ -298,7 +298,7 @@ bool GeometryLatLon::isEqual (const Geometry & geom) const
     }
 }
 
-void GeometryLatLon::sample (OpenGLBufferPtr<unsigned char> & pp, const unsigned char p0, const int level) const
+float GeometryLatLon::sample (OpenGLBufferPtr<unsigned char> & pp, const unsigned char p0, const int level) const
 {
   auto Ni = grid_latlon.Ni;
   auto Nj = grid_latlon.Nj;
@@ -335,6 +335,9 @@ void GeometryLatLon::sample (OpenGLBufferPtr<unsigned char> & pp, const unsigned
         if ((jlat % lat_stride != 0) || (jlon % lon_stride != 0))
           p[jlat*Ni+jlon] = p0;
     }
+
+  // Distance between the rows kept
+  return lat_stride * std::abs (dlat);
 }
 
 void GeometryLatLon::getTriangleVertices (int it, int jglo[3]) const

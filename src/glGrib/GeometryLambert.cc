@@ -274,7 +274,7 @@ bool GeometryLambert::isEqual (const Geometry & geom) const
     }
 }
 
-void GeometryLambert::sample (OpenGLBufferPtr<unsigned char> & pp, const unsigned char p0, const int level) const
+float GeometryLambert::sample (OpenGLBufferPtr<unsigned char> & pp, const unsigned char p0, const int level) const
 {
   auto p = pp->map ();
   xy_t pt_sw ((-misc_lambert.Nux / 2) * misc_lambert.DxInMetres, 
@@ -304,6 +304,9 @@ void GeometryLambert::sample (OpenGLBufferPtr<unsigned char> & pp, const unsigne
         if ((jlat % lat_stride != 0) || (jlon % lon_stride != 0))
           p[jlat*grid_lambert.Nx+jlon] = p0;
     }
+
+  // Distance between the rows kept, on the projection plane (conformal)
+  return lat_stride * misc_lambert.DyInMetres / a;
 }
 
 float GeometryLambert::resolution (int level) const 

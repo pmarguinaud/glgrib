@@ -1461,7 +1461,7 @@ void GeometryGaussian::applyUVangle (BufferPtr<float> & angle) const
   return;
 }
 
-void GeometryGaussian::sample (OpenGLBufferPtr<unsigned char> & pp, const unsigned char p0, const int level) const
+float GeometryGaussian::sample (OpenGLBufferPtr<unsigned char> & pp, const unsigned char p0, const int level) const
 {
   auto p = pp->map ();
   const int Nj = grid_gaussian.Nj;
@@ -1516,6 +1516,9 @@ void GeometryGaussian::sample (OpenGLBufferPtr<unsigned char> & pp, const unsign
         if ((! keep[jlat]) || (jlon % lon_stride != 0))
           p[grid_gaussian.jglooff[jlat]+jlon] = p0;
     }
+
+  // Real distance between the arrows kept
+  return dist;
 }
 
 const GeometryGaussian::jlonlat_t 

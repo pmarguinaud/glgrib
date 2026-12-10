@@ -122,7 +122,7 @@ void FieldVector::setup
 
   const int npts = opts.vector.density;
 
-  geometry->sample (d.buffer_d, 0, npts);
+  float spacing = geometry->sample (d.buffer_d, 0, npts);
 
   meta.push_back (meta_n);
   meta.push_back (meta_d);
@@ -136,8 +136,9 @@ void FieldVector::setup
   values.push_back (data_n);
   values.push_back (data_d);
 
-  // Length of the longest arrow (the shader multiplies by N / valmax_n)
-  d.vscale = opts.vector.scale * (pi / npts);
+  // Length of an arrow of the reference speed (the shader multiplies by N / arrow_ref) :
+  // the distance between the arrows kept by sample
+  d.vscale = opts.vector.scale * spacing;
 
   palette = Palette (opts.palette, getNormedMinValue (), getNormedMaxValue ());
   
@@ -275,6 +276,8 @@ const
       program->set ("color0", opts.vector.arrow.color);
       program->set ("arrow_fixed", opts.vector.arrow.fixed.on);
       program->set ("arrow_min", opts.vector.arrow.min);
+      // Speed drawn with the length of the distance between arrows
+      program->set ("arrow_ref", opts.vector.arrow.ref > 0.0f ? opts.vector.arrow.ref : valmax[0]);
       program->set ("head", opts.vector.arrow.head_size);
       // Minimum head size, from pixels to a distance on the sphere
       program->set ("head_min", view.pixelToDistAtNadir (opts.vector.arrow.head_min));
@@ -367,9 +370,9 @@ void FieldVector::reSample (const View & view)
         meta_d.valmin, meta_d.valmax, meta_d.valmis, 
         d.buffer_d);
 
-  geometry->sample (d.buffer_d, 0, npts);
+  float spacing = geometry->sample (d.buffer_d, 0, npts);
 
-  d.vscale = opts.vector.scale * (pi / npts);
+  d.vscale = opts.vector.scale * spacing;
 }
 
 void FieldVector::reSize (const View & view)

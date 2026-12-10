@@ -31,6 +31,7 @@ float headf = 0.1;             // Head size of this arrow, fraction of its lengt
 uniform float height_scale = 0.05;
 uniform int arrow_kind = 1;
 uniform float arrow_min = 0.;
+uniform float arrow_ref = 1.;  // Speed drawn with the length vscale
 
 vec3 getPos0 ()
 {
@@ -198,7 +199,7 @@ void main ()
 
   // Head size : a fraction of the length, at least head_min, at most half the arrow
   {
-    float len = arrow_fixed ? vscale : vscale * N / valmax_n;
+    float len = arrow_fixed ? vscale : vscale * N / arrow_ref;
     len = len / scalingFactor (compNormedPos (vertexPos));
     headf = head;
     if (len > 0.)
@@ -233,8 +234,8 @@ void main ()
         }
       else
         {
-          X = vscale * N * cos (D) / valmax_n;
-          Y = vscale * N * sin (D) / valmax_n;
+          X = vscale * N * cos (D) / arrow_ref;
+          Y = vscale * N * sin (D) / arrow_ref;
         }
      
       float s = scalingFactor (compNormedPos (vertexPos));

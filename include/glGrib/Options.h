@@ -828,6 +828,7 @@ public:
     DESC (arrow.color,     Color for arrows);
     DESC (arrow.head_size, Vector head size (fraction of the arrow length));
     DESC (arrow.head_min,  Minimum head size in pixels);
+    DESC (arrow.ref,       Speed drawn as long as the distance between arrows (0 : maximum of the field));
     DESC (arrow.kind,      Arrow kind);
     DESC (arrow.fill.on,   Fill arrow);
     DESC (arrow.fixed.on,  Fixed sized arrow);
@@ -848,6 +849,7 @@ public:
     bool on = true;
     float head_size = 0.2f;
     float head_min = 4.0f;
+    float ref = 0.0f;
     int kind = 0;
     struct
     {

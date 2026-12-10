@@ -40,7 +40,9 @@ public:
   virtual ~Geometry ();
   virtual void applyUVangle (glGrib::BufferPtr<float> &) const = 0;
   virtual void applyNormScale (glGrib::BufferPtr<float> &) const = 0;
-  virtual void sample (OpenGLBufferPtr<unsigned char> &, const unsigned char, const int) const = 0;
+  // Keep the points of an arrow every pi / level (unused points set to the value given) ; 
+  // returns the distance between the arrows kept (radians of great circle)
+  virtual float sample (OpenGLBufferPtr<unsigned char> &, const unsigned char, const int) const = 0;
   virtual void sampleTriangle (BufferPtr<unsigned char> &, const unsigned char, const int) const = 0;
   virtual float resolution (int = 0) const = 0;
   virtual void getTriangleVertices (int, int [3]) const = 0;

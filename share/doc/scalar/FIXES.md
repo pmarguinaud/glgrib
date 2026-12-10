@@ -1,12 +1,12 @@
 ---
 title: "glgrib scalar fields: the fixes"
 subtitle: "Branch scalar-fixes against master (ed37a516)"
-date: 2026-12-07
+date: 2026-12-10
 ---
 
 # Summary
 
-Every problem of `SCALAR.pdf` is fixed except S11 (mask interpolation), as asked. The figures
+Every problem of `SCALAR.pdf` is fixed. The figures
 compare master with the branch, on the cases of the study (`tools/run.sh`, both builds).
 
 | # | Problem | Fix |
@@ -21,6 +21,7 @@ compare master with the branch, on the cases of the study (`tools/run.sh`, both 
 | S8 | a cell lost at missing edges | the triangle is cut half-way along its edges, and the value interpolated between its valid corners |
 | S9 | `discrete.integer` gives the first or last colour | the value is unpacked, then rounded |
 | S10 | light ignores the relief | normal of the relief from the screen-space derivatives of the position (one per triangle) |
+| S11 | `mask.x`/`mask.y` stay on the first segment | the segment search advances while `X[j+1] < x`; the sizes and the order of `mask.x` are checked |
 | S12 | code | `widenRegion` uses a `std::vector`; `packUnpack` removed; the relief of fixed palettes comes from values (S2) |
 
 New tests: `ptypefixed` (S1), `ptypenearest` (S3), `reliefshading` (S10).
@@ -92,9 +93,26 @@ itself being drawn only in the orthographic view.
 
 ![T1798 orography, relief scale 0.03, light from 60° W, 20° N.](fig/fixes/light.png)
 
+# S11. Mask interpolation
+
+`createMask` now advances to the segment that holds the rank of the point (`X[j+1] < x`), and
+extends the first or last segment only outside `[mask.x[0], mask.x[n-1]]`. It refuses `mask.x`
+and `mask.y` of different sizes, fewer than two points, or a `mask.x` that does not increase.
+
+The case of the study, `mask.x 0 0.5 1` and `mask.y 0 1 0` over 100 frames, on a 0.25° global
+grid (points ranked from north to south): a point is hidden from the frame equal to its mask.
+The mask should rise from 0 at the North Pole to 100 at the equator and come back to 0 at the
+South Pole, so the field should shrink from both poles to the equator. On master, the mask keeps
+rising to 200 towards the South Pole: the field only shrinks from the north, and half of it is
+still drawn at the last frame.
+
+![Frames 25, 50 and 75 (`tools/mask.sh`).](fig/fixes/mask.png)
+
+![Fraction of the map drawn at each frame, measured on the images. The small offset from the
+expected line is the half cell between the last drawn and the first hidden grid points.](fig/fixes/mask_curve.png){ width=70% }
+
 # Not done
 
-- S11 (mask interpolation), as asked.
 - Points still support neither the mask, nor the MPI view, nor discrete boundaries; relief is still
   drawn only in the orthographic view (S12, last two items: limits rather than bugs).
 
@@ -105,6 +123,8 @@ From the top of the tree, with master built, then the branch built:
 ```
 share/doc/scalar/tools/run.sh OLD     # master
 share/doc/scalar/tools/run.sh NEW     # scalar-fixes
+share/doc/scalar/tools/mask.sh OLD mask   # S11, master
+share/doc/scalar/tools/mask.sh NEW mask   # S11, scalar-fixes
 python3 share/doc/scalar/tools/fixes.py OLD NEW share/doc/scalar/fig/fixes
 ```
 

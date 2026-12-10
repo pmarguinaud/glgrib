@@ -333,18 +333,22 @@ void glGrib::FieldPacked<N>::createMask (glGrib::Loader * ld)
       const std::vector<float> & X = opts.scalar.mask.x;
       const std::vector<float> & Y = opts.scalar.mask.y;
      
+      if ((X.size () < 2) || (X.size () != Y.size ()))
+        throw std::runtime_error ("mask.x and mask.y must have the same size, at least 2");
+
+      for (size_t j = 0; j + 1 < X.size (); j++)
+        if (! (X[j] < X[j+1]))
+          throw std::runtime_error ("mask.x must be strictly increasing");
+
+      // Piecewise-linear interpolation; x increases with i, so the segment
+      // index only moves forward. Outside [X.front (), X.back ()], the first
+      // or last segment is extended.
       size_t j = 0;
       for (int i = 0; i < size; i++)
         {
           float x = ((float)i)/((float)size);
-          while (1)
-            {
-              if (X[j] <= x)
-                break;
-              j++;
-              if (j > X.size ())
-                throw std::runtime_error ("Out of bounds interpolation");
-            }
+          while ((j + 2 < X.size ()) && (X[j+1] < x))
+            j++;
           mask[i] = Y[j] + (x - X[j]) * (Y[j+1] - Y[j]) / (X[j+1] - X[j]);
         }
      

@@ -58,3 +58,33 @@ pair ('missing', 'sst', ', SST around Brittany')
 sheet ('discrete', [(OLD, 'my_integer', 'master, discrete.on + integer.on'),
                     (NEW, 'my_integer', 'scalar-fixes')])
 pair ('light', 'relief_light', ', light from 60° W, 20° N')
+
+# S11 : the mask, images of tools/mask.sh (OLDDIR/mask_*.png, NEWDIR/mask_*.png)
+if os.path.exists (f'{OLD}/mask_0000.png'):
+    tiles = []
+    for f in (25, 50, 75):
+        tiles += [(OLD, f'mask_{f:04d}', f'master, frame {f}'), (NEW, f'mask_{f:04d}', f'scalar-fixes, frame {f}')]
+    sheet ('mask', tiles)
+
+    import numpy as np
+    import matplotlib
+    matplotlib.use ('Agg')
+    import matplotlib.pyplot as plt
+
+    def shown (d):
+        """Fraction of the map drawn at each frame (pixels that are not black)"""
+        ref = (np.asarray (load (f'{d}/mask_0000.png')).sum (axis = 2) > 0)
+        return [(np.asarray (load (f'{d}/mask_{f:04d}.png')).sum (axis = 2) > 0)[ref].mean () for f in range (100)]
+
+    f = np.arange (100)
+    fig, ax = plt.subplots (figsize = (6, 3.2))
+    ax.plot (f, 1 - f / 100, label = 'expected: 1 - frame/100', color = '#1f77b4')
+    ax.plot (f, shown (NEW), 'o', ms = 3, label = 'scalar-fixes', color = '#1f77b4')
+    ax.plot (f, 1 - f / 200, label = 'master, first segment extended: 1 - frame/200', color = '#d62728', ls = '--')
+    ax.plot (f, shown (OLD), 'o', ms = 3, label = 'master', color = '#d62728')
+    ax.set_xlabel ('frame')
+    ax.set_ylabel ('fraction of the map drawn')
+    ax.legend (frameon = False, fontsize = 8)
+    ax.spines[['top', 'right']].set_visible (False)
+    fig.tight_layout ()
+    fig.savefig (f'{OUT}/mask_curve.png', dpi = 150)

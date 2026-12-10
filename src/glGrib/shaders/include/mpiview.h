@@ -25,9 +25,15 @@ vec3 mpiviewDisplace (vec3 pos, vec2 taskLonLat)
   gl_ClipDistance[0] = c0; gl_ClipDistance[1] = c1;
   gl_ClipDistance[2] = c2; gl_ClipDistance[3] = c3;
 
-  // Cylindrical projections: the centre on the same side of the cut as the point
+  // Cylindrical projections: the centre on the same side of the cut as the point;
+  // a polar cap (centre at the pole, which projects to a line) shrinks only along Y
   if ((proj == LATLON) || (proj == MERCATOR))
-    cp.y = cp.y + 2.0 * pi * round ((pos.y - cp.y) / (2.0 * pi));
+    {
+      if (length (c.xy) < 0.01)
+        cp.y = pos.y;
+      else
+        cp.y = cp.y + 2.0 * pi * round ((pos.y - cp.y) / (2.0 * pi));
+    }
 
   // pos.x is the depth of the layer
   pos.yz = cp.yz + (pos.yz - cp.yz) / (1.0f + mpiview_scale);

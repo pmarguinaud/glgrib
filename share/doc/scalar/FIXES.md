@@ -138,7 +138,8 @@ temperature, at a corner of three tasks. Points: size 1.5.](fig/fixes/points_dis
 task shrinks around its centre by `1/(1+s)`, and gaps open between tasks. The same shrinking is
 now applied in the plane: each map position is brought towards the projection of the centre of
 its task by `1/(1+s)`. In cylindrical projections, the centre is taken on the same side of the
-date line as the point, so that tasks cut by the edge of the map shrink on both sides. The code
+date line as the point, so that tasks cut by the edge of the map shrink on both sides; a polar
+cap, whose centre (the pole) projects to a line, shrinks only along the meridians. The code
 moved to `shaders/include/mpiview.h`, used by `SCALAR`, `SCALAR_NEAREST` and `SCALAR_POINTS`.
 
 ![MPI view in LATLON: triangles and points (size 0.3). The default point size, about 10 pixels,
@@ -151,8 +152,6 @@ The triangles in the orthographic view are unchanged (identical images).
 # Not done
 
 - Relief is still drawn only in the orthographic view (left out, as asked).
-- The two polar caps in LATLON and MERCATOR: their centre is the pole, whose projection is a
-  line; they shrink towards one point of that line, and a small gap opens at one edge of the map.
 
 # Reproducing
 

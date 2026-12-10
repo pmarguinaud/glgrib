@@ -1,0 +1,160 @@
+#!/bin/bash
+# Images of share/doc/vector/VECTOR.md. usage (from the top of the tree) : run.sh OUTDIR [SECTION...]
+# (all sections by default) ; then : python3 share/doc/vector/tools/figures.py OUTDIR share/doc/vector/fig
+
+O=${1:?usage: run.sh OUTDIR [SECTION...]}
+shift
+mkdir -p "$O"
+R=share/doc/vector/tools/render.sh
+W=share/glgrib/testdata/wind+temp
+uv () { echo "--field[0].path $1/${2}WIND.U.PHYS.grb $1/${2}WIND.V.PHYS.grb --field[0].type VECTOR --field[0].user_pref.off"; }
+G25=$(uv $W/glob025 P900)
+T499=$(uv $W/t0499 S105)
+T1798=$(uv $W/t1798 S105)
+EUR=$(uv $W/eurat01 H020)
+ARO=$(uv share/glgrib/testdata/aro2.5 S090)
+C="--coast.on --coast.lines.color black --render.width 800 --render.height 800"
+A="--field[0].vector.norm.off --field[0].vector.arrow.color black --landscape.on --landscape.color white --landscape.scale 0.999"
+F="--field[0].vector.arrow.fixed.on"
+
+# 1. Density and zoom (orthographic, then LATLON)
+density ()
+{
+  for f in 40 10 3
+  do
+    $R $O dens_xyz_$f "$G25 $A $C --view.lat 45 --view.lon 0 --view.fov $f"
+  done
+  for f in 34 10 3
+  do
+    $R $O dens_ll_$f "$G25 $A $C --view.projection LATLON --view.lat 45 --view.lon 0 --view.fov $f"
+  done
+}
+
+# 2. Sampling of each geometry, seen from 60N, arrows of fixed length
+sampling ()
+{
+  for g in G25 T499 T1798 EUR
+  do
+    $R $O samp_$g "${!g} $A $F $C --view.lat 60 --view.lon 10 --view.fov 12"
+  done
+  $R $O samp_ARO "$ARO $A $F $C --view.lat 46 --view.lon 2 --view.fov 5"
+}
+
+# 3. Date line (LATLON, MERCATOR) and pole (POLAR_NORTH, orthographic)
+seam ()
+{
+  $R $O seam_ll "$G25 $A $C --view.projection LATLON --view.lat 0 --view.lon 0 --view.fov 34 --render.width 1000 --render.height 500"
+  $R $O seam_merc "$G25 $A $C --view.projection MERCATOR --view.lat 0 --view.lon 0 --view.fov 34 --render.width 1000 --render.height 700"
+  $R $O pole_polar "$G25 $A $C --view.projection POLAR_NORTH --view.lat 90 --view.lon 0 --view.fov 3"
+  $R $O pole_xyz "$G25 $A $C --view.lat 90 --view.lon 0 --view.fov 3"
+}
+
+# 4. Barbs
+barbs ()
+{
+  B="$G25 $A --field[0].vector.arrow.off --field[0].vector.barb.on --field[0].vector.barb.color black"
+  $R $O barb_nh "$B $C --view.lat 55 --view.lon -30 --view.fov 4"
+  $R $O barb_sh "$B $C --view.lat -50 --view.lon 60 --view.fov 4"
+  $R $O barb_lev4 "$B --field[0].vector.barb.levels 0 10 20 30 $C --view.lat 55 --view.lon -30 --view.fov 4"
+  $R $O barb_lev8 "$B --field[0].vector.barb.levels 0 5 10 15 20 25 30 35 $C --view.lat 55 --view.lon -30 --view.fov 4"
+  $R $O barb_calm "$B $C --view.lat 30 --view.lon -40 --view.fov 4"
+  # 200 hPa jet over Australia : pennants
+  J="--field[0].path share/glgrib/testdata/uv200.grib%paramId=131 share/glgrib/testdata/uv200.grib%paramId=132
+     --field[0].type VECTOR --field[0].user_pref.off $A --field[0].vector.arrow.off --field[0].vector.barb.on
+     --field[0].vector.barb.color black $C --view.lat -30 --view.lon 140 --view.fov 2"
+  $R $O jet_barb "$J"
+  $R $O jet_barb_lev4 "$J --field[0].vector.barb.levels 0 10 20 30"
+  $R $O jet_barb_lev8 "$J --field[0].vector.barb.levels 0 5 10 15 20 25 30 35"
+  $R $O jet_zoom "${J/--view.fov 2/--view.fov 0.6}"
+  $R $O jet_norm "${J/--field[0].vector.norm.off/} --field[0].vector.barb.off --field[0].palette.name cold_hot --colorbar.on"
+}
+
+# 5. Direction on a rotated grid : T1798c2.4 (red) over the 0.25 degree grid (black), same date
+rotation ()
+{
+  D=share/glgrib/testdata/arpt1798_wind
+  V="--field[0].path $D/lfpw_0_2_2_sfc_20_u.grib2 $D/lfpw_0_2_3_sfc_20_v.grib2 --field[0].type VECTOR
+     --field[0].user_pref.off $F --field[0].vector.norm.off --field[0].vector.arrow.color black
+     --field[1].path $D/S105WIND.U.PHYS.grb $D/S105WIND.V.PHYS.grb --field[1].type VECTOR
+     --field[1].user_pref.off --field[1].vector.arrow.fixed.on --field[1].vector.norm.off
+     --field[1].vector.arrow.color red --field[1].vector.density 25
+     --landscape.on --landscape.color white --landscape.scale 0.999"
+  $R $O rot_france "$V --field[0].vector.density 25 $C --view.lat 46 --view.lon 2 --view.fov 4"
+  $R $O rot_antipode "$V --field[0].vector.density 25 $C --view.lat -46 --view.lon -178 --view.fov 4"
+  $R $O rot_zoom "$V --field[0].vector.density 25 $C --view.lat 48 --view.lon -6 --view.fov 0.6"
+}
+
+# 6. Norm : colour bar, 8 bits, depth
+norm ()
+{
+  N="$G25 --field[0].vector.arrow.off --field[0].palette.name cold_hot --colorbar.on $C"
+  $R $O norm_cbar "$N --view.lat 45 --view.lon -20 --view.fov 10"
+  $R $O norm_zoom "$N --view.lat 30 --view.lon -30 --view.fov 1"
+  # same norm computed as a scalar field (16 bits on the scalar-fixes branch, 8 bits on master)
+  $R $O norm_landscape "$N --landscape.on --view.lat 45 --view.lon -20 --view.fov 10"
+}
+
+# 7. Arrow kinds and options, close view
+arrows ()
+{
+  K="$G25 $A $C --view.lat 55 --view.lon -30 --view.fov 1.5"
+  for k in 0 1 2
+  do
+    $R $O kind$k "$K --field[0].vector.arrow.kind $k"
+  done
+  $R $O kind1_fill "$K --field[0].vector.arrow.kind 1 --field[0].vector.arrow.fill.on"
+  $R $O kind0_fixed "$K $F"
+  $R $O kind0_head "$K --field[0].vector.arrow.head_size 0.3"
+  $R $O kind0_palette "${K/--field[0].vector.arrow.color black/} --field[0].vector.arrow.color '#00000000' --field[0].palette.name cold_hot"
+  $R $O kind0_min "$K --field[0].vector.arrow.min 10"
+}
+
+# 8. Missing values : a box west of France set missing in u and v (tools/mask.c), then in u only
+missing ()
+{
+  gcc -O share/doc/vector/tools/mask.c -o $O/mask -leccodes
+  E=$W/eurat01
+  $O/mask $E/H020WIND.U.PHYS.grb $O/u_box.grb 44 52 -10 0
+  $O/mask $E/H020WIND.V.PHYS.grb $O/v_box.grb 44 52 -10 0
+  M="--field[0].type VECTOR --field[0].user_pref.off --field[0].palette.name cold_hot
+     --field[0].vector.arrow.color black $C --view.lat 47 --view.lon -3 --view.fov 6"
+  $R $O miss_uv "--field[0].path $O/u_box.grb $O/v_box.grb $M"
+  $R $O miss_u "--field[0].path $O/u_box.grb $E/H020WIND.V.PHYS.grb $M"
+  $R $O miss_v "--field[0].path $E/H020WIND.U.PHYS.grb $O/v_box.grb $M"
+}
+
+# 9. Uniforms shared with scalar fields : a masked scalar field (left half of the frames) before a vector norm
+shared ()
+{
+  T="--field[0].path $W/glob025/P900TEMPERATURE.grb --field[0].user_pref.off --field[0].palette.name cold_hot
+     --field[0].scalar.mask.on --field[0].scalar.mask.frames 10 --field[0].scale 1.02"
+  V="--field[1].path $W/glob025/P900WIND.U.PHYS.grb $W/glob025/P900WIND.V.PHYS.grb --field[1].type VECTOR
+     --field[1].user_pref.off --field[1].vector.arrow.off --field[1].palette.name summer"
+  for n in shared_alone shared_mask
+  do
+    [ $n = shared_alone ] && X="${V//field[1]/field[0]}" || X="$T $V"
+    timeout 120 ./bin/glgrib $X $C --view.lat 45 --view.lon 0 --view.fov 30 --render.offscreen.on \
+      --render.offscreen.frames 6 --render.offscreen.format "$O/${n}_%N.png" > "$O/$n.log" 2>&1
+    echo "$n rc=$?"
+    \mv -f "$O/${n}_0005.png" "$O/$n.png"
+    rm -f "$O/${n}"_000[0-4].png
+  done
+}
+
+# 10. Cases for the fixes of V8 and V9 (FIXES.md) : norm with the landscape at the scale of the tests,
+#     v missing in a box on the 1.5 degree grid (u valid there)
+fixes ()
+{
+  N="$G25 --field[0].vector.arrow.color black --field[0].palette.name cold_hot --field[0].scale 1.01 $C"
+  $R $O fix_land "$N --landscape.on --view.lat 45 --view.lon -20 --view.fov 10"
+  G=$W/glob15
+  $R $O fix_v15 "--field[0].path $G/lfpw_0_2_2_pl_850_u.grib2 $G/lfpw_0_2_3_pl_850_v_box.grib2
+    --field[0].type VECTOR --field[0].user_pref.off --field[0].palette.name cold_hot
+    --field[0].vector.arrow.color black $C --view.lat 35 --view.lon -35 --view.fov 15"
+}
+
+S=${*:-density sampling seam barbs rotation norm arrows missing shared fixes}
+for s in $S
+do
+  $s
+done

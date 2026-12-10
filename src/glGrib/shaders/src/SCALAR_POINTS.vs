@@ -4,6 +4,9 @@
 layout(location = 0) in vec2 vertexLonLat;
 layout(location = 1) in float vertexVal;
 layout(location = 2) in float vertexHeight;
+layout(location = 3) in vec3  vertexMPIView;
+layout(location = 4) in float vertexMask;
+layout(location = 5) in float vertexBound;
 
 out float fragmentVal;
 out vec3 fragmentPos;
@@ -15,11 +18,14 @@ uniform mat4 MVP;
 #include "projection.h"
 #include "scale.h"
 #include "geometry.h"
+#include "mpiview.h"
 
 out float pointVal;
 out vec3 centerVec;
 flat out float pointRad;
 flat out float fragmentValFlat;
+flat out float maskFlag;
+flat out float boundFlag;
 
 uniform float length10 = 0.01;
 uniform float pointSiz = 1.0f;
@@ -27,6 +33,8 @@ uniform bool lpointZoo = false;
 uniform bool factor = true;
 
 uniform float height_scale = 0.05;
+uniform int frame = 0;
+uniform bool useVertexMask = false;
 
 void main ()
 {
@@ -78,6 +86,10 @@ void main ()
   if (proj == XYZ)
     pos = pos * (1.0f + height_scale * vertexHeight);
 
+  pos = mpiviewDisplace (pos, vertexMPIView.yz);
+
+  maskFlag = ((vertexMask < frame) && useVertexMask) ? 1. : 0.;
+  boundFlag = vertexBound;
 
   fragmentPos = normedPos;
   fragmentVal = vertexVal;

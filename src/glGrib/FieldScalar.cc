@@ -7,6 +7,7 @@
 #include <iostream>
 #include <algorithm>
 #include <vector>
+#include <limits>
 
 namespace glGrib
 {
@@ -34,8 +35,7 @@ void FieldScalar<N>::scalar_t::setupVertexAttributes () const
   auto vattr = program->getAttributeLocation ("vertexVal");
   field->colorbuffer->bind (GL_ARRAY_BUFFER);
   glEnableVertexAttribArray (vattr); 
-  bool fixed = field->palette.fixed ();
-  glVertexAttribPointer (vattr, 1, getOpenGLType<T> (), fixed ? GL_FALSE : GL_TRUE, 0,  nullptr); 
+  glVertexAttribPointer (vattr, 1, getOpenGLType<T> (), GL_TRUE, 0,  nullptr); 
 
   // Height
   field->bindHeight (program->getAttributeLocation ("vertexHeight"));
@@ -84,6 +84,66 @@ void FieldScalar<N>::points_t::setupVertexAttributes () const
   auto hattr = program->getAttributeLocation ("vertexHeight");
   field->bindHeight (hattr);
   glVertexAttribDivisor (hattr, 1);
+
+  // MPI view
+  auto mattr = program->getAttributeLocation ("vertexMPIView");
+  if (field->opts.mpiview.on)
+    {
+      field->mpivbuffer->bind (GL_ARRAY_BUFFER);
+      glEnableVertexAttribArray (mattr); 
+      glVertexAttribPointer (mattr, 3, GL_FLOAT, GL_FALSE, 0, nullptr); 
+      glVertexAttribDivisor (mattr, 1);
+    }
+  else
+    {
+      glDisableVertexAttribArray (mattr);
+      glVertexAttrib3f (mattr, 0.0f, 0.0f, 0.0f);
+    }
+
+  // Mask
+  auto kattr = program->getAttributeLocation ("vertexMask");
+  field->bindMask (kattr);
+  glVertexAttribDivisor (kattr, 1);
+
+  // Boundaries (discrete mode)
+  auto battr = program->getAttributeLocation ("vertexBound");
+  if (field->boundbuffer)
+    {
+      field->boundbuffer->bind (GL_ARRAY_BUFFER);
+      glEnableVertexAttribArray (battr); 
+      glVertexAttribPointer (battr, 1, GL_FLOAT, GL_FALSE, 0, nullptr); 
+      glVertexAttribDivisor (battr, 1);
+    }
+  else
+    {
+      glDisableVertexAttribArray (battr);
+      glVertexAttrib1f (battr, 0.0f);
+    }
+}
+
+// Points in discrete mode: a point lies on a boundary when one of its
+// neighbours has another value (the triangles draw a band there)
+template <int N>
+void FieldScalar<N>::setupBoundaries (const BufferPtr<float> & data)
+{
+  const auto & geometry = this->getGeometry ();
+  const int size = geometry->getNumberOfPoints ();
+
+  boundbuffer = OpenGLBufferPtr<float> (size);
+  auto bound = boundbuffer->map ();
+
+#pragma omp parallel 
+  {
+    std::vector<int> neigh;
+#pragma omp for
+    for (int jglo = 0; jglo < size; jglo++)
+      {
+        geometry->getPointNeighbours (jglo, &neigh);
+        bound[jglo] = std::any_of (neigh.begin (), neigh.end (), 
+                                   [&] (int jglh) { return data[jglh] != data[jglo]; }) 
+                    ? 1.0f : 0.0f;
+      }
+  }
 }
 
 static void mergeRegion (const std::vector<float> & values, const_GeometryPtr geometry, 
@@ -119,7 +179,7 @@ static void widenRegion (const std::vector<float> & values, const std::vector<in
   const int sz = geometry->size ();
   const int nb = values.size ();
 
-  std::set<int> halo1[nb], halo2[nb];
+  std::vector<std::set<int>> halo1 (nb), halo2 (nb);
   
   std::vector<int> neigh;
 
@@ -205,31 +265,21 @@ void FieldScalar<N>::setup (const Field::Privatizer, Loader * ld, const OptionsF
   colorbuffer = OpenGLBufferPtr<T> (geometry->getNumberOfPoints ());
 
 
-  if (palette.fixed ())
-    {
-      auto col = colorbuffer->map ();
-      const int n = geometry->getNumberOfPoints ();
-      for (int i = 0; i < n; i++)
-        {
-          if (data[i] == meta1.valmis)
-            col[i] = 0.0;
-          else
-            col[i] = static_cast<float> (palette.getColorIndex (data[i]));
-        }
-    }
-  else
-    {
+  // Values are packed for every palette: the thresholds of fixed palettes
+  // are looked up by the fragment shader
 
-      if (opts.scalar.widen.on)
-        {
-          widenRegion (opts.scalar.widen.values, opts.scalar.widen.radius, geometry, data);
-          if (opts.scalar.widen.merge.on)
-            mergeRegion (opts.scalar.widen.values, geometry, data, meta1, opts);
-        }
-
-      this->pack (data, geometry->getNumberOfPoints (), meta1.valmin, 
-                  meta1.valmax, meta1.valmis, colorbuffer);
+  if (opts.scalar.widen.on)
+    {
+      widenRegion (opts.scalar.widen.values, opts.scalar.widen.radius, geometry, data);
+      if (opts.scalar.widen.merge.on)
+        mergeRegion (opts.scalar.widen.values, geometry, data, meta1, opts);
     }
+
+  if (opts.scalar.points.on && opts.scalar.discrete.on)
+    setupBoundaries (data);
+
+  this->pack (data, geometry->getNumberOfPoints (), meta1.valmin, 
+              meta1.valmax, meta1.valmis, colorbuffer);
 
   this->loadHeight (colorbuffer, ld);
 
@@ -357,6 +407,8 @@ void FieldScalar<N>::render (const View & view, const OptionsLight & light) cons
 
   Program * program = opts.scalar.points.on 
                             ? points.getProgram () 
+                            : opts.scalar.nearest.on
+                            ? nearest.getProgram ()
                             : scalar.getProgram ();
 
   program->use ();
@@ -385,14 +437,15 @@ void FieldScalar<N>::render (const View & view, const OptionsLight & light) cons
  
   geometry->setProgramParameters (program);
 
-  int Nmax = 1;
-  for (int i = 0; i < opts.scalar.pack.bits; i++)
-    Nmax = Nmax * 2;
+  program->set ("Nmax", static_cast<float> (std::numeric_limits<T>::max ()));
 
-  program->set ("Nmax", Nmax-1);
+  // Light on the relief
+  program->set ("reliefLight", light.on && opts.geometry.height.on);
     
   if (opts.scalar.points.on)
     points.VAID.render (view);
+  else if (opts.scalar.nearest.on)
+    nearest.VAID.render (view);
   else
     scalar.VAID.render (view);
 

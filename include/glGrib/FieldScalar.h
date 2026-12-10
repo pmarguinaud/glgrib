@@ -9,7 +9,7 @@ template <int N>
 class FieldScalar : public FieldPacked<N>
 {
 public:
-  explicit FieldScalar (const Field::Privatizer) : scalar (this), points (this) { }
+  explicit FieldScalar (const Field::Privatizer) : scalar (this), nearest (this), points (this) { }
   void setup (const Field::Privatizer, Loader *, const OptionsField &) override;
   FieldScalar (const FieldScalar &) = delete;
 
@@ -29,6 +29,7 @@ public:
 private:
 
   void setupMpiView (Loader *, const OptionsField &, float = 0);
+  void setupBoundaries (const BufferPtr<float> &);
 
   class field_t
   {
@@ -63,6 +64,17 @@ private:
     }
   };
 
+  // Nearest grid point (categorical fields): same vertex attributes as scalar_t
+  class nearest_t : public scalar_t
+  {
+  public:
+    explicit nearest_t (FieldScalar * f) : scalar_t (f) {}
+    std::string getProgramName () const override
+    {
+      return "SCALAR_NEAREST";
+    }
+  };
+
   class points_t : public field_t
   {
   public:
@@ -76,11 +88,13 @@ private:
   };
 
   scalar_t scalar;
+  nearest_t nearest;
   points_t points;
 
   int nframes = 0;
 
   OpenGLBufferPtr<float> mpivbuffer;
+  OpenGLBufferPtr<float> boundbuffer; // Points in discrete mode: 1 where a neighbour has another value
   OpenGLBufferPtr<T> colorbuffer;
 };
 

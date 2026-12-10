@@ -169,7 +169,18 @@ lambert ()
   done
 }
 
-S=${*:-density sampling seam barbs rotation norm arrows missing shared fixes lambert}
+# 12. Arrow heads (V5) : head_size (fraction of the length) and head_min (pixels)
+heads ()
+{
+  for h in "0.1 0" "0.2 0" "0.1 4" "0.2 4" "0.3 4" "0.2 6"
+  do
+    set -- $h
+    $R $O head_$1_$2 "$G25 $A $C --view.lat 45 --view.lon 0 --view.fov 10
+      --field[0].vector.arrow.head_size $1 --field[0].vector.arrow.head_min $2"
+  done
+}
+
+S=${*:-density sampling seam barbs rotation norm arrows missing shared fixes lambert heads}
 for s in $S
 do
   $s

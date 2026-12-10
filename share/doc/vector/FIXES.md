@@ -1,5 +1,5 @@
 ---
-title: "glgrib vector fields: fixes of V1, V2, V3, V8, V9 and V11"
+title: "glgrib vector fields: fixes of V1, V2, V3, V5, V8, V9 and V11"
 subtitle: "branch vector-fixes, against master (ed37a516)"
 date: 2026-12-10
 ---
@@ -63,7 +63,7 @@ The test `vector_norm_mask` renders this case over 6 frames.
   The shader divides by the maximum of the norm itself. The division is removed.
 - `vector_vs.alpha` was always 1, and its test in `VECTOR.fs` never discarded. Removed.
 
-# V1, V2, V3: choice of the arrows (work in progress, not committed)
+# V1, V2, V3: choice of the arrows
 
 `Geometry*::sample` keeps one row out of `lat_stride`, and in these rows one point out of
 `lon_stride`. The arrows should be as far apart along the rows as between them:
@@ -151,7 +151,27 @@ the pole of stretching it has fewer points than arrows requested.
 
 ![Tests on stretched grids: master, V1/V2 and V3.](fig/v3_tests.png)
 
+# V5: arrow heads
+
+The head of an arrow was 10 % of its length, and arrows are 1-pixel lines: a 5-pixel arrow had
+a head of half a pixel, and most arrows read as dashes. The head is now 20 % of the length
+(`vector.arrow.head_size`, default 0.1 → 0.2) and at least `vector.arrow.head_min` pixels (new
+option, default 4), but never more than half the arrow. The minimum is converted from pixels to a
+distance on the sphere with `View::pixelToDistAtNadir`, which also works in plane projections.
+
+![0.25° wind at 900 hPa over France, `fov 10`, actual size: old defaults (left), new defaults (right).](fig/v5_heads_1x.png)
+
+![Same, enlarged 3 times: combinations of `head_size` and `head_min`.](fig/v5_heads.png)
+
+In weak wind the arrows are 2 or 3 pixels long, and are almost all head: a minimum length
+would belong to V4 (length of the arrows). With long arrows (`arrow.fixed.on`, large
+`vector.scale`) the heads are now larger: `--field[N].vector.arrow.head_size 0.1
+--field[N].vector.arrow.head_min 0` gives the old arrows.
+
 # Tests
+
+With the new head defaults, the 19 tests with arrows change, and their references are updated
+(`streammotion`, not deterministic, excepted). The list below is about V8, V9 and V11.
 
 The 23 tests with a vector or stream field were run with master and with this branch:
 

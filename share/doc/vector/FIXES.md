@@ -1,13 +1,12 @@
 ---
-title: "glgrib vector fields: fixes of V1 to V9 and V11"
+title: "glgrib vector fields: fixes of V1 to V11"
 subtitle: "branch vector-fixes, against master (ed37a516)"
 date: 2026-12-12
 ---
 
 # Summary
 
-The study of `FieldVector` (VECTOR.pdf) found 11 problems. This branch fixes all of them but
-V10 (the cost of drawing every grid point). Each section shows images made with the build
+The study of `FieldVector` (VECTOR.pdf) found 11 problems. This branch fixes all of them. Each section shows images made with the build
 before the fix and with the fix; the commands are in `tools/run.sh` (one section per fix).
 
 | # | Problem | Fix |
@@ -18,6 +17,7 @@ before the fix and with the fix; the commands are in `tools/run.sh` (one section
 | V5 | heads too small to be read | `head_size` 0.2, `head_min` 4 pixels |
 | V6 | LATLON stretches arrows east-west by 1/cos(lat) | arrows built in the map |
 | V7 | barbs: 6 levels hard-coded, partial barbs, diamond for calm, shafts touching | any speed, half barbs, circle, shorter shaft; `barb.step`, `barb.pennant.step`, `barb.shaft` |
+| V10 | every grid point drawn, 99.7 % of them as nothing | only the arrows chosen are drawn; `sample` returns their indices |
 | V8 | v missing where u is valid: glgrib aborts | a point is missing when u or v is missing |
 | V9 | norm hidden by the landscape or by a masked scalar field | drawn at the scale of the field; every uniform set |
 | V11 | dead code | removed |
@@ -263,6 +263,75 @@ full barbs, the half barb. When they do not fit, the shaft is lengthened.
 
 ![The two tests with barbs: `windaustralia4` (globe) and `windgeop` (POLAR_NORTH).](fig/v7_tests.png)
 
+# V10: cost
+
+Every grid point was an instance of the arrow: `sample` set the direction of the points not
+chosen to 0 (missing), and the shader collapsed them to the origin. On T1798 (4.3 million
+points), 12,765 arrows are chosen at `fov 10`: 99.7 % of the instances drew nothing, but each
+ran the vertex shader 5 to 32 times (22 vertices per barb on master, 32 since V7). On each zoom
+step, `reSample` repacked the whole direction field to undo the previous choice, and `sample`
+went over every point.
+
+Now only the arrows chosen are drawn:
+
+- `Geometry::sample` returns the indices of the points it keeps, visiting only them (rows
+  `lat_stride` apart, points `lon_stride` apart in a row) instead of marking all the others;
+  the direction field is no longer modified.
+- `FieldVector` keeps the packed norm and direction (and the height, if it is another field) on
+  the CPU, 1 byte per point each, read back once after packing; the direction buffer of the
+  whole grid is no longer kept on the GPU.
+- `FieldVector::compact` copies, for the arrows kept where the wind is defined, their index, norm,
+  direction and height to small buffers, which are the instance attributes of the arrows. The
+  shader computes the position from the index (`getVertexLonLat (vertexIndex)` instead of
+  `gl_InstanceID`); when the geometry stores its coordinates (stretched grids, or
+  `geometry.gencoords.off`), they are computed for the arrows by `index2latlon` (mapping the
+  33 MB of stored coordinates of T1798 cost 25 ms).
+- The norm field is unchanged: it is drawn as a scalar field, on every point.
+
+The images are the same: the 25 tests with a vector or stream field give their references pixel
+for pixel (`streammotion` excepted, which is not deterministic), with computed and with stored
+coordinates. On T1798, with coordinates computed by `index2latlon` instead of read from the GPU,
+34 pixels in 19 places of a 500 x 500 image move by one pixel (rounding).
+
+Time per frame (`tools/bench.sh`: offscreen, 100 x 100 pixels, the time of 61 frames less the
+time of one frame, divided by 60; the best of 3 runs; 900 hPa wind on the 0.25° grid and
+surface wind on T1798, `fov 10`):
+
+| Case | Before | After | Arrows or barbs (above the empty scene) |
+|------|-------:|------:|------:|
+| empty scene | 5.0 ms | 5.1 ms | |
+| T1798, arrows | 22.2 ms | 6.0 ms | 17.2 ms → 0.9 ms |
+| T1798, arrows, `density 200` | 22.0 ms | 7.9 ms | 17.0 ms → 2.8 ms |
+| T1798, barbs | 100.0 ms | 6.6 ms | 95.0 ms → 1.5 ms |
+| T1798, norm only | 22.2 ms | 21.8 ms | (not concerned) |
+| 0.25°, arrows | 14.9 ms | 5.9 ms | 9.9 ms → 0.8 ms |
+| 0.25°, arrows, LATLON | 21.0 ms | 5.5 ms | 16.0 ms → 0.4 ms |
+| 0.25°, barbs | 29.1 ms | 6.6 ms | 24.1 ms → 1.5 ms |
+
+![Time per frame, before and after V10.](fig/v10_frame.png)
+
+The cost of the arrows is now proportional to their number, not to the size of the grid: a
+scene with arrows of T1798 renders at the speed of an empty scene, barbs included (63 times
+cheaper). The norm costs as much as before, since it is drawn on every point.
+
+Each zoom step chooses the arrows again (`reSample`). Measured inside glgrib:
+
+| Grid, view | Arrows | Before (repack + sample) | After (sample + compact) |
+|------------|-------:|-------:|-------:|
+| T1798, `fov 10` | 12,765 | 26.6 ms | 0.65 ms |
+| T1798, `fov 2` | 477,102 | 26.8 ms | 9.0 ms |
+| 0.25°, `fov 10` | 13,564 | 5.0 ms | 0.40 ms |
+| 0.25°, `fov 2` | 713,742 | 6.4 ms | 8.8 ms |
+
+Zooming in on a large grid is smoother too; only at `fov 2` on the 0.25° grid, where the whole
+globe is sampled densely (700,000 arrows, most of them out of the view), is the copy a little
+slower than the old pass. Memory: the packed norm and direction stay on the CPU (2 bytes per
+point, 8.6 MB for T1798) and the GPU no longer holds the direction of the whole grid (1 byte per
+point).
+
+With `no_value_pointer.on`, the values of the field are dropped after loading, and the arrows
+were never chosen again when zooming; they now are, from the packed copies.
+
 # Tests
 
 With the new head defaults (V5) and lengths (V4), the 21 tests with arrows changed, and their
@@ -271,7 +340,7 @@ references were updated (`streammotion`, not deterministic, excepted).
 With V6 and V7, the 25 tests with a vector or stream field give the same images as with V1 to V5,
 except 6: the 4 tests on plane projections (`windaustralia2` and `windaustralia3` on LATLON,
 12.5 % and 27.5 % of pixels changed; `joachim` and `wind4` on POLAR_NORTH, 0.4 % and 0.02 %),
-and the 2 tests with barbs (`windaustralia4`, `windgeop`). The reference arrow is off by default.
+and the 2 tests with barbs (`windaustralia4`, `windgeop`). The reference arrow is off by default. With V10, the 25 tests give the same images.
 
 The list below is about V8, V9 and V11.
 

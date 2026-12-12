@@ -76,6 +76,13 @@ public:
       glUniform1i (id, val);
   }
   
+  void set (const std::string & key, const glm::vec2 & val)
+  {
+    int id = getUniformLocation (key);
+    if (id != -1)
+      glUniform2f (id, val.x, val.y);
+  }
+  
   void set (const std::string & key, const glm::vec3 & val)
   {
     int id = getUniformLocation (key);

@@ -244,6 +244,7 @@ void Shell::do_set (const std::vector<std::string> & args, Render * gwindow)
       hof.add ("--rivers"                    , [&opts,&scene,gwindow]() { scene.setRiversOptions         (opts.rivers             );  });
       hof.add ("--colorbar"                  , [&opts,&scene,gwindow]() { scene.setColorBarOptions       (opts.colorbar           );  });
       hof.add ("--mapscale"                  , [&opts,&scene,gwindow]() { scene.setMapScaleOptions       (opts.mapscale           );  });
+      hof.add ("--arrowkey"                  , [&opts,&scene,gwindow]() { scene.setArrowKeyOptions       (opts.arrowkey           );  });
       hof.add ("--scene.image"               , [&opts,&scene,gwindow]() { scene.setImageOptions          (opts.scene.image        );  });
       hof.add ("--scene.text"                , [&opts,&scene,gwindow]() { scene.setTextOptions           (opts.scene.text         );  });
       hof.add ("--scene.date"                , [&opts,&scene,gwindow]() { scene.setDateOptions           (opts.scene.date         );  });

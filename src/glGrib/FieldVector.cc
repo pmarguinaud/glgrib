@@ -209,7 +209,7 @@ public:
   arrow_t (int _numPoints, const std::vector<unsigned int> & _ind) 
       : ind (_ind), numPoints (_numPoints), fillable (true) {}
   arrow_t (int _numPoints, GLenum _linemode = GL_LINE_STRIP) 
-      : numPoints (_numPoints), fillable (false), linemode (_linemode) {}
+      : ind (), numPoints (_numPoints), fillable (false), linemode (_linemode) {}
   arrow_t (const std::vector<unsigned int> & _ind) 
       : ind (_ind), numPoints (_ind.size ()), fillable (false), linemode (GL_LINES) {}
   // Shapes of arrows
@@ -224,6 +224,8 @@ public:
       glDrawElementsInstanced (GL_TRIANGLES, ind.size (), GL_UNSIGNED_INT, &ind[0], numberOfPoints);
     else if (linemode == GL_LINE_STRIP) 
       glDrawArraysInstanced (GL_LINE_STRIP, 0, numPoints, numberOfPoints); 
+    else if ((linemode == GL_LINES) && ind.empty ())
+      glDrawArraysInstanced (GL_LINES, 0, numPoints, numberOfPoints);
     else if (linemode == GL_LINES)
       glDrawElementsInstanced (GL_LINES, numPoints, GL_UNSIGNED_INT, &ind[0], numberOfPoints);
   }
@@ -269,6 +271,7 @@ const
   program->set ("height_scale", opts.geometry.height.scale);
 
   const arrow_t * arrow = nullptr;
+  arrow_t barbs (0);
 
 
   if (opts.vector.arrow.on)
@@ -297,36 +300,36 @@ const
     }
   else if (opts.vector.barb.on)
     {
+      const auto & barb = opts.vector.barb;
+
       program->set ("arrow_fixed", true);
-      program->set ("color0", opts.vector.barb.color);
+      program->set ("arrow_min", 0.0f);
+      program->set ("color0", barb.color);
 
-      program->set ("barbxleng", opts.vector.barb.length * std::cos (opts.vector.barb.angle * deg2rad));
-      program->set ("barbyleng", opts.vector.barb.length * std::sin (opts.vector.barb.angle * deg2rad));
-      program->set ("barbdleng", opts.vector.barb.dleng);
-      program->set ("circthres", opts.vector.barb.circle.level);
-      program->set ("barbthresmax", opts.vector.barb.levels.size ()-1);
-      program->set ("barbthres", opts.vector.barb.levels);
-      program->set ("pennthresmax", opts.vector.barb.pennant.levels.size ()-2);
-      program->set ("pennthres", opts.vector.barb.pennant.levels);
+      // Glyph lengths are fractions of the shaft
+      program->set ("vscale", field->d.vscale * barb.shaft);
+      program->set ("barbxleng", barb.length * std::cos (barb.angle * deg2rad));
+      program->set ("barbyleng", barb.length * std::sin (barb.angle * deg2rad));
+      program->set ("barbdleng", barb.dleng);
+      program->set ("circthres", barb.circle.level);
 
-      static const std::vector<arrow_t> arrows =
-      {
-        arrow_t ({
-                   0, 1, // Line
-                   2, 3, // First barb
-                   4, 5, // Second barb
-                   6, 7, // Third bard
-                   8, 9, // Fourth barb
-                   10, 11, // Fifth barb
-                   12, 13, // Line
-                   14, 15, 15, 16, 16, 17, // First pennant (triangle)
-                   18, 19, 19, 20, 20, 21, // Second pennant 
-                 }),
-      };
+      // Number of pennants and barbs from the maximum of the field
+      float step = std::max (barb.step, 1.0e-3f);
+      float pstep = std::max (barb.pennant.step, step);
+      int npmax = std::min (20, 1 + static_cast<int> (valmax[0] / pstep));
+      int nbmax = std::min (20, 1 + static_cast<int> (pstep / step));
 
+      program->set ("barb_step", step);
+      program->set ("barb_pstep", pstep);
+      program->set ("barb_npmax", npmax);
+      program->set ("barb_nbmax", nbmax);
       program->set ("arrow_kind", 3);
-      arrow = &arrows[0];
 
+      // Segment k : vertices 2k and 2k+1 (shaft, 3 per pennant, 1 per barb; at least 16 for
+      // the circle of calm)
+      int nseg = std::max (16, 1 + 3 * npmax + nbmax);
+      barbs = arrow_t (2 * nseg, GL_LINES);
+      arrow = &barbs;
     }
 
   const int numberOfPoints = geometry->getNumberOfPoints ();

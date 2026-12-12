@@ -38,6 +38,12 @@ public:
     return val[0];
   }
   bool useColorBar () const override { return true; }
+  // Length of an arrow of the reference speed (distance on the sphere), and that speed
+  float getArrowLength () const { return d.vscale; }
+  float getArrowRef () const 
+  { 
+    return opts.vector.arrow.ref > 0.0f ? opts.vector.arrow.ref : getNormedMaxValue (); 
+  }
   int getSlotMax () const override
   {
     return (int)opts.path.size () / 2;

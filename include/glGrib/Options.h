@@ -838,11 +838,12 @@ public:
     DESC (barb.on,         Enable barbs);
     DESC (barb.color,      Barbs color);
     DESC (barb.angle,      Barbs angle);
-    DESC (barb.length,     Barbs length);
-    DESC (barb.dleng,      Barbs length);
-    DESC (barb.levels,     Barbs levels);
+    DESC (barb.shaft,      Shaft length (fraction of the distance between barbs));
+    DESC (barb.length,     Barbs length (fraction of the shaft));
+    DESC (barb.dleng,      Distance between barbs along the shaft (fraction of the shaft));
+    DESC (barb.step,       Speed of a full barb (half barbs for half this speed));
     DESC (barb.circle.level,   Value under which we draw a circle);
-    DESC (barb.pennant.levels, Pennants levels);
+    DESC (barb.pennant.step,   Speed of a pennant);
   }
   struct
   {
@@ -867,16 +868,17 @@ public:
     bool on = false;
     OptionColor color;
     float angle  = 60.0;
-    float length = 0.25;
-    float dleng  = 0.1;
-    std::vector<float> levels = {0., 5., 10., 15., 20., 25.};
+    float shaft  = 0.75;
+    float length = 0.35;
+    float dleng  = 0.13;
+    float step   = 5.0;
     struct
     {
       float level = 1.0f;
     } circle;
     struct
     {
-      std::vector<float> levels = {0., 25., 50., 75.};
+      float step = 25.0;
     } pennant;
   } barb;
   struct
@@ -1958,6 +1960,38 @@ public:
   } position;
 };
 
+class OptionsArrowKey : public OptionsBase
+{
+public:
+  DEFINE
+  {
+    DESC (on, Show the reference arrow of the first vector field drawn with arrows);
+    DESC (units, Units written after the reference speed);
+    DESC (color, Color of the reference arrow);
+    DESC (background, Color of the box behind the reference arrow);
+
+    INCLUDE_N (font, Font options);
+
+    BLOC (position,   Position of the right end of the arrow);
+    DESC (position.x, Position of the right end of the arrow (x));
+    DESC (position.y, Position of the right end of the arrow (y));
+  }
+  OptionsArrowKey ()
+  {
+    font.color.foreground = OptionColor (0, 0, 0, 255);
+  }
+  bool on = false;
+  std::string units = "";
+  OptionColor color = OptionColor (0, 0, 0);
+  OptionColor background = OptionColor (255, 255, 255, 255);
+  OptionsFont font = OptionsFont ("fonts/16.bmp", 0.02f);
+  struct position
+  {
+    float x = 0.95;
+    float y = 0.05;
+  } position;
+};
+
 class OptionsRivers : public OptionsBase
 {
 public:
@@ -2152,6 +2186,7 @@ public:
     INCLUDE (view);
     INCLUDE (colorbar);
     INCLUDE (mapscale);
+    INCLUDE (arrowkey);
     INCLUDE (departements);
     INCLUDE (shell);
     INCLUDE (land);
@@ -2181,6 +2216,7 @@ public:
   OptionsRivers rivers;
   OptionsColorbar colorbar;
   OptionsMapscale mapscale;
+  OptionsArrowKey arrowkey;
   OptionsDepartements departements;
   OptionsRender render;
   OptionsLandscape landscape;

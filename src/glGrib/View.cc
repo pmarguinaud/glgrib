@@ -115,6 +115,21 @@ int View::getNumberOfPasses () const
   return ps.current ()->isCylindrical () ? 3 : 1;
 }
 
+bool View::isPassNeeded (int p) const
+{
+  if (! ps.current ()->isCylindrical ())
+    return true;
+  // Margin : a band that only touches the window adds nothing
+  const float eps = 1.0e-4f;
+  switch (p)
+    {
+      case 0: return (xminWindow < +halfpi - eps) && (xmaxWindow > -halfpi + eps);
+      case 1: return xmaxWindow > +halfpi + eps;
+      case 2: return xminWindow < -halfpi - eps;
+    }
+  return true;
+}
+
 void View::enableClipping () const
 {
   if (isPlane ())
@@ -159,6 +174,7 @@ void View::setMVP (Program * program) const
       program->set ("proj_lonc", lonc);
       program->set ("proj_kc", kc);
       program->set ("proj_ndc", kc / halfHeight);
+      program->set ("proj_ndc2map", ndc2map);
 
       int wrap = 0;
       float shift = 0.0f, xmin = -1.0e+6f, xmax = +1.0e+6f;
@@ -256,6 +272,20 @@ void View::calcMVPPlane ()
   view       = m;
   model      = glm::mat4 (1.0f);
   MVP = projection * view * model;
+
+  // Range of X shown by the window : the window is [-1,1] in normalized device
+  // coordinates, shifted by trans; invert the affine transform at its corners
+  const float tx = trans[3][0];
+  ndc2map = glm::vec2 (cr / ax, sr / ay);
+  xminWindow = +1.0e+6f; xmaxWindow = -1.0e+6f;
+  for (float xn : {-1.0f, +1.0f})
+  for (float yn : {-1.0f, +1.0f})
+    {
+      float u = (xn - tx) / ax, v = yn / ay;
+      float x = centre.x + cr * u + sr * v;
+      xminWindow = std::min (xminWindow, x);
+      xmaxWindow = std::max (xmaxWindow, x);
+    }
 }
 
 void View::calcMVP ()

@@ -85,8 +85,11 @@ void main ()
 
           // Same size in pixels as on the globe; labels are drawn in front of the map
           float s = 50.0f * length10 * proj_ndc;
-          gl_Position.x = gl_Position.x + s * (+ cosA * pos2.x - sinA * pos2.y) / ratio;
-          gl_Position.y = gl_Position.y + s * (+ sinA * pos2.x + cosA * pos2.y);
+          vec2 offset = vec2 (s * (+ cosA * pos2.x - sinA * pos2.y) / ratio,
+                              s * (+ sinA * pos2.x + cosA * pos2.y));
+          gl_Position.x = gl_Position.x + offset.x;
+          gl_Position.y = gl_Position.y + offset.y;
+          clipAtOffset (offset);
           gl_Position.z = -0.99f;
         }
     }

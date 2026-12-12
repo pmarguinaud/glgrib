@@ -86,6 +86,7 @@ void main()
       // Points are drawn in front of the map
       gl_Position.x = gl_Position.x + centerVec.x / ratio;
       gl_Position.y = gl_Position.y + centerVec.y;
+      clipAtOffset (vec2 (centerVec.x / ratio, centerVec.y));
       gl_Position.z = -0.99f;
 
 

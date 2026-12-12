@@ -17,6 +17,9 @@ uniform float proj_cut   = 1.4137;  // Primitives within this distance of the cu
 uniform float proj_ymax  = 3.1313;  // Cylindrical : max |Y|
 uniform float proj_dmin  = 0.1340;  // Polar : min 1 +/- z (excludes the opposite pole)
 uniform float proj_ndc   = 1.0;     // Normalized device units per Earth radius at the centre of the view
+uniform vec2  proj_ndc2map = vec2 (1.0, 0.0); // X offset on the map = dot (proj_ndc2map, offset in normalized device units)
+
+float proj_X = 0.0; // Cylindrical : X of the last point given to compMapPos, before proj_shift
 
 vec3 posFromLonLat (vec2 vertexLonLat)
 {
@@ -74,6 +77,7 @@ vec3 compMapPos (vec3 p)
 
       c1 = X - proj_xmin;
       c2 = proj_xmax - X;
+      proj_X = X;
       X = X + proj_shift;
 
       if (proj == LATLON)
@@ -106,6 +110,26 @@ vec3 compMapPos (vec3 p)
   gl_ClipDistance[2] = c2; gl_ClipDistance[3] = c3;
 
   return vec3 (0.0, X, Y);
+}
+
+// Cylindrical projections : clip distances of a vertex drawn at an offset (normalized device
+// units) from the last point given to compMapPos (letters of labels, points). Each pass then
+// draws exactly the part of the object which lies in its range of X, so a pass can be skipped
+// when its range is outside the window (View::isPassNeeded). At the edge of the map (X = pi),
+// objects stay whole and are clipped by their anchor, as before
+void clipAtOffset (vec2 offset)
+{
+  if ((proj != LATLON) && (proj != MERCATOR))
+    return;
+  float X = proj_X + dot (proj_ndc2map, offset);
+  if (proj_wrap == 0)
+    gl_ClipDistance[0] = (pi - abs (X)) - proj_cut;
+  else
+    gl_ClipDistance[0] = min (X, 2.0 * pi - X) - proj_cut;
+  bool edgeMin = abs (proj_xmin - pi) < 1.0e-3;
+  bool edgeMax = abs (proj_xmax - pi) < 1.0e-3;
+  gl_ClipDistance[1] = (edgeMin ? proj_X : X) - proj_xmin;
+  gl_ClipDistance[2] = proj_xmax - (edgeMax ? proj_X : X);
 }
 
 vec3 compProjedPos (vec3 vertexPos, vec3 normedPos)

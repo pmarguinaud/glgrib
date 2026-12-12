@@ -75,6 +75,8 @@ void Scene::render (const Object3D * obj) const
   d.view.enableClipping ();
   for (int pass = 0; pass < d.view.getNumberOfPasses (); pass++)
     {
+      if (! d.view.isPassNeeded (pass))
+        continue;
       d.view.setPass (pass);
       obj->render (d.view, d.opts.scene.light);
     }

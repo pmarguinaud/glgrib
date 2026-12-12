@@ -298,12 +298,12 @@ bool GeometryLatLon::isEqual (const Geometry & geom) const
     }
 }
 
-float GeometryLatLon::sample (OpenGLBufferPtr<unsigned char> & pp, const unsigned char p0, const int level) const
+float GeometryLatLon::sample (std::vector<int> & kept, const int level) const
 {
   auto Ni = grid_latlon.Ni;
   auto Nj = grid_latlon.Nj;
 
-  auto p = pp->map ();
+  kept.clear ();
 
   float Dlat = deg2rad * (misc_latlon.latitudeOfFirstGridPointInDegrees 
                         - misc_latlon.latitudeOfLastGridPointInDegrees);
@@ -324,16 +324,15 @@ float GeometryLatLon::sample (OpenGLBufferPtr<unsigned char> & pp, const unsigne
   int lat_stride = (Nj * pi) / (level * std::abs (Dlat));
   lat_stride = std::max (1, lat_stride);
 
-  for (int jlat = 0; jlat < Nj; jlat++)
+  for (int jlat = 0; jlat < Nj; jlat += lat_stride)
     {
       float lat = lat0 - dlat * static_cast<float> (jlat);
       float coslat = std::max (std::cos (lat), 1e-6f);
       // Same distance between arrows along the row as between rows
       int lon_stride = std::round (lat_stride * std::abs (dlat) / (dlon * coslat));
       lon_stride = std::max (1, lon_stride);
-      for (int jlon = 0; jlon < Ni; jlon++)
-        if ((jlat % lat_stride != 0) || (jlon % lon_stride != 0))
-          p[jlat*Ni+jlon] = p0;
+      for (int jlon = 0; jlon < Ni; jlon += lon_stride)
+        kept.push_back (jlat * Ni + jlon);
     }
 
   // Distance between the rows kept

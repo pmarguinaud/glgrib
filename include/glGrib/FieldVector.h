@@ -75,10 +75,19 @@ private:
   using vector_t = field_t<VECTOR>;
   friend class field_t<SCALAR>;
   friend class field_t<VECTOR>;
+  // Arrows kept by sample : copied to compact buffers, one instance per arrow
+  void compact (const std::vector<int> &);
   struct
   {
-    OpenGLBufferPtr<T> buffer_n, buffer_d;
+    OpenGLBufferPtr<T> buffer_n;            // Norm (norm field, height)
+    std::vector<T> packed_n, packed_d;      // Norm and direction, packed, on the CPU
+    std::vector<T> packed_h;                // Height, if it is not the norm
     float vscale;
+    int nkept = 0;                          // Number of arrows kept
+    OpenGLBufferPtr<unsigned int> buffer_k; // Their grid point indices
+    OpenGLBufferPtr<T> buffer_nk, buffer_dk;// Their norm and direction
+    OpenGLBufferPtr<T> buffer_hk;           // Their height (if any)
+    OpenGLBufferPtr<float> buffer_ck;       // Their coordinates (if the geometry stores them)
   } d;
   scalar_t scalar;
   vector_t vector;

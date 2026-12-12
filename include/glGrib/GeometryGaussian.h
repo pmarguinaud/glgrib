@@ -26,7 +26,7 @@ public:
   int size () const override;
   void applyNormScale (glGrib::BufferPtr<float> &) const override;
   void applyUVangle (glGrib::BufferPtr<float> &) const override;
-  float sample (OpenGLBufferPtr<unsigned char> &, const unsigned char, const int) const override;
+  float sample (std::vector<int> &, const int) const override;
   void sampleTriangle (BufferPtr<unsigned char> &, const unsigned char, const int) const override;
   float resolution (int level = 0) const override 
   { 

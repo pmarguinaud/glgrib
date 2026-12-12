@@ -4,6 +4,7 @@ layout(location = 0) in vec2 vertexLonLat;
 layout(location = 1) in float vertexVal_n;
 layout(location = 2) in float vertexVal_d;
 layout(location = 3) in float vertexHeight;
+layout(location = 4) in uint vertexIndex;   // Grid point of this arrow (instance)
 
 out 
 #include "VECTOR_VS.h"
@@ -213,7 +214,7 @@ void main ()
 {
   noClip ();
 
-  vec2 vertexLonLat_ = getVertexLonLat (gl_InstanceID);
+  vec2 vertexLonLat_ = getVertexLonLat (int (vertexIndex));
   vec3 vertexPos = posFromLonLat (vertexLonLat_);
 
   vec3 u = normalize (vec3 (-vertexPos.y, +vertexPos.x, 0.));

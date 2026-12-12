@@ -342,25 +342,30 @@ void Loader::uv2nd
   meta_d.valmin = -180.0f;
   meta_d.valmax = +180.0f;
 
+  // A point is missing when u or v is missing; each component is compared
+  // with its own missing value
+  auto missing = [&] (int i) 
+  { 
+    return (data_u[i] == meta_u.valmis) || (data_v[i] == meta_v.valmis); 
+  };
+
 #pragma omp parallel for
   for (int i = 0; i < geometry->getNumberOfPoints (); i++)
-    if (data_u[i] == meta_u.valmis)
+    if (missing (i))
       {
-        data_n[i] = meta_u.valmis;
-        data_d[i] = meta_u.valmis;
+        data_n[i] = meta_n.valmis;
+        data_d[i] = meta_d.valmis;
       }
-    else if (data_v[i] != meta_u.valmis)
+    else
       {
         data_n[i] = std::sqrt (data_u[i] * data_u[i] + data_v[i] * data_v[i]);
         data_d[i] = rad2deg * atan2 (data_v[i], data_u[i]);
       }
-    else
-      throw std::runtime_error ("Inconsistent domain definition for U/V");
 
   geometry->applyNormScale (data_n);
 
   for (int i = 0; i < geometry->getNumberOfPoints (); i++)
-    if (data_u[i] != meta_u.valmis)
+    if (! missing (i))
       {
         if (data_n[i] < meta_n.valmin)
           meta_n.valmin = data_n[i];
@@ -369,10 +374,16 @@ void Loader::uv2nd
       }
     else
       {
-        data_n[i] = meta_u.valmis;
+        data_n[i] = meta_n.valmis;
       }
 
   geometry->applyUVangle (data_d);
+
+  // applyUVangle turns every value, the missing ones too
+#pragma omp parallel for
+  for (int i = 0; i < geometry->getNumberOfPoints (); i++)
+    if (missing (i))
+      data_d[i] = meta_d.valmis;
 
 }
 

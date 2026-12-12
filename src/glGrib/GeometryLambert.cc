@@ -274,9 +274,9 @@ bool GeometryLambert::isEqual (const Geometry & geom) const
     }
 }
 
-void GeometryLambert::sample (OpenGLBufferPtr<unsigned char> & pp, const unsigned char p0, const int level) const
+float GeometryLambert::sample (std::vector<int> & kept, const int level) const
 {
-  auto p = pp->map ();
+  kept.clear ();
   xy_t pt_sw ((-misc_lambert.Nux / 2) * misc_lambert.DxInMetres, 
               (-misc_lambert.Nuy / 2) * misc_lambert.DyInMetres);
   xy_t pt_ne ((+misc_lambert.Nux / 2) * misc_lambert.DxInMetres, 
@@ -287,22 +287,23 @@ void GeometryLambert::sample (OpenGLBufferPtr<unsigned char> & pp, const unsigne
   latlon_t latlon_ne = misc_lambert.p_pj.xy_to_latlon (pt_ne);
   
   float Dlat = latlon_ne.lat - latlon_sw.lat;
-  float Dlon = latlon_ne.lon - latlon_sw.lon;
-  float lat = (latlon_ne.lat + latlon_sw.lat) / 2.0f;
   
   int lat_stride = (grid_lambert.Ny * pi) / (level * Dlat);
   if (lat_stride == 0)
     lat_stride = 1;
 
-  for (int jlat = 0; jlat < grid_lambert.Ny; jlat++)
-    {
-      int lon_stride = (lat_stride * Dlat) / (Dlon * std::cos (lat));
-      if (lon_stride == 0)
-        lon_stride = 1;
-      for (int jlon = 0; jlon < grid_lambert.Nx; jlon++)
-        if ((jlat % lat_stride != 0) || (jlon % lon_stride != 0))
-          p[jlat*grid_lambert.Nx+jlon] = p0;
-    }
+  // The projection is conformal : same distance along x and y with
+  // lon_stride * Dx = lat_stride * Dy
+  int lon_stride = std::round (lat_stride * misc_lambert.DyInMetres / misc_lambert.DxInMetres);
+  if (lon_stride == 0)
+    lon_stride = 1;
+
+  for (int jlat = 0; jlat < grid_lambert.Ny; jlat += lat_stride)
+    for (int jlon = 0; jlon < grid_lambert.Nx; jlon += lon_stride)
+      kept.push_back (jlat * grid_lambert.Nx + jlon);
+
+  // Distance between the rows kept, on the projection plane (conformal)
+  return lat_stride * misc_lambert.DyInMetres / a;
 }
 
 float GeometryLambert::resolution (int level) const 

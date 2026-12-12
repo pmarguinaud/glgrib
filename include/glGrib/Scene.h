@@ -19,6 +19,7 @@
 #include "glGrib/Departements.h"
 #include "glGrib/Colorbar.h"
 #include "glGrib/Mapscale.h"
+#include "glGrib/ArrowKey.h"
 #include "glGrib/Cities.h"
 #include "glGrib/GeoPoints.h"
 #include "glGrib/Test.h"
@@ -89,6 +90,7 @@ public:
   bool hasLight () const { return d.opts.scene.light.on; }
   void update ();
   void updateColorbar ();
+  void updateArrowKey ();
   void updateLight ();
   void updateInterpolation ();
   void updateView ();
@@ -210,6 +212,11 @@ public:
   {
     setObjectOptions (d.mapscale, o);
   }
+  void setArrowKeyOptions (const OptionsArrowKey & o)
+  {
+    setObjectOptions (d.arrowkey, o);
+    updateArrowKey ();
+  }
   void setImageOptions (const OptionsImage & o)
   {
     setObjectOptions (d.image, o);
@@ -277,6 +284,10 @@ public:
   {
     return d.mapscale.getOptions ();
   }
+  const OptionsArrowKey & getArrowKeyOptions () const
+  {
+    return d.arrowkey.getOptions ();
+  }
   const OptionsImage & getImageOptions () const
   {
     return d.image.getOptions ();
@@ -320,6 +331,7 @@ private:
       Image image;
       Colorbar colorbar;
       Mapscale mapscale;
+      ArrowKey arrowkey;
       String2D<0,1> strmess;
       String2D<0,1> strdate;
       String2D<0,1> strtitle;

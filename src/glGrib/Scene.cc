@@ -2,6 +2,7 @@
 #include "glGrib/Trigonometry.h"
 #include "glGrib/OpenGL.h"
 #include "glGrib/Clear.h"
+#include "glGrib/FieldVector.h"
 
 #include <sys/time.h>
 
@@ -136,6 +137,8 @@ void Scene::render () const
     render (&d.colorbar);
 
   render (&d.mapscale);
+
+  render (&d.arrowkey);
 
   render (&d.strmess);
 
@@ -364,6 +367,24 @@ void Scene::updateColorbar ()
     d.colorbar.update (points->getPalette ());
 }
 
+void Scene::updateArrowKey ()
+{
+  // Reference arrow of the first vector field drawn with arrows of variable length
+  for (auto fld : fieldlist)
+    {
+      const FieldVector * vec = dynamic_cast<const FieldVector *> (fld);
+      if ((vec == nullptr) || (! vec->isReady ()) || (! vec->visible ()))
+        continue;
+      const auto & arrow = vec->getOptions ().vector.arrow;
+      if ((! arrow.on) || arrow.fixed.on)
+        continue;
+      d.arrowkey.update (d.view, vec->getArrowLength (), vec->getArrowRef (), 
+                         arrow.head_size, arrow.head_min);
+      return;
+    }
+  d.arrowkey.update (d.view, 0.0f, 0.0f, 0.0f, 0.0f);
+}
+
 void Scene::updateGeoPoints ()
 {
   for (auto points : geopointslist)
@@ -389,6 +410,7 @@ void Scene::update ()
   updateTitle ();
   updateGeoPoints ();
   updateFields ();
+  updateArrowKey ();
 
   d.nupdate++;
 
@@ -454,6 +476,7 @@ void Scene::setup (const Options & o)
     setGeoPointsOptions (i, d.opts.geopoints[i]);
 
   setMapScaleOptions (d.opts.mapscale);
+  setArrowKeyOptions (d.opts.arrowkey);
   setColorBarOptions (d.opts.colorbar);
 
   d.currentFieldRank = d.opts.scene.select.field_rank;
@@ -515,6 +538,7 @@ void Scene::reSize ()
   for (auto f : fieldlist)
     if (f)
       f->reSize (d.view);
+  updateArrowKey ();
 }
 
 const Options Scene::getOptions () const
@@ -531,6 +555,7 @@ const Options Scene::getOptions () const
   o.departements   = d.departements.getOptions ();
   o.cities         = d.cities.getOptions ();
   o.mapscale       = d.mapscale.getOptions ();
+  o.arrowkey       = d.arrowkey.getOptions ();
   o.land           = d.land.getOptions ();
 
   for (size_t i = 0; i < fieldlist.size (); i++)

@@ -4,6 +4,7 @@ layout(location = 0) in vec2 vertexLonLat;
 layout(location = 1) in float vertexVal_n;
 layout(location = 2) in float vertexVal_d;
 layout(location = 3) in float vertexHeight;
+layout(location = 4) in uint vertexIndex;   // Grid point of this arrow (instance)
 
 out 
 #include "VECTOR_VS.h"
@@ -23,19 +24,23 @@ const float deg2rad = pi / 180.0;
 
 uniform float vscale = 0.01;
 uniform bool  arrow_fixed = false;
-uniform float head = 0.1;
+uniform float head = 0.1;      // Head size, fraction of the arrow length
+uniform float head_min = 0.;   // Minimum head size, distance on the sphere
+
+float headf = 0.1;             // Head size of this arrow, fraction of its length
 
 uniform float height_scale = 0.05;
 uniform int arrow_kind = 1;
 uniform float arrow_min = 0.;
+uniform float arrow_ref = 1.;  // Speed drawn with the length vscale
 
 vec3 getPos0 ()
 {
   vec3 pos;
        if (gl_VertexID == 0) pos = vec3 (+0.0     ,  +0.0, +0.0);
   else if (gl_VertexID == 1) pos = vec3 (+1.0     ,  +0.0, +0.0);
-  else if (gl_VertexID == 2) pos = vec3 (+1.0-head, +head, +0.0);
-  else if (gl_VertexID == 3) pos = vec3 (+1.0-head, -head, +0.0);
+  else if (gl_VertexID == 2) pos = vec3 (+1.0-headf, +headf, +0.0);
+  else if (gl_VertexID == 3) pos = vec3 (+1.0-headf, -headf, +0.0);
   else if (gl_VertexID == 4) pos = vec3 (+1.0     ,  +0.0, +0.0);
   return pos;
 }
@@ -44,12 +49,12 @@ vec3 getPos1 ()
 {
   vec3 pos;
        if (gl_VertexID == 0) pos = vec3 (+0.0     ,  +0.0, +0.0);
-  else if (gl_VertexID == 1) pos = vec3 (+0.0     , +head, +0.0);
+  else if (gl_VertexID == 1) pos = vec3 (+0.0     , +headf, +0.0);
   else if (gl_VertexID == 2) pos = vec3 (+1.0     ,  +0.0, +0.0);
-  else if (gl_VertexID == 3) pos = vec3 (+1.0-head, +head, +0.0);
-  else if (gl_VertexID == 4) pos = vec3 (+1.0-head, -head, +0.0);
+  else if (gl_VertexID == 3) pos = vec3 (+1.0-headf, +headf, +0.0);
+  else if (gl_VertexID == 4) pos = vec3 (+1.0-headf, -headf, +0.0);
   else if (gl_VertexID == 5) pos = vec3 (+1.0     ,  +0.0, +0.0);
-  else if (gl_VertexID == 6) pos = vec3 (+0.0     , -head, +0.0);
+  else if (gl_VertexID == 6) pos = vec3 (+0.0     , -headf, +0.0);
   else if (gl_VertexID == 7) pos = vec3 (+0.0     ,  +0.0, +0.0);
   return pos;
 }
@@ -58,126 +63,158 @@ vec3 getPos2 ()
 {
   vec3 pos;
        if (gl_VertexID == 0) pos = vec3 (+0.0     ,  +0.0, +0.0);
-  else if (gl_VertexID == 1) pos = vec3 (+0.0     , +head, +0.0);
+  else if (gl_VertexID == 1) pos = vec3 (+0.0     , +headf, +0.0);
   else if (gl_VertexID == 2) pos = vec3 (+1.0     ,  +0.0, +0.0);
-  else if (gl_VertexID == 3) pos = vec3 (+0.0     , -head, +0.0);
+  else if (gl_VertexID == 3) pos = vec3 (+0.0     , -headf, +0.0);
   else if (gl_VertexID == 4) pos = vec3 (+0.0     ,  +0.0, +0.0);
   return pos;
 }
 
 
-uniform float barbxleng;
-uniform float barbyleng;
-uniform float barbdleng;
-
-uniform float circthres;
-uniform int barbthresmax;
-uniform float barbthres[10];
-uniform int pennthresmax;
-uniform float pennthres[10];
+// Barbs : the shaft goes from the grid point (x = 0) to where the wind comes from (x = -S,
+// S >= 1); from that end, pennants, full barbs, then a hbarb barb. The speed is rounded to the
+// nearest hbarb barb. Lengths are fractions of the shaft. Vertices 2k and 2k+1 make segment k :
+// 0 : shaft, 1 .. 3 barb_npmax : pennants, then barb_nbmax barbs.
+uniform float barbxleng;       // Barb, along the shaft
+uniform float barbyleng;       // Barb, across the shaft
+uniform float barbdleng;       // Distance between barbs
+uniform float circthres;       // Speed under which a circle is drawn
+uniform float barb_step;       // Speed of a full barb
+uniform float barb_pstep;      // Speed of a pennant
+uniform int barb_npmax;        // Maximum number of pennants
+uniform int barb_nbmax;        // Maximum number of barbs
 
 vec3 getPos3 (float N, vec2 vertexLonLat)
 {
-  const int barbvertexmin = 2;
-  const int barbvertexmax = barbvertexmin + barbthresmax * 2 - 1;
-  const int linevertexmin = barbvertexmax + 1;
-  const int linevertexmax = linevertexmin + 1;
-  const int pennvertexmin = linevertexmax + 1;
-  const int pennvertexmax = pennvertexmin + pennthresmax * 4 - 1;
-  const int vertexmax = pennvertexmax;
+  const int nseg = gl_VertexID / 2;   // Segment
+  const int iend = gl_VertexID % 2;   // End of the segment
+  const int nsegmax = 1 + 3 * barb_npmax + barb_nbmax;
 
+  vec3 pos = vec3 (0.0, 0.0, 0.0);
 
-  vec3 pos = vec3 (0.0f, 0.0f, 0.0f);
-
-//if (gl_InstanceID != 830859)
-//  return pos;
-
-
-  // Circle
+  // Calm : a circle made of all the segments
   if (N < circthres)
     {
-      int k = gl_VertexID;
-      k = k + (k % 2);
-      float ang = float (k) * pi / (0.5f * (vertexmax - 1));
-      pos = barbdleng * vec3 (cos (ang), sin (ang), 0.0f);
-      return pos;
+      float ang = 2.0 * pi * float (nseg + iend) / float (nsegmax);
+      return barbdleng * vec3 (cos (ang), sin (ang), 0.0);
     }
 
+  // Rounded to the nearest hbarb barb
+  float hstep = 0.5 * barb_step;
+  float Nr = hstep * floor (N / hstep + 0.5);
 
-  // Number of pennants
-  int npenn = 0;
+  int npenn = int (floor (Nr / barb_pstep + 1.0e-3));
+  npenn = min (npenn, barb_npmax);
+  float rem = Nr - float (npenn) * barb_pstep;
+  int nfull = int (floor (rem / barb_step + 1.0e-3));
+  nfull = min (nfull, barb_nbmax);
+  bool hbarb = (rem - float (nfull) * barb_step > 0.5 * hstep) && (nfull < barb_nbmax);
+  int nbarb = nfull + (hbarb ? 1 : 0);
 
-  for (int i = 0; i < pennthresmax + 1; i++)
-    if (N >= pennthres[i])
-      npenn = i;  
-    else
-      break;
+  // Length along the shaft taken by pennants and barbs; a hbarb barb alone is set back
+  float pw = barbxleng;
+  float gap = ((npenn > 0) && (nbarb > 0)) ? barbdleng : 0.0;
+  float back = ((npenn == 0) && (nfull == 0) && hbarb) ? barbdleng : 0.0;
+  float used = float (npenn) * pw + gap + back + float (max (nbarb - 1, 0)) * barbdleng;
+  float S = max (1.0, used + barbdleng);
 
-  N = N - pennthres[npenn];
-
-  // Barb line
-  if ((0 <= gl_VertexID) && (gl_VertexID <= 1))
+  if (nseg == 0)
     {
-      pos = vec3 (-gl_VertexID, +0.0, +0.0);
+      // Shaft
+      pos = vec3 (-S * float (iend), 0.0, 0.0);
     }
-  // Barb
-  else if ((barbvertexmin <= gl_VertexID) && (gl_VertexID <= barbvertexmax))
+  else if (nseg <= 3 * barb_npmax)
     {
-      // Barb rank
-      int barbind = (gl_VertexID-barbvertexmin) / 2;
-      // Point id (=0, or =1)
-      int barbext = (gl_VertexID-barbvertexmin) % 2;
-
-      float Nmax = barbthres[barbind+1];
-      float Nmin = barbthres[barbind+0];
-
-      // Barb length
-      float n = min (max (0, N - Nmin), Nmax - Nmin) / (Nmax - Nmin);
-
-      pos = vec3 (-1.0 + barbind * barbdleng - n * barbxleng * barbext, 
-                  n * barbyleng * barbext, +0.0);
-    }
-  // Extend barb line
-  else if ((linevertexmin <= gl_VertexID) && (gl_VertexID <= linevertexmax) && (npenn > 0))
-    {
-      if (gl_VertexID == 12)
-        pos = vec3 (-1.0f, 0.0f, 0.0f);
-      else if (gl_VertexID == 13)
-        pos = vec3 (-1.0f - barbxleng, 0.0f, 0.0f);
-    }
-  // Pennants
-  else if ((pennvertexmin <= gl_VertexID) && (gl_VertexID <= pennvertexmax))
-    {
-      // Pennant rank
-      int pennind = (gl_VertexID-pennvertexmin) / 4;
-      // Point id (0 <= ... <= 3)
-      int pennext = (gl_VertexID-pennvertexmin) % 4;
-
-      // If pennant visible
-      if (pennind < npenn)
+      // Pennants : triangle, base on the shaft, one side parallel to the barbs
+      int k = (nseg - 1) / 3, side = (nseg - 1) % 3;
+      if (k < npenn)
         {
-          if (pennext == 0)
-            pos = vec3 (-1.0 - (pennind + 0) * barbxleng - barbxleng, 0.0f, 0.0f); 
-          else if (pennext == 1)                        
-            pos = vec3 (-1.0 - (pennind + 1) * barbxleng - barbxleng, 0.0f, 0.0f); 
-          else if (pennext == 2)                        
-            pos = vec3 (-1.0 - (pennind + 1) * barbxleng - barbxleng, barbyleng, 0.0f); 
-          else if (pennext == 3)                        
-            pos = vec3 (-1.0 - (pennind + 1) * barbxleng - barbxleng + barbxleng, 
-                        0.0f, 0.0f); 
+          float x0 = -S + float (k) * pw;
+          vec3 p0 = vec3 (x0, 0.0, 0.0);
+          vec3 p1 = vec3 (x0 + pw, 0.0, 0.0);
+          vec3 p2 = vec3 (x0 + pw - barbxleng, barbyleng, 0.0);
+          if (side == 0)
+            pos = iend == 0 ? p0 : p1;
+          else if (side == 1)
+            pos = iend == 0 ? p1 : p2;
+          else
+            pos = iend == 0 ? p2 : p0;
+        }
+    }
+  else
+    {
+      // Barbs : full ones, then the hbarb one
+      int k = nseg - 1 - 3 * barb_npmax;
+      if (k < nbarb)
+        {
+          float x = -S + float (npenn) * pw + gap + back + float (k) * barbdleng;
+          float f = (hbarb && (k == nbarb - 1)) ? 0.5 : 1.0;
+          pos = vec3 (x - f * barbxleng * float (iend), f * barbyleng * float (iend), 0.0);
         }
     }
 
-  pos.y = pos.y * (vertexLonLat.y > 0.0f ? +1 : -1);
+  pos.y = pos.y * (vertexLonLat.y > 0.0 ? +1.0 : -1.0);
 
   return pos;
+}
+
+// Plane projections : position in the map (Earth radii) of a point of the sphere
+vec2 mapPos (vec3 p)
+{
+  return compProjedPos (p, compNormedPos (p)).yz;
+}
+
+// Plane projections : the arrow is built in the map, so that its length and its shape do not
+// depend on the direction (LATLON stretches east-west by 1/cos(lat)); it points along the
+// image of the wind in the map (the direction of the streamlines drawn in the map)
+// a : direction of the wind on the sphere, b : 90 degrees to its left, L : length on the sphere
+vec3 posInMap (vec3 vertexPos, vec3 a, vec3 b, vec3 pos, float L)
+{
+  const float eps = 1.0e-3;
+
+  // Images of a and b in the map (computed first : compProjedPos sets the clip distances)
+  vec2 da = mapPos (vertexPos + eps * a);
+  vec2 db = mapPos (vertexPos + eps * b);
+  vec2 m0 = mapPos (vertexPos);
+
+  da = da - m0;
+  db = db - m0;
+
+  bool cyl = (proj == LATLON) || (proj == MERCATOR);
+
+  if (cyl)
+    {
+      // Across the date line
+      da.x = mod (da.x + pi, 2.0 * pi) - pi;
+      db.x = mod (db.x + pi, 2.0 * pi) - pi;
+    }
+
+  vec2 e = normalize (da);
+  vec2 f = vec2 (-e.y, +e.x);
+  if (da.x * db.y - da.y * db.x < 0.0)
+    f = -f;
+
+  // Same length in the map as on the screen of the globe at the centre of the view
+  vec2 m = m0 + L * proj_kc * (pos.x * e + pos.y * f);
+
+  if (cyl)
+    {
+      // Clip the arrow at the edges of the map and of the range of the current pass
+      // (the cut near the date line is that of the grid point, kept from compProjedPos)
+      float X = m.x - proj_shift;
+      gl_ClipDistance[1] = X - proj_xmin;
+      gl_ClipDistance[2] = proj_xmax - X;
+      gl_ClipDistance[3] = proj_ymax - abs (m.y);
+    }
+
+  return vec3 (0.0, m.x, m.y);
 }
 
 void main ()
 {
   noClip ();
 
-  vec2 vertexLonLat_ = getVertexLonLat (gl_InstanceID);
+  vec2 vertexLonLat_ = getVertexLonLat (int (vertexIndex));
   vec3 vertexPos = posFromLonLat (vertexLonLat_);
 
   vec3 u = normalize (vec3 (-vertexPos.y, +vertexPos.x, 0.));
@@ -193,6 +230,16 @@ void main ()
 //defined = gl_InstanceID == 830859;
   vec3 pos;
 
+  // Head size : a fraction of the length, at least head_min, at most hbarb the arrow
+  {
+    // Length of the arrow (on the sphere; in the map, times proj_kc, like head_min)
+    float len = arrow_fixed ? vscale : vscale * N / arrow_ref;
+    headf = head;
+    if (len > 0.)
+      headf = max (headf, head_min / len);
+    headf = min (headf, max (head, 0.5));
+  }
+
   if (! defined)
     pos = vec3 (+0.0, +0.0, +0.0);
   else if (arrow_kind == 0)
@@ -207,34 +254,29 @@ void main ()
     pos = getPos0 ();
     
 
-  vector_vs.alpha = 1.;
   if (defined)
     {
       D = D * deg2rad;
 
-      float X, Y;
+      float L = arrow_fixed ? vscale : vscale * N / arrow_ref;
 
-      if (arrow_fixed)
+      // Direction of the wind, and 90 degrees to its left
+      vec3 a = cos (D) * u + sin (D) * v;
+      vec3 b = cross (vertexPos, a);
+
+      if (proj == XYZ)
         {
-          X = vscale * cos (D);
-          Y = vscale * sin (D);
+          pos = vertexPos + L * (pos.x * a + pos.y * b);
+          vec3 normedPos = compNormedPos (pos);
+          vec3 projedPos = compProjedPos (pos, normedPos);
+          pos = scalePosition (projedPos, normedPos, scale0);
+          pos = pos * (1.0f + height_scale * vertexHeight);
         }
       else
         {
-          X = vscale * N * cos (D) / valmax_n;
-          Y = vscale * N * sin (D) / valmax_n;
+          vec3 projedPos = posInMap (vertexPos, a, b, pos, L);
+          pos = scalePosition (projedPos, compNormedPos (vertexPos), scale0);
         }
-     
-      float s = scalingFactor (compNormedPos (vertexPos));
-
-      pos = vertexPos + ((pos.x * X - pos.y * Y) * u + (pos.x * Y + pos.y * X) * v) / s;
-     
-      vec3 normedPos = compNormedPos (pos);
-      vec3 projedPos = compProjedPos (pos, normedPos);
-      pos = scalePosition (projedPos, normedPos, scale0);
-
-      if (proj == XYZ)
-        pos = pos * (1.0f + height_scale * vertexHeight);
     }
 
   gl_Position =  MVP * vec4 (pos, 1.);

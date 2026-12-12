@@ -49,33 +49,61 @@ void FieldVector::vector_t::setupVertexAttributes () const
 
   const auto & geometry = field->getGeometry ();
 
-  // Vector
+  // Vector : one instance per arrow kept by sample (compact buffers, see compact)
 
-  // Position
+  const auto & d = field->d;
+
+  // Grid point index
+  d.buffer_k->bind (GL_ARRAY_BUFFER);
+  auto kattr = program->getAttributeLocation ("vertexIndex");
+  glEnableVertexAttribArray (kattr); 
+  glVertexAttribIPointer (kattr, 1, GL_UNSIGNED_INT, sizeof (unsigned int), nullptr); 
+  glVertexAttribDivisor (kattr, 1);  
+
+  // Position, when the geometry stores coordinates
   auto pattr = program->getAttributeLocation ("vertexLonLat");
-  geometry->bindCoordinates (pattr);
-  glVertexAttribDivisor (pattr, 1);  
+  if (d.buffer_ck)
+    {
+      d.buffer_ck->bind (GL_ARRAY_BUFFER);
+      glEnableVertexAttribArray (pattr);
+      glVertexAttribPointer (pattr, 2, GL_FLOAT, GL_FALSE, 0, nullptr);
+      glVertexAttribDivisor (pattr, 1);  
+    }
+  else
+    {
+      glDisableVertexAttribArray (pattr);
+    }
   
   // Norm
-  field->d.buffer_n->bind (GL_ARRAY_BUFFER);
+  d.buffer_nk->bind (GL_ARRAY_BUFFER);
   auto nattr = program->getAttributeLocation ("vertexVal_n");
   glEnableVertexAttribArray (nattr); 
   glVertexAttribPointer (nattr, 1, getOpenGLType<T> (), GL_TRUE, 
                          sizeof (T), nullptr); 
   glVertexAttribDivisor (nattr, 1);  
 
-
   // Direction
-  field->d.buffer_d->bind (GL_ARRAY_BUFFER);
+  d.buffer_dk->bind (GL_ARRAY_BUFFER);
   auto dattr = program->getAttributeLocation ("vertexVal_d");
   glEnableVertexAttribArray (dattr); 
   glVertexAttribPointer (dattr, 1, getOpenGLType<T> (), GL_TRUE, 
                          sizeof (T), nullptr); 
   glVertexAttribDivisor (dattr, 1);  
 
+  // Height
   auto hattr = program->getAttributeLocation ("vertexHeight");
-  field->bindHeight (hattr);
-  glVertexAttribDivisor (hattr, 1);  
+  if (d.buffer_hk)
+    {
+      d.buffer_hk->bind (GL_ARRAY_BUFFER);
+      glEnableVertexAttribArray (hattr);
+      glVertexAttribPointer (hattr, 1, getOpenGLType<T> (), GL_TRUE, 0, nullptr);
+      glVertexAttribDivisor (hattr, 1);  
+    }
+  else
+    {
+      glDisableVertexAttribArray (hattr);
+      glVertexAttrib1f (hattr, 0.0f);
+    }
 
 }
 
@@ -113,16 +141,35 @@ void FieldVector::setup
 
   loadHeight (d.buffer_n, ld);
 
-  d.buffer_d = OpenGLBufferPtr<T> (numberOfPoints);
+  // Packed norm, direction and height kept on the CPU : the arrows are copied from them
+  // to compact buffers each time they are chosen again (reSample)
+  auto readBack = [numberOfPoints] (const OpenGLBufferPtr<T> & buf, std::vector<T> & v)
+  {
+    v.resize (numberOfPoints);
+    buf->bind (GL_ARRAY_BUFFER);
+    glGetBufferSubData (GL_ARRAY_BUFFER, 0, numberOfPoints * sizeof (T), v.data ());
+    glBindBuffer (GL_ARRAY_BUFFER, 0);
+  };
 
+  {
+    OpenGLBufferPtr<T> buffer_d (numberOfPoints);
+    pack (data_d, numberOfPoints,
+          meta_d.valmin, meta_d.valmax, meta_d.valmis, 
+          buffer_d);
+    readBack (buffer_d, d.packed_d);
+  }
 
-  pack (data_d, numberOfPoints,
-        meta_d.valmin, meta_d.valmax, meta_d.valmis, 
-        d.buffer_d);
+  readBack (d.buffer_n, d.packed_n);
+
+  if (heightbuffer && (heightbuffer != d.buffer_n))
+    readBack (heightbuffer, d.packed_h);
 
   const int npts = opts.vector.density;
 
-  geometry->sample (d.buffer_d, 0, npts);
+  std::vector<int> kept;
+  float spacing = geometry->sample (kept, npts);
+
+  compact (kept);
 
   meta.push_back (meta_n);
   meta.push_back (meta_d);
@@ -136,7 +183,9 @@ void FieldVector::setup
   values.push_back (data_n);
   values.push_back (data_d);
 
-  d.vscale = opts.vector.scale * (pi / npts) / (meta_n.valmax || 1.0f);
+  // Length of an arrow of the reference speed (the shader multiplies by N / arrow_ref) :
+  // the distance between the arrows kept by sample
+  d.vscale = opts.vector.scale * spacing;
 
   palette = Palette (opts.palette, getNormedMinValue (), getNormedMaxValue ());
   
@@ -167,8 +216,12 @@ const
   program->set (light);
   field->palette.set (program);
 
-  scale0 *= 0.99;
+  // The norm is drawn at the scale of the field, like a scalar field, but its
+  // depth is pushed back a little, so that lines at the same scale (arrows,
+  // streamlines, coastlines) stay in front of it
 
+  // SCALAR is shared with the scalar fields : every uniform is set, so that
+  // none keeps the value of the last scalar field drawn
   program->set ("scale0", scale0);
   program->set ("valmin", valmin[0]);
   program->set ("valmax", valmax[0]);
@@ -177,9 +230,18 @@ const
   program->set ("height_scale", opts.geometry.height.scale);
   program->set ("Nmax", 255);
   program->set ("discrete", false);
+  program->set ("dinteger", false);
+  program->set ("smoothed", false);
+  program->set ("lreverse", false);
+  program->set ("RGBAM", OptionColor (0, 0, 0, 0));
   program->set ("mpiview_scale", 0.0f);
+  program->set ("useVertexMask", false);
+  program->set ("frame", 0);
 
+  glEnable (GL_POLYGON_OFFSET_FILL);
+  glPolygonOffset (1.0f, 64.0f);
   geometry->renderTriangles ();
+  glDisable (GL_POLYGON_OFFSET_FILL);
 
   view.delMVP (program);
 }
@@ -194,7 +256,7 @@ public:
   arrow_t (int _numPoints, const std::vector<unsigned int> & _ind) 
       : ind (_ind), numPoints (_numPoints), fillable (true) {}
   arrow_t (int _numPoints, GLenum _linemode = GL_LINE_STRIP) 
-      : numPoints (_numPoints), fillable (false), linemode (_linemode) {}
+      : ind (), numPoints (_numPoints), fillable (false), linemode (_linemode) {}
   arrow_t (const std::vector<unsigned int> & _ind) 
       : ind (_ind), numPoints (_ind.size ()), fillable (false), linemode (GL_LINES) {}
   // Shapes of arrows
@@ -209,6 +271,8 @@ public:
       glDrawElementsInstanced (GL_TRIANGLES, ind.size (), GL_UNSIGNED_INT, &ind[0], numberOfPoints);
     else if (linemode == GL_LINE_STRIP) 
       glDrawArraysInstanced (GL_LINE_STRIP, 0, numPoints, numberOfPoints); 
+    else if ((linemode == GL_LINES) && ind.empty ())
+      glDrawArraysInstanced (GL_LINES, 0, numPoints, numberOfPoints);
     else if (linemode == GL_LINES)
       glDrawElementsInstanced (GL_LINES, numPoints, GL_UNSIGNED_INT, &ind[0], numberOfPoints);
   }
@@ -254,6 +318,7 @@ const
   program->set ("height_scale", opts.geometry.height.scale);
 
   const arrow_t * arrow = nullptr;
+  arrow_t barbs (0);
 
 
   if (opts.vector.arrow.on)
@@ -261,7 +326,11 @@ const
       program->set ("color0", opts.vector.arrow.color);
       program->set ("arrow_fixed", opts.vector.arrow.fixed.on);
       program->set ("arrow_min", opts.vector.arrow.min);
+      // Speed drawn with the length of the distance between arrows
+      program->set ("arrow_ref", opts.vector.arrow.ref > 0.0f ? opts.vector.arrow.ref : valmax[0]);
       program->set ("head", opts.vector.arrow.head_size);
+      // Minimum head size, from pixels to a distance on the sphere
+      program->set ("head_min", view.pixelToDistAtNadir (opts.vector.arrow.head_min));
      
       static const std::vector<arrow_t> arrows =
       {
@@ -278,41 +347,40 @@ const
     }
   else if (opts.vector.barb.on)
     {
+      const auto & barb = opts.vector.barb;
+
       program->set ("arrow_fixed", true);
-      program->set ("color0", opts.vector.barb.color);
+      program->set ("arrow_min", 0.0f);
+      program->set ("color0", barb.color);
 
-      program->set ("barbxleng", opts.vector.barb.length * std::cos (opts.vector.barb.angle * deg2rad));
-      program->set ("barbyleng", opts.vector.barb.length * std::sin (opts.vector.barb.angle * deg2rad));
-      program->set ("barbdleng", opts.vector.barb.dleng);
-      program->set ("circthres", opts.vector.barb.circle.level);
-      program->set ("barbthresmax", opts.vector.barb.levels.size ()-1);
-      program->set ("barbthres", opts.vector.barb.levels);
-      program->set ("pennthresmax", opts.vector.barb.pennant.levels.size ()-2);
-      program->set ("pennthres", opts.vector.barb.pennant.levels);
+      // Glyph lengths are fractions of the shaft
+      program->set ("vscale", field->d.vscale * barb.shaft);
+      program->set ("barbxleng", barb.length * std::cos (barb.angle * deg2rad));
+      program->set ("barbyleng", barb.length * std::sin (barb.angle * deg2rad));
+      program->set ("barbdleng", barb.dleng);
+      program->set ("circthres", barb.circle.level);
 
-      static const std::vector<arrow_t> arrows =
-      {
-        arrow_t ({
-                   0, 1, // Line
-                   2, 3, // First barb
-                   4, 5, // Second barb
-                   6, 7, // Third bard
-                   8, 9, // Fourth barb
-                   10, 11, // Fifth barb
-                   12, 13, // Line
-                   14, 15, 15, 16, 16, 17, // First pennant (triangle)
-                   18, 19, 19, 20, 20, 21, // Second pennant 
-                 }),
-      };
+      // Number of pennants and barbs from the maximum of the field
+      float step = std::max (barb.step, 1.0e-3f);
+      float pstep = std::max (barb.pennant.step, step);
+      int npmax = std::min (20, 1 + static_cast<int> (valmax[0] / pstep));
+      int nbmax = std::min (20, 1 + static_cast<int> (pstep / step));
 
+      program->set ("barb_step", step);
+      program->set ("barb_pstep", pstep);
+      program->set ("barb_npmax", npmax);
+      program->set ("barb_nbmax", nbmax);
       program->set ("arrow_kind", 3);
-      arrow = &arrows[0];
 
+      // Segment k : vertices 2k and 2k+1 (shaft, 3 per pennant, 1 per barb; at least 16 for
+      // the circle of calm)
+      int nseg = std::max (16, 1 + 3 * npmax + nbmax);
+      barbs = arrow_t (2 * nseg, GL_LINES);
+      arrow = &barbs;
     }
 
-  const int numberOfPoints = geometry->getNumberOfPoints ();
-
-  arrow->render (numberOfPoints, opts.vector.arrow.fill.on);
+  // One instance per arrow kept by sample
+  arrow->render (field->d.nkept, opts.vector.arrow.fill.on);
 
   view.delMVP (program);
 }
@@ -335,11 +403,8 @@ const
 
 void FieldVector::reSample (const View & view)
 {
-  if (! values[1].allocated ())
+  if (d.packed_d.empty ())
     return; 
-
-  const FieldMetadata & meta_n = meta[0];
-  const FieldMetadata & meta_d = meta[1];
 
   const OptionsView & view_opts = view.getOptions ();
   float w = view_opts.distance * deg2rad * view_opts.fov;
@@ -348,13 +413,71 @@ void FieldVector::reSample (const View & view)
 
   const auto & geometry = getGeometry ();
 
-  pack (values[1], geometry->getNumberOfPoints (), 
-        meta_d.valmin, meta_d.valmax, meta_d.valmis, 
-        d.buffer_d);
+  std::vector<int> kept;
+  float spacing = geometry->sample (kept, npts);
 
-  geometry->sample (d.buffer_d, 0, npts);
+  compact (kept);
 
-  d.vscale = opts.vector.scale * (pi / npts) / (meta_n.valmax || 1.0f);
+  d.vscale = opts.vector.scale * spacing;
+}
+
+void FieldVector::compact (const std::vector<int> & kept)
+{
+  // Arrows kept by sample, without the points where the wind is missing (direction 0),
+  // copied to compact buffers, so that only they are drawn (one instance each)
+
+  const auto & geometry = getGeometry ();
+
+  std::vector<unsigned int> k;
+  std::vector<T> nk, dk, hk;
+  std::vector<float> ck;
+
+  k.reserve (kept.size ());
+  for (int i : kept)
+    if (d.packed_d[i] != 0)
+      k.push_back (i);
+
+  // Keep the buffers non-empty
+  d.nkept = k.size ();
+  if (k.empty ())
+    k.push_back (0);
+
+  const int n = k.size ();
+
+  nk.resize (n);
+  dk.resize (n);
+  for (int j = 0; j < n; j++)
+    {
+      nk[j] = d.packed_n[k[j]];
+      dk[j] = d.packed_d[k[j]];
+    }
+
+  if (heightbuffer)
+    {
+      const std::vector<T> & h = d.packed_h.empty () ? d.packed_n : d.packed_h;
+      hk.resize (n);
+      for (int j = 0; j < n; j++)
+        hk[j] = h[k[j]];
+    }
+
+  // When the geometry stores coordinates, the shader does not compute them from the index :
+  // the coordinates of the arrows are computed here (mapping the stored ones is slow)
+  if (geometry->getVertexBuffer ())
+    {
+      ck.resize (2 * n);
+#pragma omp parallel for
+      for (int j = 0; j < n; j++)
+        geometry->index2latlon (k[j], &ck[2*j+1], &ck[2*j+0]);
+    }
+
+  d.buffer_k  = OpenGLBufferPtr<unsigned int> (k);
+  d.buffer_nk = OpenGLBufferPtr<T> (nk);
+  d.buffer_dk = OpenGLBufferPtr<T> (dk);
+  d.buffer_hk = hk.empty () ? OpenGLBufferPtr<T> () : OpenGLBufferPtr<T> (hk);
+  d.buffer_ck = ck.empty () ? OpenGLBufferPtr<float> () : OpenGLBufferPtr<float> (ck);
+
+  // The vertex array is set up again with the new buffers
+  vector.VAID.clear ();
 }
 
 void FieldVector::reSize (const View & view)

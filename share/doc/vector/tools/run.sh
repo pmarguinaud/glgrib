@@ -206,7 +206,59 @@ lengths ()
   done
 }
 
-S=${*:-density sampling seam barbs rotation norm arrows missing shared fixes lambert heads lengths}
+# 14. LATLON (V6) : arrows built in the map; MERCATOR and POLAR_NORTH for comparison
+latlon ()
+{
+  $R $O ll_60 "$G25 $A $C --view.projection LATLON --view.lat 60 --view.lon 0 --view.fov 10"
+  $R $O ll_60_fixed "$G25 $A $F $C --view.projection LATLON --view.lat 70 --view.lon 0 --view.fov 10"
+  $R $O ll_world "$G25 $A $C --view.projection LATLON --view.lat 0 --view.lon 0 --view.fov 34
+    --render.width 1000 --render.height 500"
+  $R $O ll_merc "$G25 $A $C --view.projection MERCATOR --view.lat 60 --view.lon 0 --view.fov 10"
+  $R $O ll_polar "$G25 $A $C --view.projection POLAR_NORTH --view.lat 80 --view.lon 0 --view.fov 10"
+}
+
+# 15. Barbs (V7) : 0.25 degree grid at 900 hPa, 200 hPa jet; BUILD=before : options of master
+#     (barb.levels, barb.pennant.levels), otherwise barb.step, barb.pennant.step
+barbs7 ()
+{
+  B="$G25 $A --field[0].vector.arrow.off --field[0].vector.barb.on --field[0].vector.barb.color black"
+  J="--field[0].path share/glgrib/testdata/uv200.grib%paramId=131 share/glgrib/testdata/uv200.grib%paramId=132
+     --field[0].type VECTOR --field[0].user_pref.off $A --field[0].vector.arrow.off --field[0].vector.barb.on
+     --field[0].vector.barb.color black $C --view.lat -30 --view.lon 140"
+  $R $O barb_nh "$B $C --view.lat 55 --view.lon -30 --view.fov 4"
+  $R $O barb_sh "$B $C --view.lat -50 --view.lon 60 --view.fov 4"
+  $R $O barb_calm "$B $C --view.lat 30 --view.lon -40 --view.fov 4"
+  $R $O jet_barb "$J --view.fov 2"
+  $R $O jet_barb_zoom "$J --view.fov 0.6"
+  if [ "$BUILD" = before ]
+  then
+    $R $O jet_barb_10 "$J --view.fov 2 --field[0].vector.barb.levels 0 10 20 30 40 50
+      --field[0].vector.barb.pennant.levels 0 50 100"
+    $R $O jet_barb_lev4 "$J --view.fov 2 --field[0].vector.barb.levels 0 10 20 30"
+  else
+    $R $O jet_barb_10 "$J --view.fov 2 --field[0].vector.barb.step 10 --field[0].vector.barb.pennant.step 50"
+    $R $O jet_barb_lev4 "$J --view.fov 2 --field[0].vector.barb.step 10 --field[0].vector.barb.pennant.step 30"
+  fi
+}
+
+# 16. Reference arrow (V4) : --arrowkey.on, globe, zoom, LATLON, field maximum, 200 hPa jet
+key ()
+{
+  SURF="--field[0].path $W/glob025/SURFWIND.U.PHYS.grb $W/glob025/SURFWIND.V.PHYS.grb --field[0].type VECTOR
+        --field[0].user_pref.off"
+  J="--field[0].path share/glgrib/testdata/uv200.grib%paramId=131 share/glgrib/testdata/uv200.grib%paramId=132
+     --field[0].type VECTOR --field[0].user_pref.off"
+  K="--arrowkey.on"
+  $R $O key_xyz "$G25 $A $C --field[0].vector.arrow.ref 20 $K --view.lat 45 --view.lon 0 --view.fov 10"
+  $R $O key_xyz_zoom "$G25 $A $C --field[0].vector.arrow.ref 20 $K --view.lat 45 --view.lon 0 --view.fov 2"
+  $R $O key_ll "$G25 $A $C --field[0].vector.arrow.ref 20 $K --view.projection LATLON --view.lat 45
+    --view.lon 0 --view.fov 10"
+  $R $O key_max "$SURF $A $C $K --view.lat 45 --view.lon 0 --view.fov 10"
+  $R $O key_jet "$J $A $C --field[0].vector.arrow.ref 50 $K --arrowkey.units m/s --view.lat -30 --view.lon 140
+    --view.fov 8 --field[0].vector.arrow.color blue"
+}
+
+S=${*:-density sampling seam barbs rotation norm arrows missing shared fixes lambert heads lengths latlon barbs7 key}
 for s in $S
 do
   $s

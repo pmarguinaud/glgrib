@@ -1,22 +1,26 @@
 ---
-title: "glgrib vector fields: fixes of V1 to V5, V8, V9 and V11"
+title: "glgrib vector fields: fixes of V1 to V9 and V11"
 subtitle: "branch vector-fixes, against master (ed37a516)"
-date: 2026-12-10
+date: 2026-12-12
 ---
 
 # Summary
 
-The study of `FieldVector` (VECTOR.pdf) found 11 problems. This branch fixes the three small
-ones: V8 (an abort on missing values), V9 (the norm hidden by the landscape or by a masked
-scalar field) and V11 (dead code). The images are made with both builds by
-`tools/run.sh DIR missing shared fixes`, and assembled by `tools/fixes.py`.
+The study of `FieldVector` (VECTOR.pdf) found 11 problems. This branch fixes all of them but
+V10 (the cost of drawing every grid point). Each section shows images made with the build
+before the fix and with the fix; the commands are in `tools/run.sh` (one section per fix).
 
-| # | Problem | Fix | Evidence |
-|---|---------|-----|----------|
-| V8 | v missing where u is valid: glgrib aborts | a point is missing when u or v is missing, each compared with its own missing value; no exception | figure 1, test `vector_missing_v` |
-| V9 | norm drawn at 0.99 times the scale of the field, under the landscape | drawn at the scale of the field, its depth pushed back by `glPolygonOffset` so that lines at the same scale stay in front | figure 2 |
-| V9 | uniforms of `SCALAR` not reset: a masked scalar field hides the norm | every uniform of the shared program is set | figure 3, test `vector_norm_mask` |
-| V11 | `(valmax || 1.0f)`, `vector_vs.alpha` | removed | the 23 vector and stream tests |
+| # | Problem | Fix |
+|---|---------|-----|
+| V1, V2 | arrows not evenly spaced on lat/lon and reduced Gaussian grids | real grid steps, real number of points per row |
+| V3 | arrows 2.2 times too dense near the pole of a stretched grid | arrows chosen by real distance |
+| V4 | arrows shrink to dots when zooming in; no scale for the speed | length from the real distance between arrows; `vector.arrow.ref`; reference arrow `--arrowkey.on` |
+| V5 | heads too small to be read | `head_size` 0.2, `head_min` 4 pixels |
+| V6 | LATLON stretches arrows east-west by 1/cos(lat) | arrows built in the map |
+| V7 | barbs: 6 levels hard-coded, partial barbs, diamond for calm, shafts touching | any speed, half barbs, circle, shorter shaft; `barb.step`, `barb.pennant.step`, `barb.shaft` |
+| V8 | v missing where u is valid: glgrib aborts | a point is missing when u or v is missing |
+| V9 | norm hidden by the landscape or by a masked scalar field | drawn at the scale of the field; every uniform set |
+| V11 | dead code | removed |
 
 # V8: missing values
 
@@ -189,13 +193,87 @@ distance. Arrows and barbs then shrank to dots when zooming in.
 
 ![Surface and 900 hPa winds on the 0.25° grid, each with its own maximum (before, after), and with `arrow.ref 20` (right): the same speed has the same length.](fig/v4_ref.png)
 
-Barbs now have the length of the distance between them, and their shafts touch the next barb
-along the wind (V7, not fixed). No reference arrow is drawn on the screen yet.
+Barbs now have the length of the distance between them; their shafts would touch the next barb
+along the wind, which V7 fixes.
+
+## Reference arrow
+
+`--arrowkey.on` draws, in the bottom right corner, an arrow of the reference speed of the first
+vector field drawn with arrows of variable length (`vector.arrow.ref`, or the maximum of the
+field), with its value. It is redrawn when zooming, since the length of the arrows changes with
+the distance between them. Options: `arrowkey.units` (written after the value), `arrowkey.color`,
+`arrowkey.background` (a box behind the arrow and its label, white by default; alpha 0 for none),
+`arrowkey.font`, `arrowkey.position.x`, `arrowkey.position.y` (right end of the arrow). The key
+is not drawn for fixed-length arrows and barbs, whose length says nothing about the speed.
+
+![Reference arrow (`--arrowkey.on`): globe at `fov 10` and `fov 2`, LATLON, field maximum (26.1), 200 hPa jet with `arrow.ref 50` and `arrowkey.units m/s`; below, the corners enlarged.](fig/v4_key.png)
+
+# V6: LATLON
+
+The arrow was built on the sphere and then projected. MERCATOR and the polar projections are
+conformal, and a factor corrected the length; LATLON stretches east-west by 1/cos(lat): at 70°N
+an eastward arrow was 2.9 times longer than a northward one of the same speed.
+
+On plane projections, the arrow is now built in the map: the shader maps the grid point and two
+points a little away from it along the wind and across it; the arrow points along the image of
+the wind (the direction of a streamline drawn in the map), with a length that depends only on
+the speed (its length on the globe at the centre of the view), and its head and barbs are drawn
+in the map, undistorted. The clip distances of the map edges are computed at each vertex, so
+arrows are cut cleanly at the edges and at the date line.
+
+On MERCATOR and polar projections, which are conformal, the images hardly change.
+
+![0.25° wind at 900 hPa: LATLON at 60°N, LATLON at 70°N with arrows of fixed length (before, eastward arrows were 3 times longer), MERCATOR and POLAR_NORTH (almost the same).](fig/v6_latlon.png)
+
+![The whole globe on LATLON: before, the arrows of high latitudes are stretched east-west; after, all have the same scale; arrows are cut at the edges.](fig/v6_world.png)
+
+![Tests on LATLON: `windaustralia3` (37°S, arrows of fixed length 1.25 times shorter east-west) and `windaustralia2`.](fig/v6_tests.png)
+
+# V7: barbs
+
+The barb was built by the shader from `barb.levels` (one barb per level) and
+`barb.pennant.levels`, but the list of vertices was hard-coded for 5 barbs and 2 pennants: other
+levels lost pennants or barbs, or drew stray ticks. A barb grew continuously between two levels,
+the calm "circle" was a diamond, and the shaft was as long as the distance between barbs, so
+that shafts touched.
+
+The barb is now drawn from two speeds:
+
+- `barb.step` (default 5): the speed of a full barb; the speed is rounded to the nearest half
+  barb, which is drawn half as long (the WMO convention: 10 and 5 knots, or here 5 and 2.5 m/s);
+  a half barb alone is set back from the end of the shaft;
+- `barb.pennant.step` (default 25): the speed of a pennant.
+
+Any number of pennants is drawn (as many as the maximum of the field needs); the number of
+vertices of an instance is computed from it, segment by segment (`glDrawArraysInstanced`), and
+the shader no longer refers to hard-coded vertex numbers. From the end of the shaft: pennants,
+full barbs, the half barb. When they do not fit, the shaft is lengthened.
+
+- `barb.shaft` (default 0.75): the length of the shaft, as a fraction of the distance between
+  barbs, so that a barb never reaches the next one; `barb.length` (0.35) and `barb.dleng`
+  (0.13) are now fractions of the shaft;
+- calm (`barb.circle.level`): a circle of 16 segments;
+- `barb.levels` and `barb.pennant.levels` are removed (no test used them).
+
+![Barbs on the 0.25° grid at 900 hPa (55°N, and weak winds at 30°N) and on the 200 hPa jet over Australia, before and after: shafts no longer touch.](fig/v7_barbs.png)
+
+![Enlarged: on the jet, before, one pennant (25 m/s) then barbs growing continuously; after, one pennant, full barbs and a half barb (here 42.5 m/s); weak winds: diamonds become circles, a lone half barb is set back from the end.](fig/v7_detail.png)
+
+![Other steps: before, `barb.levels 0 10 20 30` lost the pennant of the jet; after, any steps, here 10 and 30 (one pennant, then barbs of 10).](fig/v7_steps.png)
+
+![The two tests with barbs: `windaustralia4` (globe) and `windgeop` (POLAR_NORTH).](fig/v7_tests.png)
 
 # Tests
 
-With the new head defaults (V5) and lengths (V4), the 21 tests with arrows change, and their
-references are updated (`streammotion`, not deterministic, excepted). The list below is about V8, V9 and V11.
+With the new head defaults (V5) and lengths (V4), the 21 tests with arrows changed, and their
+references were updated (`streammotion`, not deterministic, excepted).
+
+With V6 and V7, the 25 tests with a vector or stream field give the same images as with V1 to V5,
+except 6: the 4 tests on plane projections (`windaustralia2` and `windaustralia3` on LATLON,
+12.5 % and 27.5 % of pixels changed; `joachim` and `wind4` on POLAR_NORTH, 0.4 % and 0.02 %),
+and the 2 tests with barbs (`windaustralia4`, `windgeop`). The reference arrow is off by default.
+
+The list below is about V8, V9 and V11.
 
 The 23 tests with a vector or stream field were run with master and with this branch:
 

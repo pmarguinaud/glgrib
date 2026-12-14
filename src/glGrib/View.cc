@@ -2,12 +2,14 @@
 #include "glGrib/Trigonometry.h"
 #include "glGrib/OpenGL.h"
 #include "glGrib/Projection.h"
+#include "Formulas.h"
 
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 #include <iostream>
 #include <cctype>
 #include <cmath>
+#include <stdexcept>
 
 namespace glGrib
 {
@@ -22,10 +24,8 @@ const int nclip = 4;
 // must be smaller than pi / 2 (distance between the cut and the region drawn by a pass)
 const float cutBand = 0.45f * pi;
 
-// Polar projections : points closer to the opposite pole are not drawn (60 degrees)
-const float polarDmin = 1.0f - std::sin (glm::radians (60.0f));
 
-// Schmidt transform (same formulas as in shaders/include/schmidt.h);
+// Schmidt transform (as in shaders/include/schmidt.h);
 // the inverse transform is obtained by changing the sign of omc2
 const glm::vec3 schmidt (const glm::vec3 & pos, const glm::mat3 & rotd, const glm::mat3 & roti,
                          float omc2, float opc2)
@@ -33,7 +33,7 @@ const glm::vec3 schmidt (const glm::vec3 & pos, const glm::mat3 & rotd, const gl
   glm::vec3 xyz = glm::normalize (roti * pos);
   float lon = std::atan2 (xyz.y, xyz.x);
   float sinlat = glm::clamp (xyz.z, -1.0f, +1.0f);
-  float w = (omc2 + sinlat * opc2) / (opc2 + sinlat * omc2);
+  float w = formulas::schmidtSinLat (sinlat, omc2, opc2);
   float lat = std::asin (glm::clamp (w, -1.0f, +1.0f));
   xyz = lonlat2xyz (lon, lat);
   return glm::normalize (rotd * xyz);
@@ -200,9 +200,12 @@ void View::setMVP (Program * program) const
       program->set ("proj_xmax", xmax);
       program->set ("proj_cut", cutBand);
       float ymax = ps.current ()->getType () == Projection::LATLON ? latmax 
-                 : std::log (std::tan (pi / 4.0f + latmax / 2.0f));
+                 : formulas::mercatorY (latmax);
       program->set ("proj_ymax", ymax);
-      program->set ("proj_dmin", polarDmin);
+      // Polar projections : points beyond latitude view.clip.polar in the other
+      // hemisphere are not drawn (1 +/- z < dmin)
+      float latpolar = glm::radians (glm::clamp (float (opts.clip.polar), -89.0f, 89.0f));
+      program->set ("proj_dmin", 1.0f - std::sin (latpolar));
     }
 
   if (opts.clip.on)
@@ -530,7 +533,8 @@ View::transform_type View::typeFromString (std::string str)
     if_type (PERSPECTIVE);
     if_type (ORTHOGRAPHIC);
 #undef if_type
-  return PERSPECTIVE;
+  throw std::runtime_error ("Unknown transformation `" + str
+                          + "' : valid transformations are PERSPECTIVE, ORTHOGRAPHIC");
 }
 
 void View::toggleTransformType ()

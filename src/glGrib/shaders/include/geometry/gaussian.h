@@ -1,5 +1,6 @@
 
 #include "geometry/gaussian/kinds.h"
+#include "formulas.h"
 
 layout (std430, binding=geometry_gaussian_jlat_idx) buffer geometry_gaussian1
 {
@@ -63,8 +64,7 @@ vec2 getGaussianVertexLonLat (int jglo)
   else
     {
       float sincoordy = sin (coordy);
-      lat = asin ((geometry_gaussian_omc2 + sincoordy * geometry_gaussian_opc2) 
-                / (geometry_gaussian_opc2 + sincoordy * geometry_gaussian_omc2));
+      lat = asin (schmidtSinLat (sincoordy, geometry_gaussian_omc2, geometry_gaussian_opc2));
       lon = coordx;
 
       float coslat = cos (lat), sinlat = sin (lat);

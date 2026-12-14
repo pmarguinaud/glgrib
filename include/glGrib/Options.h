@@ -167,7 +167,14 @@ DEF_OPTION_STRING (OptionFieldType);
 DEF_OPTION_STRING (OptionPath);
 DEF_OPTION_STRING (OptionProjection);
 DEF_OPTION_STRING (OptionTransformation);
+DEF_OPTION_STRING (OptionLandscapeProjection);
 DEF_OPTION_STRING (OptionFieldRef);
+
+// Names are checked when the option is parsed (see Projection::typeFromString
+// and View::typeFromString)
+std::istream & operator >> (std::istream &, OptionProjection &);
+std::istream & operator >> (std::istream &, OptionTransformation &);
+std::istream & operator >> (std::istream &, OptionLandscapeProjection &);
 DEF_OPTION_STRING (OptionPaletteName);
 
 class OptionColor
@@ -285,6 +292,11 @@ namespace OptionsParserDetail
           std::stringstream in (v);
           in >> *value;
         }
+      catch (const std::exception & e)
+        {
+          throw std::runtime_error (std::string ("Parsing option ") + name 
+                + std::string (" failed : ") + e.what ());
+        }
       catch (...)
         {
           throw std::runtime_error (std::string ("Parsing option ") + name 
@@ -392,6 +404,7 @@ namespace OptionsParserDetail
   template <> const std::string optionTmpl    <OptionProjection>      ::type ();
   template <> const std::string optionTmpl    <OptionPaletteName>     ::type ();
   template <> const std::string optionTmpl    <OptionTransformation>  ::type ();
+  template <> const std::string optionTmpl    <OptionLandscapeProjection> ::type ();
   template <> const std::string optionTmpl    <OptionFieldType>       ::type ();
   template <> const std::string optionTmpl    <OptionPath>            ::type ();
   template <> const std::string optionTmplList<OptionPath>            ::type ();
@@ -458,6 +471,7 @@ public:
   DEF_APPLY (OptionProjection);
   DEF_APPLY (OptionPaletteName);
   DEF_APPLY (OptionTransformation);
+  DEF_APPLY (OptionLandscapeProjection);
   DEF_APPLY (OptionPath);
   DEF_APPLY (OptionFieldType);
   DEF_APPLY (std::vector<OptionPath>);
@@ -585,6 +599,7 @@ private:
   DEF_APPLY (OptionProjection                  , OptionsParserDetail::optionTmpl<OptionProjection>);
   DEF_APPLY (OptionPaletteName                 , OptionsParserDetail::optionTmpl<OptionPaletteName>);
   DEF_APPLY (OptionTransformation              , OptionsParserDetail::optionTmpl<OptionTransformation>);
+  DEF_APPLY (OptionLandscapeProjection         , OptionsParserDetail::optionTmpl<OptionLandscapeProjection>);
   DEF_APPLY (std::vector<OptionPath>           , OptionsParserDetail::optionTmplList<OptionPath>);
   DEF_APPLY (OptionFieldRef                    , OptionsParserDetail::optionTmpl<OptionFieldRef>);
   DEF_APPLY (std::vector<OptionFieldRef>       , OptionsParserDetail::optionTmplList<OptionFieldRef>);
@@ -1445,7 +1460,7 @@ public:
   {
     bool on = true;
   } visible;
-  std::string projection = "LONLAT";
+  OptionLandscapeProjection projection = "LONLAT";
   std::string path  = "landscape/Whole_world_-_land_and_oceans_08000.png";
   float  orography  = 0.05;
   struct
@@ -1813,6 +1828,7 @@ public:
     DESC (on,            Clip the view to the viewport rectangle);
     DESC (dlon,          Obsolete and ignored);
     DESC (dlat,          Lat/lon and Mercator : distance in latitude from the poles where the map stops);
+    DESC (polar,         Polar projections : latitude in the other hemisphere where the map stops);
     DESC (xmin,          Min viewport x coordinate (fraction of the window width));
     DESC (xmax,          Max viewport x coordinate (fraction of the window width));
     DESC (ymin,          Min viewport y coordinate (fraction of the window height));
@@ -1820,6 +1836,7 @@ public:
   }
   float dlon = 10.0f;
   float dlat =  5.0f;
+  float polar = 60.0f;
   float xmin = 0.0f, xmax = 1.0f, ymin = 0.0f, ymax = 1.0f;
   bool on = true;
 };

@@ -2,6 +2,7 @@
 #include "glGrib/Trigonometry.h"
 #include "glGrib/FitPolynomial.h"
 #include "glGrib/MD5.h"
+#include "Formulas.h"
 
 #include <glm/gtc/matrix_transform.hpp>
 
@@ -970,7 +971,7 @@ void GeometryGaussian::setupCoordinates ()
       if (misc_gaussian.rotated)
         {
           float sincoordy = std::sin (coordy);
-          lat = std::asin ((misc_gaussian.omc2 + sincoordy * misc_gaussian.opc2) / (misc_gaussian.opc2 + sincoordy * misc_gaussian.omc2));
+          lat = std::asin (formulas::schmidtSinLat (sincoordy, misc_gaussian.omc2, misc_gaussian.opc2));
         }
       else
         {
@@ -1324,7 +1325,7 @@ const
 
   coordx = lon;
   float sinlat = std::sin (lat);
-  coordy = std::asin ((-misc_gaussian.omc2 + sinlat * misc_gaussian.opc2) / (misc_gaussian.opc2 - sinlat * misc_gaussian.omc2));
+  coordy = std::asin (formulas::schmidtSinLat (sinlat, -misc_gaussian.omc2, misc_gaussian.opc2));
 }
 
 int GeometryGaussian::latlon2jlatjlon (float lat, float lon, int & jlat, int & jlon) const
@@ -1431,7 +1432,7 @@ void GeometryGaussian::applyUVangle (BufferPtr<float> & angle) const
         {
           float coordy = misc_gaussian.latgauss[jlat];
           float sincoordy = std::sin (coordy);
-          float lat = std::asin ((misc_gaussian.omc2 + sincoordy * misc_gaussian.opc2) / (misc_gaussian.opc2 + sincoordy * misc_gaussian.omc2));
+          float lat = std::asin (formulas::schmidtSinLat (sincoordy, misc_gaussian.omc2, misc_gaussian.opc2));
           float coslat = std::cos (lat); float sinlat = std::sin (lat);
           for (int jlon = 0; jlon < grid_gaussian.pl[jlat]; jlon++)
             {
@@ -1702,7 +1703,38 @@ const glm::vec2 GeometryGaussian::xyz2conformal (const glm::vec3 & xyz) const
 {
   float lon = atan2 (xyz.y, xyz.x);
   float lat = std::asin (xyz.z);
-  return glm::vec2 (lon, std::log (std::tan (pi / 4.0f + lat / 2.0f)));
+  return glm::vec2 (lon, formulas::mercatorY (lat));
+}
+
+const glm::vec2 GeometryGaussian::jlonlat2merc (const jlonlat_t & jlonlat) const
+{
+  int jlat = jlonlat.jlat;
+  int jlon = jlonlat.jlon;
+  float coordy = misc_gaussian.latgauss[jlat-1];
+  float coordx = 2. * M_PI * (float)(jlon-1) / (float)grid_gaussian.pl[jlat-1];
+  return glm::vec2 (coordx, formulas::mercatorY (coordy));
+}
+
+const glm::vec3 GeometryGaussian::jlonlat2xyz (const jlonlat_t & jlonlat) const
+{
+  int jlat = jlonlat.jlat;
+  int jlon = jlonlat.jlon;
+  float coordy = misc_gaussian.latgauss[jlat-1];
+  float sincoordy = std::sin (coordy);
+  float lat = std::asin (formulas::schmidtSinLat (sincoordy, misc_gaussian.omc2, misc_gaussian.opc2));
+  float coslat = std::cos (lat); float sinlat = std::sin (lat);
+  float coordx = 2. * M_PI * (float)(jlon-1) / (float)grid_gaussian.pl[jlat-1];
+  float lon = coordx;
+  float coslon = std::cos (lon); float sinlon = std::sin (lon);
+
+  float X = coslon * coslat;
+  float Y = sinlon * coslat;
+  float Z =          sinlat;
+
+  if (! misc_gaussian.rotated)
+    return glm::vec3 (X, Y, Z);
+ 
+  return misc_gaussian.rot * glm::vec3 (X, Y, Z);
 }
 
 const glm::vec3 GeometryGaussian::conformal2xyz (const glm::vec2 & merc) const
@@ -1711,7 +1743,7 @@ const glm::vec3 GeometryGaussian::conformal2xyz (const glm::vec2 & merc) const
   float coordy = 2.0f * std::atan (std::exp (merc.y)) - halfpi;
   float sincoordy = std::sin (coordy);
 
-  float lat = std::asin ((misc_gaussian.omc2 + sincoordy * misc_gaussian.opc2) / (misc_gaussian.opc2 + sincoordy * misc_gaussian.omc2));
+  float lat = std::asin (formulas::schmidtSinLat (sincoordy, misc_gaussian.omc2, misc_gaussian.opc2));
   float lon = coordx;
 
   float X, Y, Z;

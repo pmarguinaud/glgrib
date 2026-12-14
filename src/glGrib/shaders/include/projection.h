@@ -1,8 +1,8 @@
 #include "projection/kind.h"
+#include "formulas.h"
 
 uniform int proj = 0;
 uniform bool isflat = true;
-const float pi = 3.1415926;
 
 uniform bool apply_coordm = false;
 uniform mat3 COORDM;
@@ -61,8 +61,8 @@ vec3 compMapPos (vec3 p)
 
   if ((proj == LATLON) || (proj == MERCATOR))
     {
-      float lat = asin (clamp (p.z, -1.0, +1.0));
-      float dlon = atan (p.y, p.x) - proj_lonc;
+      float lat = latOfPos (p);
+      float dlon = lonOfPos (p) - proj_lonc;
 
       if (proj_wrap == 0)
         {
@@ -86,24 +86,17 @@ vec3 compMapPos (vec3 p)
         }
       else
         {
-          lat = clamp (lat, -1.5690, +1.5690);
-          Y = log (tan (pi / 4.0 + lat / 2.0));
+          Y = mercatorY (clamp (lat, -mercatorLatMax, +mercatorLatMax));
         }
       c3 = proj_ymax - abs (Y);
     }
   else
     {
-      // Stereographic, scale 1 at the pole; the central meridian points
-      // downwards from the pole
       float s = (proj == POLAR_NORTH) ? +1.0 : -1.0;
-      float cosc = cos (proj_lonc), sinc = sin (proj_lonc);
-      float pm = + p.x * cosc + p.y * sinc;
-      float pe = - p.x * sinc + p.y * cosc;
-      float d = 1.0 + s * p.z;
-      c0 = d - proj_dmin;
-      d = max (d, 1.0e-6);
-      X = s * 2.0 * pe / d;
-      Y =   - 2.0 * pm / d;
+      c0 = (1.0 + s * p.z) - proj_dmin;
+      vec2 XY = polarMap (p, proj_lonc, s);
+      X = XY.x;
+      Y = XY.y;
     }
 
   gl_ClipDistance[0] = c0; gl_ClipDistance[1] = c1;
@@ -117,19 +110,23 @@ vec3 compMapPos (vec3 p)
 // draws exactly the part of the object which lies in its range of X, so a pass can be skipped
 // when its range is outside the window (View::isPassNeeded). At the edge of the map (X = pi),
 // objects stay whole and are clipped by their anchor, as before
-void clipAtOffset (vec2 offset)
+void clipAtX (float X, bool keepWhole)
 {
   if ((proj != LATLON) && (proj != MERCATOR))
     return;
-  float X = proj_X + dot (proj_ndc2map, offset);
   if (proj_wrap == 0)
     gl_ClipDistance[0] = (pi - abs (X)) - proj_cut;
   else
     gl_ClipDistance[0] = min (X, 2.0 * pi - X) - proj_cut;
-  bool edgeMin = abs (proj_xmin - pi) < 1.0e-3;
-  bool edgeMax = abs (proj_xmax - pi) < 1.0e-3;
+  bool edgeMin = keepWhole && (abs (proj_xmin - pi) < 1.0e-3);
+  bool edgeMax = keepWhole && (abs (proj_xmax - pi) < 1.0e-3);
   gl_ClipDistance[1] = (edgeMin ? proj_X : X) - proj_xmin;
   gl_ClipDistance[2] = proj_xmax - (edgeMax ? proj_X : X);
+}
+
+void clipAtOffset (vec2 offset)
+{
+  clipAtX (proj_X + dot (proj_ndc2map, offset), true);
 }
 
 vec3 compProjedPos (vec3 vertexPos, vec3 normedPos)

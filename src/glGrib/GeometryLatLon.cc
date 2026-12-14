@@ -1,6 +1,7 @@
 #include "glGrib/GeometryLatLon.h"
 #include "glGrib/Trigonometry.h"
 #include "glGrib/MD5.h"
+#include "Formulas.h"
 
 #include <cmath>
 
@@ -437,8 +438,8 @@ const
   if (std::abs (xlat1 + pi / 2.0f) < 1e-06)
     xlat1 = xlat1 + std::abs (misc_latlon.dlat) / 2.0f;
 
-  float mlat0 = std::log (std::tan (pi / 4.0f + xlat0 / 2.0f));
-  float mlat1 = std::log (std::tan (pi / 4.0f + xlat1 / 2.0f));
+  float mlat0 = formulas::mercatorY (xlat0);
+  float mlat1 = formulas::mercatorY (xlat1);
 
   if (t021)
     {
@@ -563,7 +564,7 @@ const glm::vec2 GeometryLatLon::xyz2conformal (const glm::vec3 & xyz) const
 {
   float lon = atan2 (xyz.y, xyz.x);
   float lat = std::asin (xyz.z);
-  return glm::vec2 (lon, std::log (std::tan (pi / 4.0f + lat / 2.0f)));
+  return glm::vec2 (lon, formulas::mercatorY (lat));
 }
 
 const glm::vec3 GeometryLatLon::conformal2xyz (const glm::vec2 & merc) const

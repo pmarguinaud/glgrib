@@ -1,8 +1,10 @@
 #include "glGrib/Projection.h"
 #include "glGrib/Trigonometry.h"
+#include "Formulas.h"
 
 #include <cmath>
 #include <cctype>
+#include <stdexcept>
 
 
 namespace glGrib
@@ -16,9 +18,6 @@ float wrapPi (float x)
 {
   return glm::mod (x + pi, 2.0f * pi) - pi;
 }
-
-// Max latitude of the Mercator projection (same value as in projection.h)
-const float mercatorLatMax = 1.5690f;
 
 }
 
@@ -48,8 +47,8 @@ int ProjectionXYZ::unproject
 
 const glm::vec2 ProjectionLatLon::map (const glm::vec3 & p, float lonc) const
 {
-  float lat = std::asin (glm::clamp (p.z, -1.0f, +1.0f));
-  float lon = std::atan2 (p.y, p.x);
+  float lat = formulas::latOfPos (p);
+  float lon = formulas::lonOfPos (p);
   return glm::vec2 (wrapPi (lon - lonc), lat);
 }
 
@@ -63,24 +62,24 @@ bool ProjectionLatLon::unmap (const glm::vec2 & xy, float lonc, glm::vec3 * p) c
 
 const glm::vec2 ProjectionMercator::map (const glm::vec3 & p, float lonc) const
 {
-  float lat = std::asin (glm::clamp (p.z, -1.0f, +1.0f));
-  float lon = std::atan2 (p.y, p.x);
-  lat = glm::clamp (lat, -mercatorLatMax, +mercatorLatMax);
-  return glm::vec2 (wrapPi (lon - lonc), std::log (std::tan (pi / 4.0f + lat / 2.0f)));
+  float lat = formulas::latOfPos (p);
+  float lon = formulas::lonOfPos (p);
+  lat = glm::clamp (lat, -formulas::mercatorLatMax, +formulas::mercatorLatMax);
+  return glm::vec2 (wrapPi (lon - lonc), formulas::mercatorY (lat));
 }
 
 bool ProjectionMercator::unmap (const glm::vec2 & xy, float lonc, glm::vec3 * p) const
 {
   if (std::abs (xy.x) > pi)
     return false;
-  float lat = 2.0f * std::atan (std::exp (xy.y)) - halfpi;
+  float lat = formulas::mercatorLat (xy.y);
   *p = lonlat2xyz (xy.x + lonc, lat);
   return true;
 }
 
 float ProjectionMercator::scale (const glm::vec3 & p) const
 {
-  return 1.0f / std::max (std::sqrt (1.0f - p.z * p.z), 1.0e-6f);
+  return formulas::mercatorScale (p);
 }
 
 // Stereographic projection from the opposite pole, scale 1 at the pole;
@@ -88,31 +87,18 @@ float ProjectionMercator::scale (const glm::vec3 & p) const
 
 const glm::vec2 ProjectionPolar::map (const glm::vec3 & p, float lonc) const
 {
-  const float s = sign ();
-  const float cosc = std::cos (lonc), sinc = std::sin (lonc);
-  float pm = + p.x * cosc + p.y * sinc;
-  float pe = - p.x * sinc + p.y * cosc;
-  float d = std::max (1.0f + s * p.z, 1.0e-6f);
-  return glm::vec2 (s * 2.0f * pe / d, -2.0f * pm / d);
+  return formulas::polarMap (p, lonc, sign ());
 }
 
 bool ProjectionPolar::unmap (const glm::vec2 & xy, float lonc, glm::vec3 * p) const
 {
-  const float s = sign ();
-  const float cosc = std::cos (lonc), sinc = std::sin (lonc);
-  // r = 2 tan (c / 2), c = angular distance to the pole
-  float pe = s * xy.x / 2.0f, pm = - xy.y / 2.0f;
-  float r2 = pe * pe + pm * pm;       // tan^2 (c / 2)
-  float d = 2.0f / (1.0f + r2);       // 1 + s * z
-  float z = s * (d - 1.0f);
-  pe *= d; pm *= d;
-  *p = glm::vec3 (pm * cosc - pe * sinc, pm * sinc + pe * cosc, z);
+  *p = formulas::polarUnmap (xy, lonc, sign ());
   return true;
 }
 
 float ProjectionPolar::scale (const glm::vec3 & p) const
 {
-  return 2.0f / std::max (1.0f + sign () * p.z, 1.0e-6f);
+  return formulas::polarScale (p, sign ());
 }
 
 Projection::type Projection::typeFromString (std::string str)
@@ -126,7 +112,8 @@ Projection::type Projection::typeFromString (std::string str)
   if_type (MERCATOR);
   if_type (LATLON);
 #undef if_type
-  return XYZ;
+  throw std::runtime_error ("Unknown projection `" + str
+                          + "' : valid projections are XYZ, LATLON, MERCATOR, POLAR_NORTH, POLAR_SOUTH");
 }
 
 }

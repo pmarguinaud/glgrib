@@ -32,6 +32,8 @@ uniform int IX1;
 uniform int IY1;
 
 const float PI = 3.141592653589793;
+
+#include "formulas.h"
 const float a = 6378137;
 
 
@@ -76,7 +78,7 @@ vec4 getColorMERCATOR (vec3 fragmentPos)
   float llat = asin (fragmentPos.z);
 
   float X = a * llon;
-  float Y = a * log (tan (PI / 4. + llat * 0.5));
+  float Y = a * mercatorY (llat);
   
   float Z = 256 * F / N;
   

@@ -3,6 +3,8 @@
 #include "glGrib/Palette.h"
 #include "glGrib/SQLite.h"
 #include "glGrib/Grok.h"
+#include "glGrib/Projection.h"
+#include "glGrib/View.h"
 
 #include <cstring>
 #include <time.h>
@@ -12,6 +14,35 @@
 
 namespace glGrib
 {
+
+std::istream & operator >> (std::istream & in, OptionProjection & p)
+{
+  std::string str;
+  in >> str;
+  Projection::typeFromString (str);  // Throws if the name is unknown
+  p = OptionProjection (str);
+  return in;
+}
+
+std::istream & operator >> (std::istream & in, OptionTransformation & t)
+{
+  std::string str;
+  in >> str;
+  View::typeFromString (str);        // Throws if the name is unknown
+  t = OptionTransformation (str);
+  return in;
+}
+
+std::istream & operator >> (std::istream & in, OptionLandscapeProjection & p)
+{
+  std::string str;
+  in >> str;
+  if ((str != "LONLAT") && (str != "WEBMERCATOR"))
+    throw std::runtime_error ("Unknown landscape projection `" + str
+                            + "' : valid projections are LONLAT, WEBMERCATOR");
+  p = OptionLandscapeProjection (str);
+  return in;
+}
 
 namespace OptionsParserDetail
 {
@@ -33,6 +64,7 @@ template <> const std::string optionTmpl     <OptionPath>          ::type () { r
 template <> const std::string optionTmpl     <OptionProjection>    ::type () { return std::string ("PROJECTION"); }
 template <> const std::string optionTmpl     <OptionPaletteName>   ::type () { return std::string ("PALETTE-NAME"); }
 template <> const std::string optionTmpl     <OptionTransformation>::type () { return std::string ("TRANSFORMATION"); }
+template <> const std::string optionTmpl     <OptionLandscapeProjection>::type () { return std::string ("LANDSCAPE-PROJECTION"); }
 template <> const std::string optionTmpl     <OptionFieldRef>      ::type () { return std::string ("FIELD-REF"); }
 template <> const std::string optionTmpl     <std::string>         ::type () { return std::string ("STRING"); }
 template <> const std::string optionTmpl     <std::string>         ::asString () const { return *value; }

@@ -1,4 +1,6 @@
 
+#include "formulas.h"
+
 uniform mat3 schmidt_rotd;
 uniform mat3 schmidt_roti;
 uniform float schmidt_opc2 = 1.25;
@@ -21,8 +23,7 @@ vec3 applySchmidt (vec3 pos)
 
   float sincoordy = sin (coordy);
 
-  float w = (schmidt_omc2 + sincoordy * schmidt_opc2) 
-          / (schmidt_opc2 + sincoordy * schmidt_omc2);
+  float w = schmidtSinLat (sincoordy, schmidt_omc2, schmidt_opc2);
   lat = asin (min (+1.0, max (-1.0, w)));
   lon = coordx;
 

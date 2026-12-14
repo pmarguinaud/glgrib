@@ -41,6 +41,15 @@ do
                      --view.projection POLAR_NORTH --view.lat 90 --view.lon 10 --view.fov 46"
     ;;
 
+  # Polar maps cut at other latitudes with view.clip.polar (F6)
+  polarclip)
+    P="--land.on --grid.on --grid.color white --grid.resolution 18 --render.width 500 --render.height 500
+       --view.projection POLAR_NORTH --view.lat 90 --view.lon 10"
+    $R $OUT pc_eq   "$P --view.fov 46 --view.clip.polar 0"
+    $R $OUT pc_20s  "$P --view.fov 60 --view.clip.polar 20"
+    $R $OUT pc_30n  "$P --view.fov 30 --view.clip.polar -30"
+    ;;
+
   # view.trans : rotated frame centred on France (46.5N, 2E)
   rotated)
     ROT="--view.trans.on --view.trans.matrix 0.687935249 -0.034899497 -0.724932493 0.024023228 0.999390827 -0.025315200 0.725374371 0.000000000 0.688354576"

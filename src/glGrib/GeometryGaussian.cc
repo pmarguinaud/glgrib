@@ -726,13 +726,12 @@ void GeometryGaussian::setProgramParameters (Program * program) const
       misc_gaussian.ssbo_jglo->bind (GL_SHADER_STORAGE_BUFFER, geometry_gaussian_jglo_idx);
       misc_gaussian.ssbo_glat->bind (GL_SHADER_STORAGE_BUFFER, geometry_gaussian_glat_idx);
       program->set ("geometry_gaussian_Nj", grid_gaussian.Nj);
-      program->set ("geometry_gaussian_omc2", misc_gaussian.omc2);
-      program->set ("geometry_gaussian_opc2", misc_gaussian.opc2);
+      program->set ("geometry_gaussian_stretch", float (misc_gaussian.stretchingFactor));
       program->set ("geometry_gaussian_rotated", misc_gaussian.rotated);
       program->set ("geometry_gaussian_rot", misc_gaussian.rot);             
       program->set ("geometry_gaussian_latfit_coeff", misc_gaussian.latfitcoeff);
       program->set ("geometry_gaussian_latfit_degre", misc_gaussian.latfitcoeff.size ()-1);
-      program->set ("geometry_gaussian_grid.numberOfPoints", grid.numberOfPoints);
+      program->set ("geometry_gaussian_numberOfPoints", grid.numberOfPoints);
       program->set ("geometry_gaussian_fitlat", opts.gaussian.fit.on);
       program->set ("geometry_gaussian_kind", misc_gaussian.kind);
    }
@@ -959,61 +958,24 @@ void GeometryGaussian::setupCoordinates ()
   for (int jlat = 2; jlat <= grid_gaussian.Nj; jlat++)
     iglooff[jlat-1] = iglooff[jlat-2] + grid_gaussian.pl[jlat-2];
 
-  float nan = std::numeric_limits<float>::signaling_NaN ();
-
-  // Generation of coordinates
+  // Generation of coordinates (formulas shared with the shaders, grids.h)
 #pragma omp parallel for 
   for (int jlat = 1; jlat <= grid_gaussian.Nj; jlat++)
     {
-      float coordy = misc_gaussian.latgauss[jlat-1];
-      float lat;
-  
-      if (misc_gaussian.rotated)
-        {
-          float sincoordy = std::sin (coordy);
-          lat = std::asin (formulas::schmidtSinLat (sincoordy, misc_gaussian.omc2, misc_gaussian.opc2));
-        }
-      else
-        {
-          lat = coordy;
-        }
-  
-      float coslat = nan, sinlat = nan;
-  
-      if (misc_gaussian.rotated)
-        {
-          coslat = std::cos (lat); 
-          sinlat = std::sin (lat);
-        }
+      int pl = grid_gaussian.pl[jlat-1];
+      float lat = formulas::gaussianGridLat (misc_gaussian.latgauss[jlat-1], float (misc_gaussian.stretchingFactor));
+      float coslat = std::cos (lat), sinlat = std::sin (lat);
   
       int jglo = iglooff[jlat-1];
   
-      for (int jlon = 1; jlon <= grid_gaussian.pl[jlat-1]; jlon++, jglo++)
+      for (int jlon = 0; jlon < pl; jlon++, jglo++)
         {
-  
-          float coordx = twopi * static_cast<float> (jlon-1) / static_cast<float> (grid_gaussian.pl[jlat-1]);
-          float lon = coordx;
-  
-          if (! misc_gaussian.rotated)
-            {
-              lonlat[2*jglo+0] = lon;
-              lonlat[2*jglo+1] = lat;
-            }
-          else
-            {
-              float coslon = std::cos (lon); float sinlon = std::sin (lon);
-  
-              float X = coslon * coslat;
-              float Y = sinlon * coslat;
-              float Z =          sinlat;
-  
-              glm::vec3 XYZ = misc_gaussian.rot * glm::vec3 (X, Y, Z);
-  
-              lonlat[2*jglo+0] = atan2 (XYZ.y, XYZ.x);
-              lonlat[2*jglo+1] = std::asin (XYZ.z);
-  
-            }
-  
+          float lon = formulas::gaussianGridLon (jlon, pl);
+          glm::vec2 lonlat_p = misc_gaussian.rotated 
+                             ? formulas::gaussianGridRotate (lon, coslat, sinlat, misc_gaussian.rot)
+                             : glm::vec2 (lon, lat);
+          lonlat[2*jglo+0] = lonlat_p.x;
+          lonlat[2*jglo+1] = lonlat_p.y;
         }
     }
   
@@ -1430,19 +1392,14 @@ void GeometryGaussian::applyUVangle (BufferPtr<float> & angle) const
 #pragma omp parallel for 
       for (int jlat = 0; jlat < grid_gaussian.Nj; jlat++)
         {
-          float coordy = misc_gaussian.latgauss[jlat];
-          float sincoordy = std::sin (coordy);
-          float lat = std::asin (formulas::schmidtSinLat (sincoordy, misc_gaussian.omc2, misc_gaussian.opc2));
+          float lat = formulas::gaussianGridLat (misc_gaussian.latgauss[jlat], float (misc_gaussian.stretchingFactor));
           float coslat = std::cos (lat); float sinlat = std::sin (lat);
           for (int jlon = 0; jlon < grid_gaussian.pl[jlat]; jlon++)
             {
               int jglo = grid_gaussian.jglooff[jlat] + jlon;
 
-              float coordx = twopi * static_cast<float> (jlon) / static_cast<float> (grid_gaussian.pl[jlat]);
-              float lon = coordx;
-              float coslon = std::cos (lon); float sinlon = std::sin (lon);
-  
-              glm::vec3 XYZ = misc_gaussian.rot * glm::vec3 (coslon * coslat, sinlon * coslat, sinlat);
+              float lon = formulas::gaussianGridLon (jlon, grid_gaussian.pl[jlat]);
+              glm::vec3 XYZ = formulas::gaussianGridPos (lon, coslat, sinlat, misc_gaussian.rot);
   
               glm::vec3 u1 = glm::normalize (glm::cross (XYZ0 - XYZ, XYZ));
               glm::vec3 u0 = glm::normalize (glm::cross (glm::vec3 (0.0f, 0.0f, 1.0f), XYZ));
@@ -1711,7 +1668,7 @@ const glm::vec2 GeometryGaussian::jlonlat2merc (const jlonlat_t & jlonlat) const
   int jlat = jlonlat.jlat;
   int jlon = jlonlat.jlon;
   float coordy = misc_gaussian.latgauss[jlat-1];
-  float coordx = 2. * M_PI * (float)(jlon-1) / (float)grid_gaussian.pl[jlat-1];
+  float coordx = formulas::gaussianGridLon (jlon-1, grid_gaussian.pl[jlat-1]);
   return glm::vec2 (coordx, formulas::mercatorY (coordy));
 }
 
@@ -1719,22 +1676,25 @@ const glm::vec3 GeometryGaussian::jlonlat2xyz (const jlonlat_t & jlonlat) const
 {
   int jlat = jlonlat.jlat;
   int jlon = jlonlat.jlon;
-  float coordy = misc_gaussian.latgauss[jlat-1];
-  float sincoordy = std::sin (coordy);
-  float lat = std::asin (formulas::schmidtSinLat (sincoordy, misc_gaussian.omc2, misc_gaussian.opc2));
-  float coslat = std::cos (lat); float sinlat = std::sin (lat);
-  float coordx = 2. * M_PI * (float)(jlon-1) / (float)grid_gaussian.pl[jlat-1];
-  float lon = coordx;
-  float coslon = std::cos (lon); float sinlon = std::sin (lon);
+  float lat = formulas::gaussianGridLat (misc_gaussian.latgauss[jlat-1], float (misc_gaussian.stretchingFactor));
+  float lon = formulas::gaussianGridLon (jlon-1, grid_gaussian.pl[jlat-1]);
+  glm::mat3 rot = misc_gaussian.rotated ? misc_gaussian.rot : glm::mat3 (1.0f);
 
-  float X = coslon * coslat;
-  float Y = sinlon * coslat;
-  float Z =          sinlat;
+  return formulas::gaussianGridPos (lon, std::cos (lat), std::sin (lat), rot);
+}
 
-  if (! misc_gaussian.rotated)
-    return glm::vec3 (X, Y, Z);
- 
-  return misc_gaussian.rot * glm::vec3 (X, Y, Z);
+const glm::vec2 GeometryGaussian::jlonlat2lonlat (const jlonlat_t & jlonlat) const
+{
+  int jlat = jlonlat.jlat, jlon = jlonlat.jlon;
+  float lon = formulas::gaussianGridLon (jlon-1, grid_gaussian.pl[jlat-1]);
+
+  if ((misc_gaussian.stretchingFactor == 1.0f) && (! misc_gaussian.rotated))
+    return glm::vec2 (lon, misc_gaussian.latgauss[jlat-1]);
+
+  float lat = formulas::gaussianGridLat (misc_gaussian.latgauss[jlat-1], float (misc_gaussian.stretchingFactor));
+  glm::mat3 rot = misc_gaussian.rotated ? misc_gaussian.rot : glm::mat3 (1.0f);
+
+  return formulas::gaussianGridRotate (lon, std::cos (lat), std::sin (lat), rot);
 }
 
 const glm::vec3 GeometryGaussian::conformal2xyz (const glm::vec2 & merc) const

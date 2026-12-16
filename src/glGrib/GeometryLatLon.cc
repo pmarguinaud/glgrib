@@ -11,6 +11,19 @@
 namespace glGrib
 {
 
+namespace
+{
+
+// Parameters of the grid for the formulas shared with the shaders (grids.h)
+template <typename MISC>
+formulas::LatLonGrid latlonGrid (const MISC & misc, long int Ni)
+{
+  return formulas::LatLonGrid {float (misc.lat0), float (misc.lon0), 
+                               float (misc.dlat), float (misc.dlon), int (Ni)};
+}
+
+}
+
 void GeometryLatLon::setProgramParameters (Program * program) const 
 {
 #include "shaders/include/geometry/types.h"
@@ -63,14 +76,16 @@ void GeometryLatLon::setupCoordinates ()
 
   auto lonlat = crds.vertexbuffer->map ();
 
+  const auto g = latlonGrid (misc_latlon, Ni);
+
   // Generation of coordinates
 #pragma omp parallel for
   for (int j = 0; j < Nj; j++)
     {
-      float lat = misc_latlon.lat0 - misc_latlon.dlat * static_cast<float> (j);
+      float lat = formulas::latlonGridLat (g, j);
       for (int i = 0; i < Ni; i++)
         {
-          float lon = misc_latlon.lon0 + misc_latlon.dlon * static_cast<float> (i);
+          float lon = formulas::latlonGridLon (g, i);
           int p = j * Ni + i;
 	  lonlat[2*p+0] = lon;
 	  lonlat[2*p+1] = lat;
@@ -189,10 +204,12 @@ void GeometryLatLon::setupFrame ()
 
   int p = 0;
 
-  auto push = [&lonlat, &p, this] (int i, int j, int latcst)
+  const auto g = latlonGrid (misc_latlon, Ni);
+
+  auto push = [&lonlat, &p, &g] (int i, int j, int latcst)
   {
-    float lat = misc_latlon.lat0 - misc_latlon.dlat * static_cast<float> (j);
-    float lon = misc_latlon.lon0 + misc_latlon.dlon * static_cast<float> (i);
+    float lat = formulas::latlonGridLat (g, j);
+    float lon = formulas::latlonGridLon (g, i);
     lonlat[3*p+0] = lon;
     lonlat[3*p+1] = lat;
     lonlat[3*p+2] = latcst == 0 ? 1.0f : 0.0f;
@@ -255,8 +272,10 @@ void GeometryLatLon::index2latlon (int jglo, float * lat, float * lon) const
   int i = jglo % Ni;
   int j = jglo / Ni;
 
-  *lat = misc_latlon.lat0 - misc_latlon.dlat * static_cast<float> (j);
-  *lon = misc_latlon.lon0 + misc_latlon.dlon * static_cast<float> (i);
+  const auto g = latlonGrid (misc_latlon, Ni);
+
+  *lat = formulas::latlonGridLat (g, j);
+  *lon = formulas::latlonGridLon (g, i);
 }
 
 const std::string GeometryLatLon::md5 () const
@@ -371,10 +390,12 @@ const
   int ind0 = (j + 0) * Ni + (i + 0), ind1 = periodic && (i == Ni-1) ? (j + 0) * Ni : (j + 0) * Ni + (i + 1); 
   int ind2 = (j + 1) * Ni + (i + 0), ind3 = periodic && (i == Ni-1) ? (j + 1) * Ni : (j + 1) * Ni + (i + 1); 
 
-  xlon0 = misc_latlon.lon0 + misc_latlon.dlon * static_cast<float> (i + 0);
-  xlon1 = misc_latlon.lon0 + misc_latlon.dlon * static_cast<float> (i + 1);
-  xlat0 = misc_latlon.lat0 - misc_latlon.dlat * static_cast<float> (j + 0);
-  xlat1 = misc_latlon.lat0 - misc_latlon.dlat * static_cast<float> (j + 1);
+  const auto g = latlonGrid (misc_latlon, Ni);
+
+  xlon0 = formulas::latlonGridLon (g, i + 0);
+  xlon1 = formulas::latlonGridLon (g, i + 1);
+  xlat0 = formulas::latlonGridLat (g, j + 0);
+  xlat1 = formulas::latlonGridLat (g, j + 1);
 
   if (t021)
     {

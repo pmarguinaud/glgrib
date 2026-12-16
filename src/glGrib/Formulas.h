@@ -1,6 +1,6 @@
 #pragma once
 
-// C++ side of shaders/include/formulas.h : the formulas shared with the shaders,
+// C++ side of shaders/include/formulas.h and grids.h : the formulas shared with the shaders,
 // in namespace glGrib::formulas. Private header (not installed) : include it
 // from .cc files only
 
@@ -18,7 +18,10 @@ namespace formulas
 
 using glm::vec2;
 using glm::vec3;
+using glm::mat3;
 using glm::clamp;
+using std::abs;
+using std::pow;
 using std::sin;
 using std::cos;
 using std::tan;
@@ -37,6 +40,7 @@ inline float atan (float y, float x)
 
 #define GLGRIB_CXX
 #include "shaders/include/formulas.h"
+#include "shaders/include/grids.h"
 #undef GLGRIB_CXX
 
 }

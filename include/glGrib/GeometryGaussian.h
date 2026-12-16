@@ -62,20 +62,7 @@ private:
   const jlonlat_t jlonlat (int) const;
   const glm::vec2 jlonlat2merc (const jlonlat_t & jlonlat) const;
   const glm::vec3 jlonlat2xyz (const jlonlat_t & jlonlat) const;
-  const glm::vec2 jlonlat2lonlat (const jlonlat_t & jlonlat) const
-  {
-    if ((misc_gaussian.stretchingFactor == 1.0f) && (! misc_gaussian.rotated))
-      {
-        int jlat = jlonlat.jlat, jlon = jlonlat.jlon;
-        float lat = misc_gaussian.latgauss[jlat-1];
-        float lon = 2. * M_PI * (float)(jlon-1) / (float)grid_gaussian.pl[jlat-1];
-        return glm::vec2 (lon, lat);
-      }
-    glm::vec3 xyz = jlonlat2xyz (jlonlat);
-    float lon = atan2 (xyz.y, xyz.x);
-    float lat = std::asin (xyz.z);
-    return glm::vec2 (lon, lat);
-  }
+  const glm::vec2 jlonlat2lonlat (const jlonlat_t & jlonlat) const;
 
   int getUpperTriangle (int jglo, const jlonlat_t & jlonlat) const;
   

@@ -1,6 +1,6 @@
 
 #include "geometry/gaussian/kinds.h"
-#include "formulas.h"
+#include "grids.h"
 
 layout (std430, binding=geometry_gaussian_jlat_idx) buffer geometry_gaussian1
 {
@@ -20,8 +20,7 @@ layout (std430, binding=geometry_gaussian_glat_idx) buffer geometry_gaussian3
 uniform int   geometry_gaussian_Nj;
 uniform mat3  geometry_gaussian_rot;
 uniform bool  geometry_gaussian_rotated;
-uniform float geometry_gaussian_omc2;
-uniform float geometry_gaussian_opc2;
+uniform float geometry_gaussian_stretch;
 uniform float geometry_gaussian_latfit_coeff[10];
 uniform int   geometry_gaussian_latfit_degre;
 uniform int   geometry_gaussian_numberOfPoints;
@@ -36,51 +35,21 @@ void geometry_gaussian_miss ()
 
 vec2 getGaussianVertexLonLat (int jglo) 
 {
-  const float twopi = 2.0f * pi;
   int jlat;
 
   if (geometry_gaussian_fitlat)
-    {
-      jlat = geometry_gaussian_guess_jlat (jglo);
-    }
+    jlat = geometry_gaussian_guess_jlat (jglo);
   else
-    {
-      jlat = geometry_gaussian_jlat[jglo];
-    }
+    jlat = geometry_gaussian_jlat[jglo];
 
   int jlon = jglo - geometry_gaussian_jglooff[jlat];
-
-  float coordy = geometry_gaussian_latgauss[jlat];
   int pl = geometry_gaussian_jglooff[jlat+1] - geometry_gaussian_jglooff[jlat];
-  float coordx = (twopi * float (jlon)) / float (pl);
 
-  float lon, lat;
+  float lon = gaussianGridLon (jlon, pl);
+  float lat = gaussianGridLat (geometry_gaussian_latgauss[jlat], geometry_gaussian_stretch);
 
-  if (! geometry_gaussian_rotated)
-    {
-      lon = coordx;
-      lat = coordy;
-    }
-  else
-    {
-      float sincoordy = sin (coordy);
-      lat = asin (schmidtSinLat (sincoordy, geometry_gaussian_omc2, geometry_gaussian_opc2));
-      lon = coordx;
-
-      float coslat = cos (lat), sinlat = sin (lat);
-      float coslon = cos (lon), sinlon = sin (lon);
-  
-      float X = coslon * coslat;
-      float Y = sinlon * coslat;
-      float Z =          sinlat;
-  
-      vec3 XYZ = vec3 (X, Y, Z);
-      XYZ = geometry_gaussian_rot * XYZ;
-  
-      lon = atan (XYZ.y, XYZ.x);
-      lat = asin (XYZ.z);
-    }
-
+  if (geometry_gaussian_rotated)
+    return gaussianGridRotate (lon, cos (lat), sin (lat), geometry_gaussian_rot);
 
   return vec2 (lon, lat);
 }

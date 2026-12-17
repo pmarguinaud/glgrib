@@ -52,7 +52,8 @@ uniform int G;
 uniform float cell_R;
 uniform float crowd;
 
-vec3 cap_e1, cap_e2;
+// Basis of the tangent plane at cap_c, set in main
+vec3 cap_e1 = vec3 (0.0f), cap_e2 = vec3 (0.0f);
 
 int cell (vec3 p)
 {

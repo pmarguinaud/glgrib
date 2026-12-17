@@ -14,11 +14,14 @@
 const float pi = 3.1415926;  // C++ : glGrib::pi
 #endif
 
-// Coordinates of a point p of the unit sphere (radians)
+// Coordinates of a point p (radians); p need not be of norm 1. The latitude is
+// computed with atan rather than with asin (p.z) : asin is inaccurate in float
+// near the poles, and the asin of some GPU drivers is coarse (Mesa, Intel :
+// 1e-4 rad, 1 to 2 km)
 
 FORMULA float latOfPos (vec3 p)
 {
-  return asin (clamp (p.z, -1.0f, +1.0f));
+  return atan (p.z, sqrt (p.x * p.x + p.y * p.y));
 }
 
 FORMULA float lonOfPos (vec3 p)
@@ -77,13 +80,20 @@ FORMULA float polarScale (vec3 p, float s)
   return 2.0f / max (1.0f + s * p.z, 1.0e-6f);
 }
 
-// Schmidt transform (stretching of a grid or of the view) : sine of the transformed
-// latitude; omc2 = 1 - 1 / c^2, opc2 = 1 + 1 / c^2, c being the stretching factor.
-// The inverse transform is obtained with -omc2
+// Schmidt transform (stretching of a grid or of the view), c being the stretching
+// factor : tan (pi / 4 - lat / 2) is divided by c; the inverse transform is
+// obtained with 1 / c. This is the same as
+//   sin (lat') = (omc2 + sin (lat) * opc2) / (opc2 + sin (lat) * omc2),
+//   omc2 = 1 - 1 / c^2, opc2 = 1 + 1 / c^2
+// but stays accurate in float near the poles, where the sine of the latitude
+// is too close to 1 (sin/asin : up to 400 m on the first row of a T1198 c2.2
+// grid; this form : 3 m)
 
-FORMULA float schmidtSinLat (float sinlat, float omc2, float opc2)
+FORMULA float schmidtLat (float lat, float c)
 {
-  return (omc2 + sinlat * opc2) / (opc2 + sinlat * omc2);
+  if (c == 1.0f)
+    return lat;
+  return pi / 2.0f - 2.0f * atan (tan (pi / 4.0f - lat / 2.0f) / c);
 }
 
 #undef FORMULA

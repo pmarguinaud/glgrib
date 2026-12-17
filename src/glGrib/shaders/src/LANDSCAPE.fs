@@ -41,7 +41,7 @@ vec4 getColorLATLON (vec3 fragmentPos)
 {
   // All lat/lon in radians
   float llon = atan (fragmentPos.y, fragmentPos.x);  
-  float llat = asin (fragmentPos.z);
+  float llat = latOfPos (fragmentPos);
   
   
   float llonA = lonA, llonB = lonB; 
@@ -75,7 +75,7 @@ vec4 getColorMERCATOR (vec3 fragmentPos)
 {
   // All lat/lon in radians
   float llon = atan (fragmentPos.y, fragmentPos.x);  
-  float llat = asin (fragmentPos.z);
+  float llat = latOfPos (fragmentPos);
 
   float X = a * llon;
   float Y = a * mercatorY (llat);

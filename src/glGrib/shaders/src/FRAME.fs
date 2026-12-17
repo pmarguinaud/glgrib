@@ -4,6 +4,8 @@
 in
 #include "FRAME_VS.h"
 
+#include "formulas.h"
+
 
 out vec4 color;
 
@@ -15,11 +17,10 @@ uniform vec4 colorw = vec4 (1.0f, 1.0f, 1.0f, 1.0f);
 
 void main ()
 {
-  const float pi = 3.1415926;
   const float rad2deg = 180.0 / pi;
 
   float lon = 360.0 + rad2deg * atan (frame_vs.fragmentPos.y, frame_vs.fragmentPos.x);
-  float lat =  90.0 + rad2deg * asin (frame_vs.fragmentPos.z);
+  float lat =  90.0 + rad2deg * latOfPos (frame_vs.fragmentPos);
 
   if (abs (frame_vs.alpha - 1.) > 0.0001)
     discard;

@@ -26,15 +26,13 @@ const float cutBand = 0.45f * pi;
 
 
 // Schmidt transform (as in shaders/include/schmidt.h);
-// the inverse transform is obtained by changing the sign of omc2
+// the inverse transform is obtained with 1 / stretch
 const glm::vec3 schmidt (const glm::vec3 & pos, const glm::mat3 & rotd, const glm::mat3 & roti,
-                         float omc2, float opc2)
+                         float stretch)
 {
   glm::vec3 xyz = glm::normalize (roti * pos);
-  float lon = std::atan2 (xyz.y, xyz.x);
-  float sinlat = glm::clamp (xyz.z, -1.0f, +1.0f);
-  float w = formulas::schmidtSinLat (sinlat, omc2, opc2);
-  float lat = std::asin (glm::clamp (w, -1.0f, +1.0f));
+  float lon = formulas::lonOfPos (xyz);
+  float lat = formulas::schmidtLat (formulas::latOfPos (xyz), stretch);
   xyz = lonlat2xyz (lon, lat);
   return glm::normalize (rotd * xyz);
 }
@@ -80,10 +78,7 @@ const glm::vec3 View::toFrame (const glm::vec3 & xyz) const
   glm::vec3 p = glm::normalize (xyz);
   if (opts.zoom.on)
     {
-      float stretch = opts.zoom.stretch;
-      float omc2 = 1.0f - 1.0f / (stretch * stretch);
-      float opc2 = 1.0f + 1.0f / (stretch * stretch);
-      p = schmidt (p, zoom_rotd, zoom_roti, omc2, opc2);
+      p = schmidt (p, zoom_rotd, zoom_roti, opts.zoom.stretch);
     }
   if (opts.trans.on)
     p = getCoordm () * p;
@@ -97,10 +92,7 @@ const glm::vec3 View::fromFrame (const glm::vec3 & xyz) const
     p = glm::transpose (getCoordm ()) * p;
   if (opts.zoom.on)
     {
-      float stretch = opts.zoom.stretch;
-      float omc2 = 1.0f - 1.0f / (stretch * stretch);
-      float opc2 = 1.0f + 1.0f / (stretch * stretch);
-      p = schmidt (p, zoom_rotd, zoom_roti, -omc2, opc2);
+      p = schmidt (p, zoom_rotd, zoom_roti, 1.0f / opts.zoom.stretch);
     }
   return p;
 }
@@ -153,13 +145,9 @@ void View::setMVP (Program * program) const
 
   if (opts.zoom.on)
     {
-      float stretch = opts.zoom.stretch;
-      float omc2 = 1.0f - 1.0f / (stretch * stretch);
-      float opc2 = 1.0f + 1.0f / (stretch * stretch);
       program->set ("schmidt_rotd", zoom_rotd);
       program->set ("schmidt_roti", zoom_roti);
-      program->set ("schmidt_omc2", omc2);
-      program->set ("schmidt_opc2", opc2);
+      program->set ("schmidt_stretch", float (opts.zoom.stretch));
     }
 
   bool apply_coordm = opts.trans.on;
@@ -386,8 +374,8 @@ int View::getLatLonFromScreenCoords (float xpos, float ypos, float * lat, float 
   if (! getXYZFromScreenCoords (xpos, ypos, &pos))
     return 0;
 
-  *lat = glm::degrees (glm::asin (glm::clamp (pos.z, -1.0f, +1.0f)));
-  *lon = glm::degrees (glm::atan (pos.y, pos.x));
+  *lat = glm::degrees (formulas::latOfPos (pos));
+  *lon = glm::degrees (formulas::lonOfPos (pos));
 
   return 1;
 }
@@ -494,7 +482,7 @@ void View::move (OptionsView * o, int dx, int dy) const
 
   p = fromFrame (p);
 
-  o->lat = glm::degrees (std::asin (glm::clamp (p.z, -1.0f, +1.0f)));
+  o->lat = glm::degrees (formulas::latOfPos (p));
   o->lon = glm::degrees (lonOf (p, glm::radians (float (o->lon))));
 }
 

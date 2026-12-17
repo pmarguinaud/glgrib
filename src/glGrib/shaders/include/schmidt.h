@@ -3,8 +3,7 @@
 
 uniform mat3 schmidt_rotd;
 uniform mat3 schmidt_roti;
-uniform float schmidt_opc2 = 1.25;
-uniform float schmidt_omc2 = 0.75;
+uniform float schmidt_stretch = 2.0;
 uniform bool schmidt_apply = false;
 
 vec3 applySchmidt (vec3 pos)
@@ -15,17 +14,8 @@ vec3 applySchmidt (vec3 pos)
   vec3 XYZ = schmidt_roti * pos;
   XYZ = XYZ / length (XYZ);
   
-  float lon = atan (XYZ.y, XYZ.x);
-  float lat = asin (XYZ.z);
-  
-  float coordx = lon;
-  float coordy = lat;
-
-  float sincoordy = sin (coordy);
-
-  float w = schmidtSinLat (sincoordy, schmidt_omc2, schmidt_opc2);
-  lat = asin (min (+1.0, max (-1.0, w)));
-  lon = coordx;
+  float lon = lonOfPos (XYZ);
+  float lat = schmidtLat (latOfPos (XYZ), schmidt_stretch);
 
   float coslat = cos (lat), sinlat = sin (lat);
   float coslon = cos (lon), sinlon = sin (lon);

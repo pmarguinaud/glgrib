@@ -50,15 +50,10 @@ FORMULA float gaussianGridLon (int jlon, int pl)
   return 2.0f * pi * float (jlon) / float (pl);
 }
 
-// Schmidt transform : tan (pi / 4 - lat / 2) is divided by c. This is the
-// transform of schmidtSinLat, written so that it stays accurate in float near
-// the poles, where the sine of the latitude is too close to 1 (sin/asin : up
-// to 400 m on the first row of a T1198 c2.2 grid; this form : 3 m)
+// Latitude of a row after the Schmidt transform (schmidtLat in formulas.h)
 FORMULA float gaussianGridLat (float coordy, float c)
 {
-  if (c == 1.0f)
-    return coordy;
-  return pi / 2.0f - 2.0f * atan (tan (pi / 4.0f - coordy / 2.0f) / c);
+  return schmidtLat (coordy, c);
 }
 
 // Position on the unit sphere after the rotation of the pole; coslat and sinlat
@@ -68,14 +63,11 @@ FORMULA vec3 gaussianGridPos (float lon, float coslat, float sinlat, mat3 rot)
   return rot * vec3 (cos (lon) * coslat, sin (lon) * coslat, sinlat);
 }
 
-// Longitude and latitude after the rotation of the pole. The latitude is computed
-// with atan rather than with asin (latOfPos) : asin (z) is inaccurate in float
-// when z is close to 1 (1 km at the pole for a T1198 c2.2 grid), and the asin of
-// the GPU drivers can be coarse (Mesa, Intel : 1 to 2 km on that grid)
+// Longitude and latitude after the rotation of the pole
 FORMULA vec2 gaussianGridRotate (float lon, float coslat, float sinlat, mat3 rot)
 {
   vec3 p = gaussianGridPos (lon, coslat, sinlat, rot);
-  return vec2 (lonOfPos (p), atan (p.z, sqrt (p.x * p.x + p.y * p.y)));
+  return vec2 (lonOfPos (p), latOfPos (p));
 }
 
 // Lambert conformal conic grid (Météo-France definition : tangent cone,

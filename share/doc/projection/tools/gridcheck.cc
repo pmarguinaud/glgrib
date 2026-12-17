@@ -8,6 +8,13 @@
 // The C++ coordinates are also compared with Geometry::index2latlon, a second
 // C++ path. Gaps are given in metres on the Earth.
 //
+// For the position p of each point, the shader also computes the latitude with
+// asin (p.z) (the former latOfPos) and with latOfPos (p) (atan); both are
+// compared with the latitude of p computed in double. Last, the shader applies
+// the Schmidt transform of the view (view.zoom, stretch 0.2 as in the test
+// zoomschmidt1, pole at the North Pole) to p, with applySchmidt and with the
+// former formula (asin); both are compared with the transform computed in double.
+//
 // Build and run with gridcheck.sh. Options :
 //   --fit       : guess the row of a Gaussian grid point with the polynomial fit
 //                 (--geometry.gaussian.fit.on)
@@ -36,6 +43,9 @@ namespace
 
 const double radius = 6371229.0;
 const int gridcheck_idx = 7; // As in GRIDCHECK.vs
+const int gridcheck_lat_idx = 8;
+const int gridcheck_schmidt_idx = 9;
+const float zoom_stretch = 0.2f;
 
 // Distance in metres between two points given in radians
 double gap (double lon1, double lat1, double lon2, double lat2)
@@ -96,7 +106,8 @@ std::vector<float> loadCPU (glGrib::Loader & ld, const std::string & file, glGri
   return lonlat;
 }
 
-std::vector<float> loadGPU (glGrib::Loader & ld, const std::string & file, glGrib::OptionsGeometry og)
+std::vector<float> loadGPU (glGrib::Loader & ld, const std::string & file, glGrib::OptionsGeometry og,
+                            std::vector<float> & lat, std::vector<float> & sch)
 {
   og.gencoords.on = true;
   glGrib::Geometry::clearCache ();
@@ -107,11 +118,21 @@ std::vector<float> loadGPU (glGrib::Loader & ld, const std::string & file, glGri
   // NaN until written by the shader
   std::vector<float> nan (2 * n, std::numeric_limits<float>::quiet_NaN ());
   glGrib::OpenGLBufferPtr<float> out (2 * n, nan.data ());
+  std::vector<float> nan5 (5 * n, std::numeric_limits<float>::quiet_NaN ());
+  glGrib::OpenGLBufferPtr<float> outlat (5 * n, nan5.data ());
+  std::vector<float> nan6 (6 * n, std::numeric_limits<float>::quiet_NaN ());
+  glGrib::OpenGLBufferPtr<float> outsch (6 * n, nan6.data ());
 
   glGrib::Program * program = glGrib::Program::load ("GRIDCHECK");
   program->use ();
   geom->setProgramParameters (program);
   out->bind (GL_SHADER_STORAGE_BUFFER, gridcheck_idx);
+  outlat->bind (GL_SHADER_STORAGE_BUFFER, gridcheck_lat_idx);
+  outsch->bind (GL_SHADER_STORAGE_BUFFER, gridcheck_schmidt_idx);
+  program->set ("schmidt_apply", true);
+  program->set ("schmidt_rotd", glm::mat3 (1.0f));
+  program->set ("schmidt_roti", glm::mat3 (1.0f));
+  program->set ("schmidt_stretch", zoom_stretch);
 
   // The context has no surface : draw into a 1x1 framebuffer
   GLuint fbo, rbo, vao;
@@ -139,6 +160,20 @@ std::vector<float> loadGPU (glGrib::Loader & ld, const std::string & file, glGri
   glBindFramebuffer (GL_FRAMEBUFFER, 0);
   glDeleteRenderbuffers (1, &rbo);
   glDeleteFramebuffers (1, &fbo);
+
+  sch.resize (6 * n);
+  {
+    auto map = outsch->map ();
+    for (int i = 0; i < 6 * n; i++)
+      sch[i] = map[i];
+  }
+
+  lat.resize (5 * n);
+  {
+    auto map = outlat->map ();
+    for (int i = 0; i < 5 * n; i++)
+      lat[i] = map[i];
+  }
 
   std::vector<float> lonlat (2 * n);
   auto map = out->map ();
@@ -184,7 +219,8 @@ int main (int argc, const char * argv[])
         glGrib::GeometryPtr geom;
 
         std::vector<float> cpu = loadCPU (ld, file, og, geom);
-        std::vector<float> gpu = loadGPU (ld, file, og);
+        std::vector<float> lat5, sch6;
+        std::vector<float> gpu = loadGPU (ld, file, og, lat5, sch6);
 
         int n = cpu.size () / 2;
 
@@ -195,7 +231,7 @@ int main (int argc, const char * argv[])
             std::ofstream (base + ".gpu", std::ios::binary).write ((const char *)gpu.data (), gpu.size () * sizeof (float));
           }
 
-        stats_t sgpu, sidx;
+        stats_t sgpu, sidx, sasin, satan, sschasin, sschatan;
 
         for (int jglo = 0; jglo < n; jglo++)
           {
@@ -203,11 +239,33 @@ int main (int argc, const char * argv[])
             float lat, lon;
             geom->index2latlon (jglo, &lat, &lon);
             sidx.add (jglo, gap (cpu[2*jglo+0], cpu[2*jglo+1], lon, lat));
+            const float * q = &lat5[5*jglo];
+            double ref = std::atan2 (double (q[2]), std::hypot (double (q[0]), double (q[1])));
+            sasin.add (jglo, radius * std::abs (double (q[3]) - ref));
+            satan.add (jglo, radius * std::abs (double (q[4]) - ref));
+            // Schmidt transform of the view, in double
+            double lonp = std::atan2 (double (q[1]), double (q[0]));
+            double latp = M_PI / 2.0 - 2.0 * std::atan (std::tan (M_PI / 4.0 - ref / 2.0) / double (zoom_stretch));
+            const float * s = &sch6[6*jglo];
+            auto dist = [&] (const float * v)
+            {
+              double nv = std::sqrt (double (v[0]) * v[0] + double (v[1]) * v[1] + double (v[2]) * v[2]);
+              double dx = v[0] / nv - std::cos (lonp) * std::cos (latp);
+              double dy = v[1] / nv - std::sin (lonp) * std::cos (latp);
+              double dz = v[2] / nv - std::sin (latp);
+              return radius * std::sqrt (dx * dx + dy * dy + dz * dz);
+            };
+            sschasin.add (jglo, dist (&s[0]));
+            sschatan.add (jglo, dist (&s[3]));
           }
 
         std::cout << file << " : " << n << " points" << std::endl;
         sgpu.print ("shader - C++", cpu);
         sidx.print ("index2latlon - C++", cpu);
+        sasin.print ("GPU asin (z) - exact", gpu);
+        satan.print ("GPU latOfPos - exact", gpu);
+        sschasin.print ("GPU zoom, asin - exact", gpu);
+        sschatan.print ("GPU zoom, atan - exact", gpu);
       }
 
     glGrib::Geometry::clearCache ();

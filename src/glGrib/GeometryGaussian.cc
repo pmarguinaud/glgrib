@@ -784,9 +784,20 @@ GeometryGaussian::GeometryGaussian (HandlePtr ghp)
   
   glm::mat4 rot4 = glm::mat4 (1.0f);
 
-  if (do_rot_str) 
-  if ((misc_gaussian.latitudeOfStretchingPoleInDegrees != 90.0f && misc_gaussian.longitudeOfStretchingPoleInDegrees != 0.0f)
-   || (misc_gaussian.latitudeOfStretchingPoleInDegrees != 0.0f && misc_gaussian.longitudeOfStretchingPoleInDegrees != 0.0f))
+  // The grid is rotated if GRIB says so (reduced_stretched_rotated_gg; for
+  // reduced_stretched_gg, the pole is not used, and reads 0N 0E), unless its
+  // pole is the North Pole. The longitude of the pole may be 0 : a pole at
+  // 46.5N 0E is rotated
+  bool rotatedType = false;
+  if (h != nullptr)
+    {
+      char gridType[128];
+      size_t len = sizeof (gridType);
+      if (codes_get_string (h, "gridType", gridType, &len) == 0)
+        rotatedType = std::string (gridType).find ("rotated") != std::string::npos;
+    }
+
+  if (do_rot_str && rotatedType && (misc_gaussian.latitudeOfStretchingPoleInDegrees != 90.0))
     {
       rot4 = glm::rotate (glm::mat4 (1.0f),
                           glm::radians (90.0f-static_cast<float> (misc_gaussian.latitudeOfStretchingPoleInDegrees)), 
@@ -1282,12 +1293,8 @@ const
 
   glm::vec3 XYZ = glm::inverse (misc_gaussian.rot) * glm::vec3 (x, y, z);
 
-  lon = atan2 (XYZ.y, XYZ.x); 
-  lat = std::asin (XYZ.z);
-
-  coordx = lon;
-  float sinlat = std::sin (lat);
-  coordy = std::asin (formulas::schmidtSinLat (sinlat, -misc_gaussian.omc2, misc_gaussian.opc2));
+  coordx = formulas::lonOfPos (XYZ);
+  coordy = formulas::schmidtLat (formulas::latOfPos (XYZ), 1.0f / float (misc_gaussian.stretchingFactor));
 }
 
 int GeometryGaussian::latlon2jlatjlon (float lat, float lon, int & jlat, int & jlon) const
@@ -1701,9 +1708,7 @@ const glm::vec3 GeometryGaussian::conformal2xyz (const glm::vec2 & merc) const
 {
   float coordx = merc.x;
   float coordy = 2.0f * std::atan (std::exp (merc.y)) - halfpi;
-  float sincoordy = std::sin (coordy);
-
-  float lat = std::asin (formulas::schmidtSinLat (sincoordy, misc_gaussian.omc2, misc_gaussian.opc2));
+  float lat = formulas::gaussianGridLat (coordy, float (misc_gaussian.stretchingFactor));
   float lon = coordx;
 
   float X, Y, Z;

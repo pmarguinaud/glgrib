@@ -23,7 +23,7 @@ glgrib uses four kinds of projection:
 | Projection of the data grid | GRIB grid template | regular lat/lon (0), Lambert (30, 33), Gaussian, also rotated and stretched (40–43) |
 | Projection of the landscape image | `--landscape.projection` | `LONLAT`, `WEBMERCATOR` |
 
-**Fixed since this study (branch `projection-fixes`):** F1 (`FIXES.pdf`); F2, F5, F6 and F7 (`FIXES2.pdf`); the grid formulas of F7, with a test comparing the C++ code and the shaders (`FIXES3.pdf`).
+**Fixed since this study (branch `projection-fixes`):** F1 (`FIXES.pdf`); F2, F5, F6 and F7 (`FIXES2.pdf`); the grid formulas of F7, with a test comparing the C++ code and the shaders (`FIXES3.pdf`); latitudes computed with asin on the GPU, and stretching poles on the Greenwich meridian (`FIXES4.pdf`).
 
 The display projections work well since the map2d redesign: same scale for the same `fov` in every
 projection, correct date line, picking, sizes in pixels. The main findings:

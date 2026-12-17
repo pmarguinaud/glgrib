@@ -98,3 +98,20 @@
     --ticks.labels.on --ticks.labels.font.color.foreground black 
     --render.offscreen.on --render.offscreen.frames 36 
 ```
+## Lat/lon streamlines, minimum speed and maximum length -- stream_limits
+![](samples/stream_limits/TEST_0000.png)
+
+```
+    --field[0].path share/glgrib/testdata/advection_850.grib%shortName="u" 
+    share/glgrib/testdata/advection_850.grib%shortName="v" --field[0].type 
+    STREAM --field[0].palette.colors darkblue --land.on 
+    --land.layers[0].path share/glgrib/coastlines/shp/GSHHS_i_L1.shp 
+    --land.layers[1].path share/glgrib/coastlines/shp/GSHHS_i_L2.shp 
+    --land.layers[2].path share/glgrib/coastlines/shp/GSHHS_i_L3.shp 
+    --land.layers[3].path share/glgrib/coastlines/shp/GSHHS_i_L5.shp 
+    --land.layers[0].color grey --grid.on --grid.resolution 18 
+    --grid.color black --landscape.on --landscape.path landscape/white.bmp 
+    --landscape.scale 0.99 --view.lon -9.5 --view.lat 46 --view.fov 4.9 
+    --view.projection LATLON --render.width 1200 
+    --field[0].stream.minspeed 3 --field[0].stream.maxlen 1000 
+```

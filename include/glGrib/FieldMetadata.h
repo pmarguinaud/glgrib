@@ -17,6 +17,7 @@ public:
   long int indicatorOfUnitOfTimeRange = 255;
   long int forecastTime = 0;
   double forecastTerm = 0;
+  long int uvRelativeToGrid = 1; // Wind components relative to the grid (1) or to the Earth (0)
   const std::string & getName () const 
   {
     if (name == "") 

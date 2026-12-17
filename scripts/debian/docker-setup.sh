@@ -149,7 +149,7 @@ if [ "x\$kind" = "xbuild" ]
 then
   apt-get -y install debhelper-compat
   apt-get -y install \
-    g++ make libcurl4-openssl-dev libeccodes-dev libegl-dev libglew-dev \
+    g++ make libcurl4-openssl-dev libeccodes-dev libegl-dev libopengl-dev \
     libglfw3-dev libnetcdf-c++4-dev libpng-dev libreadline-dev libshp-dev \
     libsqlite3-dev libssl-dev libglm-dev build-essential devscripts debhelper \
     patchelf python3-dev libgbm-dev python3-setuptools dh-exec libimage-magick-perl \
@@ -239,12 +239,12 @@ $SSH ${IP[install]} ./glgrib-uninstall.sh
 
 exit
 
-# apt list g++ make libcurl4-openssl-dev libeccodes-dev libegl-dev libglew-dev \
+# apt list g++ make libcurl4-openssl-dev libeccodes-dev libegl-dev libopengl-dev \
 #   libglfw3-dev libnetcdf-c++4-dev libpng-dev libreadline-dev libshp-dev \
 #   libsqlite3-dev libssl-dev libglm-dev  \
 #   | perl -ne ^C,^(\S+)/.*now (\S+),o; print "$1 (>= $2)\n" ' 
 
-apt list g++ make libcurl4-openssl-dev libeccodes-dev libegl-dev libglew-dev \
+apt list g++ make libcurl4-openssl-dev libeccodes-dev libegl-dev libopengl-dev \
   libglfw3-dev libnetcdf-c++4-dev libpng-dev libreadline-dev libshp-dev \
   libsqlite3-dev libssl-dev libglm-dev  \
   | perl -e ' my @p; while (<>) { m,^(\S+)/.*now (\S+)-\d+\b,o; push @p, "$1 (>= $2)" if ($1 && $2) } print join (", ", @p) . "\n" ' 

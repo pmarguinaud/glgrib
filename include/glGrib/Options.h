@@ -1541,14 +1541,10 @@ public:
     DESC (fullscreen.on,         Window in fullscreen mode);
     DESC (fullscreen.x.on,       Window in fullscreen mode in X direction);
     DESC (fullscreen.y.on,       Window in fullscreen mode in Y direction);
-#ifdef GLGRIB_USE_EGL
-#ifdef GLGRIB_USE_GBM
+    DESC (backend,               Backend : glfw for windows or egl for offscreen rendering or auto);
     DESC (egl.gbm.on,            Enable gbm);
     DESC (egl.gbm.path,          Path to gbm device);
-#else
     DESC (egl.device,            Device rank);
-#endif
-#endif
   }
   int     width   = 800;
   int     height  = 800;
@@ -1596,20 +1592,18 @@ public:
     } y;
   } fullscreen;
 
-#ifdef GLGRIB_USE_EGL
+  // auto : glfw for windows, egl for offscreen rendering or without display,
+  // among the backends compiled in
+  std::string backend = "auto";
   struct
   {
-#ifdef GLGRIB_USE_GBM
     struct
     {
       bool on = false;
       OptionPath path = "/dev/dri/renderD128";
     } gbm;
-#else
     int device = -1;
-#endif
   } egl;
-#endif
 };
 
 class OptionsLight : public OptionsBase

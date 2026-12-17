@@ -72,7 +72,7 @@ target_compile_definitions (perl_glfw PRIVATE
   VERSION="0.01"
   XS_VERSION="0.01"
 )
-target_link_libraries (perl_glfw PRIVATE glGrib-glfw)
+target_link_libraries (perl_glfw PRIVATE glGrib)
 
 # Build tree: <build>/perl5/{glGrib/glfw.pm,auto/glGrib/glfw/glfw.so},
 # usable with perl -I<build>/perl5

@@ -1,12 +1,12 @@
 #include "glGrib/OpenGL.h"
+#include "glGrib/Backend.h"
 #include "glGrib/Png.h"
 #include "glGrib/Program.h"
 #include "glGrib/Geometry.h"
 #include "glGrib/Font.h"
 
 #include <iostream>
-#include <fcntl.h>
-#include <unistd.h>
+#include <stdlib.h>
 
 namespace glGrib
 {
@@ -53,165 +53,6 @@ template <> GLenum getOpenGLType<unsigned char > () { return GL_UNSIGNED_BYTE ; 
 template <> GLenum getOpenGLType<unsigned short> () { return GL_UNSIGNED_SHORT; }
 template <> GLenum getOpenGLType<unsigned int  > () { return GL_UNSIGNED_INT  ; }
 template <> GLenum getOpenGLType<float         > () { return GL_FLOAT         ; }
-
-namespace
-{
-
-#ifdef GLGRIB_USE_GLFW
-void errorCallback (int c, const char * desc)
-{
-  fprintf (stderr, "Error: %4d | %s\n", c, desc);
-  abort ();
-}
-#endif
-
-}
-
-#ifdef GLGRIB_USE_EGL
-bool preEGLError ()
-{
-  const char * m = nullptr;
-  EGLint e = eglGetError (); 
-  switch (e)
-    {
-      case EGL_SUCCESS:
-        return true;
-      case EGL_NOT_INITIALIZED:
-        m = "EGL is not initialized, or could not be initialized, for the specified EGL display connection.";
-        break;
-      case EGL_BAD_ACCESS:
-        m = "EGL cannot access a requested resource (for example a context is bound in another thread).";
-        break;
-      case EGL_BAD_ALLOC:
-        m = "EGL failed to allocate resources for the requested operation.";
-        break;
-      case EGL_BAD_ATTRIBUTE:
-        m = "An unrecognized attribute or attribute value was passed in the attribute list.";
-        break;
-      case EGL_BAD_CONTEXT:
-        m = "An EGLContext argument does not name a valid EGL rendering context.";
-        break;
-      case EGL_BAD_CONFIG:
-        m = "An EGLConfig argument does not name a valid EGL frame buffer configuration.";
-        break;
-      case EGL_BAD_CURRENT_SURFACE:
-        m = "The current surface of the calling thread is a window, pixel buffer or pixmap that is no longer valid.";
-        break;
-      case EGL_BAD_DISPLAY:
-        m = "An EGLDisplay argument does not name a valid EGL display connection.";
-        break;
-      case EGL_BAD_SURFACE:
-        m = "An EGLSurface argument does not name a valid surface (window, pixel buffer or pixmap) configured for GL rendering.";
-        break;
-      case EGL_BAD_MATCH:
-        m = "Arguments are inconsistent (for example, a valid context requires buffers not supplied by a valid surface).";
-        break;
-      case EGL_BAD_PARAMETER:
-        m = "One or more argument values are invalid.";
-        break;
-      case EGL_BAD_NATIVE_PIXMAP:
-        m = "A NativePixmapType argument does not refer to a valid native pixmap.";
-        break;
-      case EGL_BAD_NATIVE_WINDOW:
-        m = "A NativeWindowType argument does not refer to a valid native window.";
-        break;
-      case EGL_CONTEXT_LOST:
-        m = "A power management event has occurred. The application must destroy all contexts and reinitialise OpenGL ES state and objects to continue rendering. ";
-        break;
-    }
-  if (m != nullptr)
-    printf ("%s\n", m);
-
-  exit (1);
-  return false;
-}
-
-eglDisplay * egl = nullptr;
-
-#ifdef GLGRIB_USE_GBM
-eglDisplay::eglDisplay 
-  (const std::string & path)
-{
-  fd = open (path.c_str (), O_RDWR);
-
-  if (fd < 0)
-    throw std::runtime_error (std::string ("Cannot open ") + path);
-
-  gbm = gbm_create_device (fd);
-
-  if (gbm == nullptr)
-    throw std::runtime_error (std::string ("Cannot create gbm object"));
-
-  display = eglGetPlatformDisplay (EGL_PLATFORM_GBM_MESA, gbm, nullptr);
-  setup ();
-}
-#else
-eglDisplay::eglDisplay 
-  (int idev)
-{
-  if (idev < 0)
-    {
-      display = eglGetDisplay (EGL_DEFAULT_DISPLAY); 
-    }
-  else
-    {
-      const int mdev = 10;
-      EGLDeviceEXT dev[mdev];
-      EGLint ndev;
-     
-      PFNEGLQUERYDEVICESEXTPROC eglQueryDevicesEXT =
-        (PFNEGLQUERYDEVICESEXTPROC)
-        eglGetProcAddress ("eglQueryDevicesEXT");
-     
-      eglQueryDevicesEXT (mdev, dev, &ndev);
-     
-      if (idev >= ndev)
-        throw std::runtime_error (std::string ("Device not available"));
-     
-      PFNEGLGETPLATFORMDISPLAYEXTPROC eglGetPlatformDisplayEXT =
-        (PFNEGLGETPLATFORMDISPLAYEXTPROC)
-        eglGetProcAddress ("eglGetPlatformDisplayEXT");
-     
-      display = eglGetPlatformDisplayEXT (EGL_PLATFORM_DEVICE_EXT, dev[idev], nullptr);
-    }
-  setup ();
-}
-#endif
-
-void eglDisplay::setup ()
-{
-  display || preEGLError ();
-
-  eglInitialize (display, nullptr, nullptr) || preEGLError ();
-
-  const EGLint cfgAttr[] = 
-  {
-    EGL_RENDERABLE_TYPE, EGL_OPENGL_BIT,
-    EGL_RED_SIZE, 8, EGL_GREEN_SIZE, 8,
-    EGL_BLUE_SIZE, 8, EGL_DEPTH_SIZE, 8, EGL_NONE
-  };
-
-  EGLint numConfig;
-
-  eglChooseConfig (display, cfgAttr, &config, 1, &numConfig) || preEGLError ();
-
-  eglBindAPI (EGL_OPENGL_API) || preEGLError ();
-
-}
-
-eglDisplay::~eglDisplay ()
-{
-  if (display)
-    eglTerminate (display);
-#ifdef GLGRIB_USE_GBM
-  if (gbm)
-    gbm_device_destroy (gbm);
-  if (fd >= 0)
-    ::close (fd);
-#endif
-}
-
-#endif
 
 const OpenGLVersion getOpenGLVersion (float V)
 {
@@ -313,22 +154,9 @@ void glSetupDebug (const OptionsRender & opts)
 
 void glStart (const OptionsRender & opts)
 {
-#ifdef GLGRIB_USE_GLFW
-  glfwSetErrorCallback (errorCallback);
-  if (! glfwInit ())
-    {
-      fprintf (stderr, "Failed to initialize GLFW\n");
-      exit (1);
-    }
-#endif
-#ifdef GLGRIB_USE_EGL
-#ifdef GLGRIB_USE_GBM
-  egl = new eglDisplay (opts.egl.gbm.path);
-#else
-  egl = new eglDisplay (opts.egl.device);
-#endif
-  glSetupDebug (opts);
-#endif
+  startBackend (opts);
+  if (opts.debug.on || opts.info.on)
+    printf ("%-40s : %s\n", "backend", getBackendName ().c_str ());
 }
 
 void glStop ()
@@ -336,13 +164,7 @@ void glStop ()
   Geometry::clearCache ();
   Font::clearCache ();
   Program::clearCache ();
-#ifdef GLGRIB_USE_GLFW
-  glfwTerminate ();
-#endif
-#ifdef GLGRIB_USE_EGL
-  delete egl;
-  egl = nullptr;
-#endif
+  stopBackend ();
 }
 
 }

@@ -1,5 +1,7 @@
+# libglGrib: everything but the backends (no GLFW, EGL or X11)
+
 set (GLGRIB_SOURCES
-  Batch.cc Bitmap.cc Border.cc Cities.cc Coast.cc Colorbar.cc
+  Backend.cc Bitmap.cc Border.cc Cities.cc Coast.cc Colorbar.cc
   ConstrainedDelaunay.cc Container.cc DBase.cc Departements.cc Field.cc
   FieldContour.cc FieldIsoFill.cc FieldScalar.cc FieldStream.cc FieldVector.cc
   FieldVertical.cc FitPolynomial.cc Font.cc GSHHG.cc GeoPoints.cc Geometry.cc
@@ -8,54 +10,95 @@ set (GLGRIB_SOURCES
   OpenGL.cc Options.cc Palette.cc Png.cc Points.cc Polygon.cc Program.cc
   Projection.cc Render.cc Resolve.cc Rivers.cc SQLite.cc Scene.cc Shader.cc
   ShapeLib.cc Shell.cc ShellInterpreter.cc ShellRegular.cc String.cc
-  Subdivide.cc Test.cc Ticks.cc View.cc Window.cc WindowDiffSet.cc
-  WindowOffscreen.cc WindowReviewSet.cc WindowSet.cc
+  Subdivide.cc Test.cc Ticks.cc View.cc WindowDiffSet.cc
+  WindowReviewSet.cc WindowSet.cc
 )
 
-# Backends
+add_library (glGrib SHARED ${GLGRIB_SOURCES})
+set_target_properties (glGrib PROPERTIES VERSION 0 SOVERSION 0)
+
+if (GLGRIB_CHECK_BOUND)
+  target_compile_definitions (glGrib PUBLIC GLGRIB_CHECK_BOUND)
+endif ()
+
+target_compile_options (glGrib PRIVATE -Wall)
+
+target_include_directories (glGrib
+  PUBLIC
+    $<BUILD_INTERFACE:${CMAKE_SOURCE_DIR}/include>
+    $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
+)
+
+# OpenGL is public: the headers call OpenGL functions inline
+# ecCodes, OpenSSL and SQLite3 are public: the headers include eccodes.h
+# (Handle.h, Loader.h, ...), openssl/evp.h (MD5.h) and sqlite3.h (SQLite.h)
+target_link_libraries (glGrib
+  PUBLIC
+    OpenMP::OpenMP_CXX
+    OpenGL::OpenGL
+    glgrib::eccodes
+    OpenSSL::SSL OpenSSL::Crypto
+    ${GLGRIB_SQLITE3}
+  PRIVATE
+    LFI
+    ${CMAKE_DL_LIBS}
+    PNG::PNG
+    PkgConfig::READLINE
+    Threads::Threads
+    CURL::libcurl
+    PkgConfig::SHAPELIB
+    PkgConfig::NETCDF_CXX4
+)
+
+install (TARGETS glGrib
+  LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
+          NAMELINK_COMPONENT dev
+)
+
+# Backend plugins
 
 if (GLGRIB_WITH_GLFW)
-  glgrib_add_backend (glfw
-    SOURCES ${GLGRIB_SOURCES}
-    LIBS    GLEW::GLEW glfw OpenGL::GL
+  glgrib_add_plugin (glfw
+    SOURCES BackendGLFW.cc Window.cc WindowOffscreen.cc
+    LIBS    glfw X11::X11
   )
-
-  # glgrib is a link to glgrib-glfw, with its own man page
-  add_custom_command (
-    TARGET glgrib-glfw POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E create_symlink glgrib-glfw glgrib
-    WORKING_DIRECTORY ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}
-    VERBATIM
-  )
-  install (FILES ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/glgrib
-    DESTINATION ${CMAKE_INSTALL_BINDIR}
-  )
-  glgrib_add_manpage (glgrib glgrib-glfw)
 endif ()
 
 if (GLGRIB_WITH_EGL)
-  set (egl_libs OpenGL::EGL OpenGL::GL)
-  set (egl_defs)
-  if (GLGRIB_WITH_GBM)
-    list (APPEND egl_libs PkgConfig::GBM)
-    list (APPEND egl_defs GLGRIB_USE_GBM)
-  endif ()
-  glgrib_add_backend (egl
-    SOURCES     ${GLGRIB_SOURCES}
-    LIBS        ${egl_libs}
-    DEFINITIONS ${egl_defs}
+  glgrib_add_plugin (egl
+    SOURCES BackendEGL.cc Batch.cc
+    LIBS    OpenGL::EGL PkgConfig::GBM
   )
 endif ()
 
+# glgrib; glgrib-glfw and glgrib-egl are links to it, which choose their
+# backend by default (glGrib.cc), each with its own man page
+
+add_executable (glgrib glGrib.cc)
+target_compile_options (glgrib PRIVATE -Wall)
+target_link_libraries (glgrib PRIVATE glGrib)
+install (TARGETS glgrib RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+glgrib_add_manpage (glgrib glgrib)
+
+foreach (name glfw egl)
+  add_custom_command (
+    TARGET glgrib POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E create_symlink glgrib glgrib-${name}
+    WORKING_DIRECTORY ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}
+    VERBATIM
+  )
+  # CMake < 3.21 does not install symbolic links with install (FILES)
+  install (CODE "
+    file (CREATE_LINK glgrib \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_BINDIR}/glgrib-${name}\" SYMBOLIC)
+    message (STATUS \"Installing: \$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_BINDIR}/glgrib-${name} -> glgrib\")
+  ")
+  glgrib_add_manpage (glgrib-${name} glgrib glgrib-${name})
+endforeach ()
+
 if (GLGRIB_WITH_TOOLS)
   # Converts DBase files to SQLite; not installed
-  if (GLGRIB_WITH_GLFW)
-    set (tool_lib glGrib-glfw)
-  else ()
-    set (tool_lib glGrib-egl)
-  endif ()
   add_executable (glGribDBase2SQLite glGribDBase2SQLite.cc)
-  target_link_libraries (glGribDBase2SQLite PRIVATE ${tool_lib} PkgConfig::SHAPELIB ${GLGRIB_SQLITE3})
+  target_link_libraries (glGribDBase2SQLite PRIVATE glGrib PkgConfig::SHAPELIB ${GLGRIB_SQLITE3})
 endif ()
 
 # Shaders: expand.pl inlines the #include directives of shaders/src/*.{vs,fs,gs}

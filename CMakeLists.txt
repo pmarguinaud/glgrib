@@ -4,16 +4,18 @@ cmake_minimum_required (VERSION 3.18)
 set (CMAKE_C_FLAGS_RELEASE   "-O2" CACHE STRING "C flags of Release builds")
 set (CMAKE_CXX_FLAGS_RELEASE "-O2" CACHE STRING "C++ flags of Release builds")
 
-# Link libGL (as the makefiles), not GLVND's libOpenGL + libGLX
-set (OpenGL_GL_PREFERENCE LEGACY)
+# Link GLVND's libOpenGL (as the makefiles): it sends each call to the driver
+# of the current context, whether GLFW (GLX) or EGL created it
+set (OpenGL_GL_PREFERENCE GLVND)
 
 project (glgrib VERSION 1.0 LANGUAGES C CXX)
 
 # Options
 
-option (GLGRIB_WITH_GLFW    "Build the GLFW backend (libglGrib-glfw, glgrib-glfw, glgrib)" ON)
-option (GLGRIB_WITH_EGL     "Build the EGL backend (libglGrib-egl, glgrib-egl)"            ON)
-option (GLGRIB_WITH_GBM     "Add GBM support to the EGL backend"                           OFF)
+# libglGrib and glgrib are always built; each backend is a plugin, loaded at
+# run time from <libdir>/glgrib/backends (include/glGrib/Backend.h)
+option (GLGRIB_WITH_GLFW    "Build the GLFW backend plugin (glgrib/backends/glfw.so)"      ON)
+option (GLGRIB_WITH_EGL     "Build the EGL backend plugin (glgrib/backends/egl.so)"        ON)
 option (GLGRIB_WITH_PERL    "Build the Perl XS module glGrib::glfw and install glgrib-tk"  ON)
 option (GLGRIB_WITH_PYTHON  "Build the Python extension glGrib.glfw"                       ON)
 option (GLGRIB_WITH_TOOLS   "Build gshhs_clean and glGribDBase2SQLite (not installed)"     OFF)
@@ -25,10 +27,6 @@ set (GLGRIB_PYTHON_INSTALL_DIR "" CACHE PATH
 
 if ((NOT GLGRIB_WITH_GLFW) AND (NOT GLGRIB_WITH_EGL))
   message (FATAL_ERROR "At least one of GLGRIB_WITH_GLFW and GLGRIB_WITH_EGL must be ON")
-endif ()
-
-if ((NOT GLGRIB_WITH_GLFW) AND (GLGRIB_WITH_PERL OR GLGRIB_WITH_PYTHON))
-  message (FATAL_ERROR "The Perl and Python bindings need GLGRIB_WITH_GLFW")
 endif ()
 
 # Settings
@@ -52,11 +50,16 @@ set (CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib)
 set (CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib)
 
 # Installed programs find their libraries in the standard directories;
-# outside the standard directories, add an rpath
+# outside the standard directories, add an rpath to the installed libraries
+# and to the dependencies found outside the standard directories (ecCodes,
+# netCDF, ... of an HPC module system)
 
 list (FIND CMAKE_CXX_IMPLICIT_LINK_DIRECTORIES "${CMAKE_INSTALL_FULL_LIBDIR}" _glgrib_system_libdir)
 if (_glgrib_system_libdir EQUAL -1)
   set (CMAKE_INSTALL_RPATH "${CMAKE_INSTALL_FULL_LIBDIR}")
+  if (NOT DEFINED CMAKE_INSTALL_RPATH_USE_LINK_PATH)
+    set (CMAKE_INSTALL_RPATH_USE_LINK_PATH ON)
+  endif ()
 endif ()
 
 # Dependencies
@@ -98,17 +101,16 @@ if (NOT GLGRIB_HAVE_GLM)
   message (FATAL_ERROR "glm headers not found (Debian: libglm-dev)")
 endif ()
 
-if (GLGRIB_WITH_GLFW)
-  find_package (OpenGL REQUIRED COMPONENTS OpenGL)
-  find_package (GLEW REQUIRED)
-  find_package (glfw3 3.3 REQUIRED)
-endif ()
-
 if (GLGRIB_WITH_EGL)
   find_package (OpenGL REQUIRED COMPONENTS OpenGL EGL)
-  if (GLGRIB_WITH_GBM)
-    pkg_check_modules (GBM REQUIRED IMPORTED_TARGET gbm)
-  endif ()
+  pkg_check_modules (GBM REQUIRED IMPORTED_TARGET gbm)
+else ()
+  find_package (OpenGL REQUIRED COMPONENTS OpenGL)
+endif ()
+
+if (GLGRIB_WITH_GLFW)
+  find_package (glfw3 3.3 REQUIRED)
+  find_package (X11 REQUIRED)
 endif ()
 
 find_package (Perl REQUIRED)

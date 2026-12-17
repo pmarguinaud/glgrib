@@ -2,9 +2,7 @@
 #include "glGrib/WindowDiffSet.h"
 #include "glGrib/WindowReviewSet.h"
 #include "glGrib/Render.h"
-#include "glGrib/Window.h"
-#include "glGrib/Batch.h"
-#include "glGrib/WindowOffscreen.h"
+#include "glGrib/Backend.h"
 #include "glGrib/ShellRegular.h"
 
 
@@ -124,17 +122,13 @@ void WindowSet::close ()
 
 Render * WindowSet::createWindow (const Options & opts)
 {
-  Render * gwindow = nullptr;
+  Backend * backend = getBackend ();
 
-#ifdef GLGRIB_USE_GLFW
-  if (opts.render.offscreen.on)
-    gwindow = new WindowOffscreen (opts);
-  else
-    gwindow = new Window (opts);
-#endif
-#ifdef GLGRIB_USE_EGL
-  gwindow = new Batch (opts);
-#endif
+  if (backend == nullptr)
+    throw std::runtime_error ("No backend started : call glStart first");
+
+  // A window, hidden or not (GLFW), or offscreen rendering (EGL)
+  Render * gwindow = backend->createRender (opts);
 
   insert (gwindow);
   
@@ -150,12 +144,14 @@ WindowSet::WindowSet (const Options & o, bool newwin)
 
 WindowSet * WindowSet::create (const Options & opts)
 {
-#ifdef GLGRIB_USE_GLFW
-  if (opts.diff.on)
-    return new WindowDiffSet (opts);
-  if (opts.review.on)
-    return new WindowReviewSet (opts);
-#endif
+  // Interactive window sets
+  if (getBackend () && getBackend ()->isInteractive ())
+    {
+      if (opts.diff.on)
+        return new WindowDiffSet (opts);
+      if (opts.review.on)
+        return new WindowReviewSet (opts);
+    }
   return new WindowSet (opts);
 }
 

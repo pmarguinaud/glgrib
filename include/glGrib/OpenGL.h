@@ -1,27 +1,12 @@
 #pragma once
 
-#ifdef GLGRIB_USE_EGL
-
-#define EGL_EGLEXT_PROTOTYPES
-#include <EGL/egl.h>
-#include <EGL/eglext.h>
+// OpenGL functions are declared by the system headers, and come from GLVND's
+// libOpenGL, which dispatches each call to the driver of the current context,
+// whichever backend created it (GLFW or EGL, see Backend.h). No loader (GLEW) is needed.
 
 #define GL_GLEXT_PROTOTYPES
 #include <GL/gl.h>
 #include <GL/glext.h>
-
-#ifdef GLGRIB_USE_GBM
-#include <gbm.h>
-#endif
-
-#endif
-
-#ifdef GLGRIB_USE_GLFW
-
-#include <GL/glew.h>
-#include <GLFW/glfw3.h>
-
-#endif
 
 #include <stdexcept>
 #include <memory>
@@ -36,31 +21,6 @@
 
 namespace glGrib
 {
-
-#ifdef GLGRIB_USE_EGL
-class eglDisplay
-{
-public:
-#ifdef GLGRIB_USE_GBM
-  eglDisplay (const std::string &);
-#else
-  eglDisplay (int);
-#endif
-  ~eglDisplay ();
-  EGLDisplay display = nullptr;
-  EGLConfig  config  = nullptr;
-#ifdef GLGRIB_USE_GBM
-  int fd = -1;
-  struct gbm_device * gbm = nullptr;
-#endif
-private:
-  void setup ();
-};
-
-bool preEGLError ();
-
-extern eglDisplay * egl;
-#endif
 
 typedef struct
 {
@@ -89,11 +49,6 @@ public:
     }
     explicit Mapping (OpenGLBuffer * b) : buffer (b) 
     {
-#ifdef GLGRIB_USE_EGL
-      static PFNGLMAPNAMEDBUFFERPROC glMapNamedBuffer = nullptr;
-      if (glMapNamedBuffer == nullptr)
-        glMapNamedBuffer = (PFNGLMAPNAMEDBUFFERPROC)eglGetProcAddress ("glMapNamedBuffer");
-#endif
       ptr = (T *)glMapNamedBuffer (buffer->id (), GL_READ_WRITE);
     }
     ~Mapping ()
@@ -120,11 +75,6 @@ public:
     {
       if (ptr)
         {
-#ifdef GLGRIB_USE_EGL
-          static PFNGLUNMAPNAMEDBUFFERPROC glUnmapNamedBuffer = nullptr;
-          if (glUnmapNamedBuffer == nullptr)
-            glUnmapNamedBuffer = (PFNGLUNMAPNAMEDBUFFERPROC)eglGetProcAddress ("glUnmapNamedBuffer");
-#endif
           glUnmapNamedBuffer (buffer->id ());
           ptr = nullptr;
         }
@@ -374,6 +324,7 @@ private:
 
 void glInit ();
 
+// Load and start the backend of opts.backend (Backend.h)
 void glStart (const OptionsRender &);
 void glStop ();
 void glSetupDebug (const OptionsRender & opts);

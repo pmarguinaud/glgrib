@@ -69,11 +69,9 @@ void FieldVertical::render (const View & view, const OptionsLight & light) const
   if (opts.vertical.wireframe.on)
     glPolygonMode (GL_FRONT_AND_BACK, GL_LINE);
 
-  unsigned int ind[6] = {0, 1, 2, 1, 2, 3};
-
   d.VAID.bind ();
 
-  glDrawElementsInstanced (GL_TRIANGLES, 6, GL_UNSIGNED_INT, ind, (Nz - 1) * (Nx - 1));
+  drawElementsInstanced (GL_TRIANGLES, {0, 1, 2, 1, 2, 3}, (Nz - 1) * (Nx - 1));
 
   d.VAID.unbind ();
 

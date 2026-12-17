@@ -53,10 +53,10 @@ void main ()
       color.a = 1 - a;
     }
 
-  if ((color.r == 0.0f)
-   && (color.g == 0.0f)
-   && (color.b == 0.0f)
-   && (color.a == 0.0f))
-   discard;
+  // Transparent fragments must not write the depth buffer : they would hide
+  // overlapping strings drawn later at the same depth; the threshold drops the
+  // faint fringe of linear filtering (atlas texels slightly below white)
+  if (color.a < 0.05f)
+    discard;
 
 }

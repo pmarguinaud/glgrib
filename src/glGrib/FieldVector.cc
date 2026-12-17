@@ -206,11 +206,11 @@ public:
   void render (int numberOfPoints, bool fill) const
   {
     if (fillable && fill)
-      glDrawElementsInstanced (GL_TRIANGLES, ind.size (), GL_UNSIGNED_INT, &ind[0], numberOfPoints);
+      drawElementsInstanced (GL_TRIANGLES, ind, numberOfPoints);
     else if (linemode == GL_LINE_STRIP) 
       glDrawArraysInstanced (GL_LINE_STRIP, 0, numPoints, numberOfPoints); 
     else if (linemode == GL_LINES)
-      glDrawElementsInstanced (GL_LINES, numPoints, GL_UNSIGNED_INT, &ind[0], numberOfPoints);
+      drawElementsInstanced (GL_LINES, ind, numberOfPoints);
   }
 };
 

@@ -49,7 +49,11 @@ void main ()
           float cosA = cos (A), sinA = sin (A);
           vec3 pos = scaleXYZ * letterXYZ;
           vec3 northPos  = vec3 (0., 0., 1.);
-          vec3 vx = normalize (cross (northPos, pos));
+          vec3 east = cross (northPos, pos);
+          // East is undefined at the poles : take the East of longitude 0
+          if (length (east) < 1e-5 * length (pos))
+            east = vec3 (0., 1., 0.);
+          vec3 vx = normalize (east);
           vec3 vy = normalize (cross (pos, vx));
 
           vec3 wx = + cosA * vx + sinA * vy;

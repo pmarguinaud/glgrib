@@ -44,6 +44,19 @@
     share/glgrib/testdata/t1198c2.2/N.grb --field[0].scale 1.03 
     --scene.title.on 
 ```
+## Overlapping strings (white text and city labels) -- text_overlap
+![](samples/text_overlap/TEST_0000.png)
+
+```
+    --landscape.on --cities.on --cities.points.scale 1.01 
+    --cities.points.size.value 1 --cities.points.size.variable.on 
+    --cities.labels.on --cities.labels.font.color.foreground white 
+    --cities.labels.font.bitmap.scale 0.04 --view.lat 51.3 --view.lon 6.5 
+    --view.fov 1.5 --scene.text.on --scene.text.s OVERLAP XXXXXXX 
+    --scene.text.x 0.05 0.12 --scene.text.y 0.88 0.9 --scene.text.a W W 
+    --scene.text.side LEFT --scene.text.font.bitmap.scale 0.08 
+    --scene.text.font.color.foreground white 
+```
 ## Contour with labels (dummy field) -- contourlabels
 ![](samples/contourlabels/TEST_0000.png)
 

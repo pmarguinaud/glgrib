@@ -146,6 +146,7 @@ private:
   std::string FragmentShaderCode;
   std::string VertexShaderCode;
   std::string GeometryShaderCode;
+  std::string ComputeShaderCode;
   GLuint programID;
   bool loaded = false;
   mutable bool active = false;

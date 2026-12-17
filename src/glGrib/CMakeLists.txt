@@ -3,7 +3,8 @@
 set (GLGRIB_SOURCES
   Backend.cc Bitmap.cc Border.cc Cities.cc Coast.cc Colorbar.cc
   ConstrainedDelaunay.cc Container.cc DBase.cc Departements.cc Field.cc
-  FieldContour.cc FieldIsoFill.cc FieldScalar.cc FieldStream.cc FieldVector.cc
+  FieldContour.cc FieldIsoFill.cc FieldParticle.cc FieldScalar.cc FieldStream.cc
+  FieldVector.cc
   FieldVertical.cc FitPolynomial.cc Font.cc GSHHG.cc GeoPoints.cc Geometry.cc
   GeometryGaussian.cc GeometryLambert.cc GeometryLatLon.cc Grid.cc Grok.cc
   Image.cc KdTree.cc Land.cc LandScape.cc Lines.cc Loader.cc MD5.cc Mapscale.cc
@@ -108,9 +109,11 @@ file (GLOB shader_sources CONFIGURE_DEPENDS
   ${CMAKE_CURRENT_SOURCE_DIR}/shaders/src/*.vs
   ${CMAKE_CURRENT_SOURCE_DIR}/shaders/src/*.fs
   ${CMAKE_CURRENT_SOURCE_DIR}/shaders/src/*.gs
+  ${CMAKE_CURRENT_SOURCE_DIR}/shaders/src/*.cs
 )
 file (GLOB_RECURSE shader_includes CONFIGURE_DEPENDS
   ${CMAKE_CURRENT_SOURCE_DIR}/shaders/include/*
+  ${CMAKE_CURRENT_SOURCE_DIR}/shaders/src/*.h
 )
 
 set (shader_dir ${CMAKE_BINARY_DIR}/share/glgrib/shaders)

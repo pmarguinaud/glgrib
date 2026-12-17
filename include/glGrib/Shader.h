@@ -7,5 +7,6 @@ namespace glGrib
 {
 
 GLuint LoadShader (const std::string &, const std::string &, const std::string &, const std::string &);
+GLuint LoadComputeShader (const std::string &, const std::string &);
 
 }

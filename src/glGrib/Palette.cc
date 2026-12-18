@@ -245,11 +245,31 @@ void Palette::createByOpts (const OptionsPalette & o,
     }
   else
     {
-      createByName (o.name, min, max);
+      // Named palettes are built on the user range when it is given
+      float pmin = isDefaultMin (o.min) ? min : o.min;
+      float pmax = isDefaultMax (o.max) ? max : o.max;
+      widenRange (&pmin, &pmax);
+      createByName (o.name, pmin, pmax);
       opts = o;
     }
 
   setMinMax (min, max);
+
+  // A constant field: the range is widened so that the field takes
+  // the colour of the middle of the palette
+  if (! opts.fixed.on)
+    widenRange (&opts.min, &opts.max);
+}
+
+void Palette::widenRange (float * min, float * max)
+{
+  if (isDefaultMin (*min) || isDefaultMax (*max))
+    return;
+  if (*max > *min)
+    return;
+  float d = *min == 0.0f ? 1.0f : 0.01f * std::abs (*min);
+  *min = *min - d;
+  *max = *max + d;
 }
 
 
@@ -353,6 +373,12 @@ void Palette::computergba_255 ()
 
   rgba_buffer = OpenGLBufferPtr<glm::vec4> (rgba_);
 
+  // Thresholds of a fixed palette, looked up by the shaders
+  std::vector<float> values = opts.fixed.on ? opts.values : std::vector<float> ();
+  if (values.size () == 0)
+    values.push_back (0.0f);
+  values_buffer = OpenGLBufferPtr<float> (values);
+
 }
 
 void Palette::set (Program * program) const
@@ -360,7 +386,9 @@ void Palette::set (Program * program) const
 #include "shaders/include/palette/buffer_index.h"
   program->set ("rgba_fixed", opts.fixed.on);
   program->set ("rgba_size", opts.ncolors);
+  program->set ("rgba_nvalues", opts.fixed.on ? static_cast<int> (opts.values.size ()) : 0);
   rgba_buffer->bind (GL_SHADER_STORAGE_BUFFER, palette_buffer_idx);
+  values_buffer->bind (GL_SHADER_STORAGE_BUFFER, palette_values_buffer_idx);
 }
 
 bool operator== (const Palette & p1, const Palette & p2)
@@ -415,7 +443,7 @@ int Palette::getColorIndex (const float val) const
       if (val >= opts.values.back ())
         return opts.colors.size ();
       for (size_t i = 0; i < opts.values.size ()-1; i++)
-        if (val <= opts.values[i+1])
+        if (val < opts.values[i+1])
           return 1 + i;
     }
   else

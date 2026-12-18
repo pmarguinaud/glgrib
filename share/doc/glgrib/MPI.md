@@ -32,6 +32,39 @@
     share/glgrib/testdata/discrete/MYPROC.grb --field[0].mpiview.scale 0.2 
     --view.lon 31 --view.lat 41 
 ```
+## MPI view, plane projection -- mpiviewlatlon
+![](samples/mpiviewlatlon/TEST_0000.png)
+
+```
+    --field[0].path share/glgrib/testdata/discrete/SURFTEMPERATURE.grb 
+    --field[0].mpiview.on --field[0].mpiview.path 
+    share/glgrib/testdata/discrete/MYPROC.grb --field[0].mpiview.scale 0.2 
+    --view.projection LATLON --view.lon 0 --view.fov 34 --render.width 
+    1000 --render.height 500 
+```
+## MPI view, points -- mpiviewpoints
+![](samples/mpiviewpoints/TEST_0000.png)
+
+```
+    --field[0].path share/glgrib/testdata/discrete/SURFTEMPERATURE.grb 
+    --field[0].mpiview.on --field[0].mpiview.path 
+    share/glgrib/testdata/discrete/MYPROC.grb --field[0].mpiview.scale 0.2 
+    --field[0].scalar.points.on --field[0].scalar.points.size.value 0.3 
+    --view.lon 31 --view.lat 41 
+```
+## Sphere partitionning with points -- myprocpoints
+![](samples/myprocpoints/TEST_0000.png)
+
+```
+    --field[0].scalar.discrete.on --field[0].scale 1.01 --field[0].path 
+    share/glgrib/testdata/discrete/MYPROC.grb --field[0].scalar.points.on 
+    --field[0].scalar.points.size.value 1.5 
+    --field[0].scalar.discrete.missing_color black 
+    --field[0].palette.colors #00000000 --field[1].path 
+    share/glgrib/testdata/discrete/SURFTEMPERATURE.grb --field[1]-{ 
+    --palette.max 313.15 --palette.min 253.15 --palette.name cold_hot_temp 
+    }- --view.lat 56.2 --view.lon 32.0 --view.fov 0.8 
+```
 ## MPI halo -- mpihalo
 ![](samples/mpihalo/TEST.gif)
 

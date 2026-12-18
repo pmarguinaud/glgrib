@@ -152,7 +152,7 @@ void FieldVertical::render (const View & view, const OptionsLight & light) const
   program->set ("luniformz", heightMode == HEIGHT_UNIFORM);
   program->set ("lconstantz", (heightMode == HEIGHT_CONSTANT) || (heightMode == HEIGHT_LEVEL));
   program->set ("scale0", opts.scale);
-  program->set ("Nmax", packLevels);
+  program->set ("Nmax", static_cast<float> (packLevels));
   program->set (light);
     
   glDisable (GL_CULL_FACE);

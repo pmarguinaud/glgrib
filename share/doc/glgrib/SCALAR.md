@@ -108,6 +108,29 @@
     --linear.on }- --colorbar.on --render.width 1200 --coast.on 
     --coast.lines.color black 
 ```
+## Precipitation type, fixed palette with thresholds on the classes -- ptypefixed
+![](samples/ptypefixed/TEST_0000.png)
+
+```
+    --landscape.on --field[0].path share/glgrib/testdata/ptype.grib 
+    --field[0].scale 1.01 --field[0].user_pref.off --colorbar.on 
+    --render.width 1000 --render.height 800 --coast.on --coast.lines.color 
+    black --view.lat 52 --view.lon 2 --view.fov 4 --field[0].palette-{ 
+    --colors #00000000 green blue red cyan white magenta orange yellow 
+    --values 0 1 2 3 4 5 6 7 8 9 --fixed.on }- 
+```
+## Precipitation type, value of the nearest grid point -- ptypenearest
+![](samples/ptypenearest/TEST_0000.png)
+
+```
+    --landscape.on --field[0].path share/glgrib/testdata/ptype.grib 
+    --field[0].scale 1.01 --field[0].user_pref.off --colorbar.on 
+    --render.width 1000 --render.height 800 --coast.on --coast.lines.color 
+    black --view.lat 52 --view.lon 2 --view.fov 4 --field[0].palette-{ 
+    --colors #00000000 green blue red cyan white magenta orange yellow 
+    --values -0.5 0.5 1.5 2.5 3.5 4.5 5.5 6.5 7.5 8.5 --fixed.on }- 
+    --field[0].scalar.nearest.on 
+```
 ## Display field in offscreen mode city lights -- citylight
 ![](samples/citylight/TEST.gif)
 

@@ -339,6 +339,7 @@ void Ticks::reSize (const View & view)
       labels.setup (font, S, X, Y, opts.labels.font.bitmap.scale, align, A);
       labels.setForegroundColor (opts.labels.font.color.foreground);
       labels.setBackgroundColor (opts.labels.font.color.background);
+      labels.setHalo (opts.labels.font.halo.width);
     }
 
 

@@ -6,7 +6,7 @@
     --cities.points.size.value 1 --cities.points.size.variable.on 
     --view.lat 46.7 --view.lon 2 --view.fov 2 --cities.points.size.value 2 
     --cities.labels.on --cities.labels.font.color.foreground red 
-    --cities.labels.font.bitmap.scale 0.04 
+    --cities.labels.font.bitmap.scale 0.025 
 ```
 ## Enable debug mode -- debug
 ![](samples/debug/TEST_0000.png)

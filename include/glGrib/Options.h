@@ -726,10 +726,15 @@ public:
     DESC (bitmap.scale,     Bitmap scale);
     DESC (color.foreground, Foreground color);
     DESC (color.background, Background color);
+    DESC (halo.width,       Halo of the background color around letters instead of a box (SDF fonts; fraction of the font size));
   }
+  struct
+  {
+    float width = 0.0f;
+  } halo;
   struct 
   {
-    OptionPath path = "fonts/08.bmp";
+    OptionPath path = "fonts/dejavu-sans.sdf.txt";
     float scale = 0.05f;
   } bitmap;
   struct
@@ -756,6 +761,7 @@ public:
     BLOC (labels,        Contour labels);
     DESC (labels.on,     Enable labels);
     INCLUDE (labels.font);
+    DESC (labels.collision.on, Hide labels which overlap a label drawn before);
     DESC (labels.distmin, Minimal length in degrees for labelled lines);
     DESC (labels.format,  Format to print labels);
   }
@@ -769,7 +775,11 @@ public:
   struct
   {
     bool on = false;
-    OptionsFont font;
+    OptionsFont font = OptionsFont (0.03125f);  // 3D labels : 25 pixels at 800 pixels
+    struct
+    {
+      bool on = false;
+    } collision;
     float distmin = 3.0f;
     std::string format = "%12.2f";
   } labels;
@@ -1204,6 +1214,7 @@ public:
     DESC (hilo.on,             Display low & high);
     DESC (hilo.radius,         High/low radius in degrees);
     INCLUDE (hilo.font);
+    DESC (hilo.collision.on,   Hide labels which overlap a label drawn before);
 
     INCLUDE_N (palette, Field palette);
 
@@ -1233,8 +1244,12 @@ public:
   struct 
   {
     bool on = false;
-    OptionsFont font;
+    OptionsFont font = OptionsFont (0.03125f);  // 3D labels : 25 pixels at 800 pixels
     float radius = 10.0f;
+    struct
+    {
+      bool on = false;
+    } collision;
   } hilo;
 
   OptionFieldType type = "SCALAR";
@@ -1370,6 +1385,7 @@ public:
     DESC (labels.lat,        Latitude of longitude labels);
     DESC (labels.angle,      Angle of labels);
     INCLUDE (labels.font);
+    DESC (labels.collision.on, Hide labels which overlap a label drawn before);
   }
 
   struct
@@ -1389,7 +1405,11 @@ public:
     OptionLongitude lon = 0.0f;
     OptionLatitude lat = 0.0f;
     float angle = 0.0f;
-    OptionsFont font;
+    OptionsFont font = OptionsFont (0.03125f);  // 3D labels : 25 pixels at 800 pixels
+    struct
+    {
+      bool on = false;
+    } collision;
   } labels;
 };
 
@@ -1799,7 +1819,7 @@ public:
   float y = 0.99;  // Margin above the capitals
   std::string a = "NW";
   std::string text = "";
-  OptionsFont font;
+  OptionsFont font = OptionsFont (0.035f);  // Clear of the colour bar labels
 };
 
 class OptionsScene : public OptionsBase
@@ -1952,7 +1972,7 @@ public:
     DESC (position.ymax, Colorbar ymax);
   }
   bool on = false;
-  OptionsFont font = OptionsFont ("fonts/16.bmp", 0.02f);
+  OptionsFont font = OptionsFont ("fonts/dejavu-sans.sdf.txt", 0.02f);
   std::string format = "%6.4g";
   struct
   {
@@ -1987,7 +2007,7 @@ public:
     DESC (color2, Second color);
   }
   bool on = false;
-  OptionsFont font = OptionsFont ("fonts/16.bmp", 0.02f);
+  OptionsFont font = OptionsFont ("fonts/dejavu-sans.sdf.txt", 0.02f);
   OptionColor color1 = OptionColor (255, 255, 255);
   OptionColor color2 = OptionColor ( 80,  80,  80);
   struct position
@@ -2107,14 +2127,19 @@ public:
     DESC (labels.on, Enable city names display);
     DESC (labels.population_min, Minimum population of a city to display its name);
     INCLUDE (labels.font);
+    DESC (labels.collision.on, Hide names which overlap the name of a larger city);
   }
   bool on = false;
   OptionsPoints points;
   struct
   {
-    OptionsFont font;
+    OptionsFont font = OptionsFont (0.03125f);  // 3D labels : 25 pixels at 800 pixels
     bool on = false;
     int population_min = 1000000;
+    struct
+    {
+      bool on = false;
+    } collision;
   } labels;
 };
 

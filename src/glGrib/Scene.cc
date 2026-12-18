@@ -350,6 +350,7 @@ void Scene::updateTitle ()
                               StringTypes::str2align (d.opts.scene.title.a));
           d.strtitle.setForegroundColor (d.opts.scene.title.font.color.foreground);
           d.strtitle.setBackgroundColor (d.opts.scene.title.font.color.background);
+          d.strtitle.setHalo (d.opts.scene.title.font.halo.width);
         }
     }
 }
@@ -618,6 +619,7 @@ void Scene::setTextOptions (const OptionsText & o)
                           d.opts.scene.text.y[i], d.opts.scene.text.font.bitmap.scale, a);
           d.str[i].setForegroundColor (d.opts.scene.text.font.color.foreground);
           d.str[i].setBackgroundColor (d.opts.scene.text.font.color.background);
+          d.str[i].setHalo (d.opts.scene.text.font.halo.width);
           d.str[i].setSide (d.opts.scene.text.side == "LEFT" ? Object2D::LEFT : Object2D::RIGHT);
         }
     }
@@ -654,6 +656,7 @@ void Scene::setDateOptions (const OptionsDate & o)
       d.strdate.setSide (Object2D::RIGHT);
       d.strdate.setForegroundColor (d.opts.scene.date.font.color.foreground);
       d.strdate.setBackgroundColor (d.opts.scene.date.font.color.background);
+      d.strdate.setHalo (d.opts.scene.date.font.halo.width);
     }
 }
 

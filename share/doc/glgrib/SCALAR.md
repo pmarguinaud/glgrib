@@ -58,8 +58,8 @@
     -273.15 --coast.on --coast.lines.color black --grid.on --grid.color 
     black --grid.labels.on --grid.labels.font.color.foreground black 
     --grid.labels.font.color.background white 
-    --grid.labels.font.bitmap.scale 0.04 --render.width 1200 --view.lat 34 
-    --view.lon 20 
+    --grid.labels.font.bitmap.scale 0.025 --render.width 1200 --view.lat 
+    34 --view.lon 20 
 ```
 ## Rain, southern America -- southamerica
 ![](samples/southamerica/TEST_0000.png)

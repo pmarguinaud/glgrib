@@ -117,6 +117,9 @@ private:
   ENABLE_IF_CHANGE
   do_update (const string_v &);
 
+  // Position (and size), atlas rectangle, anchor of each letter
+  void layout (float_v *, float_v *, float_v *) const;
+
   bool _visible = true;
   const bool & getVisibleRef () const 
   {  
@@ -137,7 +140,7 @@ private:
     float scale;
     float scaleXYZ = 1.0f;
     int len;    // Total number of characters
-    OpenGLBufferPtr<float> xyzbuffer, vertexbuffer, letterbuffer;
+    OpenGLBufferPtr<float> xyzbuffer, vertexbuffer, uvbuffer;
     const_FontPtr font;
   } d;
   OpenGLVertexArray<String> VAID;

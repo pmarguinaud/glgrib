@@ -68,7 +68,6 @@ void String<SHARED,CHANGE>::setup
    const float_v & _X, const float_v & _Y,
    const float_v & _Z, const float_v & _A)
 {
-  using namespace StringTypes;
   d.data = str;
   d.x = _x;
   d.y = _y;
@@ -76,19 +75,42 @@ void String<SHARED,CHANGE>::setup
   d.Z = _Z; d.A = _A;
   d.align = _align;
   
+  d.font = ff;
+  d.scale = s;
+
   d.len = 0; // Total number of letters
   for (size_t i = 0; i < d.data.size (); i++)
     d.len += d.data[i].size ();
 
-  float_v xy, let, xyz;
-  xy.reserve (4 * d.len);
-  let.reserve (d.len);
-  xyz.reserve (4 * d.len);
-  
-  d.font = ff;
-  d.scale = s;
+  float_v xy, uv, xyz;
+  layout (&xy, &uv, &xyz);
 
-  float dx = d.scale * d.font->getAspect ();
+  d.vertexbuffer = OpenGLBufferPtr<float> (xy);
+  d.uvbuffer = OpenGLBufferPtr<float> (uv);
+  d.xyzbuffer = OpenGLBufferPtr<float> (xyz);
+
+  d.ready = true;
+  
+  if (! d.change)
+    {
+      d.x.clear ();
+      d.y.clear ();
+      d.X.clear ();
+      d.Y.clear ();
+      d.Z.clear ();
+      d.A.clear ();
+    }
+}
+
+template <bool SHARED, bool CHANGE>
+void String<SHARED,CHANGE>::layout (float_v * xy, float_v * uv, float_v * xyz) const
+{
+  using namespace StringTypes;
+
+  xy->reserve (4 * d.len);
+  uv->reserve (4 * d.len);
+  xyz->reserve (4 * d.len);
+
   float dy = d.scale;
      
   float posb = dy * d.font->getPosBelow ();
@@ -98,9 +120,9 @@ void String<SHARED,CHANGE>::setup
   float x0 = 0.0f, y0 = 0.0f; // last coordinates used
 
   // For each string
-  for (size_t j = 0, ii = 0; j < d.data.size (); j++)
+  for (size_t j = 0; j < d.data.size (); j++)
     {
-      int len = d.data[j].size ();
+      const std::string & str = d.data[j];
      
       float xx, yy; // Base position
 
@@ -121,6 +143,16 @@ void String<SHARED,CHANGE>::setup
 
       yy = yy - posb;
      
+      // Width of the string : sum of the advances (computed as the length
+      // times the advance for a fixed width font, which rounds the same way
+      // as the pen positions)
+      float width = 0.0f;
+      if (d.font->getFixedAdvance () > 0.0f)
+        width = str.size () * (d.scale * d.font->getFixedAdvance ());
+      else
+        for (size_t i = 0; i < str.size (); i++)
+          width = width + d.scale * d.font->getGlyph (str[i]).advance;
+
       align_t _align;
 
       if (j < d.align.size ())
@@ -129,9 +161,9 @@ void String<SHARED,CHANGE>::setup
         _align = d.align[0];
 
       if (_align & CX)
-        xx = xx - (len * dx / 2);
+        xx = xx - width / 2;
       else if (_align & EX)
-        xx = xx - len * dx;
+        xx = xx - width;
      
       if (_align & CY)
         yy = yy - dym / 2;
@@ -141,56 +173,43 @@ void String<SHARED,CHANGE>::setup
       float X = 0.0f, Y = 0.0f, Z = 0.0f, A = 0.0f;
       
       // 2D setup : average position
-      if (j < _X.size ())
-        X = _X[j];
+      if (j < d.X.size ())
+        X = d.X[j];
       else
-        X = xx + dx * len / 2;
+        X = xx + width / 2;
 
-      if (j < _Y.size ())
-        Y = _Y[j];
+      if (j < d.Y.size ())
+        Y = d.Y[j];
       else
         Y = yy + dym / 2;
 
-      if (j < _Z.size ())
-        Z = _Z[j];
+      if (j < d.Z.size ())
+        Z = d.Z[j];
 
-      A = j < _A.size () ?  _A[j] : 0.0f;
+      A = j < d.A.size () ?  d.A[j] : 0.0f;
 
-      for (int i = 0; i < len; i++, ii++)
+      for (size_t i = 0; i < str.size (); i++)
         {
-          int rank = d.font->map (d.data[j][i]);
+          const Font::glyph_t & g = d.font->getGlyph (str[i]);
      
-	  xy.push_back (xx);
-	  xy.push_back (yy);
-	  xy.push_back (dx);
-	  xy.push_back (dy);
-          let.push_back (rank);
-          xyz.push_back (X); 
-          xyz.push_back (Y); 
-          xyz.push_back (Z); 
-          xyz.push_back (A * deg2rad); 
+          // Box of the glyph, relative to the pen on the baseline
+          xy->push_back (xx + d.scale * g.bx);
+          xy->push_back (yy + d.scale * g.by);
+          xy->push_back (d.scale * g.w);
+          xy->push_back (d.scale * g.h);
+          uv->push_back (g.u0);
+          uv->push_back (g.v0);
+          uv->push_back (g.u1);
+          uv->push_back (g.v1);
+          xyz->push_back (X); 
+          xyz->push_back (Y); 
+          xyz->push_back (Z); 
+          xyz->push_back (A * deg2rad); 
      
-	  // Advance
-          xx = xx + dx;
+          // Advance
+          xx = xx + d.scale * g.advance;
         }
 
-    }
-     
-
-  d.vertexbuffer = OpenGLBufferPtr<float> (xy);
-  d.letterbuffer = OpenGLBufferPtr<float> (let);
-  d.xyzbuffer = OpenGLBufferPtr<float> (xyz);
-
-  d.ready = true;
-  
-  if (! d.change)
-    {
-      d.x.clear ();
-      d.y.clear ();
-      d.X.clear ();
-      d.Y.clear ();
-      d.Z.clear ();
-      d.A.clear ();
     }
 }
 
@@ -200,7 +219,7 @@ void String<SHARED,CHANGE>::setupVertexAttributes () const
   Program * program = d.font->getProgram ();
 
   auto pattr = program->getAttributeLocation ("letterPos");
-  auto vattr = program->getAttributeLocation ("letterVal");
+  auto vattr = program->getAttributeLocation ("letterUV");
   auto xattr = program->getAttributeLocation ("letterXYZA");
 
   d.vertexbuffer->bind (GL_ARRAY_BUFFER);
@@ -208,9 +227,9 @@ void String<SHARED,CHANGE>::setupVertexAttributes () const
   glVertexAttribPointer (pattr, 4, GL_FLOAT, GL_FALSE, 0, nullptr); 
   glVertexAttribDivisor (pattr, 1);
   
-  d.letterbuffer->bind (GL_ARRAY_BUFFER);
+  d.uvbuffer->bind (GL_ARRAY_BUFFER);
   glEnableVertexAttribArray (vattr); 
-  glVertexAttribPointer (vattr, 1, GL_FLOAT, GL_FALSE, 0, nullptr); 
+  glVertexAttribPointer (vattr, 4, GL_FLOAT, GL_FALSE, 0, nullptr); 
   glVertexAttribDivisor (vattr, 1);
   
   d.xyzbuffer->bind (GL_ARRAY_BUFFER);
@@ -230,14 +249,26 @@ String<SHARED,CHANGE>::do_update (const string_v & str)
     for (size_t j = 0; j < d.data[i].size (); j++)
       d.data[i][j] = ((i < str.size ()) && (j < str[i].size ())) ? str[i][j] : ' ';
 
-  auto let = d.letterbuffer->map ();
+  // Lay the letters out again : with a proportional font, the positions
+  // depend on the text
+  float_v xy, uv, xyz;
+  layout (&xy, &uv, &xyz);
 
-  for (size_t j = 0, ii = 0; j < d.data.size (); j++)
-    for (size_t i = 0; i < d.data[j].size (); i++, ii++) 
-      {
-        int rank = d.font->map (d.data[j][i]);
-        let[ii] = rank; 
-      }
+  {
+    auto b = d.vertexbuffer->map ();
+    for (size_t i = 0; i < xy.size (); i++)
+      b[i] = xy[i];
+  }
+  {
+    auto b = d.uvbuffer->map ();
+    for (size_t i = 0; i < uv.size (); i++)
+      b[i] = uv[i];
+  }
+  {
+    auto b = d.xyzbuffer->map ();
+    for (size_t i = 0; i < xyz.size (); i++)
+      b[i] = xyz[i];
+  }
 }
 
 template void String<1,1>::do_update (const string_v &);
@@ -254,7 +285,6 @@ void String2D<SHARED,CHANGE>::render (const glm::mat4 & MVP) const
 
   Program * program = str.d.font->getProgram ();
   program->set ("MVP", MVP);
-  program->set ("scale", str.d.scale);
   program->set ("scaleXYZ", 1.0f);
   program->set ("texture", 0);
   program->set ("l3d", 0);
@@ -283,7 +313,6 @@ const
 
   float length = view.pixelToDistAtNadir (10);
 
-  program->set ("scale", str.d.scale);
   program->set ("texture", 0);
   program->set ("l3d", 1);
   program->set ("ratio", view.getRatio ());

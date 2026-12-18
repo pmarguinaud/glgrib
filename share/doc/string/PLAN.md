@@ -113,25 +113,44 @@ hundred letters at most: negligible).
 
 ## 5.1 Proposal
 
-- **Encoding.** Strings stay `std::string`, interpreted as **UTF-8**
-  everywhere (options, GRIB/FA names, the cities database, titles). A small
-  decoder in `String::setup` (invalid sequences → U+FFFD) gives code points;
-  the layout works on code points, so `len` counts characters, not bytes.
-- **Look-up.** `Font::index` maps a code point to a glyph; missing code
-  points map to a fallback glyph (a box, or `?` for the old atlases), never
-  to a blank, so that missing characters are visible.
-- **Character set of the shipped atlases.** ASCII, Latin-1, Latin
-  Extended-A (all European languages written in Latin script: `é`, `ß`, `Ł`,
-  `ő`), Greek (`Δ`, `μ`, `σ`), Cyrillic (Russian, Ukrainian, Serbian,
-  Bulgarian city names), and the symbols of meteorology: `° ± µ ² ³ ‰ ′ ″ −
-  ≈ ≤ ≥ ∞ … •`, ℃ (not in DejaVu Sans Mono), and the eight arrows (wind directions). The prototype
-  (`tools/sdf_demo.py`) packs these 491 glyphs of DejaVu Sans (all present; 2 are blank by
-  nature: no-break space and soft hyphen), at 48 pixels
-  per em with a 6-pixel distance spread, into a **1088 × 1088** single-channel
-  atlas (**1.2 MB**, 85 % filled).
-- **Old atlases.** They keep ASCII; other code points get the fallback glyph.
-  Optionally, extend the BMP atlases with Latin-1 rows (characters 160–255)
-  so that bitmap users get accents too.
+- **Encoding** (decided 2026-12-05). Strings stay `std::string`,
+  interpreted as **UTF-8** everywhere (options, GRIB/FA names, the cities
+  database, titles, Perl/Tk). A small decoder in `String::setup` gives code
+  points; a byte that does not start a valid UTF-8 sequence is taken as
+  **Latin-1** (so ISO-8859-1 input, and Perl strings without the UTF-8 flag,
+  work too). The layout works on code points: `len`, the space reserved for
+  `update` (`Mapscale`, date, message) and its truncation count characters,
+  never splitting a sequence. ASCII text is unchanged byte for byte.
+- **Look-up** (decided 2026-12-05). `Font::index` maps a code point to a
+  glyph; missing code points map to a **box** glyph, in every atlas
+  (including the old bitmap atlases, where the box is added at load time),
+  never to a blank, so that missing characters are visible.
+- **Character set of the shipped atlases** (decided 2026-12-05, set "S2").
+  545 characters:
+
+  | Block | Code points | Use |
+  |---|---|---|
+  | ASCII | U+0020–007E | today's text |
+  | Latin-1 | U+00A0–00FF | western European languages; `° ± µ ² ³ · ½` |
+  | Latin Extended-A | U+0100–017F | Polish, Czech, Hungarian, Turkish, Baltic, Croatian… |
+  | Romanian comma below | U+0218–021B | `Ș ș Ț ț` |
+  | Greek | U+0384–03CE | letters with tonos (`ά έ ή`), `Δ θ σ ω µ` |
+  | Cyrillic | U+0400–045F, U+0490–0491 | Russian, Ukrainian (`Ґ ґ`), Belarusian, Serbian, Bulgarian… |
+  | Superscripts, subscripts | U+2070–207F, U+2080–208E | units (`m s⁻¹`), `CO₂` |
+  | Symbols | ‰ ′ ″ − ≈ ≠ ≤ ≥ ∞ ℃ • … and 8 arrows | meteorology |
+
+  DejaVu Sans has all of them (3 code points of the Greek range are
+  unassigned in Unicode); DejaVu Sans Mono lacks only ℃ (write `°C`). The
+  prototype (`tools/sdf_demo.py`), at 48 pixels per em with a 6-pixel
+  distance spread, packs them into a **1088 × 1088** single-channel atlas
+  (**1.2 MB**). The set is a plain list given to the generator: adding a
+  block later means regenerating the atlases. Larger sets considered: with
+  extended Cyrillic and Latin Extended Additional (Vietnamese), 959
+  characters, 1536 × 1536 (2.4 MB), but DejaVu Sans Mono lacks extended
+  Cyrillic.
+- **Old atlases.** They keep ASCII; other code points get the box (adding
+  accented glyphs would need the font they were drawn from, which is
+  unknown).
 - **Out of scope, on purpose.** Scripts that need shaping (Arabic, Hebrew
   right-to-left, Indic) and CJK (thousands of glyphs). They would need
   run-time FreeType with a glyph cache and HarfBuzz (both available in
@@ -249,7 +268,13 @@ priority (city size, contour level, extremum depth), and keep a label only
 if its screen box (known from the string width of phase D) does not
 overlap a kept one (screen grid of occupied cells, greedy); hidden labels
 get a per-label visibility attribute. CPU cost: a few thousand labels per
-view change, negligible.
+view change, negligible. A label already shown gets a small priority bonus,
+so that labels do not flicker at the threshold while zooming.
+
+Decided 2026-12-05: done after C–F (it needs the exact widths of
+proportional strings), as an option per kind of label (for instance
+`cities.labels.collision.on`), **off by default**: outputs change only when
+it is enabled.
 
 # 10. Tests
 
@@ -265,13 +290,18 @@ view change, negligible.
 
 # 11. Decisions to confirm
 
-1. UTF-8 everywhere for strings (options, GRIB/FA names, database).
-2. The character set of 5.1 (and Cyrillic in it).
-3. DejaVu Sans / Sans Mono as the shipped SDF fonts; generated atlases
-   committed, generator not built by default.
-4. Default font: keep `fonts/08.bmp` until E is in, then switch to DejaVu
-   Sans SDF (all text references change once).
-5. Size units: (a) or (b) of section 8.
-6. Phase G now or later.
+1. ~~UTF-8 everywhere for strings (options, GRIB/FA names, database).~~
+   **Decided 2026-12-05**: UTF-8, Latin-1 fallback for invalid bytes, box
+   for missing characters (5.1).
+2. ~~The character set of 5.1 (and Cyrillic in it).~~ **Decided
+   2026-12-05**: set S2, 545 characters (5.1).
+3. ~~DejaVu Sans / Sans Mono as the shipped SDF fonts; generated atlases
+   committed, generator not built by default.~~ **Decided 2026-12-05.**
+4. ~~Default font: keep `fonts/08.bmp` until E is in, then switch to DejaVu
+   Sans SDF (all text references change once).~~ **Decided 2026-12-05.**
+5. ~~Size units: (a) or (b) of section 8.~~ **Decided 2026-12-05**: (a),
+   fraction of the window height for 2D and 3D, defaults adjusted.
+6. ~~Phase G now or later.~~ **Decided 2026-12-05**: later, after C–F;
+   optional (an option per kind of label, off by default).
 
 Proposed order of PRs: A, B, C + D, E, F, G.

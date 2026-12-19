@@ -23,8 +23,14 @@ install (DIRECTORY ${data_src}/coastlines ${data_src}/fonts ${data_src}/landscap
 
 # Headers
 
+# Window.h, WindowOffscreen.h and Batch.h belong to the GLFW and EGL plugins
+# (not to libglGrib) and include the GLFW and EGL headers : not installed
+
 install (DIRECTORY ${CMAKE_SOURCE_DIR}/include/glGrib
   DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
+  PATTERN "Window.h" EXCLUDE
+  PATTERN "WindowOffscreen.h" EXCLUDE
+  PATTERN "Batch.h" EXCLUDE
 )
 
 # Documentation

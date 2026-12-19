@@ -6,6 +6,9 @@ glgrib (1.0-9) UNRELEASED; urgency=medium
   * New package glgrib (the program); glgrib-glfw and glgrib-egl hold links to
     it which choose their backend.
   * OpenGL through GLVND's libOpenGL, no GLEW.
+  * libglgrib-headers depends on the development packages of the headers it
+    includes (ecCodes, GL, glm, SQLite, OpenSSL); the headers of the GLFW and
+    EGL plugins (Window.h, WindowOffscreen.h, Batch.h) are no longer installed.
 
  -- Philippe Marguinaud <pmarguinaud@hotmail.com>  Mon, 30 Nov 2026 18:00:00 +0100
 

@@ -96,7 +96,12 @@ Description: Render geophysical fields encoded in GRIB edition 2 using OpenGL
 Package: libglgrib-headers
 Section: libdevel
 Architecture: any
-Depends: ${misc:Depends}
+Depends: ${misc:Depends},
+         libeccodes-dev,
+         libgl-dev,
+         libglm-dev,
+         libsqlite3-dev,
+         libssl-dev
 Description: Display GRIB2 fields using OpenGL (headers for glgrib)
  This package contains the headers for building applications based on the
  glgrib libraries.

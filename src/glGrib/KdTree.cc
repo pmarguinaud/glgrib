@@ -2,10 +2,8 @@
 #include <string>
 #include <vector>
 #include <algorithm>
-#include <execution>
 #include <limits>
 #include <cmath>
-#include <omp.h>
 
 #include "glGrib/KdTree.h"
 
@@ -64,52 +62,49 @@ void glGrib::KdTree<N>::KdNode::display (bool all, const int depth) const
 template <int N>
 void glGrib::KdTree<N>::KdNode::build (int depth, int nPoint)
 {
+  // Split the points of this node at the median of their widest coordinate.
+  // The list of indices is partitioned in place (nth_element : linear time, no copy
+  // on the stack, which overflowed beyond 2 million points), then moved to the two
+  // children. The recursion is serial : nested OpenMP regions at every node made the
+  // build 5 times slower with 14 threads than with one.
+
   KdNode * node = this;
-  const int n = node->list.size ();
+  auto & list = node->list;
+  const int n = list.size ();
   const auto & points = *(node->points);
 
-  int rank[n];
+  if (n == 0)
+    return;
+
+  Point min (+std::numeric_limits<float>::max ());
+  Point max (-std::numeric_limits<float>::max ());
+
   for (int i = 0; i < n; i++)
-    rank[i] = i;
-
-  float dx[N];
-
-  Point min;
-  Point max;
-
-  for (int j = 0; j < N; j++)
     {
-      float xmin = +std::numeric_limits<float>::max ();
-      float xmax = -std::numeric_limits<float>::max ();
-#pragma omp parallel for reduction (min: xmin) reduction(max: xmax) if (n > 128)
-      for (int i = 0; i < n; i++)
+      const Point & p = points[list[i]];
+      for (int j = 0; j < N; j++)
         {
-          xmin = std::min (xmin, points[node->list[i]].x[j]);
-          xmax = std::max (xmax, points[node->list[i]].x[j]);
+          min.x[j] = std::min (min.x[j], p.x[j]);
+          max.x[j] = std::max (max.x[j], p.x[j]);
         }
-      min.x[j] = xmin;
-      max.x[j] = xmax;
     }
 
+  float dx[N];
   for (int j = 0; j < N; j++)
     dx[j] = max.x[j] - min.x[j];
 
   float * dmax = std::max_element (&dx[0], &dx[0] + N);
-  int jmax = dmax - &dx[0];
+  const int jmax = dmax - &dx[0];
 
-  auto cmp = [node,jmax,&points](int i, int j) 
-    { return points[node->list[i]].x[jmax] < points[node->list[j]].x[jmax]; };
+  auto cmp = [jmax,&points] (int i, int j) 
+    { return points[i].x[jmax] < points[j].x[jmax]; };
 
-#if __cplusplus >= 201703L
-  if (n > 128)
-    std::sort (std::execution::par, &rank[0], &rank[0]+n, cmp);
-  else
-#endif
-    std::sort (&rank[0], &rank[0]+n, cmp);
+  const int i = n / 2;
 
-  int i = n/2;
+  // Elements before i are not above the median, elements after i are not below
+  std::nth_element (list.begin (), list.begin () + i, list.end (), cmp);
 
-  node->mid = node->list[rank[i]]; 
+  node->mid = list[i]; 
 
   if (n < nPoint)
     return;
@@ -124,32 +119,14 @@ void glGrib::KdTree<N>::KdNode::build (int depth, int nPoint)
       node->prev = prev;
       node->next = next;
 
-      prev->list.resize (i);
+      prev->list.assign (list.begin (), list.begin () + i);
+      next->list.assign (list.begin () + i, list.end ());
 
-#pragma omp parallel for
-      for (int j = 0; j < i; j++)
-        prev->list[j] = node->list[rank[j]];
+      // Free the memory of this node's list (resize (0) would keep it)
+      std::vector<int> ().swap (list);
 
-      next->list.resize (n - i);
-
-#pragma omp parallel for
-      for (int j = i; j < n; j++)
-        next->list[j-i] = node->list[rank[j]];
-
-      node->list.resize (0);
-#pragma omp task 
-      {
-        prev->build (depth+1, nPoint);
-      }
-#pragma omp task 
-      {
-        next->build (depth+1, nPoint);
-      }
-
-    }
-  if (depth == 0)
-    {
-#pragma omp taskwait
+      prev->build (depth+1, nPoint);
+      next->build (depth+1, nPoint);
     }
 }
 
@@ -345,10 +322,10 @@ void glGrib::KdTree<N>::build ()
 {
   const int n = root.points->size ();
   root.list.resize (n);
-#pragma omp parallel for
   for (int i = 0; i < n; i++)
     root.list[i] = i;
   root.build (0);
+  built = true;
 }
 
 template class glGrib::KdTree<3>;

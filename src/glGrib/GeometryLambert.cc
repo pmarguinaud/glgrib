@@ -1,6 +1,7 @@
 #include "glGrib/GeometryLambert.h"
 #include "glGrib/MD5.h"
 #include "glGrib/Trigonometry.h"
+#include "Formulas.h"
 
 #include <cmath>
 
@@ -11,6 +12,25 @@ namespace glGrib
 {
 
 const double GeometryLambert::a = 6371229.0;
+
+// Longitude and latitude of a position on the cone : formula shared with the shaders (grids.h)
+const GeometryLambert::latlon_t GeometryLambert::proj_t::xy_to_latlon (const xy_t & pt_xy) const
+{
+  const formulas::LambertProj p {float (ref_pt.lon), float (ref_pt.lat), float (pole), 
+                                 float (r_equateur), float (kl)};
+  glm::vec2 lonlat = formulas::lambertLonLat (p, glm::vec2 (pt_xy.x, pt_xy.y));
+  return latlon_t (lonlat.x, lonlat.y);
+}
+
+// Position of grid point (i, j) on the cone : formula shared with the shaders (grids.h)
+const GeometryLambert::xy_t GeometryLambert::gridXY (int i, int j) const
+{
+  const formulas::LambertGrid g {int (grid_lambert.Nx), int (misc_lambert.Nux), int (misc_lambert.Nuy),
+                                 float (misc_lambert.DxInMetres), float (misc_lambert.DyInMetres),
+                                 float (misc_lambert.center_xy.x), float (misc_lambert.center_xy.y)};
+  glm::vec2 xy = formulas::lambertGridXY (g, i, j);
+  return xy_t (xy.x, xy.y);
+}
 
 void GeometryLambert::setupCoordinates ()
 {
@@ -23,9 +43,7 @@ void GeometryLambert::setupCoordinates ()
   for (int j = 0; j < grid_lambert.Ny; j++)
     for (int i = 0; i < grid_lambert.Nx; i++)
       {
-        xy_t pt_xy ((i - misc_lambert.Nux / 2) * misc_lambert.DxInMetres, 
-                    (j - misc_lambert.Nuy / 2) * misc_lambert.DyInMetres);
-        pt_xy = pt_xy + misc_lambert.center_xy;
+        xy_t pt_xy = gridXY (i, j);
 
         latlon_t latlon = misc_lambert.p_pj.xy_to_latlon (pt_xy);
 
@@ -95,9 +113,7 @@ void GeometryLambert::setupFrame ()
   
   auto push = [&lonlat, &p, this] (int i, int j, int latcst)
   {
-    xy_t pt_xy ((i - misc_lambert.Nux / 2) * misc_lambert.DxInMetres, 
-                (j - misc_lambert.Nuy / 2) * misc_lambert.DyInMetres);
-    pt_xy = pt_xy + misc_lambert.center_xy;
+    xy_t pt_xy = gridXY (i, j);
   
     latlon_t latlon = misc_lambert.p_pj.xy_to_latlon (pt_xy);
   
@@ -226,9 +242,7 @@ void GeometryLambert::index2latlon (int jglo, float * lat, float * lon) const
   int i = jglo % grid_lambert.Nx;
   int j = jglo / grid_lambert.Nx;
 
-  xy_t pt_xy ((i - misc_lambert.Nux / 2) * misc_lambert.DxInMetres, 
-              (j - misc_lambert.Nuy / 2) * misc_lambert.DyInMetres);
-  pt_xy = pt_xy + misc_lambert.center_xy;
+  xy_t pt_xy = gridXY (i, j);
   
   latlon_t latlon = misc_lambert.p_pj.xy_to_latlon (pt_xy);
   
@@ -274,47 +288,40 @@ bool GeometryLambert::isEqual (const Geometry & geom) const
     }
 }
 
-void GeometryLambert::sample (OpenGLBufferPtr<unsigned char> & pp, const unsigned char p0, const int level) const
+float GeometryLambert::sample (std::vector<int> & kept, const int level) const
 {
-  auto p = pp->map ();
-  xy_t pt_sw ((-misc_lambert.Nux / 2) * misc_lambert.DxInMetres, 
-              (-misc_lambert.Nuy / 2) * misc_lambert.DyInMetres);
-  xy_t pt_ne ((+misc_lambert.Nux / 2) * misc_lambert.DxInMetres, 
-              (+misc_lambert.Nuy / 2) * misc_lambert.DyInMetres);
-  pt_sw = pt_sw + misc_lambert.center_xy;
-  pt_ne = pt_ne + misc_lambert.center_xy;
+  kept.clear ();
+  xy_t pt_sw = gridXY (0, 0);
+  xy_t pt_ne = gridXY (2 * (misc_lambert.Nux / 2), 2 * (misc_lambert.Nuy / 2));
   latlon_t latlon_sw = misc_lambert.p_pj.xy_to_latlon (pt_sw);
   latlon_t latlon_ne = misc_lambert.p_pj.xy_to_latlon (pt_ne);
   
   float Dlat = latlon_ne.lat - latlon_sw.lat;
-  float Dlon = latlon_ne.lon - latlon_sw.lon;
-  float lat = (latlon_ne.lat + latlon_sw.lat) / 2.0f;
   
   int lat_stride = (grid_lambert.Ny * pi) / (level * Dlat);
   if (lat_stride == 0)
     lat_stride = 1;
 
-  for (int jlat = 0; jlat < grid_lambert.Ny; jlat++)
-    {
-      int lon_stride = (lat_stride * Dlat) / (Dlon * std::cos (lat));
-      if (lon_stride == 0)
-        lon_stride = 1;
-      for (int jlon = 0; jlon < grid_lambert.Nx; jlon++)
-        if ((jlat % lat_stride != 0) || (jlon % lon_stride != 0))
-          p[jlat*grid_lambert.Nx+jlon] = p0;
-    }
+  // The projection is conformal : same distance along x and y with
+  // lon_stride * Dx = lat_stride * Dy
+  int lon_stride = std::round (lat_stride * misc_lambert.DyInMetres / misc_lambert.DxInMetres);
+  if (lon_stride == 0)
+    lon_stride = 1;
+
+  for (int jlat = 0; jlat < grid_lambert.Ny; jlat += lat_stride)
+    for (int jlon = 0; jlon < grid_lambert.Nx; jlon += lon_stride)
+      kept.push_back (jlat * grid_lambert.Nx + jlon);
+
+  // Distance between the rows kept, on the projection plane (conformal)
+  return lat_stride * misc_lambert.DyInMetres / a;
 }
 
 float GeometryLambert::resolution (int level) const 
 {
   if (level == 0)
     level = grid_lambert.Ny;
-  xy_t pt_sw ((-misc_lambert.Nux / 2) * misc_lambert.DxInMetres, 
-              (-misc_lambert.Nuy / 2) * misc_lambert.DyInMetres);
-  xy_t pt_ne ((+misc_lambert.Nux / 2) * misc_lambert.DxInMetres, 
-              (+misc_lambert.Nuy / 2) * misc_lambert.DyInMetres);
-  pt_sw = pt_sw + misc_lambert.center_xy;
-  pt_ne = pt_ne + misc_lambert.center_xy;
+  xy_t pt_sw = gridXY (0, 0);
+  xy_t pt_ne = gridXY (2 * (misc_lambert.Nux / 2), 2 * (misc_lambert.Nuy / 2));
   latlon_t latlon_sw = misc_lambert.p_pj.xy_to_latlon (pt_sw);
   latlon_t latlon_ne = misc_lambert.p_pj.xy_to_latlon (pt_ne);
   float Dlat = latlon_ne.lat - latlon_sw.lat;
@@ -329,10 +336,7 @@ void GeometryLambert::applyUVangle (BufferPtr<float> & angle) const
   for (int j = 0; j < grid_lambert.Ny; j++)
     for (int i = 0; i < grid_lambert.Nx; i++)
       {
-        xy_j_t pt_xy (xy_t ((i - misc_lambert.Nux / 2) * misc_lambert.DxInMetres, 
-                            (j - misc_lambert.Nuy / 2) * misc_lambert.DyInMetres), 
-                      xy_t (1.0, 0.0), xy_t (0.0, 1.0));
-        pt_xy.V = pt_xy.V + misc_lambert.center_xy;
+        xy_j_t pt_xy (gridXY (i, j), xy_t (1.0, 0.0), xy_t (0.0, 1.0));
         latlon_j_t latlon = misc_lambert.p_pj.xy_to_latlon (pt_xy);
 
         int p = j * grid_lambert.Nx + i;
@@ -382,9 +386,7 @@ void GeometryLambert::getTriangleNeighboursXY (int it, int jglo[3], int itri[3],
   for (int i_ = 0; i_ <= 1; i_++, p++)
     {
       int I = i + i_, J = j + j_;
-      xy_t pt_xy ((I - misc_lambert.Nux / 2) * misc_lambert.DxInMetres, 
-                  (J - misc_lambert.Nuy / 2) * misc_lambert.DyInMetres);
-      pt_xy = pt_xy + misc_lambert.center_xy;
+      xy_t pt_xy = gridXY (I, J);
       xy[p] = pt_xy;
     }
 
@@ -491,12 +493,8 @@ void GeometryLambert::sampleTriangle
   (BufferPtr<unsigned char> & s, const unsigned char s0, const int level) 
 const
 {
-  xy_t pt_sw ((-misc_lambert.Nux / 2) * misc_lambert.DxInMetres, 
-              (-misc_lambert.Nuy / 2) * misc_lambert.DyInMetres);
-  xy_t pt_ne ((+misc_lambert.Nux / 2) * misc_lambert.DxInMetres, 
-              (+misc_lambert.Nuy / 2) * misc_lambert.DyInMetres);
-  pt_sw = pt_sw + misc_lambert.center_xy;
-  pt_ne = pt_ne + misc_lambert.center_xy;
+  xy_t pt_sw = gridXY (0, 0);
+  xy_t pt_ne = gridXY (2 * (misc_lambert.Nux / 2), 2 * (misc_lambert.Nuy / 2));
   latlon_t latlon_sw = misc_lambert.p_pj.xy_to_latlon (pt_sw);
   latlon_t latlon_ne = misc_lambert.p_pj.xy_to_latlon (pt_ne);
   
@@ -620,9 +618,7 @@ void GeometryLambert::getView (View * view) const
   for (int j = 0; j < 2; j++)
     for (int i = 0; i < 2; i++)
       {
-        xy_t pt_xy ((i * (grid_lambert.Nx-1) - misc_lambert.Nux / 2) * misc_lambert.DxInMetres, 
-                    (j * (grid_lambert.Ny-1) - misc_lambert.Nuy / 2) * misc_lambert.DyInMetres);
-        pt_xy = pt_xy + misc_lambert.center_xy;
+        xy_t pt_xy = gridXY (i * (grid_lambert.Nx-1), j * (grid_lambert.Ny-1));
 	latlon_t latlon = misc_lambert.p_pj.xy_to_latlon (pt_xy);
 	xyz[i][j] = lonlat2xyz (latlon.lon, latlon.lat);
       }

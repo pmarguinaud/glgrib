@@ -3,17 +3,20 @@
 #include "version.h"
 
 layout (location = 0) in vec4  letterPos;
-layout (location = 1) in float letterVal;
+layout (location = 1) in vec4  letterUV;
 layout (location = 2) in vec4  letterXYZA;
+layout (location = 3) in vec4  letterCell;
+layout (location = 4) in float letterVisible;
 
 out
 #include "FONT_VS.h"
 
 uniform mat4 MVP;
 uniform bool l3d = false;
-uniform float length10;
+uniform float length10;  // 1 / 50 of the window height
 uniform float scaleXYZ = 1.0f;
 uniform float ratio = 1.0f;
+uniform int pass = 1;  // 0 : cells (background), 1 : glyphs
 
 #include "schmidt.h"
 #include "projection.h"
@@ -26,10 +29,11 @@ void main ()
   vec3 letterXYZ = letterXYZA.xyz;
   float A = letterXYZA.w;
 
-  float xx = letterPos.x;
-  float yy = letterPos.y;
-  float dx = letterPos.z;
-  float dy = letterPos.w;
+  vec4 box = pass == 0 ? letterCell : letterPos;
+  float xx = box.x;
+  float yy = box.y;
+  float dx = box.z;
+  float dy = box.w;
 
   vec2 pos2 = vec2 (0.0f, 0.0f);
 
@@ -49,7 +53,11 @@ void main ()
           float cosA = cos (A), sinA = sin (A);
           vec3 pos = scaleXYZ * letterXYZ;
           vec3 northPos  = vec3 (0., 0., 1.);
-          vec3 vx = normalize (cross (northPos, pos));
+          vec3 east = cross (northPos, pos);
+          // East is undefined at the poles : take the East of longitude 0
+          if (length (east) < 1e-5 * length (pos))
+            east = vec3 (0., 1., 0.);
+          vec3 vx = normalize (east);
           vec3 vy = normalize (cross (pos, vx));
 
           vec3 wx = + cosA * vx + sinA * vy;
@@ -85,8 +93,11 @@ void main ()
 
           // Same size in pixels as on the globe; labels are drawn in front of the map
           float s = 50.0f * length10 * proj_ndc;
-          gl_Position.x = gl_Position.x + s * (+ cosA * pos2.x - sinA * pos2.y) / ratio;
-          gl_Position.y = gl_Position.y + s * (+ sinA * pos2.x + cosA * pos2.y);
+          vec2 offset = vec2 (s * (+ cosA * pos2.x - sinA * pos2.y) / ratio,
+                              s * (+ sinA * pos2.x + cosA * pos2.y));
+          gl_Position.x = gl_Position.x + offset.x;
+          gl_Position.y = gl_Position.y + offset.y;
+          clipAtOffset (offset);
           gl_Position.z = -0.99f;
         }
     }
@@ -101,9 +112,14 @@ void main ()
       );
       gl_Position =  MVP * vec4 (0., rpos2.x, rpos2.y, 1.);
     }
+  // Hidden label (collision handling) : outside of the clip volume
+  if (letterVisible < 0.5f)
+    gl_Position = vec4 (2.0f, 2.0f, 2.0f, 1.0f);
+
   font_vs.fragmentPos = pos2;
-  font_vs.fletterVal  = letterVal;
   font_vs.fletterPos  = vec2 (xx, yy);
+  font_vs.fletterSize = vec2 (dx, dy);
+  font_vs.fletterUV   = letterUV;
 }
 
 

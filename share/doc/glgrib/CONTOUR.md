@@ -91,6 +91,29 @@
     share/glgrib/testdata/t1198c2.2/Z.grb --field[0].scale 1.03 
     --field[0].type CONTOUR 
 ```
+## Contour of a field with missing values (sea surface temperature) -- contour_missing
+![](samples/contour_missing/TEST_0000.png)
+
+```
+    --render.width 1024 --render.height 1024 --landscape.on 
+    --field[0].path share/glgrib/testdata/sst.grib --field[0].scale 1.01 
+    --field[0].type CONTOUR --field[0].contour.number 20 
+    --field[0].palette.colors #ffd000 --field[0].contour.widths 2 2 2 2 2 
+    2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 --coast.on --coast.lines.color white 
+    --view.lat 44 --view.lon 0 --view.fov 4 
+```
+## Contour lines reaching the boundary of a limited area domain -- contour_boundary
+![](samples/contour_boundary/TEST_0000.png)
+
+```
+    --render.width 1024 --render.height 1024 --field[0].path 
+    share/glgrib/testdata/contour/latlon9x6.grb --field[0].scale 1.00 
+    --field[0].scalar.wireframe.on --field[1].path 
+    share/glgrib/testdata/contour/latlon9x6.grb --field[1].scale 1.01 
+    --field[1].type CONTOUR --field[1].palette.colors white 
+    --field[1].contour.widths 3 3 3 3 3 3 3 3 3 3 --view.lat 45.65 
+    --view.lon 6.39 --view.fov 10 
+```
 ## Contour with dashed lines, gaussian geometry -- dashed1
 ![](samples/dashed1/TEST_0000.png)
 
@@ -177,12 +200,12 @@
     53500 54000 54500 55000 55500 56000 56500 57000 57500 
     --field[1].contour.widths 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 1 0 0 0 0 0 
     0 --field[1].hilo.font.color.foreground black 
-    --field[1].hilo.font.bitmap.scale 0.02 --field[1].hilo.on 
+    --field[1].hilo.font.bitmap.scale 0.0125 --field[1].hilo.on 
     --field[1].palette.colors black --field[1].path 
     share/glgrib/testdata/z500.grb --field[1].type CONTOUR --grid.color 
     black --grid.labels.font.color.background white 
     --grid.labels.font.color.foreground black 
-    --grid.labels.font.bitmap.scale 0.02 --grid.labels.on --grid.on 
+    --grid.labels.font.bitmap.scale 0.0125 --grid.labels.on --grid.on 
     --grid.resolution 18 --view.fov 10.5 --view.lat 49 --view.lon 2 
     --view.projection POLAR_NORTH --render.width 1200 
 ```
@@ -240,7 +263,7 @@
     --colorbar.font.color.foreground white --view.lon 2 --view.lat 46.2 
     --view.fov 10.3 --view.projection POLAR_NORTH --grid.on --grid.color 
     black --grid.labels.on --grid.labels.font.color.foreground black 
-    --grid.labels.font.bitmap.scale 0.03 --grid.resolution 18 
+    --grid.labels.font.bitmap.scale 0.01875 --grid.resolution 18 
     --field[0].palette.scale 1000 --colorbar.font.color.background black 
     --view.clip.xmin 0.15 
 ```
@@ -258,7 +281,7 @@
     --coast.lines.color black --landscape.color white --landscape.scale 
     0.999 --landscape.on --render.width 1200 --grid.labels.on 
     --grid.labels.font.color.foreground black 
-    --grid.labels.font.bitmap.scale 0.03 --grid.resolution 18 
+    --grid.labels.font.bitmap.scale 0.01875 --grid.resolution 18 
     --field[0].palette.scale 1000 --view.lon 2 --view.lat 46.2 --view.fov 
     10.3 --view.projection POLAR_NORTH --grid.on --grid.color black 
     --colorbar.on --colorbar.font.color.background black --view.clip.xmin 

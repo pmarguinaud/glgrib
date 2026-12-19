@@ -115,11 +115,6 @@ private:
                    )
                );
     }
-    const latlon_t rthetaToLatLon (const rtheta_t & pt_rtheta) const 
-    {
-      return latlon_t (ref_pt.lon + pt_rtheta.theta / kl,
-                       pole * ((pi / 2.0) - 2.0 * std::atan(std::pow (pt_rtheta.r / r_equateur, 1.0 / kl))));
-    }
     const rtheta_j_t xy_to_rtheta (const xy_j_t & pt_xy) const
     {
       double r2 = pt_xy.V.x * pt_xy.V.x + pt_xy.V.y * pt_xy.V.y;
@@ -150,28 +145,12 @@ private:
    
       return rtheta_j_t (rtheta_t (r, theta), rtheta_t (dr_dA, dtheta_dA), rtheta_t (dr_dB, dtheta_dB));
     }
-    const rtheta_t xy_to_rtheta (const xy_t & pt_xy) const 
-    {
-      double r = std::sqrt(pt_xy.x * pt_xy.x + pt_xy.y * pt_xy.y);
-      double tatng;
-      double theta;
-    
-      if (pt_xy.y == 0.0) 
-        tatng = (pt_xy.x == 0.0) ? pi : sign (pi / 2.0, -pole * pt_xy.x);
-      else
-        tatng = std::atan (-pole * (pt_xy.x / pt_xy.y));
-      theta = pi * sign (1.0, pt_xy.x) * (sign (0.5, pole * pt_xy.y) + 0.5) + tatng;
-    
-      return rtheta_t (r, theta);
-    }
     const latlon_j_t xy_to_latlon (const xy_j_t & pt_xy) const
     {
       return rthetaToLatLon (xy_to_rtheta (pt_xy));
     }
-    const latlon_t xy_to_latlon (const xy_t & pt_xy) const 
-    {
-      return rthetaToLatLon (xy_to_rtheta (pt_xy));
-    }
+    // Shared with the shaders (grids.h), in GeometryLambert.cc
+    const latlon_t xy_to_latlon (const xy_t & pt_xy) const;
     const rtheta_t latlonToRtheta (const latlon_t & pt_coord) const 
     {
       return rtheta_t 
@@ -198,7 +177,7 @@ public:
   virtual ~GeometryLambert ();
   void applyNormScale (glGrib::BufferPtr<float> &) const override {}
   void applyUVangle (glGrib::BufferPtr<float> &) const override;
-  void sample (OpenGLBufferPtr<unsigned char> &, const unsigned char, const int) const override;
+  float sample (std::vector<int> &, const int) const override;
   void sampleTriangle (BufferPtr<unsigned char> &, const unsigned char, const int) const override;
   float resolution (int = 0) const override;
   void getTriangleVertices (int, int [3]) const override;
@@ -217,6 +196,7 @@ private:
   void setupFrame ();
   const std::string md5 () const override;
   void getTriangleNeighboursXY (int, int [3], int [3], xy_t [4]) const;
+  const xy_t gridXY (int, int) const;
   void setupCoordinates ();
 private:
   

@@ -1,7 +1,7 @@
 package Tk::glGribPROJECTION;
 
 use Tk::glGribBase qw (Tk::glGrib_Popup);
-our @LIST = qw (XYZ POLAR_NORTH POLAR_SOUTH MERCATOR LONLAT);
+our @LIST = qw (XYZ POLAR_NORTH POLAR_SOUTH MERCATOR LATLON);
 
 sub eq
 {

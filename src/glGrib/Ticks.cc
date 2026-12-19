@@ -64,20 +64,17 @@ void Ticks::ticks_t::render (const glm::mat4 & MVP) const
   
   if (ticks->opts.lines.width == 0.0f)
     {
-      unsigned int ind[2] = {1, 2};
-      glDrawElementsInstanced (GL_LINES, 2, GL_UNSIGNED_INT, ind, ticks->numberOfTicks);
+      drawElementsInstanced (GL_LINES, {1, 2}, ticks->numberOfTicks);
     }
   else
     {
       if (kind == 0)
         {
-          unsigned int ind[6] = {0, 1, 2, 0, 2, 3};
-          glDrawElementsInstanced (GL_TRIANGLES, 6, GL_UNSIGNED_INT, ind, ticks->numberOfTicks);
+          drawElementsInstanced (GL_TRIANGLES, {0, 1, 2, 0, 2, 3}, ticks->numberOfTicks);
         }
       else if (kind == 1)
         {
-          unsigned int ind[3] = {0, 1, 2};
-          glDrawElementsInstanced (GL_TRIANGLES, 3, GL_UNSIGNED_INT, ind, ticks->numberOfTicks);
+          drawElementsInstanced (GL_TRIANGLES, {0, 1, 2}, ticks->numberOfTicks);
         }
     }
   
@@ -101,8 +98,7 @@ void Ticks::frame_t::render (const glm::mat4 & MVP) const
   program->set ("color0", ticks->opts.frame.color);
   
   
-  unsigned int ind[6] = {0, 1, 2, 0, 2, 3};
-  glDrawElementsInstanced (GL_TRIANGLES, 6, GL_UNSIGNED_INT, ind, 4);
+  drawElementsInstanced (GL_TRIANGLES, {0, 1, 2, 0, 2, 3}, 4);
 }
 
 void Ticks::render (const glm::mat4 & MVP) const
@@ -343,6 +339,7 @@ void Ticks::reSize (const View & view)
       labels.setup (font, S, X, Y, opts.labels.font.bitmap.scale, align, A);
       labels.setForegroundColor (opts.labels.font.color.foreground);
       labels.setBackgroundColor (opts.labels.font.color.background);
+      labels.setHalo (opts.labels.font.halo.width);
     }
 
 

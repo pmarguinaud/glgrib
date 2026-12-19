@@ -8,6 +8,7 @@
 #include "glGrib/FieldContour.h"
 #include "glGrib/FieldIsoFill.h"
 #include "glGrib/FieldStream.h"
+#include "glGrib/FieldParticle.h"
 #include "glGrib/FieldVertical.h"
 
 #include "glGrib/Resolve.h"
@@ -128,6 +129,7 @@ void glGrib::Field::setupHilo (glGrib::BufferPtr<float> data)
   hilo.setup (font, lhilo.L, lhilo.X, lhilo.Y, lhilo.Z, lhilo.A, 
               opts.hilo.font.bitmap.scale, glGrib::StringTypes::C);
   hilo.setForegroundColor (opts.hilo.font.color.foreground);
+  hilo.setCollision (opts.hilo.collision.on);
   hilo.setScale (opts.scale);
 
 }
@@ -195,6 +197,8 @@ glGrib::Field * glGrib::Field::create (const glGrib::OptionsField & opts, glGrib
         fld = new glGrib::FieldVector (priv);
       else if (type == "STREAM")
         fld = new glGrib::FieldStream (priv);
+      else if (type == "PARTICLE")
+        fld = new glGrib::FieldParticle (priv);
       else if (type == "CONTOUR")
         fld = new glGrib::FieldContour (priv);
       else if (type == "SCALAR")
@@ -333,18 +337,22 @@ void glGrib::FieldPacked<N>::createMask (glGrib::Loader * ld)
       const std::vector<float> & X = opts.scalar.mask.x;
       const std::vector<float> & Y = opts.scalar.mask.y;
      
+      if ((X.size () < 2) || (X.size () != Y.size ()))
+        throw std::runtime_error ("mask.x and mask.y must have the same size, at least 2");
+
+      for (size_t j = 0; j + 1 < X.size (); j++)
+        if (! (X[j] < X[j+1]))
+          throw std::runtime_error ("mask.x must be strictly increasing");
+
+      // Piecewise-linear interpolation; x increases with i, so the segment
+      // index only moves forward. Outside [X.front (), X.back ()], the first
+      // or last segment is extended.
       size_t j = 0;
       for (int i = 0; i < size; i++)
         {
           float x = ((float)i)/((float)size);
-          while (1)
-            {
-              if (X[j] <= x)
-                break;
-              j++;
-              if (j > X.size ())
-                throw std::runtime_error ("Out of bounds interpolation");
-            }
+          while ((j + 2 < X.size ()) && (X[j+1] < x))
+            j++;
           mask[i] = Y[j] + (x - X[j]) * (Y[j+1] - Y[j]) / (X[j+1] - X[j]);
         }
      
@@ -417,13 +425,17 @@ void glGrib::FieldPacked<N>::pack
    const float valmax, const float valmis, glGrib::OpenGLBufferPtr<T> & bp)
 {
   const T nmax = std::numeric_limits<T>::max () - 1;
+  // Constant field: middle level (unpacked as valmin whatever the level)
+  const bool constant = ! (valmax > valmin);
   auto b = bp->map ();
 #pragma omp parallel for
   for (int i = 0; i < n; i++)
     if (f[i] == valmis)
       b[i] = 0;
+    else if (constant)
+      b[i] = 1 + nmax / 2;
     else
-      b[i] = 1 + (T)round (nmax * (f[i] - valmin)/(valmax - valmin));
+      b[i] = 1 + (T)std::round (static_cast<double> (nmax) * (f[i] - valmin) / (valmax - valmin));
 }
 
 template <int N>
@@ -440,25 +452,6 @@ void glGrib::FieldPacked<N>::unpack
     else
       f[i] = valmin + (valmax - valmin) * (b[i] - 1) / nmax;
 }
-
-template <int N>
-void glGrib::FieldPacked<N>::packUnpack 
-  (const glGrib::BufferPtr<float> & g, glGrib::BufferPtr<float> & f, 
-   const int n, const float valmin, const float valmax, const float valmis)
-{
-  const T nmax = std::numeric_limits<T>::max () - 1;
-#pragma omp parallel for
-  for (int i = 0; i < n; i++)
-    {
-      if (g[i] != valmis)
-        {
-          T b = 1 + (T)round ((nmax - 1) * (g[i] - valmin)/(valmax - valmin));
-          f[i] = valmin + (valmax - valmin) * (b - 1) / nmax;
-        }
-    }
-
-}
-
 
 void glGrib::Field::frame_t::render (const glGrib::View & view) const
 {
@@ -480,9 +473,7 @@ void glGrib::Field::frame_t::render (const glGrib::View & view) const
     {
       float width = view.pixelToDistAtNadir (opts.geometry.frame.width);
       program->set ("width", width);
-      unsigned int ind[12] = {1, 0, 2, 3, 1, 2, 1, 3, 4, 1, 4, 5};
-      glDrawElementsInstanced (GL_TRIANGLES, 12, GL_UNSIGNED_INT, ind, 
-                               geom->getFrameNumberOfPoints ());
+      drawElementsInstanced (GL_TRIANGLES, {1, 0, 2, 3, 1, 2, 1, 3, 4, 1, 4, 5}, geom->getFrameNumberOfPoints ());
     }
   else
     {

@@ -47,6 +47,8 @@ public:
   int getLatLonFromScreenCoords (float, float, float *, float *) const;
   int getScreenCoordsFromLatLon (float *, float *, float, float) const;
   int getScreenCoordsFromXYZ (float *, float *, const glm::vec3 &) const;
+  // A point of the sphere faces the camera (always true for plane projections)
+  bool isOnVisibleSide (const glm::vec3 &) const;
   int getXYZFromScreenCoords (float, float, glm::vec3 *) const;
   float pixelToDistAtNadir (float) const;
   float fracToDistAtNadir (float) const;
@@ -84,7 +86,11 @@ public:
   // Plane projections : several passes are needed to draw objects across the
   // date line of cylindrical projections
   int getNumberOfPasses () const;
+  // Cylindrical projections : pass p draws a band of X (see View::setMVP); it is
+  // skipped when this band is not in the window
+  bool isPassNeeded (int p) const;
   void setPass (int p) const { pass = p; }
+  int getPass () const { return pass; }
   void enableClipping () const;
   void disableClipping () const;
 
@@ -109,6 +115,8 @@ private:
   float kc = 1.0f;                   // Scale factor at the centre of the view
   float halfHeight = 1.0f;           // Half height of the window, map units
   glm::vec2 centre = glm::vec2 (0.0f);
+  float xminWindow = -1.0e+6f, xmaxWindow = +1.0e+6f; // Range of X shown by the window
+  glm::vec2 ndc2map = glm::vec2 (1.0f, 0.0f);         // Offset in normalized device units -> X offset
   float anchorLon = 0.0f, anchorLat = 0.0f; // Sets the meridian of polar projections
   mutable int pass = 0;
 };

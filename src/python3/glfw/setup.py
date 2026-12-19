@@ -15,8 +15,8 @@ setup (
     version = "0.1",
     ext_modules = [Extension ("glGrib.glfw", ["glfw.cc"], 
     include_dirs=[TOP + '/include'], 
-    define_macros=[('GLGRIB_PREFIX', '"' + prefix + '"'),('USE_GLFW','1')],
-    libraries=['glGrib-glfw'],
+    define_macros=[('GLGRIB_PREFIX', '"' + prefix + '"')],
+    libraries=['glGrib'],
     library_dirs=[prefix + "/lib", TOP + "/lib"])],
   );
 

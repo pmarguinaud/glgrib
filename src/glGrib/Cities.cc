@@ -18,7 +18,7 @@ void Cities::setup (const OptionsCities & o)
 
   std::vector<float> lon, lat, siz;
 
-  std::vector<float> X, Y, Z, A;
+  std::vector<float> X, Y, Z, A, P;  // P : population (priority of labels)
   std::vector<std::string> Str;
 
 
@@ -50,6 +50,7 @@ void Cities::setup (const OptionsCities & o)
           Y.push_back (y * opts.points.scale * 1.01);
           Z.push_back (z * opts.points.scale * 1.01);
           A.push_back (0.0f);
+          P.push_back (siz_);
        }
     }
 
@@ -62,6 +63,8 @@ void Cities::setup (const OptionsCities & o)
                   opts.labels.font.bitmap.scale, StringTypes::C);
   d.labels.setForegroundColor (opts.labels.font.color.foreground);
   d.labels.setBackgroundColor (opts.labels.font.color.background);
+  d.labels.setHalo (opts.labels.font.halo.width);
+  d.labels.setCollision (opts.labels.collision.on, P);
 
 
 }

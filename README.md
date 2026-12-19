@@ -1,6 +1,6 @@
 
 Display GRIB2 fields with OpenGL. Raster, contour, vector, colorbar, mapscale, coastlines, borders. Lat/lon, lambert, gaussian grid.
-GLFW backend for interactive display, EGL backend for batch processing without X11 display.
+GLFW backend for interactive display, EGL backend for batch processing without X11 display. Backends are plugins, chosen at run time (`--render.backend`; `glgrib --backends` lists those installed).
 
 Perl/Tk interface.
 
@@ -10,6 +10,8 @@ Tested on :
 * VGA compatible controller: Intel Corporation HD Graphics 530 (rev 06) 
 * VGA compatible controller: Advanced Micro Devices, Inc. [AMD/ATI] Wani [Radeon R5/R6/R7 Graphics] (rev c8) 
 * 3D controller: NVIDIA Corporation GV100GL [Tesla V100S PCIe 32GB] (rev a1) 
+* 3D controller: NVIDIA A100-SXM4-40GB (ECMWF Atos HPC GPU nodes, EGL backend without display, NVIDIA driver 595.91.07, OpenGL 4.3)
+* 3D controller: NVIDIA Corporation GH100 [GH200 120GB / 480GB] (rev a1) (ECMWF Atos HPC aarch64 GPU nodes, EGL backend without display, NVIDIA driver 615.71.09, OpenGL 4.3)
 
   
 
@@ -65,7 +67,7 @@ Tested on :
     --cities.points.size.value 1 --cities.points.size.variable.on 
     --view.lat 46.7 --view.lon 2 --view.fov 2 --cities.points.size.value 2 
     --cities.labels.on --cities.labels.font.color.foreground red 
-    --cities.labels.font.bitmap.scale 0.04 
+    --cities.labels.font.bitmap.scale 0.025 
 ```
 # [Palette ...](./share/doc/glgrib/PALETTE.md)
 ## Display field with palette gradient color -- palette_values_grad
@@ -250,6 +252,20 @@ Tested on :
     296 --user_pref.off --isofill.min 294 --isofill.max 296 --palette.name 
     cold_hot_temp }- --view.lat 2.32 --view.lon 14.12 --view.fov 0.5 
     --render.width 1200 
+```
+# [Particle ...](./share/doc/glgrib/PARTICLE.md)
+## Wind particles on a lat/lon grid -- particle_latlon
+![](./share/doc/glgrib/samples/particle_latlon/TEST.gif)
+
+```
+    --field[0].path share/glgrib/testdata/advection_850.grib%shortName="u" 
+    share/glgrib/testdata/advection_850.grib%shortName="v" --field[0].type 
+    PARTICLE --field[0].palette.name cold_hot --land.on --grid.on 
+    --grid.resolution 18 --grid.color black --landscape.on 
+    --landscape.path landscape/white.bmp --landscape.scale 0.99 --view.lon 
+    -10.364 --view.lat 46.8244 --view.fov 5.3 --render.width 1200 
+    --field[0].scale 1.001 --render.offscreen.on --render.offscreen.frames 
+    20 
 ```
 # [Satellite ...](./share/doc/glgrib/SATELLITE.md)
 ## SSMI satellite data -- ssmigeopoints

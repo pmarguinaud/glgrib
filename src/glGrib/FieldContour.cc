@@ -106,6 +106,8 @@ void FieldContour::isoline_t::setupLabels (const OptionsField & opts,
   d.labels.setup (font, L, X, Y, Z, A, opts.contour.labels.font.bitmap.scale, StringTypes::C);
   d.labels.setForegroundColor (opts.contour.labels.font.color.foreground);
   d.labels.setBackgroundColor (opts.contour.labels.font.color.background);
+  d.labels.setHalo (opts.contour.labels.font.halo.width);
+  d.labels.setCollision (opts.contour.labels.collision.on);
 
   d.labels.setScale (opts.scale * 1.001);
 
@@ -214,8 +216,7 @@ void FieldContour::isoline_t::render (const View & view, const OptionsLight & li
     {
       float width = view.pixelToDistAtNadir (this->d.width);
       program->set ("width", width);
-      unsigned int ind[12] = {1, 0, 2, 3, 1, 2, 1, 3, 4, 1, 4, 5};
-      glDrawElementsInstanced (GL_TRIANGLES, 12, GL_UNSIGNED_INT, ind, d.size);
+      drawElementsInstanced (GL_TRIANGLES, {1, 0, 2, 3, 1, 2, 1, 3, 4, 1, 4, 5}, d.size);
     }
   else
     {
@@ -347,11 +348,15 @@ void FieldContour::setup (const Field::Privatizer, Loader * ld, const OptionsFie
 
   val_helper val (data);
 
+  // Triangles with a missing value are not contoured
+  const float valmis = meta1.valmis;
+  const Contour::Domain domain (geometry, [&data, valmis] (int jglo) { return data[jglo] == valmis; });
+
 #pragma omp parallel for
   for (size_t i = 0; i < levels.size (); i++)
     {
       iso_helper isoh (&iso_data[i], opts.geometry.height.on, &height, meta_height);
-      Contour::processTriangles (geometry, levels[i], &isoh, val);
+      Contour::processTriangles (geometry, domain, levels[i], &isoh, val);
     }
 
   iso.resize (levels.size ());

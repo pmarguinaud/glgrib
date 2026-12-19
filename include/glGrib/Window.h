@@ -1,6 +1,12 @@
 #pragma once
 
+// GLFW backend (plugin glfw.so)
+
 #include "glGrib/OpenGL.h"
+
+// GLFW must not include an OpenGL header of its own : OpenGL.h did it
+#define GLFW_INCLUDE_NONE
+#include <GLFW/glfw3.h>
 
 #include "glGrib/Render.h"
 #include "glGrib/Scene.h"
@@ -10,7 +16,6 @@
 
 #include <string>
 
-#ifdef GLGRIB_USE_GLFW
 namespace glGrib
 {
 
@@ -205,4 +210,3 @@ private:
 };
 
 }
-#endif

@@ -60,6 +60,7 @@ public:
     STREAM=3,
     ISOFILL=4,
     VERTICAL=5,
+    PARTICLE=6,
   } kind;
 
 
@@ -234,6 +235,7 @@ private:
   friend class FieldScalar<32>;
   friend class FieldIsoFill;
   friend class FieldStream;
+  friend class FieldParticle;
   friend class FieldContour;
   friend class FieldVertical;
 };
@@ -252,8 +254,6 @@ private:
                const float, const float, const OpenGLBufferPtr<T> &);
   void pack (const BufferPtr<float> &, const int, const float, 
              const float, const float, OpenGLBufferPtr<T> &);
-  void packUnpack (const BufferPtr<float> &, BufferPtr<float> &, const int, 
-		   const float, const float, const float);
   void loadHeight (OpenGLBufferPtr<T>, Loader *);
   void createMask (glGrib::Loader *);
   void bindHeight (int) const;
@@ -266,6 +266,7 @@ private:
   friend class FieldScalar<32>;
   friend class FieldIsoFill;
   friend class FieldStream;
+  friend class FieldParticle;
   friend class FieldContour;
   friend class FieldVertical;
 };

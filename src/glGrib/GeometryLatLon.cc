@@ -1,6 +1,7 @@
 #include "glGrib/GeometryLatLon.h"
 #include "glGrib/Trigonometry.h"
 #include "glGrib/MD5.h"
+#include "Formulas.h"
 
 #include <cmath>
 
@@ -9,6 +10,19 @@
 
 namespace glGrib
 {
+
+namespace
+{
+
+// Parameters of the grid for the formulas shared with the shaders (grids.h)
+template <typename MISC>
+formulas::LatLonGrid latlonGrid (const MISC & misc, long int Ni)
+{
+  return formulas::LatLonGrid {float (misc.lat0), float (misc.lon0), 
+                               float (misc.dlat), float (misc.dlon), int (Ni)};
+}
+
+}
 
 void GeometryLatLon::setProgramParameters (Program * program) const 
 {
@@ -62,14 +76,16 @@ void GeometryLatLon::setupCoordinates ()
 
   auto lonlat = crds.vertexbuffer->map ();
 
+  const auto g = latlonGrid (misc_latlon, Ni);
+
   // Generation of coordinates
 #pragma omp parallel for
   for (int j = 0; j < Nj; j++)
     {
-      float lat = misc_latlon.lat0 - misc_latlon.dlat * static_cast<float> (j);
+      float lat = formulas::latlonGridLat (g, j);
       for (int i = 0; i < Ni; i++)
         {
-          float lon = misc_latlon.lon0 + misc_latlon.dlon * static_cast<float> (i);
+          float lon = formulas::latlonGridLon (g, i);
           int p = j * Ni + i;
 	  lonlat[2*p+0] = lon;
 	  lonlat[2*p+1] = lat;
@@ -188,10 +204,12 @@ void GeometryLatLon::setupFrame ()
 
   int p = 0;
 
-  auto push = [&lonlat, &p, this] (int i, int j, int latcst)
+  const auto g = latlonGrid (misc_latlon, Ni);
+
+  auto push = [&lonlat, &p, &g] (int i, int j, int latcst)
   {
-    float lat = misc_latlon.lat0 - misc_latlon.dlat * static_cast<float> (j);
-    float lon = misc_latlon.lon0 + misc_latlon.dlon * static_cast<float> (i);
+    float lat = formulas::latlonGridLat (g, j);
+    float lon = formulas::latlonGridLon (g, i);
     lonlat[3*p+0] = lon;
     lonlat[3*p+1] = lat;
     lonlat[3*p+2] = latcst == 0 ? 1.0f : 0.0f;
@@ -254,8 +272,10 @@ void GeometryLatLon::index2latlon (int jglo, float * lat, float * lon) const
   int i = jglo % Ni;
   int j = jglo / Ni;
 
-  *lat = misc_latlon.lat0 - misc_latlon.dlat * static_cast<float> (j);
-  *lon = misc_latlon.lon0 + misc_latlon.dlon * static_cast<float> (i);
+  const auto g = latlonGrid (misc_latlon, Ni);
+
+  *lat = formulas::latlonGridLat (g, j);
+  *lon = formulas::latlonGridLon (g, i);
 }
 
 const std::string GeometryLatLon::md5 () const
@@ -298,33 +318,45 @@ bool GeometryLatLon::isEqual (const Geometry & geom) const
     }
 }
 
-void GeometryLatLon::sample (OpenGLBufferPtr<unsigned char> & pp, const unsigned char p0, const int level) const
+float GeometryLatLon::sample (std::vector<int> & kept, const int level) const
 {
   auto Ni = grid_latlon.Ni;
   auto Nj = grid_latlon.Nj;
 
-  auto p = pp->map ();
+  kept.clear ();
 
   float Dlat = deg2rad * (misc_latlon.latitudeOfFirstGridPointInDegrees 
                         - misc_latlon.latitudeOfLastGridPointInDegrees);
   float Dlon = deg2rad * (misc_latlon.longitudeOfLastGridPointInDegrees 
                         - misc_latlon.longitudeOfFirstGridPointInDegrees);
+  // Longitude span in (0, 2pi] : the grid may cross the Greenwich meridian
+  while (Dlon <= 0.0f)
+    Dlon += 2.0f * pi;
+  while (Dlon > 2.0f * pi)
+    Dlon -= 2.0f * pi;
+
+  // Grid steps
   float dlat = Dlat / (Nj - 1);
+  float dlon = Dlon / (Ni - 1);
   float lat0 = deg2rad * misc_latlon.latitudeOfFirstGridPointInDegrees;
 
-  int lat_stride = (Nj * pi) / (level * Dlat);
+  // One row out of lat_stride (pi / level apart)
+  int lat_stride = (Nj * pi) / (level * std::abs (Dlat));
   lat_stride = std::max (1, lat_stride);
 
-  for (int jlat = 0; jlat < Nj; jlat++)
+  for (int jlat = 0; jlat < Nj; jlat += lat_stride)
     {
       float lat = lat0 - dlat * static_cast<float> (jlat);
-      float coslat = std::cos (lat);
-      int lon_stride = abs (2 * (lat_stride * Dlat) / (Dlon * coslat));
+      float coslat = std::max (std::cos (lat), 1e-6f);
+      // Same distance between arrows along the row as between rows
+      int lon_stride = std::round (lat_stride * std::abs (dlat) / (dlon * coslat));
       lon_stride = std::max (1, lon_stride);
-      for (int jlon = 0; jlon < Ni; jlon++)
-        if ((jlat % lat_stride != 0) || (jlon % lon_stride != 0))
-          p[jlat*Ni+jlon] = p0;
+      for (int jlon = 0; jlon < Ni; jlon += lon_stride)
+        kept.push_back (jlat * Ni + jlon);
     }
+
+  // Distance between the rows kept
+  return lat_stride * std::abs (dlat);
 }
 
 void GeometryLatLon::getTriangleVertices (int it, int jglo[3]) const
@@ -370,10 +402,12 @@ const
   int ind0 = (j + 0) * Ni + (i + 0), ind1 = periodic && (i == Ni-1) ? (j + 0) * Ni : (j + 0) * Ni + (i + 1); 
   int ind2 = (j + 1) * Ni + (i + 0), ind3 = periodic && (i == Ni-1) ? (j + 1) * Ni : (j + 1) * Ni + (i + 1); 
 
-  xlon0 = misc_latlon.lon0 + misc_latlon.dlon * static_cast<float> (i + 0);
-  xlon1 = misc_latlon.lon0 + misc_latlon.dlon * static_cast<float> (i + 1);
-  xlat0 = misc_latlon.lat0 - misc_latlon.dlat * static_cast<float> (j + 0);
-  xlat1 = misc_latlon.lat0 - misc_latlon.dlat * static_cast<float> (j + 1);
+  const auto g = latlonGrid (misc_latlon, Ni);
+
+  xlon0 = formulas::latlonGridLon (g, i + 0);
+  xlon1 = formulas::latlonGridLon (g, i + 1);
+  xlat0 = formulas::latlonGridLat (g, j + 0);
+  xlat1 = formulas::latlonGridLat (g, j + 1);
 
   if (t021)
     {
@@ -437,8 +471,8 @@ const
   if (std::abs (xlat1 + pi / 2.0f) < 1e-06)
     xlat1 = xlat1 + std::abs (misc_latlon.dlat) / 2.0f;
 
-  float mlat0 = std::log (std::tan (pi / 4.0f + xlat0 / 2.0f));
-  float mlat1 = std::log (std::tan (pi / 4.0f + xlat1 / 2.0f));
+  float mlat0 = formulas::mercatorY (xlat0);
+  float mlat1 = formulas::mercatorY (xlat1);
 
   if (t021)
     {
@@ -497,6 +531,8 @@ const
   float lat0 = deg2rad * misc_latlon.latitudeOfFirstGridPointInDegrees;
 
   int lat_stride = abs (level * pi / Dlat);
+  if (lat_stride == 0) // Small grids : level is 0
+    lat_stride = 1;
 
   int ntpr = misc_latlon.periodic ? 2 * Ni : 2 * (Ni - 1);
 
@@ -512,6 +548,8 @@ const
       float coslat = std::cos (lat);
 
       int lon_stride = 2.0f * (level * 2.0f * Dlat) / (Dlon * coslat);
+      if (lon_stride == 0)
+        lon_stride = 1;
 
       for (int jlon = 0; jlon < Ni-1; jlon++)
         if ((jlat % lat_stride == 0) && (jlon % lon_stride == 0))
@@ -563,7 +601,7 @@ const glm::vec2 GeometryLatLon::xyz2conformal (const glm::vec3 & xyz) const
 {
   float lon = atan2 (xyz.y, xyz.x);
   float lat = std::asin (xyz.z);
-  return glm::vec2 (lon, std::log (std::tan (pi / 4.0f + lat / 2.0f)));
+  return glm::vec2 (lon, formulas::mercatorY (lat));
 }
 
 const glm::vec3 GeometryLatLon::conformal2xyz (const glm::vec2 & merc) const

@@ -1,8 +1,8 @@
 #include "projection/kind.h"
+#include "formulas.h"
 
 uniform int proj = 0;
 uniform bool isflat = true;
-const float pi = 3.1415926;
 
 uniform bool apply_coordm = false;
 uniform mat3 COORDM;
@@ -17,6 +17,9 @@ uniform float proj_cut   = 1.4137;  // Primitives within this distance of the cu
 uniform float proj_ymax  = 3.1313;  // Cylindrical : max |Y|
 uniform float proj_dmin  = 0.1340;  // Polar : min 1 +/- z (excludes the opposite pole)
 uniform float proj_ndc   = 1.0;     // Normalized device units per Earth radius at the centre of the view
+uniform vec2  proj_ndc2map = vec2 (1.0, 0.0); // X offset on the map = dot (proj_ndc2map, offset in normalized device units)
+
+float proj_X = 0.0; // Cylindrical : X of the last point given to compMapPos, before proj_shift
 
 vec3 posFromLonLat (vec2 vertexLonLat)
 {
@@ -58,8 +61,8 @@ vec3 compMapPos (vec3 p)
 
   if ((proj == LATLON) || (proj == MERCATOR))
     {
-      float lat = asin (clamp (p.z, -1.0, +1.0));
-      float dlon = atan (p.y, p.x) - proj_lonc;
+      float lat = latOfPos (p);
+      float dlon = lonOfPos (p) - proj_lonc;
 
       if (proj_wrap == 0)
         {
@@ -74,6 +77,7 @@ vec3 compMapPos (vec3 p)
 
       c1 = X - proj_xmin;
       c2 = proj_xmax - X;
+      proj_X = X;
       X = X + proj_shift;
 
       if (proj == LATLON)
@@ -82,30 +86,47 @@ vec3 compMapPos (vec3 p)
         }
       else
         {
-          lat = clamp (lat, -1.5690, +1.5690);
-          Y = log (tan (pi / 4.0 + lat / 2.0));
+          Y = mercatorY (clamp (lat, -mercatorLatMax, +mercatorLatMax));
         }
       c3 = proj_ymax - abs (Y);
     }
   else
     {
-      // Stereographic, scale 1 at the pole; the central meridian points
-      // downwards from the pole
       float s = (proj == POLAR_NORTH) ? +1.0 : -1.0;
-      float cosc = cos (proj_lonc), sinc = sin (proj_lonc);
-      float pm = + p.x * cosc + p.y * sinc;
-      float pe = - p.x * sinc + p.y * cosc;
-      float d = 1.0 + s * p.z;
-      c0 = d - proj_dmin;
-      d = max (d, 1.0e-6);
-      X = s * 2.0 * pe / d;
-      Y =   - 2.0 * pm / d;
+      c0 = (1.0 + s * p.z) - proj_dmin;
+      vec2 XY = polarMap (p, proj_lonc, s);
+      X = XY.x;
+      Y = XY.y;
     }
 
   gl_ClipDistance[0] = c0; gl_ClipDistance[1] = c1;
   gl_ClipDistance[2] = c2; gl_ClipDistance[3] = c3;
 
   return vec3 (0.0, X, Y);
+}
+
+// Cylindrical projections : clip distances of a vertex drawn at an offset (normalized device
+// units) from the last point given to compMapPos (letters of labels, points). Each pass then
+// draws exactly the part of the object which lies in its range of X, so a pass can be skipped
+// when its range is outside the window (View::isPassNeeded). At the edge of the map (X = pi),
+// objects stay whole and are clipped by their anchor, as before
+void clipAtX (float X, bool keepWhole)
+{
+  if ((proj != LATLON) && (proj != MERCATOR))
+    return;
+  if (proj_wrap == 0)
+    gl_ClipDistance[0] = (pi - abs (X)) - proj_cut;
+  else
+    gl_ClipDistance[0] = min (X, 2.0 * pi - X) - proj_cut;
+  bool edgeMin = keepWhole && (abs (proj_xmin - pi) < 1.0e-3);
+  bool edgeMax = keepWhole && (abs (proj_xmax - pi) < 1.0e-3);
+  gl_ClipDistance[1] = (edgeMin ? proj_X : X) - proj_xmin;
+  gl_ClipDistance[2] = proj_xmax - (edgeMax ? proj_X : X);
+}
+
+void clipAtOffset (vec2 offset)
+{
+  clipAtX (proj_X + dot (proj_ndc2map, offset), true);
 }
 
 vec3 compProjedPos (vec3 vertexPos, vec3 normedPos)

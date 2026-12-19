@@ -1,4 +1,3 @@
-#ifdef GLGRIB_USE_GLFW
 #include <cmath>
 #include <sys/types.h>
 #include <sys/stat.h>
@@ -854,6 +853,8 @@ void Window::create (const Options & o)
   if ((opts.position.x != -1) && (opts.position.y != -1))
     glfwSetWindowPos (window, opts.position.x, opts.position.y);
 
+  // Needs a current context
+  auto cg = getContext ();
   glSetupDebug (o.render);
 }
 
@@ -890,14 +891,6 @@ void Window::createGFLWwindow (GLFWwindow * context)
 
   auto cg = getContext ();
   glInit ();
-  
-  glewExperimental = true; // Needed for core profile
-  if (glewInit () != GLEW_OK) 
-    {
-      fprintf (stderr, "Failed to initialize GLEW\n");
-      glfwTerminate ();
-      return;
-    }
   
   glfwSetInputMode (window, GLFW_STICKY_KEYS, GL_TRUE);
   glfwSetKeyCallback (window, keyCallback);
@@ -976,4 +969,3 @@ void Window::moveTo (int x, int y)
 
 }
 
-#endif

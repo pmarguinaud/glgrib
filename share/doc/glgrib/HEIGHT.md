@@ -35,3 +35,14 @@
     --field[0].geometry.height.on --field[0].geometry.height.scale 0.2 
     --view.fov 24 
 ```
+## Orography with height, lit (normals from the relief) -- reliefshading
+![](samples/reliefshading/TEST_0000.png)
+
+```
+    --field[0].path share/glgrib/testdata/t1798/Z.grb 
+    --field[0].user_pref.off --field[0].palette.name topo 
+    --field[0].geometry.height.on --field[0].geometry.height.scale 0.03 
+    --view.lat 30 --view.lon 8 --view.fov 9 --render.width 800 
+    --render.height 800 --scene.light.on --scene.light.lon -60 
+    --scene.light.lat 20 
+```

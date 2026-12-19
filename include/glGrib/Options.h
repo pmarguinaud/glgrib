@@ -167,7 +167,14 @@ DEF_OPTION_STRING (OptionFieldType);
 DEF_OPTION_STRING (OptionPath);
 DEF_OPTION_STRING (OptionProjection);
 DEF_OPTION_STRING (OptionTransformation);
+DEF_OPTION_STRING (OptionLandscapeProjection);
 DEF_OPTION_STRING (OptionFieldRef);
+
+// Names are checked when the option is parsed (see Projection::typeFromString
+// and View::typeFromString)
+std::istream & operator >> (std::istream &, OptionProjection &);
+std::istream & operator >> (std::istream &, OptionTransformation &);
+std::istream & operator >> (std::istream &, OptionLandscapeProjection &);
 DEF_OPTION_STRING (OptionPaletteName);
 
 class OptionColor
@@ -285,6 +292,11 @@ namespace OptionsParserDetail
           std::stringstream in (v);
           in >> *value;
         }
+      catch (const std::exception & e)
+        {
+          throw std::runtime_error (std::string ("Parsing option ") + name 
+                + std::string (" failed : ") + e.what ());
+        }
       catch (...)
         {
           throw std::runtime_error (std::string ("Parsing option ") + name 
@@ -392,6 +404,7 @@ namespace OptionsParserDetail
   template <> const std::string optionTmpl    <OptionProjection>      ::type ();
   template <> const std::string optionTmpl    <OptionPaletteName>     ::type ();
   template <> const std::string optionTmpl    <OptionTransformation>  ::type ();
+  template <> const std::string optionTmpl    <OptionLandscapeProjection> ::type ();
   template <> const std::string optionTmpl    <OptionFieldType>       ::type ();
   template <> const std::string optionTmpl    <OptionPath>            ::type ();
   template <> const std::string optionTmplList<OptionPath>            ::type ();
@@ -458,6 +471,7 @@ public:
   DEF_APPLY (OptionProjection);
   DEF_APPLY (OptionPaletteName);
   DEF_APPLY (OptionTransformation);
+  DEF_APPLY (OptionLandscapeProjection);
   DEF_APPLY (OptionPath);
   DEF_APPLY (OptionFieldType);
   DEF_APPLY (std::vector<OptionPath>);
@@ -585,6 +599,7 @@ private:
   DEF_APPLY (OptionProjection                  , OptionsParserDetail::optionTmpl<OptionProjection>);
   DEF_APPLY (OptionPaletteName                 , OptionsParserDetail::optionTmpl<OptionPaletteName>);
   DEF_APPLY (OptionTransformation              , OptionsParserDetail::optionTmpl<OptionTransformation>);
+  DEF_APPLY (OptionLandscapeProjection         , OptionsParserDetail::optionTmpl<OptionLandscapeProjection>);
   DEF_APPLY (std::vector<OptionPath>           , OptionsParserDetail::optionTmplList<OptionPath>);
   DEF_APPLY (OptionFieldRef                    , OptionsParserDetail::optionTmpl<OptionFieldRef>);
   DEF_APPLY (std::vector<OptionFieldRef>       , OptionsParserDetail::optionTmplList<OptionFieldRef>);
@@ -726,10 +741,15 @@ public:
     DESC (bitmap.scale,     Bitmap scale);
     DESC (color.foreground, Foreground color);
     DESC (color.background, Background color);
+    DESC (halo.width,       Halo of the background color around letters instead of a box (SDF fonts; fraction of the font size));
   }
+  struct
+  {
+    float width = 0.0f;
+  } halo;
   struct 
   {
-    OptionPath path = "fonts/08.bmp";
+    OptionPath path = "fonts/dejavu-sans.sdf.txt";
     float scale = 0.05f;
   } bitmap;
   struct
@@ -756,6 +776,7 @@ public:
     BLOC (labels,        Contour labels);
     DESC (labels.on,     Enable labels);
     INCLUDE (labels.font);
+    DESC (labels.collision.on, Hide labels which overlap a label drawn before);
     DESC (labels.distmin, Minimal length in degrees for labelled lines);
     DESC (labels.format,  Format to print labels);
   }
@@ -769,7 +790,11 @@ public:
   struct
   {
     bool on = false;
-    OptionsFont font;
+    OptionsFont font = OptionsFont (0.03125f);  // 3D labels : 25 pixels at 800 pixels
+    struct
+    {
+      bool on = false;
+    } collision;
     float distmin = 3.0f;
     std::string format = "%12.2f";
   } labels;
@@ -786,11 +811,16 @@ public:
     DESC (levels,        List of levels);
     DESC (min,           Min level);
     DESC (max,           Max level);
+    DESC (smooth.on,     Blend the edges of the bands over one pixel);
   }
   int number = 10;
   std::vector<float> levels;
   float min = defaultMin ();
   float max = defaultMax ();
+  struct
+  {
+    bool on = true;
+  } smooth;
 };
 
 class OptionsStream : public OptionsBase
@@ -803,6 +833,9 @@ public:
     DESC (motion.on,     Enable stream lines motion);
     DESC (motion.timeaccel, Time acceleration);
     DESC (motion.nwaves,    Number of waves over 1000km);
+    DESC (dsep,          Distance between stream lines in km (0 : from density and domain size));
+    DESC (minspeed,      Lines stop where the wind speed is below minspeed (0 : no limit));
+    DESC (maxlen,        Maximum length of a line in km (0 : no limit));
   }
   float width = 0.0f;
   float density = 1.0f;
@@ -812,6 +845,50 @@ public:
     float timeaccel = 10000.0f;
     float nwaves = 10.f;
   } motion;
+  float dsep = 0.0f;
+  float minspeed = 0.0f;
+  float maxlen = 0.0f;
+};
+
+class OptionsParticle : public OptionsBase
+{
+public:
+  DEFINE
+  {
+    DESC (number,        Number of particles when the domain fills the screen (the density on the screen does not depend on the zoom));
+    DESC (trail,         Number of positions kept for the trail of each particle);
+    DESC (dt,            Time step per frame in seconds (0 : from the view; the fastest particles move by speed pixels per frame));
+    DESC (speed,         Displacement of the fastest particles in pixels per frame when dt is 0);
+    DESC (lifetime,      Mean lifetime of a particle in frames);
+    DESC (droprate,      Probability for a particle to be moved to a random place at each frame);
+    DESC (dropbump,      Increase of droprate for the fastest particles);
+    DESC (width,         Trail width (0 : 1 pixel));
+    DESC (fade,          Opacity along the trail : (1 - s) ^ fade (s from 0 at the head to 1 at the tail; 0 : no fading));
+    DESC (opacity,       Opacity of the trails);
+    DESC (even.on,       Even density : particles are counted in cells of equal area each frame; respawn in the emptiest cells and drop from crowded cells);
+    DESC (even.cell,     Mean number of particles per cell);
+    DESC (even.crowd,    A cell is crowded above crowd times the mean number of particles per cell);
+    DESC (resolution,    Resolution of the wind texture in degrees (0 : from the grid; Gaussian grids : on the computational sphere));
+    DESC (seed,          Seed of the random generator);
+  }
+  int number = 30000;
+  int trail = 16;
+  float dt = 0.0f;
+  float speed = 6.0f;
+  float lifetime = 200.0f;
+  float droprate = 0.003f;
+  float dropbump = 0.01f;
+  float width = 0.0f;
+  float fade = 1.0f;
+  float opacity = 1.0f;
+  struct
+  {
+    bool on = true;
+    float cell = 8.0f;
+    float crowd = 2.0f;
+  } even;
+  float resolution = 0.0f;
+  int seed = 0;
 };
 
 class OptionsVector : public OptionsBase
@@ -826,7 +903,9 @@ public:
     BLOC (arrow,           Arrow parameters);
     DESC (arrow.on,        Show arrows);                
     DESC (arrow.color,     Color for arrows);
-    DESC (arrow.head_size, Vector head size);
+    DESC (arrow.head_size, Vector head size (fraction of the arrow length));
+    DESC (arrow.head_min,  Minimum head size in pixels);
+    DESC (arrow.ref,       Speed drawn as long as the distance between arrows (0 : maximum of the field));
     DESC (arrow.kind,      Arrow kind);
     DESC (arrow.fill.on,   Fill arrow);
     DESC (arrow.fixed.on,  Fixed sized arrow);
@@ -836,16 +915,19 @@ public:
     DESC (barb.on,         Enable barbs);
     DESC (barb.color,      Barbs color);
     DESC (barb.angle,      Barbs angle);
-    DESC (barb.length,     Barbs length);
-    DESC (barb.dleng,      Barbs length);
-    DESC (barb.levels,     Barbs levels);
+    DESC (barb.shaft,      Shaft length (fraction of the distance between barbs));
+    DESC (barb.length,     Barbs length (fraction of the shaft));
+    DESC (barb.dleng,      Distance between barbs along the shaft (fraction of the shaft));
+    DESC (barb.step,       Speed of a full barb (half barbs for half this speed));
     DESC (barb.circle.level,   Value under which we draw a circle);
-    DESC (barb.pennant.levels, Pennants levels);
+    DESC (barb.pennant.step,   Speed of a pennant);
   }
   struct
   {
     bool on = true;
-    float head_size = 0.1f;
+    float head_size = 0.2f;
+    float head_min = 4.0f;
+    float ref = 0.0f;
     int kind = 0;
     struct
     {
@@ -863,16 +945,17 @@ public:
     bool on = false;
     OptionColor color;
     float angle  = 60.0;
-    float length = 0.25;
-    float dleng  = 0.1;
-    std::vector<float> levels = {0., 5., 10., 15., 20., 25.};
+    float shaft  = 0.75;
+    float length = 0.35;
+    float dleng  = 0.13;
+    float step   = 5.0;
     struct
     {
       float level = 1.0f;
     } circle;
     struct
     {
-      std::vector<float> levels = {0., 25., 50., 75.};
+      float step = 25.0;
     } pennant;
   } barb;
   struct
@@ -952,7 +1035,9 @@ public:
     DESC (points.size.variable.on,  Variable field point size);
     DESC (points.size.factor.on,  Apply scale factor to point size);
 
-    DESC (pack.bits,    Number of bytes used to pack field);
+    DESC (pack.bits,    Number of bits used to pack field: 8 16 or 32);
+
+    DESC (nearest.on,   Each point takes the value of the nearest grid point (categorical fields));
 
     DESC (discrete.on,  Plot as a discrete field);
     DESC (discrete.integer.on,    Values are integers);
@@ -1002,8 +1087,12 @@ public:
   } points;
   struct
   {
-    int bits = 8;
+    int bits = 16;
   } pack;
+  struct
+  {
+    bool on = false;
+  } nearest;
   struct
   {
     bool on = false;
@@ -1087,32 +1176,26 @@ class OptionsVertical : public OptionsBase
 public:
   DEFINE
   {
-    INCLUDE_N (palette, Points palette);
     DESC (lat, List of latitudes);
     DESC (lon, List of longitudes);
-    DESC (path, List of GRIB files);
-    DESC (scale, Scale);
-    DESC (contour.fracdx, Fraction of dx required to keep points);
-    DESC (contour.skipmax, Max number of points to skip);
     DESC (wireframe.on, Enable wireframe mode);
     DESC_H (debug.on, Debug);
     DESC (height.constant.on, Enable constant height);
     DESC (height.constant.levels, Levels for constant height);
     DESC (height.uniform.on, Enable uniform height);
-    DESC (height.uniform.dz, Uniform height increment);
+    DESC (height.uniform.dz, Uniform height increment (Earth radii; 0 : top of the wall at height.top));
+    DESC (height.level.on, Height of each level from its GRIB level (pressure : standard atmosphere));
+    DESC (height.path, Geopotential or height files : one per level);
+    DESC (height.factor, Multiply the height fields by this factor to get metres (0 : from the field name));
+    DESC (height.exaggeration, Vertical exaggeration of heights in metres (0 : automatic));
+    DESC (height.top, Height of the top of the wall with automatic exaggeration (Earth radii));
+    DESC (height.ground.path, Ground height or geopotential : points below the ground are hidden);
+    DESC (height.surface.path, Surface pressure (Pa) or its logarithm : heights of model and surface levels at each point);
     DESC (rough.on, Follow grid);
   }
 
-  OptionsPalette palette = OptionsPalette ("none");
   std::vector<float> lat;
   std::vector<float> lon;
-  std::vector<OptionFieldRef> path;
-  float scale = 1.0f;
-  struct
-  {
-    float fracdx = 0.4f;
-    int skipmax = 3;
-  } contour;
   struct
   {
     bool on = false;
@@ -1130,9 +1213,25 @@ public:
     } constant;
     struct
     {
-      float dz = 0.05f;
-      bool on = false;
+      float dz = 0.0f;
+      bool on = true;
     } uniform;
+    struct
+    {
+      bool on = false;
+    } level;
+    std::vector<OptionFieldRef> path;
+    float factor = 0.0f;
+    float exaggeration = 0.0f;
+    float top = 0.1f;
+    struct
+    {
+      OptionFieldRef path;
+    } ground;
+    struct
+    {
+      OptionFieldRef path;
+    } surface;
   } height;
   struct
   {
@@ -1145,7 +1244,7 @@ class OptionsField : public OptionsBase
 public:
   DEFINE
   {
-    DESC (type,                Field type : SCALAR VECTOR STREAM CONTOUR VERTICAL);
+    DESC (type,                Field type : SCALAR VECTOR STREAM PARTICLE CONTOUR VERTICAL);
     DESC (visible.on,          Field is visible);
     DESC (user_pref.on,        Lookup field settings in database);
     DESC (path,                List of GRIB files);                    
@@ -1157,6 +1256,7 @@ public:
     DESC (hilo.on,             Display low & high);
     DESC (hilo.radius,         High/low radius in degrees);
     INCLUDE (hilo.font);
+    DESC (hilo.collision.on,   Hide labels which overlap a label drawn before);
 
     INCLUDE_N (palette, Field palette);
 
@@ -1165,6 +1265,7 @@ public:
     INCLUDE (contour);
     INCLUDE (isofill);
     INCLUDE (stream);
+    INCLUDE (particle);
     INCLUDE (vertical);
 
     INCLUDE_N (geometry,   Geometry options);
@@ -1185,8 +1286,12 @@ public:
   struct 
   {
     bool on = false;
-    OptionsFont font;
+    OptionsFont font = OptionsFont (0.03125f);  // 3D labels : 25 pixels at 800 pixels
     float radius = 10.0f;
+    struct
+    {
+      bool on = false;
+    } collision;
   } hilo;
 
   OptionFieldType type = "SCALAR";
@@ -1210,6 +1315,7 @@ public:
   OptionsContour contour;
   OptionsIsofill isofill;
   OptionsStream stream;
+  OptionsParticle particle;
   OptionsVertical vertical;
   bool parseUnseen (const char *);
   OptionsGeometry geometry;
@@ -1321,6 +1427,7 @@ public:
     DESC (labels.lat,        Latitude of longitude labels);
     DESC (labels.angle,      Angle of labels);
     INCLUDE (labels.font);
+    DESC (labels.collision.on, Hide labels which overlap a label drawn before);
   }
 
   struct
@@ -1340,7 +1447,11 @@ public:
     OptionLongitude lon = 0.0f;
     OptionLatitude lat = 0.0f;
     float angle = 0.0f;
-    OptionsFont font;
+    OptionsFont font = OptionsFont (0.03125f);  // 3D labels : 25 pixels at 800 pixels
+    struct
+    {
+      bool on = false;
+    } collision;
   } labels;
 };
 
@@ -1445,7 +1556,7 @@ public:
   {
     bool on = true;
   } visible;
-  std::string projection = "LONLAT";
+  OptionLandscapeProjection projection = "LONLAT";
   std::string path  = "landscape/Whole_world_-_land_and_oceans_08000.png";
   float  orography  = 0.05;
   struct
@@ -1541,14 +1652,10 @@ public:
     DESC (fullscreen.on,         Window in fullscreen mode);
     DESC (fullscreen.x.on,       Window in fullscreen mode in X direction);
     DESC (fullscreen.y.on,       Window in fullscreen mode in Y direction);
-#ifdef GLGRIB_USE_EGL
-#ifdef GLGRIB_USE_GBM
+    DESC (backend,               Backend : glfw for windows or egl for offscreen rendering or auto);
     DESC (egl.gbm.on,            Enable gbm);
     DESC (egl.gbm.path,          Path to gbm device);
-#else
     DESC (egl.device,            Device rank);
-#endif
-#endif
   }
   int     width   = 800;
   int     height  = 800;
@@ -1596,20 +1703,18 @@ public:
     } y;
   } fullscreen;
 
-#ifdef GLGRIB_USE_EGL
+  // auto : glfw for windows, egl for offscreen rendering or without display,
+  // among the backends compiled in
+  std::string backend = "auto";
   struct
   {
-#ifdef GLGRIB_USE_GBM
     struct
     {
       bool on = false;
       OptionPath path = "/dev/dri/renderD128";
     } gbm;
-#else
     int device = -1;
-#endif
   } egl;
-#endif
 };
 
 class OptionsLight : public OptionsBase
@@ -1712,9 +1817,10 @@ public:
   {
     DESC (on,             Enable text);
     DESC (s,              Strings to be displayed);
-    DESC (x,              Coordinates of strings);
-    DESC (y,              Coordinates of strings);
+    DESC (x,              Coordinates of strings : x in window heights from the side given by side);
+    DESC (y,              Coordinates of strings : y from 0 at the bottom to 1 at the top);
     DESC (a,              Text alignment);
+    DESC (side,           Side of the window x refers to : RIGHT for x from 1 - width / height to 1 or LEFT for x from 0 to width / height);
     INCLUDE (font);
   }
   bool on = false;
@@ -1722,6 +1828,7 @@ public:
   std::vector<float> x;
   std::vector<float> y;
   std::vector<std::string> a;
+  std::string side = "RIGHT";
   OptionsFont font;
 };
 
@@ -1751,10 +1858,10 @@ public:
   }
   bool on = false;
   float x = 0.;
-  float y = 1.;
+  float y = 0.99;  // Margin above the capitals
   std::string a = "NW";
   std::string text = "";
-  OptionsFont font;
+  OptionsFont font = OptionsFont (0.035f);  // Clear of the colour bar labels
 };
 
 class OptionsScene : public OptionsBase
@@ -1813,6 +1920,7 @@ public:
     DESC (on,            Clip the view to the viewport rectangle);
     DESC (dlon,          Obsolete and ignored);
     DESC (dlat,          Lat/lon and Mercator : distance in latitude from the poles where the map stops);
+    DESC (polar,         Polar projections : latitude in the other hemisphere where the map stops);
     DESC (xmin,          Min viewport x coordinate (fraction of the window width));
     DESC (xmax,          Max viewport x coordinate (fraction of the window width));
     DESC (ymin,          Min viewport y coordinate (fraction of the window height));
@@ -1820,6 +1928,7 @@ public:
   }
   float dlon = 10.0f;
   float dlat =  5.0f;
+  float polar = 60.0f;
   float xmin = 0.0f, xmax = 1.0f, ymin = 0.0f, ymax = 1.0f;
   bool on = true;
 };
@@ -1907,7 +2016,7 @@ public:
     DESC (position.ymax, Colorbar ymax);
   }
   bool on = false;
-  OptionsFont font = OptionsFont ("fonts/16.bmp", 0.02f);
+  OptionsFont font = OptionsFont ("fonts/dejavu-sans.sdf.txt", 0.02f);
   std::string format = "%6.4g";
   struct
   {
@@ -1942,7 +2051,7 @@ public:
     DESC (color2, Second color);
   }
   bool on = false;
-  OptionsFont font = OptionsFont ("fonts/16.bmp", 0.02f);
+  OptionsFont font = OptionsFont ("fonts/dejavu-sans.sdf.txt", 0.02f);
   OptionColor color1 = OptionColor (255, 255, 255);
   OptionColor color2 = OptionColor ( 80,  80,  80);
   struct position
@@ -1951,6 +2060,38 @@ public:
     float xmax = 0.25; 
     float ymin = 0.05; 
     float ymax = 0.07;
+  } position;
+};
+
+class OptionsArrowKey : public OptionsBase
+{
+public:
+  DEFINE
+  {
+    DESC (on, Show the reference arrow of the first vector field drawn with arrows);
+    DESC (units, Units written after the reference speed);
+    DESC (color, Color of the reference arrow);
+    DESC (background, Color of the box behind the reference arrow);
+
+    INCLUDE_N (font, Font options);
+
+    BLOC (position,   Position of the right end of the arrow);
+    DESC (position.x, Position of the right end of the arrow (x));
+    DESC (position.y, Position of the right end of the arrow (y));
+  }
+  OptionsArrowKey ()
+  {
+    font.color.foreground = OptionColor (0, 0, 0, 255);
+  }
+  bool on = false;
+  std::string units = "";
+  OptionColor color = OptionColor (0, 0, 0);
+  OptionColor background = OptionColor (255, 255, 255, 255);
+  OptionsFont font = OptionsFont ("fonts/16.bmp", 0.02f);
+  struct position
+  {
+    float x = 0.95;
+    float y = 0.05;
   } position;
 };
 
@@ -2062,14 +2203,19 @@ public:
     DESC (labels.on, Enable city names display);
     DESC (labels.population_min, Minimum population of a city to display its name);
     INCLUDE (labels.font);
+    DESC (labels.collision.on, Hide names which overlap the name of a larger city);
   }
   bool on = false;
   OptionsPoints points;
   struct
   {
-    OptionsFont font;
+    OptionsFont font = OptionsFont (0.03125f);  // 3D labels : 25 pixels at 800 pixels
     bool on = false;
     int population_min = 1000000;
+    struct
+    {
+      bool on = false;
+    } collision;
   } labels;
 };
 
@@ -2148,6 +2294,7 @@ public:
     INCLUDE (view);
     INCLUDE (colorbar);
     INCLUDE (mapscale);
+    INCLUDE (arrowkey);
     INCLUDE (departements);
     INCLUDE (shell);
     INCLUDE (land);
@@ -2177,6 +2324,7 @@ public:
   OptionsRivers rivers;
   OptionsColorbar colorbar;
   OptionsMapscale mapscale;
+  OptionsArrowKey arrowkey;
   OptionsDepartements departements;
   OptionsRender render;
   OptionsLandscape landscape;

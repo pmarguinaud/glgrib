@@ -2,6 +2,7 @@
 #include "glGrib/Trigonometry.h"
 #include "glGrib/OpenGL.h"
 #include "glGrib/Clear.h"
+#include "glGrib/FieldVector.h"
 
 #include <sys/time.h>
 
@@ -75,6 +76,8 @@ void Scene::render (const Object3D * obj) const
   d.view.enableClipping ();
   for (int pass = 0; pass < d.view.getNumberOfPasses (); pass++)
     {
+      if (! d.view.isPassNeeded (pass))
+        continue;
       d.view.setPass (pass);
       obj->render (d.view, d.opts.scene.light);
     }
@@ -136,6 +139,8 @@ void Scene::render () const
     render (&d.colorbar);
 
   render (&d.mapscale);
+
+  render (&d.arrowkey);
 
   render (&d.strmess);
 
@@ -350,6 +355,7 @@ void Scene::updateTitle ()
                               StringTypes::str2align (d.opts.scene.title.a));
           d.strtitle.setForegroundColor (d.opts.scene.title.font.color.foreground);
           d.strtitle.setBackgroundColor (d.opts.scene.title.font.color.background);
+          d.strtitle.setHalo (d.opts.scene.title.font.halo.width);
         }
     }
 }
@@ -362,6 +368,24 @@ void Scene::updateColorbar ()
     d.colorbar.update (fld->getPalette ());
   else if (points)
     d.colorbar.update (points->getPalette ());
+}
+
+void Scene::updateArrowKey ()
+{
+  // Reference arrow of the first vector field drawn with arrows of variable length
+  for (auto fld : fieldlist)
+    {
+      const FieldVector * vec = dynamic_cast<const FieldVector *> (fld);
+      if ((vec == nullptr) || (! vec->isReady ()) || (! vec->visible ()))
+        continue;
+      const auto & arrow = vec->getOptions ().vector.arrow;
+      if ((! arrow.on) || arrow.fixed.on)
+        continue;
+      d.arrowkey.update (d.view, vec->getArrowLength (), vec->getArrowRef (), 
+                         arrow.head_size, arrow.head_min);
+      return;
+    }
+  d.arrowkey.update (d.view, 0.0f, 0.0f, 0.0f, 0.0f);
 }
 
 void Scene::updateGeoPoints ()
@@ -389,6 +413,7 @@ void Scene::update ()
   updateTitle ();
   updateGeoPoints ();
   updateFields ();
+  updateArrowKey ();
 
   d.nupdate++;
 
@@ -454,6 +479,7 @@ void Scene::setup (const Options & o)
     setGeoPointsOptions (i, d.opts.geopoints[i]);
 
   setMapScaleOptions (d.opts.mapscale);
+  setArrowKeyOptions (d.opts.arrowkey);
   setColorBarOptions (d.opts.colorbar);
 
   d.currentFieldRank = d.opts.scene.select.field_rank;
@@ -515,6 +541,7 @@ void Scene::reSize ()
   for (auto f : fieldlist)
     if (f)
       f->reSize (d.view);
+  updateArrowKey ();
 }
 
 const Options Scene::getOptions () const
@@ -531,6 +558,7 @@ const Options Scene::getOptions () const
   o.departements   = d.departements.getOptions ();
   o.cities         = d.cities.getOptions ();
   o.mapscale       = d.mapscale.getOptions ();
+  o.arrowkey       = d.arrowkey.getOptions ();
   o.land           = d.land.getOptions ();
 
   for (size_t i = 0; i < fieldlist.size (); i++)
@@ -618,7 +646,8 @@ void Scene::setTextOptions (const OptionsText & o)
                           d.opts.scene.text.y[i], d.opts.scene.text.font.bitmap.scale, a);
           d.str[i].setForegroundColor (d.opts.scene.text.font.color.foreground);
           d.str[i].setBackgroundColor (d.opts.scene.text.font.color.background);
-          d.str[i].setSide (Object2D::RIGHT);
+          d.str[i].setHalo (d.opts.scene.text.font.halo.width);
+          d.str[i].setSide (d.opts.scene.text.side == "LEFT" ? Object2D::LEFT : Object2D::RIGHT);
         }
     }
 }
@@ -654,6 +683,7 @@ void Scene::setDateOptions (const OptionsDate & o)
       d.strdate.setSide (Object2D::RIGHT);
       d.strdate.setForegroundColor (d.opts.scene.date.font.color.foreground);
       d.strdate.setBackgroundColor (d.opts.scene.date.font.color.background);
+      d.strdate.setHalo (d.opts.scene.date.font.halo.width);
     }
 }
 

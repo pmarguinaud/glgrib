@@ -14,9 +14,6 @@ uniform vec4 color0;
 void main ()
 {
 
-  if (vector_vs.alpha == 0.)
-    discard;
-
   if (color0 != vec4 (0.0f, 0.0f, 0.0f, 0.0f))
     {
       color = color0;

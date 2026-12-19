@@ -124,7 +124,7 @@ void Colorbar::updateLinear (const float min, const float max,
     {
       int j1 = 1 + (255 * (i + 0)) / (values_pal.size () - 1);
       int j2 = 1 + (255 * (i + 1)) / (values_pal.size () - 1);
-      int k = d.palette.getColorIndex (values_pal[i+1]);
+      int k = d.palette.getColorIndex (0.5f * (values_pal[i] + values_pal[i+1]));
       for (int j = j1; j < j2; j++)
         d.rank2rgba[j] = k;
     }
@@ -160,6 +160,7 @@ void Colorbar::update (const Palette & p)
   d.label.setup (font, str, x, y, d.opts.font.bitmap.scale, StringTypes::SE);
   d.label.setForegroundColor (d.opts.font.color.foreground);
   d.label.setBackgroundColor (d.opts.font.color.background);
+  d.label.setHalo (d.opts.font.halo.width);
   
   d.label.update (str);
 

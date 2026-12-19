@@ -51,6 +51,10 @@ void Program::clearCache ()
 
 void Program::read (const std::string & file)
 {
+  name = file;
+  ComputeShaderCode  = slurp (Resolve ("/shaders/" + file + ".cs"), false);
+  if (ComputeShaderCode != "")
+    return;
   VertexShaderCode   = slurp (Resolve ("/shaders/" + file + ".vs"));
   FragmentShaderCode = slurp (Resolve ("/shaders/" + file + ".fs"));
   GeometryShaderCode = slurp (Resolve ("/shaders/" + file + ".gs"), false);
@@ -61,7 +65,10 @@ void Program::compile ()
 {
   if (loaded) 
     return;
-  programID = LoadShader (name, FragmentShaderCode, VertexShaderCode, GeometryShaderCode);
+  if (ComputeShaderCode != "")
+    programID = LoadComputeShader (name, ComputeShaderCode);
+  else
+    programID = LoadShader (name, FragmentShaderCode, VertexShaderCode, GeometryShaderCode);
   loaded = true;
 }
 

@@ -237,6 +237,41 @@ void Loader::load (BufferPtr<float> * ptr, const OptionFieldRef & file,
       meta->CLNOMA = std::string (CLNOMA);
     }
 
+  // Vertical level
+  meta->typeOfLevel = "";
+  meta->level = 0;
+  if (codes_is_defined (h, "typeOfLevel"))
+    {
+      char typeOfLevel[128];
+      size_t len = sizeof (typeOfLevel);
+      if (codes_get_string (h, "typeOfLevel", typeOfLevel, &len) == 0)
+        meta->typeOfLevel = std::string (typeOfLevel);
+    }
+  if (codes_is_defined (h, "level"))
+    codes_get_double (h, "level", &meta->level);
+  meta->units = "";
+  if (codes_is_defined (h, "units"))
+    {
+      char units[128];
+      size_t len = sizeof (units);
+      if (codes_get_string (h, "units", units, &len) == 0)
+        meta->units = std::string (units);
+    }
+
+  // Coefficients of the hybrid levels
+  meta->pv.clear ();
+  long PVPresent = 0;
+  if (codes_is_defined (h, "PVPresent"))
+    codes_get_long (h, "PVPresent", &PVPresent);
+  if (PVPresent)
+    {
+      size_t pv_len = 0;
+      codes_get_size (h, "pv", &pv_len);
+      meta->pv.resize (pv_len);
+      if ((pv_len == 0) || (codes_get_double_array (h, "pv", &meta->pv[0], &pv_len) != 0))
+        meta->pv.clear ();
+    }
+
 #define CODES_GET(attr) \
   do {                                             \
     meta->attr = 255;                              \
@@ -250,6 +285,10 @@ void Loader::load (BufferPtr<float> * ptr, const OptionFieldRef & file,
   CODES_GET (indicatorOfUnitOfTimeRange);
   CODES_GET (forecastTime);
 #undef CODES_GET
+
+  meta->uvRelativeToGrid = 1;
+  if (codes_is_defined (h, "uvRelativeToGrid"))
+    codes_get_long (h, "uvRelativeToGrid", &meta->uvRelativeToGrid);
 
 #define CODES_GET(attr) \
   do {                                             \
@@ -342,25 +381,30 @@ void Loader::uv2nd
   meta_d.valmin = -180.0f;
   meta_d.valmax = +180.0f;
 
+  // A point is missing when u or v is missing; each component is compared
+  // with its own missing value
+  auto missing = [&] (int i) 
+  { 
+    return (data_u[i] == meta_u.valmis) || (data_v[i] == meta_v.valmis); 
+  };
+
 #pragma omp parallel for
   for (int i = 0; i < geometry->getNumberOfPoints (); i++)
-    if (data_u[i] == meta_u.valmis)
+    if (missing (i))
       {
-        data_n[i] = meta_u.valmis;
-        data_d[i] = meta_u.valmis;
+        data_n[i] = meta_n.valmis;
+        data_d[i] = meta_d.valmis;
       }
-    else if (data_v[i] != meta_u.valmis)
+    else
       {
         data_n[i] = std::sqrt (data_u[i] * data_u[i] + data_v[i] * data_v[i]);
         data_d[i] = rad2deg * atan2 (data_v[i], data_u[i]);
       }
-    else
-      throw std::runtime_error ("Inconsistent domain definition for U/V");
 
   geometry->applyNormScale (data_n);
 
   for (int i = 0; i < geometry->getNumberOfPoints (); i++)
-    if (data_u[i] != meta_u.valmis)
+    if (! missing (i))
       {
         if (data_n[i] < meta_n.valmin)
           meta_n.valmin = data_n[i];
@@ -369,10 +413,16 @@ void Loader::uv2nd
       }
     else
       {
-        data_n[i] = meta_u.valmis;
+        data_n[i] = meta_n.valmis;
       }
 
   geometry->applyUVangle (data_d);
+
+  // applyUVangle turns every value, the missing ones too
+#pragma omp parallel for
+  for (int i = 0; i < geometry->getNumberOfPoints (); i++)
+    if (missing (i))
+      data_d[i] = meta_d.valmis;
 
 }
 

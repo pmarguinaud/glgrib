@@ -31,7 +31,7 @@
     --field[1].vector.arrow.color red --field[1].vector.scale 5 
     --field[1].scale 1.01 --grid.on --landscape.on --landscape.path 
     landscape/white.bmp --field[0].scale 1.01 --grid.color pink --coast.on 
-    --coast.lines.color pink 
+    --coast.lines.color pink --field[1].vector.norm.off 
 ```
 ## Streamlines on EURAT01 (surface) -- stream_eurat01
 ![](samples/stream_eurat01/TEST_0000.png)
@@ -49,6 +49,7 @@
     --field[1].scale 1.01 --grid.on --landscape.on --landscape.path 
     landscape/white.bmp --field[0].scale 1.01 --grid.color pink --coast.on 
     --coast.lines.color pink --view.lat 45 --view.lon 5 --view.fov 10 
+    --field[1].vector.norm.off 
 ```
 ## Streamlines on AROME 2.5km (surface) -- stream_lambert
 ![](samples/stream_lambert/TEST_0000.png)
@@ -66,6 +67,7 @@
     --field[1].scale 1.01 --grid.on --landscape.on --landscape.path 
     landscape/white.bmp --field[0].scale 1.01 --grid.color pink --coast.on 
     --coast.lines.color pink --view.lon 2 --view.lat 46.7 --view.fov 4 
+    --field[1].vector.norm.off 
 ```
 ## Lat/lon streamlines -- latlonstream
 ![](samples/latlonstream/TEST_0000.png)

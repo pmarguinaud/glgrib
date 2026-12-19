@@ -1,7 +1,7 @@
 # libglGrib: everything but the backends (no GLFW, EGL or X11)
 
 set (GLGRIB_SOURCES
-  Backend.cc Bitmap.cc Border.cc Cities.cc Coast.cc Colorbar.cc
+  ArrowKey.cc Backend.cc Bitmap.cc Border.cc Cities.cc Coast.cc Colorbar.cc
   ConstrainedDelaunay.cc Container.cc DBase.cc Departements.cc Field.cc
   FieldContour.cc FieldIsoFill.cc FieldParticle.cc FieldScalar.cc FieldStream.cc
   FieldVector.cc

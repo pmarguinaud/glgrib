@@ -12,14 +12,14 @@ uniform int frag_nn = 100;
 uniform int frag_do_lat = 0;
 uniform float dash_length = 4;
 
-const float pi = 3.1415926;
+#include "formulas.h"
 const float rad2deg = 180.0 / pi;
 
 void main()
 {
   int k = gl_PrimitiveID;
 
-  float lat = asin (grid_vs.vertexPos.z);
+  float lat = latOfPos (grid_vs.vertexPos);
   float lon = mod (atan (grid_vs.vertexPos.y, grid_vs.vertexPos.x), 2 * pi);
 
   if (frag_do_lat == 0)

@@ -31,11 +31,11 @@ float scalingFactor (vec3 normedPos)
   float k = 1.0;
 
   if (proj == POLAR_SOUTH)
-    k = 2.0 / max (1.0 - p.z, 1.0e-6);
+    k = polarScale (p, -1.0);
   else if (proj == POLAR_NORTH)
-    k = 2.0 / max (1.0 + p.z, 1.0e-6);
+    k = polarScale (p, +1.0);
   else if (proj == MERCATOR)
-    k = 1.0 / max (sqrt (1.0 - p.z * p.z), 1.0e-6);
+    k = mercatorScale (p);
 
   return k / proj_kc;
 }

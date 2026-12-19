@@ -68,49 +68,9 @@ private:
   };
 
   const jlonlat_t jlonlat (int) const;
-  const glm::vec2 jlonlat2merc (const jlonlat_t & jlonlat) const
-  {
-    int jlat = jlonlat.jlat;
-    int jlon = jlonlat.jlon;
-    float coordy = misc_gaussian.latgauss[jlat-1];
-    float coordx = 2. * M_PI * (float)(jlon-1) / (float)grid_gaussian.pl[jlat-1];
-    return glm::vec2 (coordx, std::log (std::tan (M_PI / 4.0f + coordy / 2.0f)));
-  }
-  const glm::vec3 jlonlat2xyz (const jlonlat_t & jlonlat) const
-  {
-    int jlat = jlonlat.jlat;
-    int jlon = jlonlat.jlon;
-    float coordy = misc_gaussian.latgauss[jlat-1];
-    float sincoordy = std::sin (coordy);
-    float lat = std::asin ((misc_gaussian.omc2 + sincoordy * misc_gaussian.opc2) / (misc_gaussian.opc2 + sincoordy * misc_gaussian.omc2));
-    float coslat = std::cos (lat); float sinlat = std::sin (lat);
-    float coordx = 2. * M_PI * (float)(jlon-1) / (float)grid_gaussian.pl[jlat-1];
-    float lon = coordx;
-    float coslon = std::cos (lon); float sinlon = std::sin (lon);
-
-    float X = coslon * coslat;
-    float Y = sinlon * coslat;
-    float Z =          sinlat;
-
-    if (! misc_gaussian.rotated)
-      return glm::vec3 (X, Y, Z);
-   
-    return misc_gaussian.rot * glm::vec3 (X, Y, Z);
-  }
-  const glm::vec2 jlonlat2lonlat (const jlonlat_t & jlonlat) const
-  {
-    if ((misc_gaussian.stretchingFactor == 1.0f) && (! misc_gaussian.rotated))
-      {
-        int jlat = jlonlat.jlat, jlon = jlonlat.jlon;
-        float lat = misc_gaussian.latgauss[jlat-1];
-        float lon = 2. * M_PI * (float)(jlon-1) / (float)grid_gaussian.pl[jlat-1];
-        return glm::vec2 (lon, lat);
-      }
-    glm::vec3 xyz = jlonlat2xyz (jlonlat);
-    float lon = atan2 (xyz.y, xyz.x);
-    float lat = std::asin (xyz.z);
-    return glm::vec2 (lon, lat);
-  }
+  const glm::vec2 jlonlat2merc (const jlonlat_t & jlonlat) const;
+  const glm::vec3 jlonlat2xyz (const jlonlat_t & jlonlat) const;
+  const glm::vec2 jlonlat2lonlat (const jlonlat_t & jlonlat) const;
 
   int getUpperTriangle (int jglo, const jlonlat_t & jlonlat) const;
   

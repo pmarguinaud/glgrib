@@ -26,6 +26,7 @@ lib/Tk/glGrib_Panel.pm
 lib/Tk/glGrib_Entity.pm
 lib/Tk/glGribMainWindow.pm
 lib/Tk/glGribPROJECTION.pm
+lib/Tk/glGribLANDSCAPEPROJECTION.pm
 lib/Tk/glGribLATITUDE.pm
 lib/Tk/glGribSTRING.pm
 bin/glgrib-tk

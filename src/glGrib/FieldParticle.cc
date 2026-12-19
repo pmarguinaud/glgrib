@@ -506,8 +506,12 @@ void FieldParticle::update (const View & view) const
 
 void FieldParticle::render (const View & view, const OptionsLight & light) const
 {
-  // Move the particles once per frame (cylindrical maps draw the field several times)
-  if (view.getPass () == 0)
+  // Move the particles once per frame (cylindrical maps draw the field several times),
+  // on the first pass drawn : the passes outside the window are skipped
+  int first = 0;
+  while ((first + 1 < view.getNumberOfPasses ()) && (! view.isPassNeeded (first)))
+    first++;
+  if (view.getPass () == first)
     update (view);
 
   Program * program = Program::load ("PARTICLE");

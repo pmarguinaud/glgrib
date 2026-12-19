@@ -26,9 +26,9 @@ void main()
     }
   else
     {
-      int pal = max (1, 
-                     min (int (1 + rgba_size2 * (pointVal - palmin) / (palmax - palmin)), 
-                     rgba_size-1));
+      // A single value (palmax == palmin) takes the first colour
+      float x = palmax > palmin ? (pointVal - palmin) / (palmax - palmin) : 0.0f;
+      int pal = max (1, min (int (1 + rgba_size2 * x), rgba_size-1));
       color.r = rgba_[pal].r;
       color.g = rgba_[pal].g;
       color.b = rgba_[pal].b;

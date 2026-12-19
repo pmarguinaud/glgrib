@@ -125,6 +125,10 @@ public:
   }
 
   void build ();
+  bool isBuilt () const
+  {
+    return built;
+  }
 
   std::vector<Point> & getPoints ()
   {
@@ -141,6 +145,7 @@ private:
 
   KdNode root;
   std::vector<Point> points;
+  bool built = false;
 
 
 };

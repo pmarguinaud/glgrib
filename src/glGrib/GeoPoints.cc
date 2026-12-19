@@ -7,6 +7,7 @@
 #include <stdexcept>
 #include <algorithm>
 #include <vector>
+#include <limits>
 
 #include <netcdf>
 
@@ -32,6 +33,20 @@ std::vector<float> readNC (const netCDF::NcFile & nc, const std::string & name)
   std::vector<float> v (dims[0].getSize ());
 
   var.getVar (&v[0]);
+
+  // Missing values become NaN, and Points::setup drops them
+  for (const char * name : {"_FillValue", "missing_value"})
+    {
+      const auto atts = var.getAtts ();
+      auto it = atts.find (name);
+      if (it == atts.end ())
+        continue;
+      float miss;
+      it->second.getValues (&miss);
+      for (auto & x : v)
+        if (x == miss)
+          x = std::numeric_limits<float>::quiet_NaN ();
+    }
   
   return v;
 }

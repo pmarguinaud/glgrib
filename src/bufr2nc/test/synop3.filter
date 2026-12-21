@@ -1,0 +1,12 @@
+# One SYNOP message with three subsets; COMPRESSED is replaced by 0 or 1 by run.sh
+set dataCategory = 0;
+set numberOfSubsets = 3;
+set compressedData = COMPRESSED;
+set unexpandedDescriptors = {301090, 012101, 011001, 011002};
+set blockNumber = {3, 3, 6}; set stationNumber = {772, 5, 260};
+set stationOrSiteName = {"LONDON", "LERWICK", "DE BILT"};
+set year = {2023, 2023, 2023}; set month = {2, 2, 2}; set day = {26, 26, 26}; set hour = {6, 6, 7}; set minute = {0, 0, 30};
+set latitude = {51.5, 60.1, 52.1}; set longitude = {-0.1, -1.2, 5.2};
+set airTemperature = {276.3, 272.4, 277.5}; set windDirection = {30, 40, 50}; set windSpeed = {3, 4, 5};
+set pack = 1;
+write;

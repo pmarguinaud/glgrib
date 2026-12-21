@@ -1,0 +1,17 @@
+# Two SYNOP messages with one subset each (uncompressed)
+set dataCategory = 0;
+set typicalYear = 2023; set typicalMonth = 2; set typicalDay = 26; set typicalHour = 6; set typicalMinute = 0;
+set numberOfSubsets = 1;
+set compressedData = 0;
+set unexpandedDescriptors = {301090, 012101, 011001, 011002};
+set blockNumber = 7; set stationNumber = 149; set stationOrSiteName = "PARIS";
+set year = 2023; set month = 2; set day = 26; set hour = 6; set minute = 0;
+set latitude = 48.8; set longitude = 2.3;
+set airTemperature = 280.1; set windDirection = 10; set windSpeed = 1;
+set pack = 1;
+write;
+set blockNumber = 7; set stationNumber = 480; set stationOrSiteName = "LYON";
+set latitude = 45.7; set longitude = 4.9;
+set airTemperature = 278.2; set windDirection = 20; set windSpeed = MISSING;
+set pack = 1;
+write;

@@ -1,0 +1,66 @@
+#!/bin/sh
+# Test of glgrib-bufr2nc : usage run.sh BUFR2NC TESTDIR WORKDIR
+# Encodes small BUFR files with codes_bufr_filter (from the ecCodes sample BUFR4), converts
+# them, and compares the data of the netCDF files (ncdump) with the references TESTDIR/*.cdl
+
+set -e
+
+B=$1
+T=$2
+W=$3
+
+rm -rf "$W"
+mkdir -p "$W"
+cd "$W"
+
+SAMPLE=$(codes_info -s)/BUFR4.tmpl
+
+codes_bufr_filter -o synop1.bufr "$T/synop1.filter" "$SAMPLE"
+sed s/COMPRESSED/0/ "$T/synop3.filter" > synop3u.filter
+sed s/COMPRESSED/1/ "$T/synop3.filter" > synop3c.filter
+codes_bufr_filter -o synop3u.bufr synop3u.filter "$SAMPLE"
+codes_bufr_filter -o synop3c.bufr synop3c.filter "$SAMPLE"
+cat synop1.bufr synop3u.bufr synop3c.bufr > synop.bufr
+codes_bufr_filter -o temp.bufr "$T/temp.filter" "$SAMPLE"
+codes_bufr_filter -o radiance.bufr "$T/radiance.filter" "$SAMPLE"
+
+# Data section of a netCDF file
+data ()
+{
+  ncdump "$1" | sed -n '/^data:/,$p'
+}
+
+check ()
+{
+  if ! data "$1.nc" | diff "$T/$2.cdl" -
+  then
+    echo "FAILED: $1.nc differs from $2.cdl"
+    exit 1
+  fi
+  echo "OK: $1"
+}
+
+"$B" -o synop.nc synop.bufr
+check synop synop
+"$B" -o temp.nc temp.bufr
+check temp temp
+"$B" -o radiance.nc radiance.bufr
+check radiance radiance
+
+# Same result with processes and threads
+"$B" -j 2 -t 2 -o synop-j2.nc synop.bufr
+check synop-j2 synop
+
+# Keys given on the command line
+"$B" -p point -K -k airTemperature -k 'wind=#1#windSpeed' -o keys.nc synop.bufr
+check keys keys
+
+# Messages of another data category are skipped
+cat synop.bufr temp.bufr > mixed.bufr
+"$B" -o mixed.nc mixed.bufr | grep '1 skipped'
+check mixed synop
+
+"$B" --list-presets | grep -q '^radiance'
+"$B" --list-keys synop.bufr | grep -q 'airTemperature'
+
+echo "All tests passed"

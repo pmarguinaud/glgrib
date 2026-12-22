@@ -25,6 +25,12 @@ codes_bufr_filter -o synop3c.bufr synop3c.filter "$SAMPLE"
 cat synop1.bufr synop3u.bufr synop3c.bufr > synop.bufr
 codes_bufr_filter -o temp.bufr "$T/temp.filter" "$SAMPLE"
 codes_bufr_filter -o radiance.bufr "$T/radiance.filter" "$SAMPLE"
+codes_bufr_filter -o amsua.bufr "$T/amsua.filter" "$SAMPLE"
+# IASI : 0 14 046 named scaledIasiRadiance (master version 24) and scaledRadiance (41)
+sed 's/MASTER/24/;s/RADIANCE/scaledIasiRadiance/g' "$T/iasi.filter" > iasi24.filter
+sed 's/MASTER/41/;s/RADIANCE/scaledRadiance/g' "$T/iasi.filter" > iasi41.filter
+codes_bufr_filter -o iasi24.bufr iasi24.filter "$SAMPLE"
+codes_bufr_filter -o iasi41.bufr iasi41.filter "$SAMPLE"
 
 # Data section of a netCDF file
 data ()
@@ -48,6 +54,14 @@ check synop synop
 check temp temp
 "$B" -o radiance.nc radiance.bufr
 check radiance radiance
+# ATOVS channels (code table 0 02 150), IASI brightness temperatures from the scaled radiances
+"$B" -o amsua.nc amsua.bufr
+check amsua amsua
+ncdump -h amsua.nc | grep -q 'channel:comment = "AMSU-A channels'
+"$B" -o iasi24.nc iasi24.bufr
+check iasi24 iasi
+"$B" -o iasi41.nc iasi41.bufr
+check iasi41 iasi
 
 # Same result with processes and threads
 "$B" -j 2 -t 2 -o synop-j2.nc synop.bufr

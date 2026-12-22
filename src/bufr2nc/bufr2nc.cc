@@ -106,7 +106,16 @@ B<-K> keeps only the keys given with B<-k>.
 refractivity at each height
 
 =item B<radiance> (data categories 3 and 21): brightness temperatures, one
-variable with a channel dimension
+variable with a channel dimension. The channel numbers are C<channelNumber>, or, in
+ATOVS messages, C<tovsOrAtovsOrAvhrrInstrumentationChannelNumber> (code table
+0 02 150), converted to the channel numbers of the instrument (AMSU-A 1 to 15, MHS 1 to 5,
+...); the attribute C<comment> of C<channel> names the instrument. IASI messages have no
+brightness temperatures but scaled radiances (C<scaledIasiRadiance>, C<scaledRadiance>
+from master table version 31): the radiance of a channel is its scaled radiance times
+10^-I<f>, I<f> being the C<channelScaleFactor> of the band (C<startChannel>, C<endChannel>)
+of the channel, and the brightness temperature is computed from it with the Planck
+function, at the wavenumber 645 + 0.25 (I<channel> - 1) cm-1. The channels are those of
+the first message; messages with other channels are skipped.
 
 =item B<point>: no keys (use B<-k>), any data category
 
@@ -216,6 +225,28 @@ void fatal (const std::string & message)
   exit (1);
 }
 
+// Keys separated by commas
+
+std::vector<std::string> splitKeys (const std::string & keys)
+{
+  std::vector<std::string> v;
+  size_t a = 0;
+  while (a < keys.size ())
+    {
+      size_t b = keys.find (',', a);
+      if (b == std::string::npos)
+        b = keys.size ();
+      if (b > a)
+        v.push_back (keys.substr (a, b - a));
+      a = b + 1;
+    }
+  return v;
+}
+
+// ATOVS channels (code table 0 02 150) ; IASI scaled radiances (0 14 046, its name before and after master 41)
+const char * TOVS_CHANNEL = "tovsOrAtovsOrAvhrrInstrumentationChannelNumber";
+const char * IASI_RADIANCE = "scaledIasiRadiance,scaledRadiance";
+
 // Presets
 
 enum class Geometry
@@ -254,8 +285,8 @@ struct Preset
   bool station;                  // write the station identifier
   std::vector<VarDef> vertical;  // z : candidates, the first present is used
   std::string latDisplacement, lonDisplacement, timeOffset;  // LEVELS
-  std::string channel;           // CHANNELS : channel numbers
-  std::string required;          // messages without this key are skipped
+  std::string channel;           // CHANNELS : channel numbers, keys separated by commas (the first present)
+  std::string required;          // messages without any of these keys (separated by commas) are skipped
   std::vector<VarDef> vars;
 };
 
@@ -306,7 +337,8 @@ std::vector<Preset> presets ()
                {var ("atmosphericRefractivity", 1, 2), var ("satelliteIdentifier")}});
 
   p.push_back (Preset {"radiance", "brightness temperatures (microwave, infrared)",
-               Geometry::CHANNELS, {3, 21}, -1, false, {}, "", "", "", "channelNumber", "brightnessTemperature",
+               Geometry::CHANNELS, {3, 21}, -1, false, {}, "", "", "",
+               "channelNumber," + std::string (TOVS_CHANNEL), "brightnessTemperature," + std::string (IASI_RADIANCE),
                {channelVar ("brightnessTemperature"), var ("satelliteIdentifier"),
                 var ("satelliteZenithAngle"), var ("solarZenithAngle"), var ("fieldOfViewNumber")}});
 
@@ -552,6 +584,9 @@ struct Layout
   std::vector<VarDef> vars;
   std::vector<std::string> units;       // per variable
   std::vector<int> channels;            // channel numbers
+  std::string channelKey;               // key of the channel numbers
+  std::string channelComment;           // where the channel numbers come from
+  std::string radianceKey;              // IASI : scaled radiances, brightness temperatures computed
   VarDef z;                             // vertical coordinate (key empty : none)
   std::string zUnits;
   std::vector<long> categories;         // from -c
@@ -561,6 +596,130 @@ struct Layout
     return vars[v].perChannel ? channels.size () : 1;
   }
 };
+
+// Channels
+
+// Instrument channel of a channel of code table 0 02 150 (TOVS, ATOVS, AVHRR), and the instrument
+int tovsChannel (int code, std::string & instrument)
+{
+  static const struct { int first, last; const char * name; } table[] =
+  {
+    {1, 20, "HIRS"}, {21, 24, "MSU"}, {25, 27, "SSU"}, {28, 42, "AMSU-A"}, {43, 47, "AMSU-B/MHS"},
+  };
+  for (const auto & t : table)
+    if ((code >= t.first) && (code <= t.last))
+      {
+        instrument = t.name;
+        return code - t.first + 1;
+      }
+  instrument.clear ();
+  return code;
+}
+
+// Name of the first per-channel variable of a preset (the measured quantity)
+std::string channelValueKey (const Preset & p)
+{
+  for (const auto & d : p.vars)
+    if (d.perChannel)
+      return d.key;
+  return "";
+}
+
+// Number of channels of a message : the channel numbers, at most as many as the values
+int channelCount (const Layout & lay, const Message & m)
+{
+  int n = m.count (lay.channelKey);
+  std::string value = lay.radianceKey.empty () ? channelValueKey (*lay.preset) : lay.radianceKey;
+  int v = value.empty () ? 0 : m.count (value);
+  return v > 0 ? std::min (n, v) : n;
+}
+
+// Channel numbers of the first subset (-1 : missing)
+std::vector<int> channelNumbers (const Layout & lay, const Message & m, int nchan, std::string * instrument = nullptr)
+{
+  auto ch = m.values (lay.channelKey, 0, 1, nchan);
+  std::vector<int> v (nchan);
+  for (int k = 0; k < nchan; k++)
+    {
+      v[k] = std::isnan (ch[k]) ? -1 : (int)ch[k];
+      if ((lay.channelKey == TOVS_CHANNEL) && (v[k] >= 0))
+        {
+          std::string name;
+          v[k] = tovsChannel (v[k], name);
+          if (instrument && (k == 0))
+            *instrument = name;
+        }
+    }
+  return v;
+}
+
+// IASI brightness temperatures, values[s * nchan + k] : the radiance of a channel is its scaled
+// radiance times 10^-f, f being the scale factor of the band of the channel (startChannel, endChannel,
+// channelScaleFactor, before the radiances) ; channel c has the wavenumber 645 + 0.25 (c - 1) cm-1
+std::vector<double> iasiBrightnessTemperature (const Layout & lay, const Message & m, int nchan)
+{
+  size_t nsub = m.nsub;
+  std::vector<double> t (nsub * nchan, NAN);
+
+  // Ranks of the bands
+  struct Band { int start, end, factor; };
+  std::vector<Band> bands;
+  codes_bufr_keys_iterator * it = codes_bufr_keys_iterator_new (m.h, 0);
+  int rstart = 0, rend = 0;
+  std::string prev;
+  while (codes_bufr_keys_iterator_next (it))
+    {
+      std::string name = codes_bufr_keys_iterator_get_name (it);
+      if (name.find ("->") != std::string::npos)
+        continue;
+      int r = 1;
+      if ((name.size () > 2) && (name[0] == '#'))
+        {
+          size_t q = name.find ('#', 1);
+          r = atoi (name.substr (1, q - 1).c_str ());
+          name = name.substr (q + 1);
+        }
+      if (name == lay.radianceKey)
+        break;
+      if (name == "startChannel")
+        rstart = r;
+      else if (name == "endChannel")
+        rend = r;
+      else if ((name == "channelScaleFactor") && (prev == "endChannel"))
+        bands.push_back (Band {rstart, rend, r});
+      prev = name;
+    }
+  codes_bufr_keys_iterator_delete (it);
+
+  std::vector<std::vector<double>> start, end, factor;
+  for (const auto & b : bands)
+    {
+      start.push_back (m.values ("startChannel", b.start - 1, 1, 1));
+      end.push_back (m.values ("endChannel", b.end - 1, 1, 1));
+      factor.push_back (m.values ("channelScaleFactor", b.factor - 1, 1, 1));
+    }
+
+  auto ch = m.values (lay.channelKey, 0, 1, nchan);
+  auto rad = m.values (lay.radianceKey, 0, 1, nchan);
+  const double c1 = 1.191042972e-16, c2 = 1.438776877e-2;  // 2 h c^2 (W m2 sr-1), h c / k (m K)
+  for (size_t s = 0; s < nsub; s++)
+    for (int k = 0; k < nchan; k++)
+      {
+        double c = ch[s * nchan + k], r = rad[s * nchan + k];
+        if (std::isnan (c) || std::isnan (r))
+          continue;
+        for (size_t b = 0; b < bands.size (); b++)
+          if ((c >= start[b][s]) && (c <= end[b][s]) && (! std::isnan (factor[b][s])))
+            {
+              double radiance = r * pow (10.0, -factor[b][s]);   // W m-2 sr-1 m
+              double nu = 100.0 * (645.0 + 0.25 * (c - 1));      // m-1
+              if (radiance > 0)
+                t[s * nchan + k] = c2 * nu / log (1.0 + c1 * nu * nu * nu / radiance);
+              break;
+            }
+      }
+  return t;
+}
 
 // Observations decoded from some messages
 
@@ -731,6 +890,13 @@ void categoryOf (codes_handle * h, long & category, long & subcategory)
   codes_get_long (h, "internationalDataSubCategory", &subcategory);
 }
 
+// A message has one of the keys (separated by commas) ; true if there is no key
+bool hasAny (const Message & m, const std::string & keys)
+{
+  auto v = splitKeys (keys);
+  return v.empty () || std::any_of (v.begin (), v.end (), [&] (const std::string & k) { return m.count (k) > 0; });
+}
+
 // Decode one message, add its observations to c
 
 void decode (const Layout & lay, const MessageRef & ref, Chunk & c)
@@ -765,7 +931,7 @@ void decode (const Layout & lay, const MessageRef & ref, Chunk & c)
   const Preset & p = *lay.preset;
   size_t nsub = m.nsub;
 
-  if ((! p.required.empty ()) && (m.count (p.required) == 0))
+  if (! hasAny (m, p.required))
     {
       c.skipped++;
       codes_handle_delete (h);
@@ -839,7 +1005,9 @@ void decode (const Layout & lay, const MessageRef & ref, Chunk & c)
       z = m.values (lay.z.key, lay.z.offset, 1, 1);
     }
 
-  if ((p.geometry == Geometry::CHANNELS) && (m.count (p.channel) != (int)lay.channels.size ()))
+  if ((p.geometry == Geometry::CHANNELS)
+   && ((channelCount (lay, m) != (int)lay.channels.size ())
+    || (channelNumbers (lay, m, lay.channels.size ()) != lay.channels)))
     {
       // Another instrument, or another channel selection
       c.skipped++;
@@ -851,7 +1019,9 @@ void decode (const Layout & lay, const MessageRef & ref, Chunk & c)
   for (size_t v = 0; v < lay.vars.size (); v++)
     {
       const VarDef & d = lay.vars[v];
-      if (d.perChannel)
+      if (d.perChannel && (! lay.radianceKey.empty ()) && (d.key == channelValueKey (p)))
+        values[v] = iasiBrightnessTemperature (lay, m, lay.channels.size ());
+      else if (d.perChannel)
         values[v] = m.values (d.key, 0, 1, lay.channels.size ());
       else if (p.geometry == Geometry::LEVELS)
         {
@@ -1059,7 +1229,7 @@ void resolveLayout (Layout & lay, const std::vector<Preset> & all, const std::st
       Message m (h);
       const Preset & p = *lay.preset;
 
-      if ((! p.required.empty ()) && (m.count (p.required) == 0))
+      if (! hasAny (m, p.required))
         {
           codes_handle_delete (h);
           continue;
@@ -1074,10 +1244,31 @@ void resolveLayout (Layout & lay, const std::vector<Preset> & all, const std::st
           // Radiances : the first channel variable gives the channels
           if (p.geometry == Geometry::CHANNELS)
             {
-              int nchan = m.count (p.channel);
-              auto ch = m.values (p.channel, 0, 1, nchan);
-              for (int k = 0; k < nchan; k++)
-                lay.channels.push_back (std::isnan (ch[k]) ? -1 : (int)ch[k]);
+              for (const auto & k : splitKeys (p.channel))
+                if (m.count (k) > 0)
+                  {
+                    lay.channelKey = k;
+                    break;
+                  }
+              // No measured values : IASI scaled radiances
+              std::string value = channelValueKey (p);
+              if ((! value.empty ()) && (m.count (value) == 0))
+                for (const auto & k : splitKeys (IASI_RADIANCE))
+                  if (m.count (k) > 0)
+                    {
+                      lay.radianceKey = k;
+                      break;
+                    }
+              int nchan = lay.channelKey.empty () ? 0 : channelCount (lay, m);
+              if (nchan == 0)
+                fatal ("no channel numbers (" + p.channel + ") in the first message of preset " + p.name);
+              std::string instrument;
+              lay.channels = channelNumbers (lay, m, nchan, &instrument);
+              if (! instrument.empty ())
+                lay.channelComment = instrument + " channels (code table 0 02 150 : " + lay.channelKey + ")";
+              if (! lay.radianceKey.empty ())
+                lay.channelComment = "IASI channels ; brightness temperatures computed from " + lay.radianceKey
+                                   + " (Planck function, wavenumber 645 + 0.25 (channel - 1) cm-1)";
               // Keys given with -k : per channel if they have as many occurrences as channels
               for (auto & d : vars)
                 if ((! d.perChannel) && (m.count (d.key) == nchan) && (nchan > 1) && (d.offset == 0))
@@ -1230,6 +1421,7 @@ void writeNetCDF (const std::string & path, const Layout & lay, const Chunk & c)
     {
       check (nc_def_var (nc, "channel", NC_INT, 1, &dchan, &vchan), "channel");
       putText (nc, vchan, "long_name", "channel number");
+      putText (nc, vchan, "comment", lay.channelComment);
     }
 
   std::vector<int> ids (lay.vars.size ());

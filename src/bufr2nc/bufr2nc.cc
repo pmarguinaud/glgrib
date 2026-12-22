@@ -90,7 +90,11 @@ B<-K> keeps only the keys given with B<-k>.
 
 =over 4
 
-=item B<surface> (data categories 0 and 1): SYNOP, ships, buoys
+=item B<surface> (data categories 0 and 1): SYNOP, ships, buoys. Temperature, dew
+point and wind are also read under their older keys (C<airTemperatureAt2M>,
+C<dewpointTemperatureAt2M>, C<windDirectionAt10M>, C<windSpeedAt10M>, of the WMO tables
+used by Météo-France SYNOP and SHIP messages) when the newer ones are absent; they are
+written under the newer names. B<--list-presets> shows these alternatives as C<key|older>.
 
 =item B<gnss> (data category 0, subcategory 14): ground-based GNSS
 
@@ -263,16 +267,23 @@ struct VarDef
   int offset;         // first occurrence (0-based) in a subset
   int stride;         // LEVELS : every stride-th occurrence
   bool perChannel;    // CHANNELS : one value per channel
+  std::vector<std::string> alternatives;  // other keys of the same quantity, used when key is absent
 };
 
 VarDef var (const std::string & key, int rank = 1, int stride = 1)
 {
-  return VarDef {key, key, rank - 1, stride, false};
+  return VarDef {key, key, rank - 1, stride, false, {}};
+}
+
+// A key, or when it is absent the first present of other keys (older names of the WMO tables)
+VarDef var (const std::string & key, const std::vector<std::string> & alternatives)
+{
+  return VarDef {key, key, 0, 1, false, alternatives};
 }
 
 VarDef channelVar (const std::string & key)
 {
-  return VarDef {key, key, 0, 1, true};
+  return VarDef {key, key, 0, 1, true, {}};
 }
 
 struct Preset
@@ -302,9 +313,11 @@ std::vector<Preset> presets ()
 
   p.push_back (Preset {"surface", "SYNOP, ships, buoys",
                Geometry::POINT, {0, 1}, -1, true, {}, "", "", "", "", "",
-               {var ("airTemperature"), var ("dewpointTemperature"), var ("relativeHumidity"),
+               {var ("airTemperature", {"airTemperatureAt2M"}),
+                var ("dewpointTemperature", {"dewpointTemperatureAt2M"}), var ("relativeHumidity"),
                 var ("pressureReducedToMeanSeaLevel"), var ("nonCoordinatePressure"),
-                var ("windDirection"), var ("windSpeed"), var ("maximumWindGustSpeed"),
+                var ("windDirection", {"windDirectionAt10M"}), var ("windSpeed", {"windSpeedAt10M"}),
+                var ("maximumWindGustSpeed"),
                 var ("horizontalVisibility"), var ("cloudCoverTotal"), var ("totalSnowDepth"),
                 var ("seaSurfaceTemperature"), var ("oceanographicWaterTemperature"),
                 var ("significantWaveHeight"), var ("heightOfStationGroundAboveMeanSeaLevel")}});
@@ -897,6 +910,17 @@ bool hasAny (const Message & m, const std::string & keys)
   return v.empty () || std::any_of (v.begin (), v.end (), [&] (const std::string & k) { return m.count (k) > 0; });
 }
 
+// The key of a variable in a message : its key, or the first alternative present
+const std::string & presentKey (const Message & m, const VarDef & d)
+{
+  if (d.alternatives.empty () || (m.count (d.key) > 0))
+    return d.key;
+  for (const auto & k : d.alternatives)
+    if (m.count (k) > 0)
+      return k;
+  return d.key;
+}
+
 // Decode one message, add its observations to c
 
 void decode (const Layout & lay, const MessageRef & ref, Chunk & c)
@@ -1019,26 +1043,27 @@ void decode (const Layout & lay, const MessageRef & ref, Chunk & c)
   for (size_t v = 0; v < lay.vars.size (); v++)
     {
       const VarDef & d = lay.vars[v];
+      const std::string & key = presentKey (m, d);
       if (d.perChannel && (! lay.radianceKey.empty ()) && (d.key == channelValueKey (p)))
         values[v] = iasiBrightnessTemperature (lay, m, lay.channels.size ());
       else if (d.perChannel)
-        values[v] = m.values (d.key, 0, 1, lay.channels.size ());
+        values[v] = m.values (key, 0, 1, lay.channels.size ());
       else if (p.geometry == Geometry::LEVELS)
         {
           // Per level if the key has as many occurrences as there are levels, otherwise per subset
-          int count = m.count (d.key);
+          int count = m.count (key);
           if ((size_t)count >= d.offset + d.stride * (nlev - 1) + 1)
-            values[v] = m.values (d.key, d.offset, d.stride, nlev);
+            values[v] = m.values (key, d.offset, d.stride, nlev);
           else
             {
-              auto w = m.values (d.key, d.offset, 1, 1);
+              auto w = m.values (key, d.offset, 1, 1);
               values[v].resize (nsub * nlev);
               for (size_t s = 0; s < nsub; s++)
                 std::fill (values[v].begin () + s * nlev, values[v].begin () + (s + 1) * nlev, w[s]);
             }
         }
       else
-        values[v] = m.values (d.key, d.offset, 1, 1);
+        values[v] = m.values (key, d.offset, 1, 1);
     }
 
   codes_handle_delete (h);
@@ -1297,7 +1322,7 @@ void resolveLayout (Layout & lay, const std::vector<Preset> & all, const std::st
           {
             char u[128];
             size_t l = sizeof (u);
-            std::string key = "#" + std::to_string (vars[v].offset + 1) + "#" + vars[v].key + "->units";
+            std::string key = "#" + std::to_string (vars[v].offset + 1) + "#" + presentKey (m, vars[v]) + "->units";
             if (codes_get_string (h, key.c_str (), u, &l) == 0)
               {
                 units[v] = cfUnits (u);
@@ -1480,8 +1505,12 @@ void listPresets (const std::vector<Preset> & all)
       if (! p.vertical.empty ())
         line += "z=" + p.vertical[0].key + (p.vertical.size () > 1 ? "|" + p.vertical[1].key : "") + " ";
       for (const auto & d : p.vars)
-        line += (d.offset > 0 ? "#" + std::to_string (d.offset + 1) + "#" : "") + d.key
-              + (d.stride > 1 ? "/" + std::to_string (d.stride) : "") + (d.perChannel ? "[channel]" : "") + " ";
+        {
+          line += (d.offset > 0 ? "#" + std::to_string (d.offset + 1) + "#" : "") + d.key;
+          for (const auto & a : d.alternatives)
+            line += "|" + a;
+          line += (d.stride > 1 ? "/" + std::to_string (d.stride) : "") + (d.perChannel ? "[channel]" : "") + " ";
+        }
       printf ("%s\n", line.c_str ());
     }
 }
@@ -1598,7 +1627,7 @@ VarDef parseKey (const std::string & arg)
     }
   if (name.empty ())
     name = rank > 1 ? key + "_" + std::to_string (rank) : key;
-  return VarDef {name, key, rank - 1, 1, false};
+  return VarDef {name, key, rank - 1, 1, false, {}};
 }
 
 void usage ()

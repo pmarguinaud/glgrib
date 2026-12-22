@@ -24,6 +24,7 @@ codes_bufr_filter -o synop3u.bufr synop3u.filter "$SAMPLE"
 codes_bufr_filter -o synop3c.bufr synop3c.filter "$SAMPLE"
 cat synop1.bufr synop3u.bufr synop3c.bufr > synop.bufr
 codes_bufr_filter -o temp.bufr "$T/temp.filter" "$SAMPLE"
+codes_bufr_filter -o synopold.bufr "$T/synopold.filter" "$SAMPLE"
 codes_bufr_filter -o radiance.bufr "$T/radiance.filter" "$SAMPLE"
 codes_bufr_filter -o amsua.bufr "$T/amsua.filter" "$SAMPLE"
 # IASI : 0 14 046 named scaledIasiRadiance (master version 24) and scaledRadiance (41)
@@ -50,6 +51,9 @@ check ()
 
 "$B" -o synop.nc synop.bufr
 check synop synop
+# Older keys (airTemperatureAt2M ...) written under the names of the preset
+"$B" -o synopold.nc synopold.bufr
+check synopold synopold
 "$B" -o temp.nc temp.bufr
 check temp temp
 "$B" -o radiance.nc radiance.bufr

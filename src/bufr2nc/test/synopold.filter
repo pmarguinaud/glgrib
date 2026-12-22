@@ -1,0 +1,15 @@
+# SYNOP with the older keys of 0 12 004, 0 12 006, 0 11 011, 0 11 012 (airTemperatureAt2M ...),
+# as in the Météo-France SYNOP and SHIP messages: written as airTemperature, dewpointTemperature,
+# windDirection, windSpeed
+set dataCategory = 0;
+set typicalYear = 2026; set typicalMonth = 12; set typicalDay = 21; set typicalHour = 12; set typicalMinute = 0;
+set numberOfSubsets = 1;
+set compressedData = 0;
+set unexpandedDescriptors = {301090, 012004, 012006, 011011, 011012};
+set blockNumber = 7; set stationNumber = 149; set stationOrSiteName = "PARIS";
+set year = 2026; set month = 12; set day = 21; set hour = 12; set minute = 0;
+set latitude = 48.8; set longitude = 2.3;
+set airTemperatureAt2M = 280.9; set dewpointTemperatureAt2M = 278.4;
+set windDirectionAt10M = 230; set windSpeedAt10M = 6;
+set pack = 1;
+write;

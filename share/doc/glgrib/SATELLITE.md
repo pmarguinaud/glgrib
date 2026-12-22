@@ -400,3 +400,50 @@
     --colorbar.on --scene.title.on --view.lon 10 --view.lat 50 --view.fov 
     6 --render.width 1200 
 ```
+## Observations: station plots over the isobars of a model -- obsstation
+![](samples/obsstation/TEST_0000.png)
+
+```
+    --field[0].path share/glgrib/testdata/geopoints/model-mslp.grib2 
+    --field[0].scale 1.001 --field[0].type CONTOUR 
+    --field[0].contour.levels 98400 98800 99200 99600 100000 100400 100800 
+    101200 101600 102000 102400 102800 103200 --field[0].palette.colors 
+    #4da6ff --scene.select.field_rank -1 --geopoints[0].on 
+    --geopoints[0].path share/glgrib/testdata/geopoints/obs-synop.nc 
+    --geopoints[0].station.on --geopoints[0].wind.on 
+    --geopoints[0].wind.vector.barb.on --geopoints[0].wind.knots.on 
+    --geopoints[0].wind.vector.barb.step 10 
+    --geopoints[0].wind.vector.barb.pennant.step 50 --landscape.on 
+    --coast.on --scene.title.on --view.lon 5 --view.lat 55 --view.fov 2.2 
+    --render.width 1200 
+```
+## Observations: station plots, thinned on a wide view -- obsstationthin
+![](samples/obsstationthin/TEST_0000.png)
+
+```
+    --field[0].path share/glgrib/testdata/geopoints/model-mslp.grib2 
+    --field[0].scale 1.001 --field[0].type CONTOUR 
+    --field[0].contour.levels 98400 98800 99200 99600 100000 100400 100800 
+    101200 101600 102000 102400 102800 103200 --field[0].palette.colors 
+    #4da6ff --scene.select.field_rank -1 --geopoints[0].on 
+    --geopoints[0].path share/glgrib/testdata/geopoints/obs-synop.nc 
+    --geopoints[0].station.on --geopoints[0].wind.on 
+    --geopoints[0].wind.vector.barb.on --geopoints[0].wind.knots.on 
+    --geopoints[0].wind.vector.barb.step 10 
+    --geopoints[0].wind.vector.barb.pennant.step 50 --landscape.on 
+    --coast.on --scene.title.on --view.lon 10 --view.lat 50 --view.fov 8 
+    --render.width 1200 
+```
+## Observations: station plots on a plane projection (fog, haze, calm) -- obsstationlatlon
+![](samples/obsstationlatlon/TEST_0000.png)
+
+```
+    --geopoints[0].on --geopoints[0].path 
+    share/glgrib/testdata/geopoints/obs-synop.nc --geopoints[0].station.on 
+    --geopoints[0].wind.on --geopoints[0].wind.vector.barb.on 
+    --geopoints[0].wind.knots.on --geopoints[0].wind.vector.barb.step 10 
+    --geopoints[0].wind.vector.barb.pennant.step 50 
+    --geopoints[0].wind.vector.barb.circle.level 2.5 --coast.on --grid.on 
+    --scene.title.on --view.projection LATLON --view.lon 22 --view.lat 43 
+    --view.fov 4 --render.width 1200 
+```

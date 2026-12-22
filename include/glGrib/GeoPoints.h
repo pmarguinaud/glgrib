@@ -27,11 +27,16 @@ public:
   void setupVertexAttributes () const;
   bool isReady () const { return ready; }
   float getMaxSpeed () const { return nmax; }
+  // Station plots : the winds drawn are those of the stations drawn (mask : one flag per
+  // observation, set again when the view changes), instead of the thinning of the winds
+  void setMask (const std::vector<char> * m) { mask = m; }
 private:
   OptionsGeoPoints opts;
   bool ready = false;
   // Every wind : position (degrees), speed, direction (where the wind goes, degrees from east)
   std::vector<float> lon, lat, n, d, h;
+  std::vector<int> idx;                    // Observation of each wind
+  const std::vector<char> * mask = nullptr;
   float nmax = 0.0f;
   // Winds drawn : lon, lat (radians) ; speed, direction packed as by FieldVector ; computed
   // again when the view changes
@@ -42,6 +47,43 @@ private:
   mutable OpenGLBufferPtr<float> buffer_ll, buffer_n, buffer_d, buffer_h;
   mutable OpenGLVertexArray<GeoWinds> VAID;
   friend class OpenGLVertexArray<GeoWinds>;
+};
+
+// Station plots : values around each station, the cloud cover in a circle (program STATION) ;
+// stations closer than station.thin pixels to a station drawn are left out, again when the
+// view changes
+class GeoStations
+{
+public:
+  GeoStations () : VAID (this) { }
+  // Elements written around the station
+  enum { TEMPERATURE, DEWPOINT, WEATHER, PRESSURE, TENDENCY, VISIBILITY, NELEMENTS };
+  // Candidates : one flag per observation ; text : the strings of each element (one per
+  // observation) ; octas : the cloud cover (0 to 8 ; 9 : sky obscured ; -1 : missing)
+  void setup (const OptionsGeoPoints &, const std::vector<float> &, const std::vector<float> &,
+              const std::vector<char> &, const std::vector<std::vector<std::string>> &,
+              const std::vector<float> &);
+  // Stations drawn in this view (one flag per observation)
+  const std::vector<char> & thin (const View &) const;
+  void render (const View &) const;
+  void setupVertexAttributes () const;
+  bool isReady () const { return ready; }
+  int getNumberOfStations () const { return nkept; }
+  const std::vector<char> & getKept () const { return kept; }
+private:
+  OptionsGeoPoints opts;
+  bool ready = false;
+  std::vector<float> lon, lat, octas;
+  std::vector<char> candidate;
+  std::vector<std::vector<std::string>> text;
+  mutable std::vector<char> kept;
+  mutable glm::mat4 thinMVP = glm::mat4 (0.0f);
+  mutable int thinWidth = -1, thinHeight = -1;
+  mutable int nkept = 0;
+  mutable OpenGLBufferPtr<float> buffer;
+  mutable std::vector<std::shared_ptr<String3D<0,0>>> labels;
+  mutable OpenGLVertexArray<GeoStations> VAID;
+  friend class OpenGLVertexArray<GeoStations>;
 };
 
 // Tracks : segments joining the observations of each station (program TRACK)
@@ -98,6 +140,7 @@ private:
   bool points = true;                      // val given : coloured points
   GeoWinds winds;
   GeoTracks tracks;
+  GeoStations stations;
 
   // Picking : observations drawn (index in the file, position, height)
   std::vector<int> pickObs;

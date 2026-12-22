@@ -2230,6 +2230,28 @@ public:
     DESC (pick.color,            Colour of the mark of the observation picked);
     INCLUDE_N (pick.font,        Font of the report);
 
+    BLOC (station,               Station plots : values around the stations and the cloud cover in a circle);
+    DESC (station.on,            Draw station plots (the winds of wind.on as barbs or arrows from the stations));
+    DESC (station.thin,          Smallest distance between two stations drawn (pixels ; half of it vertically));
+    DESC (station.radius,        Radius of the circle of the cloud cover (pixels));
+    DESC (station.width,         Width of the lines of the circle (pixels));
+    DESC (station.color,         Colour of the circle);
+    DESC (station.cloud.var,     Total cloud cover (percent ; octas when its units say so) : variable ; empty : no circle);
+    DESC (station.pressure.coded.on, Pressure written as in SYNOP plots (last three digits of tenths of hPa));
+    DESC (station.temperature.var,    Temperature (upper left ; in Celsius) : variable ; empty : not drawn);
+    DESC (station.temperature.color,  Colour of the temperature);
+    DESC (station.dewpoint.var,       Dew point (lower left ; in Celsius) : variable ; empty : not drawn);
+    DESC (station.dewpoint.color,     Colour of the dewpoint);
+    DESC (station.weather.var,        Present weather (left ; WMO code 0 20 003 ; written as in METAR reports) : variable ; empty : not drawn);
+    DESC (station.weather.color,      Colour of the weather);
+    DESC (station.pressure.var,       Pressure (upper right ; tenths of hPa ; last three digits) : variable ; empty : not drawn);
+    DESC (station.pressure.color,     Colour of the pressure);
+    DESC (station.tendency.var,       Pressure tendency (right ; tenths of hPa) : variable ; empty : not drawn);
+    DESC (station.tendency.color,     Colour of the tendency);
+    DESC (station.visibility.var,     Visibility (lower right ; km) : variable ; empty : not drawn);
+    DESC (station.visibility.color,   Colour of the visibility);
+    INCLUDE_N (station.font,     Font of the values);
+
     BLOC (omb,                   Observation minus model : a field interpolated at the observations);
     DESC (omb.on,                Draw the observation minus the field (val minus the field));
     DESC (omb.field,             Rank of the field (--field[N]));
@@ -2336,7 +2358,58 @@ public:
       bool on = true;
     } symmetric;
   } omb;
+  struct
+  {
+    bool on = false;
+    float thin = 90.0f;
+    float radius = 6.0f;
+    float width = 1.5f;
+    OptionColor color = OptionColor (255, 255, 255);
+    struct
+    {
+      std::string var = "cloudCoverTotal";
+    } cloud;
+    struct
+    {
+      std::string var = "airTemperature";
+      OptionColor color = OptionColor (255, 110, 110);
+    } temperature;
+    struct
+    {
+      std::string var = "dewpointTemperature";
+      OptionColor color = OptionColor (110, 230, 110);
+    } dewpoint;
+    struct
+    {
+      std::string var = "presentWeather";
+      OptionColor color = OptionColor (255, 255, 255);
+    } weather;
+    struct
+    {
+      std::string var = "pressureReducedToMeanSeaLevel";
+      OptionColor color = OptionColor (255, 255, 255);
+      struct { bool on = true; } coded;
+    } pressure;
+    struct
+    {
+      std::string var = "3HourPressureChange";
+      OptionColor color = OptionColor (255, 255, 255);
+    } tendency;
+    struct
+    {
+      std::string var = "horizontalVisibility";
+      OptionColor color = OptionColor (255, 255, 255);
+    } visibility;
+    OptionsFont font = stationFont ();
+  } station;
 private:
+  static OptionsFont stationFont ()
+  {
+    OptionsFont f ("fonts/dejavu-sans.sdf.txt", 0.018f);
+    f.color.background = OptionColor (0, 0, 0, 255);
+    f.halo.width = 0.12f;
+    return f;
+  }
   static OptionsFont pickFont ()
   {
     OptionsFont f ("fonts/dejavu-sans-mono.sdf.txt", 0.022f);

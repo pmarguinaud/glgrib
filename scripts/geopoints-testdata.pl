@@ -511,6 +511,8 @@ sub obsFile
   for my $v (@var)
     {
       my ($name, $type, $values, $attr) = @$v;
+      # CDL : a name starting with a digit is escaped
+      $name = "\\$name" if ($name =~ m/^\d/o);
       $decl .= "\t$type $name(obs) ;\n";
       for my $a (@$attr)
         {
@@ -518,6 +520,7 @@ sub obsFile
           $decl .= "\t\t$name:$k = " . ($x =~ m/^[-+0-9.e]+f?$/o ? $x : "\"$x\"") . " ;\n";
         }
       my $f = ($type eq 'string') ? sub { "\"$_[0]\"" } : (($type eq 'double') ? sub { $_[0] } : undef);
+      $f = sub { $_[0] // '_' } if ($type eq 'int');
       $data .= " $name =\n" . &list ($values, $f) . " ;\n";
     }
   &ncgen (<< "CDL", $file);
@@ -772,4 +775,133 @@ sub surfaceBias
   "$dir/model-t500.grib2", 'regular_ll_pl_grib2.tmpl',
   "set shortName = \"t\";\nset typeOfLevel = \"isobaricInhPa\";\nset level = 500;",
   sub { &temperature ($_[0], $_[1], 50000.0) - 1.2 * cos ($_[0] / 8.0) },
+);
+
+# SYNOP reports for station plots (B4) : one report at 06:00 from stations every 1.5 degrees ;
+# a low at 55N 5E moving east (pressure falling ahead of it), rain and snow near its centre,
+# showers behind it, a high over the Balkans with clear skies, fog and haze, thunderstorms
+# in the south
+sub mslp
+{
+  my ($lon, $lat) = @_;
+  my $dx = ($lon - 5.0) * cos ($lat * 3.14159265358979 / 180.0);
+  my $dy = $lat - 55.0;
+  my $r2 = $dx * $dx + $dy * $dy;
+  return 101300.0 - 2800.0 * exp (- $r2 / 49.0) + 1400.0 * exp (- (($lon - 25.0) ** 2 + ($lat - 42.0) ** 2) / 80.0);
+}
+
+{
+  my (@time, @lat, @lon, @station, @t, @td, @p, @dp, @dd, @ff, @ww, @n, @vis);
+  my $id = 0;
+  for (my $lat = 36.0; $lat <= 64.0; $lat += 1.5)
+    {
+      for (my $lon = -10.0; $lon <= 30.0; $lon += 1.5)
+        {
+          my $y = $lat + 0.9 * (&rnd () - 0.5);
+          my $x = $lon + 0.9 * (&rnd () - 0.5);
+          next if (&rnd () < 0.1);
+          push (@time, $t0);
+          push (@lat, $y);
+          push (@lon, $x);
+          push (@station, sprintf ('%05d', 50000 + $id++));
+
+          my $dx = ($x - 5.0) * cos ($y * 3.14159265358979 / 180.0);
+          my $dy = $y - 55.0;
+          my $r = sqrt ($dx * $dx + $dy * $dy);
+          my $high = exp (- (($x - 25.0) ** 2 + ($y - 42.0) ** 2) / 80.0);
+          my $temp = &temperature ($x, $y);
+          my $cold = $temp < 275.0;
+
+          # Weather, cloud cover (octas), dew point spread, visibility
+          my ($w, $o, $spread, $v);
+          my $u = &rnd ();
+          if ($r < 3.0)
+            {
+              ($w, $o, $spread, $v) = ($cold ? ($u < 0.5 ? 73 : 75) : ($u < 0.5 ? 63 : 65), 8, 0.5, 1500.0 + 3000.0 * &rnd ());
+            }
+          elsif (($r < 7.0) && ($dx > 0.0) && ($dy > -2.0))
+            {
+              ($w, $o, $spread, $v) = ($cold ? 71 : 61, 7 + int (2.0 * &rnd ()), 1.0, 4000.0 + 6000.0 * &rnd ());
+            }
+          elsif (($r < 7.0) && ($dx > 0.0))
+            {
+              ($w, $o, $spread, $v) = ($u < 0.6 ? 51 : 2, 7, 1.0, 3000.0 + 4000.0 * &rnd ());
+            }
+          elsif (($r < 9.0) && ($dx <= 0.0))
+            {
+              ($w, $o, $spread, $v) = ($u < 0.5 ? ($cold ? 85 : ($u < 0.25 ? 80 : 81)) : 2, 3 + int (4.0 * &rnd ()), 3.0, 20000.0 + 20000.0 * &rnd ());
+            }
+          elsif ($high > 0.4)
+            {
+              if ($u < 0.15)
+                {
+                  ($w, $o, $spread, $v) = (45, 9, 0.2, 150.0 + 250.0 * &rnd ());
+                }
+              elsif ($u < 0.3)
+                {
+                  ($w, $o, $spread, $v) = (10, 1, 1.5, 2000.0 + 2000.0 * &rnd ());
+                }
+              elsif ($u < 0.4)
+                {
+                  ($w, $o, $spread, $v) = (5, 0, 6.0, 6000.0 + 3000.0 * &rnd ());
+                }
+              else
+                {
+                  ($w, $o, $spread, $v) = (0, int (2.0 * &rnd ()), 8.0, 30000.0 + 20000.0 * &rnd ());
+                }
+            }
+          elsif (($y < 44.0) && ($u < 0.12))
+            {
+              ($w, $o, $spread, $v) = (95, 6 + int (3.0 * &rnd ()), 2.0, 5000.0 + 5000.0 * &rnd ());
+            }
+          else
+            {
+              ($w, $o, $spread, $v) = (int (3.0 * &rnd ()), 2 + int (4.0 * &rnd ()), 3.0 + 3.0 * &rnd (), 15000.0 + 25000.0 * &rnd ());
+            }
+
+          push (@t, $temp + 0.5 * (&rnd () - 0.5));
+          push (@td, $temp - $spread - 0.5 * &rnd ());
+          push (@ww, $w);
+          push (@n, (&rnd () < 0.04) ? undef : (($o == 9) ? 113 : sprintf ('%.0f', 12.5 * $o)));
+          push (@vis, sprintf ('%.0f', $v));
+
+          # Pressure (some stations without), its change in 3 hours : the low came from the west
+          my $pr = &mslp ($x, $y) + 30.0 * (&rnd () - 0.5);
+          push (@p, (&rnd () < 0.05) ? undef : $pr);
+          push (@dp, $pr - &mslp ($x + 1.2, $y));
+
+          # Wind, calm at some stations of the high
+          my ($d, $f) = &surfaceWind ($x, $y);
+          $f *= 0.4 if ($high > 0.4);
+          $f = 0.0 if (($high > 0.4) && (&rnd () < 0.3));
+          push (@dd, $d + 20.0 * (&rnd () - 0.5));
+          push (@ff, $f);
+        }
+    }
+
+  &obsFile
+  (
+    "$dir/obs-synop.nc", 'synthetic SYNOP reports for station plots',
+    ['time', 'double', \@time, \@time_attr],
+    ['lat', 'float', \@lat, \@lat_attr],
+    ['lon', 'float', \@lon, \@lon_attr],
+    ['station', 'string', \@station, [['long_name', 'station identifier'], ['cf_role', 'timeseries_id']]],
+    ['airTemperature', 'float', \@t, [['standard_name', 'air_temperature'], ['units', 'K'], @fill]],
+    ['dewpointTemperature', 'float', \@td, [['standard_name', 'dew_point_temperature'], ['units', 'K'], @fill]],
+    ['pressureReducedToMeanSeaLevel', 'float', \@p, [['standard_name', 'air_pressure_at_mean_sea_level'], ['units', 'Pa'], @fill]],
+    ['3HourPressureChange', 'float', \@dp, [['standard_name', 'tendency_of_air_pressure'], ['long_name', 'pressure change in 3 hours'], ['units', 'Pa'], @fill]],
+    ['windDirection', 'float', \@dd, [['standard_name', 'wind_from_direction'], ['units', 'degree'], @fill]],
+    ['windSpeed', 'float', \@ff, [['standard_name', 'wind_speed'], ['units', 'm s-1'], @fill]],
+    ['presentWeather', 'int', \@ww, [['long_name', 'present weather (WMO code table 4677)'], ['_FillValue', '-2147483647']]],
+    ['cloudCoverTotal', 'float', \@n, [['standard_name', 'cloud_area_fraction'], ['units', '%'], @fill]],
+    ['horizontalVisibility', 'float', \@vis, [['standard_name', 'visibility_in_air'], ['units', 'm'], @fill]],
+  );
+}
+
+# Model pressure at mean sea level, valid at 06:00, for the station plots
+&gribField
+(
+  "$dir/model-mslp.grib2", 'regular_ll_sfc_grib2.tmpl',
+  "set shortName = \"msl\";",
+  sub { &mslp ($_[0], $_[1]) },
 );

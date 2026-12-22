@@ -633,8 +633,24 @@ void GeoWinds::render (const View & view, const OptionsLight & light) const
       program->set ("arrow_ref", arrow.ref > 0.0f ? arrow.ref : nmax);
       program->set ("head", arrow.head_size);
       program->set ("head_min", view.pixelToDistAtNadir (arrow.head_min));
-      program->set ("arrow_kind", 0);
-      numPoints = 5;
+      // Arrow shapes of FieldVector : points, and triangles when filled
+      static const std::vector<std::pair<int,std::vector<unsigned int>>> arrows =
+      {
+        {5, {}},
+        {8, {2, 1, 6, 2, 3, 4}},
+        {8, {0, 2, 1}},
+      };
+      int kind = std::min (int (arrows.size () - 1), std::max (arrow.kind, 0));
+      program->set ("arrow_kind", kind);
+      numPoints = arrows[kind].first;
+      if (arrow.fill.on && (! arrows[kind].second.empty ()))
+        {
+          VAID.bind ();
+          drawElementsInstanced (GL_TRIANGLES, arrows[kind].second, nkept);
+          VAID.unbind ();
+          view.delMVP (program);
+          return;
+        }
     }
 
   VAID.bind ();

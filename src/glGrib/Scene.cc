@@ -600,7 +600,7 @@ void Scene::setGeoPointsOptions (int j, const OptionsGeoPoints & o)
     delete geopointslist[j];
 
   geopointslist[j] = new GeoPoints ();
-  geopointslist[j]->setup (o);
+  geopointslist[j]->setup (o, fieldlist);
 }
 
 void Scene::setFieldOptions (int j, const OptionsField & o)

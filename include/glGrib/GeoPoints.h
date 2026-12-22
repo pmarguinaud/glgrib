@@ -4,6 +4,7 @@
 #include "glGrib/View.h"
 #include "glGrib/Options.h"
 #include "glGrib/String.h"
+#include "glGrib/Field.h"
 #include <string>
 #include <vector>
 #include <memory>
@@ -66,7 +67,8 @@ class GeoPoints : public Points
 {
 public:
   void render (const View &, const OptionsLight &) const;
-  void setup (const OptionsGeoPoints &);
+  // Fields of the scene : omb.on interpolates one of them at the observations
+  void setup (const OptionsGeoPoints &, const std::vector<Field *> & = std::vector<Field *> ());
   void update ();
   const OptionsGeoPoints & getOptions () const { return opts; }
   float getScale () const override { return opts.points.scale; }
@@ -101,6 +103,8 @@ private:
   std::vector<int> pickObs;
   std::vector<float> pickLon, pickLat, pickHgt;
   std::vector<bool> pickRejected;
+  std::vector<float> ombModel;             // omb.on : the field at each observation (file order)
+  std::string ombName;                     // Name of the field
   std::string lonName, latName;
   void setPicked (int) const;
   mutable int picked = -1;

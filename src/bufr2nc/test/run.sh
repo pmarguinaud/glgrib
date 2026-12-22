@@ -87,6 +87,8 @@ check mixed synop
 if [ -n "$BUFRDC2ECCODES" ]
 then
   "$BUFRDC2ECCODES" -i "$T/bufrdc" -c 253 -o defs
+  # Master version 5, missing from ecCodes : WMO entries of the BUFRDC table (0 20 063 : 14 bits)
+  grep -q '^020063|specialPhenomena|table|.*|0|0|14|' defs/bufr/tables/0/wmo/5/element.table
   ECCODES_DEFINITION_PATH="$PWD/defs:$(codes_info -d)" \
     codes_bufr_filter -o local.bufr "$T/local.filter" "$SAMPLE"
   "$B" -p point -K -k airTemperature -k hauteurDeReference -D defs -o local.nc local.bufr

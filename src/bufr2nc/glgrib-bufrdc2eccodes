@@ -44,9 +44,13 @@ Local elements that have the same name and units as a WMO element get the key na
 element (C<airTemperature>, C<dewpointTemperature> ...), so that programs find them under
 the usual name. The other key names are built from the element names.
 
-ecCodes only ships WMO master tables from version 2 and 6 on. The master versions used by the
-input files that ecCodes lacks are copied from the nearest newer version, as BUFRDC
-installations usually do.
+ecCodes only ships WMO master tables from version 2 and 6 on. A master version used by the
+input files that ecCodes lacks is made from the WMO entries (classes below 48, numbers below
+192) of the largest BUFRDC table of that master version: the nearest newer WMO version of
+ecCodes is copied, then the scale, reference and width of its elements are those of the
+BUFRDC table, and the elements and sequences it lacks are added. The widths of some elements
+changed between versions (0 20 063 has 14 bits in version 5, 10 in version 6): a copy of a
+newer version alone decodes such messages wrongly.
 
 Code tables (C files) are not converted: code values decode to numbers.
 
@@ -242,7 +246,7 @@ sub readD
 }
 
 # Tables of the centre, by local version : the largest B table
-my (%bylocal, %masters);
+my (%bylocal, %bymaster);
 my $cc = sprintf ('%3.3d', $centre);
 for my $b (glob ("$indir/B*${cc}[0-9][0-9][0-9][0-9][0-9][0-9].TXT"))
   {
@@ -251,10 +255,11 @@ for my $b (glob ("$indir/B*${cc}[0-9][0-9][0-9][0-9][0-9][0-9].TXT"))
     my ($master, $local) = ($1 + 0, $2 + 0);
     (my $d = $b) =~ s{/B([^/]*)$}{/D$1};
     next unless (-f $d);
-    $masters{$master} = 1;
     my $size = -s $b;
     $bylocal{$local} = [$b, $d, $size]
       if ((! $bylocal{$local}) || ($size > $bylocal{$local}[2]));
+    $bymaster{$master} = [$b, $d, $size]
+      if ((! $bymaster{$master}) || ($size > $bymaster{$master}[2]));
   }
 
 die ("No BUFRDC tables of centre $centre in $indir") unless (%bylocal);
@@ -299,9 +304,47 @@ for my $local (sort { $a <=> $b } (keys (%bylocal)))
     print $msg;
   }
 
-# WMO master versions missing from ecCodes : copy of the nearest newer version
+# WMO key names and types by descriptor, newest version first
+my %wmocode;
+for my $f (sort { &basename (&dirname ($b)) <=> &basename (&dirname ($a)) }
+           (grep { m{/\d+/element\.table$}o } (glob ("$wmodir/*/element.table"))))
+  {
+    my $fh = 'FileHandle'->new ("<$f") or die ("Cannot open $f: $!");
+    while (my $line = <$fh>)
+      {
+        next if ($line =~ m/^#/o);
+        my ($code, $abbr, $type) = split (m/\|/o, $line);
+        next unless (defined ($type));
+        $wmocode{$code} //= [$abbr, $type];
+      }
+  }
+
+# Sequences of a sequence.def file, in their order
+sub readSequenceDef
+{
+  my ($file) = @_;
+  my $fh = 'FileHandle'->new ("<$file") or die ("Cannot open $file: $!");
+  local $/;
+  my $text = <$fh>;
+  my @s;
+  while ($text =~ m/"(\d{6})"\s*=\s*\[([^\]]*)\]/go)
+    {
+      push (@s, [$1, [split (m/[\s,]+/o, &trim ($2))]]);
+    }
+  return \@s;
+}
+
+sub trim
+{
+  my ($s) = @_;
+  $s =~ s/^\s+|\s+$//go;
+  return $s;
+}
+
+# WMO master versions missing from ecCodes : the nearest newer version, with the WMO entries
+# of the BUFRDC table of that version
 my @available = sort { $a <=> $b } (grep { m/^\d+$/o } (map { &basename ($_) } (glob ("$wmodir/*"))));
-for my $master (sort { $a <=> $b } (keys (%masters)))
+for my $master (sort { $a <=> $b } (keys (%bymaster)))
   {
     next if (-d "$wmodir/$master");
     my ($newer) = grep { $_ > $master } (@available);
@@ -313,6 +356,72 @@ for my $master (sort { $a <=> $b } (keys (%masters)))
         next unless (-f $f);
         &copy ($f, $dir) or die ("Cannot copy $f: $!");
       }
-    my $msg = sprintf ("master version %d: copy of WMO version %d\n", $master, $newer);
+    my ($bfile, $dfile) = @{ $bymaster{$master} };
+
+    # Elements : those of the newer version, with the scale, reference and width of BUFRDC
+    my (@lines, %index);
+    my $fh = 'FileHandle'->new ("<$dir/element.table") or die ("Cannot open $dir/element.table: $!");
+    while (my $line = <$fh>)
+      {
+        chomp ($line);
+        push (@lines, $line);
+        $index{$1} = $#lines if ($line =~ m/^(\d{6})\|/o);
+      }
+    $fh->close ();
+    my (%seen, $changed, $added);
+    for my $e (@{ &readB ($bfile) })
+      {
+        my ($fxy, $scale, $ref, $width, $unit, $name) = @$e;
+        next if (&isLocal ($fxy));
+        if (defined (my $i = $index{$fxy}))
+          {
+            my @f = split (m/\|/o, $lines[$i], -1);
+            next if (($f[5] == $scale) && ($f[6] == $ref) && ($f[7] == $width));
+            @f[5, 6, 7] = ($scale, $ref, $width);
+            $lines[$i] = join ('|', @f);
+            $changed++;
+          }
+        else
+          {
+            my ($key, $type) = @{ $wmocode{$fxy} // [&keyName ($name, $fxy, \%seen), &elementType ($unit, $scale)] };
+            push (@lines, join ('|', $fxy, $key, $type, &encode ('UTF-8', uc (&decode ('UTF-8', $name))),
+                                &ecUnit ($unit), $scale, $ref, $width));
+            $index{$fxy} = $#lines;
+            $added++;
+          }
+      }
+    my ($head, @body) = @lines;
+    @body = sort { substr ($a, 0, 6) cmp substr ($b, 0, 6) } (@body);
+    $fh = 'FileHandle'->new (">$dir/element.table") or die ("Cannot open $dir/element.table: $!");
+    $fh->print (join ("\n", $head, @body), "\n");
+    $fh->close ();
+
+    # Sequences : those of BUFRDC replace or complete those of the newer version
+    my $seqs = &readSequenceDef ("$dir/sequence.def");
+    my %sindex = map { ($seqs->[$_][0] => $_) } (0 .. $#$seqs);
+    my $nseq = 0;
+    for my $s (@{ &readD ($dfile) })
+      {
+        next if (&isLocal ($s->[0]));
+        if (defined (my $i = $sindex{$s->[0]}))
+          {
+            next if (join (',', @{ $seqs->[$i][1] }) eq join (',', @{ $s->[2] }));
+            $seqs->[$i][1] = $s->[2];
+          }
+        else
+          {
+            push (@$seqs, [$s->[0], $s->[2]]);
+          }
+        $nseq++;
+      }
+    $fh = 'FileHandle'->new (">$dir/sequence.def") or die ("Cannot open $dir/sequence.def: $!");
+    for my $s (sort { $a->[0] cmp $b->[0] } (@$seqs))
+      {
+        $fh->print ("\"$s->[0]\" = [  " . join (', ', @{ $s->[1] }) . " ]\n");
+      }
+    $fh->close ();
+
+    my $msg = sprintf ("master version %d: WMO version %d with the WMO entries of %s (%d elements changed, %d added, %d sequences)\n",
+                       $master, $newer, &basename ($bfile), $changed // 0, $added // 0, $nseq);
     print $msg;
   }

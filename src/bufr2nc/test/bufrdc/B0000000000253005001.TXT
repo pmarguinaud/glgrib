@@ -1,3 +1,4 @@
 001001   0          0  7NUMERIC                 WMO BLOCK NUMBER
+020063   0          0 14CODE TABLE 20063        SPECIAL PHENOMENA
 012192   2          0 16K                       TEMPERATURE/DRY-BULB TEMPERATURE
 048001   1          0 12m                       HAUTEUR DE RÉFÉRENCE

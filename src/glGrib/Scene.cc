@@ -144,6 +144,11 @@ void Scene::render () const
 
   render (&d.strmess);
 
+  // Reports of the observations picked
+  for (auto f : geopointslist)
+    if ((f != nullptr) && f->visible ())
+      render (f->getPickPanel ());
+
   render (&d.strdate);
 
   render (&d.strtitle);

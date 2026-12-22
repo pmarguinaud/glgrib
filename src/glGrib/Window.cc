@@ -583,7 +583,9 @@ void Window::displayCursorPosition (double xpos, double ypos)
         }
       else if (const auto * geopoints = scene.getCurrentGeoPoints ())
         {
-          title_ = getPointerString (geopoints, &lat, &lon);
+          // Observations : picked on the screen (observations drawn at their height
+          // included), with their report on the screen
+          title_ = geopoints->pickAt (scene.getView (), xpos, opts.height - ypos);
         }
       if (title_ == "")
         {
@@ -604,6 +606,9 @@ void Window::toggleCursorposDisplay ()
 
   scene.setMessage (std::string (""));
   glfwSetWindowTitle (window, title.c_str ());
+
+  if (const auto * geopoints = scene.getCurrentGeoPoints ())
+    geopoints->clearPick ();
 
   if (cursorpos)
     {

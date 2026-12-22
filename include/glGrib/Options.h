@@ -2221,6 +2221,14 @@ public:
     DESC (track.width,           Line width (pixels));
     DESC (track.color,           Colour of the tracks without val);
     DESC (track.points.on,       Draw the observations as points too);
+
+    BLOC (pick,                  Report of an observation (also with the cursor and the shell command pick));
+    DESC (pick.on,               Show the report of the observation nearest to pick.lat and pick.lon);
+    DESC (pick.lat,              Latitude of the observation to pick);
+    DESC (pick.lon,              Longitude of the observation to pick);
+    DESC (pick.distance,         Largest distance on the screen between the position given and the observation (pixels));
+    DESC (pick.color,            Colour of the mark of the observation picked);
+    INCLUDE_N (pick.font,        Font of the report);
   }
   bool on = false;
   struct
@@ -2294,6 +2302,23 @@ public:
       bool on = false;
     } points;
   } track;
+  struct
+  {
+    bool on = false;
+    float lat = 0.0f;
+    float lon = 0.0f;
+    float distance = 30.0f;
+    OptionColor color = OptionColor (255, 255, 0);
+    OptionsFont font = pickFont ();
+  } pick;
+private:
+  static OptionsFont pickFont ()
+  {
+    OptionsFont f ("fonts/dejavu-sans-mono.sdf.txt", 0.022f);
+    f.color.background = OptionColor (0, 0, 0, 170);
+    return f;
+  }
+public:
 };
 
 class OptionsCities : public OptionsBase

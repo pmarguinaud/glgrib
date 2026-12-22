@@ -307,3 +307,44 @@
     --landscape.on --coast.on --scene.title.on --view.lon 10 --view.lat 40 
     --view.fov 4 --render.width 1200 
 ```
+## Observations: report of a surface station (pick) -- obspick
+![](samples/obspick/TEST_0000.png)
+
+```
+    --geopoints[0].on --geopoints[0].path 
+    share/glgrib/testdata/geopoints/obs-surface.nc --geopoints[0].val 
+    airTemperature --geopoints[0].points.palette.name cold_hot 
+    --geopoints[0].points.scale 1.002 --geopoints[0].select.time.on 
+    --geopoints[0].select.time.date 2023/02/26_06:00:00 
+    --geopoints[0].select.time.closest.on --geopoints[0].qc.on 
+    --geopoints[0].qc.values 0 1 --geopoints[0].pick.on 
+    --geopoints[0].pick.lat 48.8 --geopoints[0].pick.lon 2.3 
+    --landscape.on --coast.on --colorbar.on --scene.title.on --view.lon 6 
+    --view.lat 50 --view.fov 4 --render.width 1200 
+```
+## Observations: report of a level of a radiosonde at its height -- obspickheight
+![](samples/obspickheight/TEST_0000.png)
+
+```
+    --geopoints[0].on --geopoints[0].path 
+    share/glgrib/testdata/geopoints/obs-sonde.nc --geopoints[0].val 
+    airTemperature --geopoints[0].points.palette.name cold_hot 
+    --geopoints[0].height.on --geopoints[0].track.on 
+    --geopoints[0].track.width 3 --geopoints[0].pick.on 
+    --geopoints[0].pick.lat 47.3 --geopoints[0].pick.lon 10.4 
+    --landscape.on --coast.on --colorbar.on --view.lon 12 --view.lat 44 
+    --view.fov 3 --render.width 1200 
+```
+## Observations: report of a field of view (three channels) -- obspickchannel
+![](samples/obspickchannel/TEST_0000.png)
+
+```
+    --geopoints[0].on --geopoints[0].path 
+    share/glgrib/testdata/geopoints/obs-radiance.nc --geopoints[0].val 
+    brightnessTemperature --geopoints[0].channel 5 
+    --geopoints[0].points.palette.name cold_hot 
+    --geopoints[0].points.size.km 48 --geopoints[0].pick.on 
+    --geopoints[0].pick.lat 46.9 --geopoints[0].pick.lon 4.7 --coast.on 
+    --colorbar.on --scene.title.on --view.lon 5 --view.lat 47 --view.fov 6 
+    --render.width 1200 
+```

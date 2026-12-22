@@ -48,6 +48,7 @@ public:
   void do_list          (const std::vector<std::string> &, glGrib::Render *);
   void do_resolve       (const std::vector<std::string> &, glGrib::Render *);
   void do_goto          (const std::vector<std::string> &, glGrib::Render *);
+  void do_pick          (const std::vector<std::string> &, glGrib::Render *);
 
   // Process command output
   virtual void process_help          (const std::vector<std::string> &, glGrib::Render *) {}
@@ -63,6 +64,7 @@ public:
   virtual void process_list          (const std::vector<std::string> &, glGrib::Render *) {}
   virtual void process_resolve       (const std::vector<std::string> &, glGrib::Render *) {}
   virtual void process_goto          (const std::vector<std::string> &, glGrib::Render *) {}
+  virtual void process_pick          (const std::vector<std::string> &, glGrib::Render *) {}
 
   const std::vector<std::string> & getList ()
   {

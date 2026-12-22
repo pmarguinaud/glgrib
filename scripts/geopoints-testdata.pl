@@ -308,3 +308,95 @@ $bts ;
 }
 CDL
 }
+
+# Ocean profiles : seven depths ; times in hours (another CF time unit), depth positive down
+{
+  my (@time, @lat, @lon, @station, @z, @t, @s);
+  my @d = (0, 10, 50, 100, 200, 500, 1000);
+  my $id = 0;
+  for (my $lat = 30.0; $lat <= 60.0; $lat += 2.5)
+    {
+      for (my $lon = -40.0; $lon <= -8.0; $lon += 3.0)
+        {
+          next if (&rnd () < 0.3);
+          my $y = $lat + 2.0 * (&rnd () - 0.5);
+          my $x = $lon + 2.0 * (&rnd () - 0.5);
+          my $name = sprintf ('%07d', 6900000 + $id++);
+          my $sst = 273.15 + 26.0 - 0.6 * ($y - 30.0) + 1.5 * sin ($x / 4.0);
+          for my $d (@d)
+            {
+              push (@time, ($t0 - &timegm (0, 0, 0, 1, 0, 2023)) / 3600.0 + int (24 * &rnd ()) - 12);
+              push (@lat, $y);
+              push (@lon, $x);
+              push (@station, "\"$name\"");
+              push (@z, $d);
+              push (@t, 277.15 + ($sst - 277.15) * exp (- $d / 300.0));
+              push (@s, 35.0 + 0.8 * exp (- $d / 500.0) * cos ($y / 5.0));
+            }
+        }
+    }
+  my $n = scalar (@t);
+  my $times = &list (\@time, sub { $_[0] });
+  my $lats = &list (\@lat);
+  my $lons = &list (\@lon);
+  my $stations = &list (\@station, sub { $_[0] });
+  my $zs = &list (\@z, sub { $_[0] });
+  my $ts = &list (\@t);
+  my $ss = &list (\@s);
+  &ncgen (<< "CDL", "$dir/obs-ocean.nc");
+netcdf obs {
+dimensions:
+	obs = $n ;
+variables:
+	double time(obs) ;
+		time:standard_name = "time" ;
+		time:units = "hours since 2023-01-01 00:00:00" ;
+	float lat(obs) ;
+		lat:standard_name = "latitude" ;
+		lat:units = "degrees_north" ;
+	float lon(obs) ;
+		lon:standard_name = "longitude" ;
+		lon:units = "degrees_east" ;
+	float z(obs) ;
+		z:long_name = "depthBelowWaterSurface" ;
+		z:standard_name = "depth" ;
+		z:units = "m" ;
+		z:axis = "Z" ;
+		z:positive = "down" ;
+	string station(obs) ;
+		station:long_name = "station identifier" ;
+	float oceanographicWaterTemperature(obs) ;
+		oceanographicWaterTemperature:long_name = "oceanographicWaterTemperature" ;
+		oceanographicWaterTemperature:standard_name = "sea_water_temperature" ;
+		oceanographicWaterTemperature:units = "K" ;
+		oceanographicWaterTemperature:coordinates = "time lat lon z" ;
+		oceanographicWaterTemperature:_FillValue = 9.96921e+36f ;
+	float salinity(obs) ;
+		salinity:long_name = "salinity" ;
+		salinity:standard_name = "sea_water_salinity" ;
+		salinity:units = "1e-3" ;
+		salinity:coordinates = "time lat lon z" ;
+		salinity:_FillValue = 9.96921e+36f ;
+
+// global attributes:
+		:Conventions = "CF-1.8" ;
+		:featureType = "point" ;
+		:title = "Synthetic ocean profiles (glgrib tests)" ;
+data:
+ time =
+$times ;
+ lat =
+$lats ;
+ lon =
+$lons ;
+ z =
+$zs ;
+ station =
+$stations ;
+ oceanographicWaterTemperature =
+$ts ;
+ salinity =
+$ss ;
+}
+CDL
+}

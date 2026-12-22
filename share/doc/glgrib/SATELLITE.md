@@ -80,3 +80,106 @@
     --view.lat 40 --view.fov 10 --view.projection LATLON --render.width 
     1200 
 ```
+## Observations: every report (coordinates from CF attributes) -- obsall
+![](samples/obsall/TEST_0000.png)
+
+```
+    --geopoints[0].on --geopoints[0].path 
+    share/glgrib/testdata/geopoints/obs-surface.nc --geopoints[0].val 
+    airTemperature --geopoints[0].points.palette.name cold_hot 
+    --geopoints[0].points.size.value 0.6 --coast.on --colorbar.on 
+    --scene.title.on --view.lon 10 --view.lat 50 --view.fov 8 
+    --render.width 1200 
+```
+## Observations: reports within 10 minutes of a date -- obswindow
+![](samples/obswindow/TEST_0000.png)
+
+```
+    --geopoints[0].on --geopoints[0].path 
+    share/glgrib/testdata/geopoints/obs-surface.nc --geopoints[0].val 
+    airTemperature --geopoints[0].points.palette.name cold_hot 
+    --geopoints[0].points.size.value 0.6 --coast.on --colorbar.on 
+    --scene.title.on --view.lon 10 --view.lat 50 --view.fov 8 
+    --render.width 1200 --geopoints[0].select.time.on 
+    --geopoints[0].select.time.date 2023/02/26_06:00:00 
+    --geopoints[0].select.time.window 600 
+```
+## Observations: quality control (flags 0 and 1 accepted, rejected hidden) -- obsqchide
+![](samples/obsqchide/TEST_0000.png)
+
+```
+    --geopoints[0].on --geopoints[0].path 
+    share/glgrib/testdata/geopoints/obs-surface.nc --geopoints[0].val 
+    airTemperature --geopoints[0].points.palette.name cold_hot 
+    --geopoints[0].points.size.value 0.6 --coast.on --colorbar.on 
+    --scene.title.on --view.lon 10 --view.lat 50 --view.fov 8 
+    --render.width 1200 --geopoints[0].select.time.on 
+    --geopoints[0].select.time.date 2023/02/26_06:00:00 
+    --geopoints[0].select.time.closest.on --geopoints[0].qc.on 
+    --geopoints[0].qc.values 0 1 --geopoints[0].qc.rejected.off 
+```
+## Observations: the quality flags -- obsqcflag
+![](samples/obsqcflag/TEST_0000.png)
+
+```
+    --geopoints[0].on --geopoints[0].path 
+    share/glgrib/testdata/geopoints/obs-surface.nc --geopoints[0].val 
+    airTemperature_flag --geopoints[0].points.palette.name cold_hot 
+    --geopoints[0].points.size.value 0.6 --coast.on --colorbar.on 
+    --scene.title.on --view.lon 10 --view.lat 50 --view.fov 8 
+    --render.width 1200 --geopoints[0].select.time.on 
+    --geopoints[0].select.time.date 2023/02/26_06:00:00 
+    --geopoints[0].select.time.closest.on 
+```
+## Observations: swath channel 8, points of 70 km (globe) -- obskmglobe
+![](samples/obskmglobe/TEST_0000.png)
+
+```
+    --geopoints[0].on --geopoints[0].path 
+    share/glgrib/testdata/geopoints/obs-radiance.nc --geopoints[0].val 
+    brightnessTemperature --geopoints[0].points.palette.name cold_hot 
+    --coast.on --colorbar.on --scene.title.on --render.width 1200 
+    --geopoints[0].channel 8 --geopoints[0].points.size.km 70 --view.lon 0 
+    --view.lat 45 --view.fov 15 
+```
+## Observations: swath channel 1, points of 70 km (polar stereographic) -- obskmpolar
+![](samples/obskmpolar/TEST_0000.png)
+
+```
+    --geopoints[0].on --geopoints[0].path 
+    share/glgrib/testdata/geopoints/obs-radiance.nc --geopoints[0].val 
+    brightnessTemperature --geopoints[0].points.palette.name cold_hot 
+    --coast.on --colorbar.on --scene.title.on --render.width 1200 
+    --geopoints[0].channel 1 --geopoints[0].points.size.km 70 --view.lon 0 
+    --view.lat 50 --view.fov 25 --view.projection POLAR_NORTH 
+```
+## Observations: ocean temperature at 200 m (times in hours) -- obsocean
+![](samples/obsocean/TEST_0000.png)
+
+```
+    --geopoints[0].on --geopoints[0].path 
+    share/glgrib/testdata/geopoints/obs-ocean.nc 
+    --geopoints[0].select.level.on --geopoints[0].select.level.tolerance 
+    0.01 --geopoints[0].select.time.on --geopoints[0].select.time.date 
+    2023/02/26_06:00:00 --geopoints[0].select.time.window 43200 
+    --geopoints[0].points.palette.name cold_hot 
+    --geopoints[0].points.size.km 150 --coast.on --colorbar.on 
+    --scene.title.on --view.lon -25 --view.lat 45 --view.fov 8 
+    --render.width 1200 --geopoints[0].val oceanographicWaterTemperature 
+    --geopoints[0].select.level.value 200 
+```
+## Observations: sea surface salinity (level 0) -- obssalinity
+![](samples/obssalinity/TEST_0000.png)
+
+```
+    --geopoints[0].on --geopoints[0].path 
+    share/glgrib/testdata/geopoints/obs-ocean.nc 
+    --geopoints[0].select.level.on --geopoints[0].select.level.tolerance 
+    0.01 --geopoints[0].select.time.on --geopoints[0].select.time.date 
+    2023/02/26_06:00:00 --geopoints[0].select.time.window 43200 
+    --geopoints[0].points.palette.name cold_hot 
+    --geopoints[0].points.size.km 150 --coast.on --colorbar.on 
+    --scene.title.on --view.lon -25 --view.lat 45 --view.fov 8 
+    --render.width 1200 --geopoints[0].val salinity 
+    --geopoints[0].select.level.value 0 
+```

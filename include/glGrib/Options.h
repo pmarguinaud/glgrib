@@ -2145,6 +2145,7 @@ public:
     BLOC (size,             Size options);
     DESC (size.variable.on, Enable variable point size);
     DESC (size.value, Point size);
+    DESC (size.km, Point diameter in km (0 : size.value is used));
  
     INCLUDE_N (palette,     Points palette);
     DESC (color, Point color);
@@ -2159,6 +2160,7 @@ public:
   struct
   {
     float value = 1.0f;
+    float km = 0.0f;
     struct
     {
        bool on = false;
@@ -2176,9 +2178,26 @@ public:
     DESC (time.rate, Number of points to add at each new frame);
     INCLUDE (points);
     DESC (path, Path);
-    DESC (lon, Longitude field name);
-    DESC (lat, Latitude field name);
+    DESC (lon, Longitude field name (default : the variable whose standard_name is longitude));
+    DESC (lat, Latitude field name (default : the variable whose standard_name is latitude));
     DESC (val, Value field name);
+    DESC (channel, Channel of a variable with a second dimension (a value of its coordinate variable));
+
+    BLOC (select,                Selection of the observations);
+    DESC (select.time.on,        Keep the observations close to a date);
+    DESC (select.time.date,      Date (YYYY/MM/DD_hh:mm:ss));
+    DESC (select.time.window,    Largest time difference with the date (seconds));
+    DESC (select.time.closest.on, For each station keep only the observations closest to the date);
+    DESC (select.level.on,       Keep the observations of one level (vertical coordinate z));
+    DESC (select.level.value,    Level (units of the vertical coordinate));
+    DESC (select.level.tolerance, Largest relative difference with the level);
+
+    BLOC (qc,                    Quality control);
+    DESC (qc.on,                 Keep only the observations of accepted quality);
+    DESC (qc.var,                Quality variable (default : the first ancillary variable of val));
+    DESC (qc.values,             Accepted values of the quality variable);
+    DESC (qc.rejected.on,        Draw the rejected observations with one colour);
+    DESC (qc.rejected.color,     Colour of the rejected observations);
   }
   bool on = false;
   struct
@@ -2189,6 +2208,37 @@ public:
   OptionsPoints points;
   OptionPath path;
   std::string lon, lat, val;
+  int channel = -1;
+  struct
+  {
+    struct
+    {
+      bool on = false;
+      OptionDate date;
+      float window = 1800.0f;
+      struct
+      {
+        bool on = false;
+      } closest;
+    } time;
+    struct
+    {
+      bool on = false;
+      float value = 0.0f;
+      float tolerance = 0.05f;
+    } level;
+  } select;
+  struct
+  {
+    bool on = false;
+    std::string var;
+    std::vector<float> values;
+    struct
+    {
+      bool on = true;
+      OptionColor color = OptionColor (128, 128, 128);
+    } rejected;
+  } qc;
 };
 
 class OptionsCities : public OptionsBase

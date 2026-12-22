@@ -6,6 +6,7 @@
 #include "glGrib/String.h"
 #include <string>
 #include <vector>
+#include <memory>
 
 
 namespace glGrib
@@ -20,6 +21,8 @@ public:
   const OptionsGeoPoints & getOptions () const { return opts; }
   float getScale () const override { return opts.points.scale; }
   bool useColorBar () const { return true; }
+  // Name, units, channel and level of the values
+  const std::string & getTitle () const { return title; }
   GeoPoints * clone () const
   {
     GeoPoints * geopoint = new GeoPoints ();
@@ -29,6 +32,8 @@ public:
 private:
   OptionsGeoPoints opts;
   int time = 0;
+  std::string title;
+  std::shared_ptr<Points> rejectedPoints;  // qc : rejected observations, one colour
 };
 
 

@@ -1,0 +1,19 @@
+# Two messages of a made-up centre (253) with a local sequence (3 11 199) and a local
+# element (0 48 001), master table version 5 (not shipped by ecCodes)
+set bufrHeaderCentre = 253;
+set masterTablesVersionNumber = 5;
+set localTablesVersionNumber = 1;
+set dataCategory = 4;
+set typicalYear = 2023; set typicalMonth = 2; set typicalDay = 26; set typicalHour = 6; set typicalMinute = 0;
+set numberOfSubsets = 1;
+set compressedData = 0;
+set unexpandedDescriptors = {311199};
+set year = 2023; set month = 2; set day = 26; set hour = 6; set minute = 0;
+set latitude = 48.8; set longitude = 2.3;
+set airTemperature = 250.5; set hauteurDeReference = 100.5;
+set pack = 1;
+write;
+set latitude = 45.7; set longitude = 4.9;
+set airTemperature = 245.25; set hauteurDeReference = 200;
+set pack = 1;
+write;

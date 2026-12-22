@@ -38,6 +38,8 @@ namespace
 {
 
 const char * POD = R"POD(
+=encoding utf8
+
 =head1 NAME
 
 glgrib-bufr2nc - convert BUFR observations into a CF netCDF file for glgrib
@@ -50,6 +52,7 @@ glgrib-bufr2nc - convert BUFR observations into a CF netCDF file for glgrib
   glgrib-bufr2nc -p temp -o temp.nc temp.bufr
   glgrib-bufr2nc -p point -K -k airTemperature -k '#2#windSpeed' -o t.nc synop.bufr
   glgrib-bufr2nc --list-keys synop.bufr
+  glgrib-bufr2nc -D mf-definitions -o airep.nc airep.bufr
   glgrib --geopoints[0].on --geopoints[0].path synop.nc --geopoints[0].lon lon
          --geopoints[0].lat lat --geopoints[0].val airTemperature
 
@@ -160,6 +163,12 @@ Print the presets and their keys.
 Print the keys of the first message (of the categories given with B<-c>), with
 their number of occurrences in a subset and their units, and exit.
 
+=item B<-D>, B<--definitions> I<DIR>
+
+Look for ecCodes definitions in I<DIR> first, then in the ecCodes definitions path
+(C<ECCODES_DEFINITION_PATH> or the default). May be repeated. This is how local tables
+are given: see L</LOCAL TABLES>.
+
 =item B<-v>, B<--verbose>
 
 Print the errors of ecCodes (messages that cannot be decoded, for instance
@@ -171,9 +180,27 @@ Print this help.
 
 =back
 
+=head1 LOCAL TABLES
+
+Messages that use the local descriptors of a centre (elements or sequences of class 48 and
+above, or of number 192 and above) can only be decoded with the local tables of that
+centre. They are counted as "not decoded" (B<-v> prints why). ecCodes ships the local
+tables of a few centres only; the others must be given with B<-D>, as a directory of
+ecCodes definitions:
+
+  DIR/bufr/tables/0/local/LOCAL_VERSION/CENTRE/SUBCENTRE/element.table
+  DIR/bufr/tables/0/local/LOCAL_VERSION/CENTRE/SUBCENTRE/sequence.def
+
+B<glgrib-bufrdc2eccodes> writes such a directory from the BUFRDC text tables of a centre
+(the format of the tables of programs built with BUFRDC), for instance those of
+Météo-France:
+
+  glgrib-bufrdc2eccodes -i .../bufrtables -c 85 -o mf-definitions
+  glgrib-bufr2nc -D mf-definitions -o airep.nc airep.bufr
+
 =head1 SEE ALSO
 
-L<glgrib(1)>, the CF conventions, chapter 9 (discrete sampling geometries).
+L<glgrib(1)>, L<glgrib-bufrdc2eccodes(1)>, the CF conventions, chapter 9 (discrete sampling geometries).
 
 =cut
 )POD";
@@ -1098,7 +1125,7 @@ void resolveLayout (Layout & lay, const std::vector<Preset> & all, const std::st
   if (lay.preset == nullptr)
     fatal ("no message of a known data category (use -p and -k)");
   if (first)
-    fatal ("no message can be decoded for preset " + lay.preset->name);
+    fatal ("no message can be decoded for preset " + lay.preset->name + " (-v prints why; local tables are given with -D)");
   if ((lay.preset->geometry == Geometry::LEVELS) && lay.z.key.empty ())
     fatal ("no vertical coordinate for preset " + lay.preset->name);
 
@@ -1318,11 +1345,28 @@ void listKeys (const std::vector<MessageRef> & index, const std::vector<long> & 
       codes_handle_delete (h);
       return;
     }
-  fatal ("no message can be decoded");
+  fatal ("no message can be decoded (-v prints why; local tables are given with -D)");
 }
 
 void quietLog (const codes_context *, int, const char *)
 {
+}
+
+// Put the directories dirs before the ecCodes definitions path
+void setDefinitions (const std::vector<std::string> & dirs)
+{
+  codes_context * ctx = codes_context_get_default ();
+  std::string path;
+  for (const auto & d : dirs)
+    {
+      struct stat st;
+      if ((stat (d.c_str (), &st) != 0) || (! S_ISDIR (st.st_mode)))
+        fatal ("definitions directory not found: " + d);
+      path += d + ":";
+    }
+  const char * cur = codes_definition_path (ctx);
+  path += cur ? cur : "";
+  codes_context_set_definitions_path (ctx, path.c_str ());
 }
 
 // Whether ecCodes is built with thread support ; unknown (true) before ecCodes 2.50
@@ -1378,6 +1422,7 @@ void usage ()
     "  -t, --threads N        OpenMP threads per process (default 1)\n"
     "      --list-presets     print the presets\n"
     "      --list-keys        print the keys of the first message\n"
+    "  -D, --definitions DIR  look for ecCodes definitions (local tables) in DIR first\n"
     "  -v, --verbose          print the errors of ecCodes\n"
     "      --pod              print the manual (POD)\n");
 }
@@ -1391,6 +1436,7 @@ int main (int argc, char * argv[])
 
   std::string output, presetName;
   std::vector<VarDef> extra;
+  std::vector<std::string> definitions;
   bool keysOnly = false, listP = false, listK = false;
   int threads = 1, nproc = std::max (1L, sysconf (_SC_NPROCESSORS_ONLN));
   Layout lay;
@@ -1407,6 +1453,7 @@ int main (int argc, char * argv[])
     {"processes",    required_argument, nullptr, 'j'},
     {"list-presets", no_argument,       nullptr, LIST_PRESETS},
     {"list-keys",    no_argument,       nullptr, LIST_KEYS},
+    {"definitions",  required_argument, nullptr, 'D'},
     {"verbose",      no_argument,       nullptr, 'v'},
     {"pod",          no_argument,       nullptr, OPT_POD},
     {"help",         no_argument,       nullptr, 'h'},
@@ -1414,7 +1461,7 @@ int main (int argc, char * argv[])
   };
 
   int opt;
-  while ((opt = getopt_long (argc, argv, "o:p:k:Kc:t:j:vh", options, nullptr)) != -1)
+  while ((opt = getopt_long (argc, argv, "o:p:k:Kc:t:j:D:vh", options, nullptr)) != -1)
     switch (opt)
       {
         case 'o': output = optarg; break;
@@ -1424,6 +1471,7 @@ int main (int argc, char * argv[])
         case 'c': lay.categories.push_back (atol (optarg)); break;
         case 't': threads = atoi (optarg); break;
         case 'j': nproc = std::max (1, atoi (optarg)); break;
+        case 'D': definitions.push_back (optarg); break;
         case 'v': verbose = true; break;
         case LIST_PRESETS: listP = true; break;
         case LIST_KEYS: listK = true; break;
@@ -1448,6 +1496,9 @@ int main (int argc, char * argv[])
     }
   if (keysOnly && extra.empty ())
     fatal ("-K without -k");
+
+  if (! definitions.empty ())
+    setDefinitions (definitions);
 
   if (! verbose)
     codes_context_set_logging_proc (codes_context_get_default (), quietLog);
@@ -1477,6 +1528,9 @@ int main (int argc, char * argv[])
   printf ("%s: preset %s, %ld messages, %ld decoded, %ld skipped (other category or instrument), "
           "%ld not decoded, %zu observations\n",
           output.c_str (), lay.preset->name.c_str (), c.messages, c.decoded, c.skipped, c.failed, c.n);
+  if ((c.failed > 0) && (! verbose))
+    fprintf (stderr, "glgrib-bufr2nc: %ld messages not decoded: -v prints why; "
+             "local tables are given with -D (see the manual)\n", c.failed);
 
   return 0;
 }

@@ -1,0 +1,14 @@
+data:
+
+ time = 1677391200, 1677391200 ;
+
+ lat = 48.8, 45.7 ;
+
+ lon = 2.3, 4.9 ;
+
+ station = _, _ ;
+
+ airTemperature = 250.5, 245.25 ;
+
+ hauteurDeReference = 100.5, 200 ;
+}

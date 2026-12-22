@@ -97,13 +97,18 @@ Description: Render geophysical fields encoded in GRIB edition 2 using OpenGL
 Package: glgrib-tools
 Architecture: any
 Depends: ${shlibs:Depends},
-         ${misc:Depends}
+         ${misc:Depends},
+         perl
 Description: Tools for glgrib: BUFR observations into netCDF files
  glgrib-bufr2nc decodes BUFR observations (SYNOP, ships, buoys, soundings,
  aircraft, satellite winds, scatterometers, radio occultations, radiances)
  with ecCodes and writes them into netCDF files that follow the CF
  conventions for discrete sampling geometries; glgrib displays them with
  its --geopoints options.
+ .
+ glgrib-bufrdc2eccodes converts the local BUFR tables of a centre from the
+ text format of BUFRDC into ecCodes definitions, which glgrib-bufr2nc reads
+ with its -D option.
 
 Package: libglgrib-headers
 Section: libdevel

@@ -1,13 +1,15 @@
 #!/bin/sh
-# Test of glgrib-bufr2nc : usage run.sh BUFR2NC TESTDIR WORKDIR
+# Test of glgrib-bufr2nc : usage run.sh BUFR2NC TESTDIR WORKDIR [BUFRDC2ECCODES]
 # Encodes small BUFR files with codes_bufr_filter (from the ecCodes sample BUFR4), converts
-# them, and compares the data of the netCDF files (ncdump) with the references TESTDIR/*.cdl
+# them, and compares the data of the netCDF files (ncdump) with the references TESTDIR/*.cdl.
+# With BUFRDC2ECCODES (glgrib-bufrdc2eccodes), also tests local tables (-D).
 
 set -e
 
 B=$1
 T=$2
 W=$3
+BUFRDC2ECCODES=$4
 
 rm -rf "$W"
 mkdir -p "$W"
@@ -62,5 +64,21 @@ check mixed synop
 
 "$B" --list-presets | grep -q '^radiance'
 "$B" --list-keys synop.bufr | grep -q 'airTemperature'
+
+# Local tables : BUFRDC tables of a made-up centre (253), converted, given with -D
+if [ -n "$BUFRDC2ECCODES" ]
+then
+  "$BUFRDC2ECCODES" -i "$T/bufrdc" -c 253 -o defs
+  ECCODES_DEFINITION_PATH="$PWD/defs:$(codes_info -d)" \
+    codes_bufr_filter -o local.bufr "$T/local.filter" "$SAMPLE"
+  "$B" -p point -K -k airTemperature -k hauteurDeReference -D defs -o local.nc local.bufr
+  check local local
+  if "$B" -p point -K -k airTemperature -o local-nodefs.nc local.bufr 2> /dev/null
+  then
+    echo "FAILED: local.bufr decoded without its local tables"
+    exit 1
+  fi
+  echo "OK: local tables"
+fi
 
 echo "All tests passed"

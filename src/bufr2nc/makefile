@@ -4,10 +4,13 @@ TOP=../..
 
 include $(TOP)/makefile.inc
 
-all: $(TOP)/bin/glgrib-bufr2nc
+all: $(TOP)/bin/glgrib-bufr2nc $(TOP)/bin/glgrib-bufrdc2eccodes
 
 $(TOP)/bin/glgrib-bufr2nc: bufr2nc.cc
 	$(CXX) $(CXXFLAGS) -o $@ $< -leccodes -lnetcdf -fopenmp $(LDFLAGS_USER)
 
+$(TOP)/bin/glgrib-bufrdc2eccodes: glgrib-bufrdc2eccodes
+	cp $< $@
+
 clean:
-	\rm -f $(TOP)/bin/glgrib-bufr2nc
+	\rm -f $(TOP)/bin/glgrib-bufr2nc $(TOP)/bin/glgrib-bufrdc2eccodes

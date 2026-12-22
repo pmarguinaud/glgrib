@@ -18,7 +18,7 @@ class GeoWinds
 public:
   GeoWinds () : VAID (this) { }
   void setup (const OptionsGeoPoints &, const std::vector<float> &, const std::vector<float> &,
-              const std::vector<float> &, const std::vector<float> &);
+              const std::vector<float> &, const std::vector<float> &, const std::vector<float> &);
   void render (const View &, const OptionsLight &) const;
   void setupVertexAttributes () const;
   bool isReady () const { return ready; }
@@ -27,7 +27,7 @@ private:
   OptionsGeoPoints opts;
   bool ready = false;
   // Every wind : position (degrees), speed, direction (where the wind goes, degrees from east)
-  std::vector<float> lon, lat, n, d;
+  std::vector<float> lon, lat, n, d, h;
   float nmax = 0.0f;
   // Winds drawn : lon, lat (radians) ; speed, direction packed as by FieldVector ; computed
   // again when the view changes
@@ -35,9 +35,28 @@ private:
   mutable glm::mat4 thinMVP = glm::mat4 (0.0f);
   mutable int thinWidth = -1, thinHeight = -1;
   mutable int nkept = 0;
-  mutable OpenGLBufferPtr<float> buffer_ll, buffer_n, buffer_d;
+  mutable OpenGLBufferPtr<float> buffer_ll, buffer_n, buffer_d, buffer_h;
   mutable OpenGLVertexArray<GeoWinds> VAID;
   friend class OpenGLVertexArray<GeoWinds>;
+};
+
+// Tracks : segments joining the observations of each station (program TRACK)
+class GeoTracks
+{
+public:
+  GeoTracks () : VAID (this) { }
+  // Segments : 8 floats each (longitude, latitude in radians, height in Earth radii, value ; twice)
+  void setup (const OptionsGeoPoints &, const std::vector<float> &);
+  void render (const View &, const Palette &, bool) const;
+  void setupVertexAttributes () const;
+  bool isReady () const { return nseg > 0; }
+  int getNumberOfSegments () const { return nseg; }
+private:
+  OptionsGeoPoints opts;
+  int nseg = 0;
+  OpenGLBufferPtr<float> buffer;
+  OpenGLVertexArray<GeoTracks> VAID;
+  friend class OpenGLVertexArray<GeoTracks>;
 };
 
 class GeoPoints : public Points
@@ -64,6 +83,7 @@ private:
   std::shared_ptr<Points> rejectedPoints;  // qc : rejected observations, one colour
   bool points = true;                      // val given : coloured points
   GeoWinds winds;
+  GeoTracks tracks;
 };
 
 

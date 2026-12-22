@@ -2207,6 +2207,20 @@ public:
     DESC (wind.length,           Length of the arrows of the reference speed and of the barbs (pixels));
     DESC (wind.thin,             Smallest distance between two winds drawn (pixels ; 0 : every wind));
     INCLUDE_N (wind.vector,      Arrows and barbs (arrow.* and barb.* ; barb.on for barbs));
+
+    BLOC (height,                Observations at their height (globe only));
+    DESC (height.on,             Draw the observations at their height);
+    DESC (height.var,            Height variable (default : the vertical coordinate ; a pressure becomes a height of the standard atmosphere));
+    DESC (height.scale,          Vertical exaggeration);
+
+    BLOC (track,                 Tracks : lines joining the observations of each station);
+    DESC (track.on,              Draw the tracks);
+    DESC (track.by,              Variable naming the tracks);
+    DESC (track.order,           Variable ordering the observations of a track (the file order when equal or missing));
+    DESC (track.gap,             Largest difference of track.order between two observations joined (0 : no limit));
+    DESC (track.width,           Line width (pixels));
+    DESC (track.color,           Colour of the tracks without val);
+    DESC (track.points.on,       Draw the observations as points too);
   }
   bool on = false;
   struct
@@ -2261,6 +2275,25 @@ public:
     float thin = 30.0f;
     OptionsVector vector;
   } wind;
+  struct
+  {
+    bool on = false;
+    std::string var;
+    float scale = 50.0f;
+  } height;
+  struct
+  {
+    bool on = false;
+    std::string by = "station";
+    std::string order = "time";
+    float gap = 0.0f;
+    float width = 2.0f;
+    OptionColor color = OptionColor (255, 255, 255);
+    struct
+    {
+      bool on = false;
+    } points;
+  } track;
 };
 
 class OptionsCities : public OptionsBase

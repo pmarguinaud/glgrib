@@ -2,6 +2,7 @@
 #include "version.h"
 
 layout (location = 0) in vec3 aPos;
+layout (location = 1) in float aHgt;    // Height (Earth radii, globe only)
 
 uniform mat4 MVP;
 
@@ -54,6 +55,7 @@ void main()
     {
       pos = applySchmidt (pos);
       pos = pos * scale0;
+      pos = pos * (1.0f + aHgt);
 
       vec3 northPos  = vec3 (0., 0., 1.);
       vec3 vx = normalize (cross (northPos, pos));

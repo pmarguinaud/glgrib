@@ -25,7 +25,9 @@ public:
   Points () : VAID (this) { }
   void setupVertexAttributes () const;
 
-  void setup (const OptionsPoints &, const std::vector<float> &, const std::vector<float> &, const std::vector<float> &);
+  // Longitudes, latitudes (degrees), values, and optionally heights (Earth radii, globe only)
+  void setup (const OptionsPoints &, const std::vector<float> &, const std::vector<float> &, const std::vector<float> &,
+              const std::vector<float> & = std::vector<float> ());
   void render (const View &, const OptionsLight &) const override;
   void render (const View &, const OptionsLight &, const int, const int) const;
   const OptionsPoints & getOptions () const { return d.opts; }
@@ -50,6 +52,7 @@ private:
     OptionsPoints opts;
     int len;
     OpenGLBufferPtr<float> llsbuffer;
+    OpenGLBufferPtr<float> hgtbuffer;     // Heights, or nothing
     glGrib::Palette p;
     std::shared_ptr<KdTree<3>> tree;
     BufferPtr<float> values;

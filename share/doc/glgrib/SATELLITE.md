@@ -232,3 +232,78 @@
     --scene.title.on --colorbar.on --view.lon 8 --view.lat 52 --view.fov 9 
     --view.projection LATLON --render.width 1200 
 ```
+## Observations: drifting radiosondes in 3D, temperature -- obstracksonde
+![](samples/obstracksonde/TEST_0000.png)
+
+```
+    --geopoints[0].on --geopoints[0].path 
+    share/glgrib/testdata/geopoints/obs-sonde.nc --geopoints[0].val 
+    airTemperature --geopoints[0].points.palette.name cold_hot 
+    --geopoints[0].height.on --geopoints[0].track.on 
+    --geopoints[0].track.width 3 --landscape.on --colorbar.on --coast.on 
+    --scene.title.on --view.lon 10 --view.lat 46 --view.fov 7 
+    --render.width 1200 
+```
+## Observations: aircraft flights in 3D, temperature -- obstrackaircraft
+![](samples/obstrackaircraft/TEST_0000.png)
+
+```
+    --geopoints[0].on --geopoints[0].path 
+    share/glgrib/testdata/geopoints/obs-aircraft.nc --geopoints[0].val 
+    airTemperature --geopoints[0].points.palette.name cold_hot 
+    --geopoints[0].height.on --geopoints[0].track.on 
+    --geopoints[0].track.by flight --geopoints[0].track.width 3 
+    --landscape.on --colorbar.on --coast.on --scene.title.on --view.lon 10 
+    --view.lat 45 --view.fov 7 --render.width 1200 
+```
+## Observations: drifting buoys, tracks cut at gaps of 12 hours -- obstrackbuoy
+![](samples/obstrackbuoy/TEST_0000.png)
+
+```
+    --geopoints[0].on --geopoints[0].path 
+    share/glgrib/testdata/geopoints/obs-buoy.nc --geopoints[0].val 
+    seaSurfaceTemperature --geopoints[0].points.palette.name cold_hot 
+    --geopoints[0].points.size.value 0.5 --geopoints[0].track.on 
+    --geopoints[0].track.gap 43200 --geopoints[0].track.points.on 
+    --landscape.on --colorbar.on --coast.on --scene.title.on --view.lon 
+    -28 --view.lat 49 --view.fov 4 --render.width 1200 
+```
+## Observations: radio occultations in 3D, temperature -- obstrackgnssro
+![](samples/obstrackgnssro/TEST_0000.png)
+
+```
+    --geopoints[0].on --geopoints[0].path 
+    share/glgrib/testdata/geopoints/obs-gnssro.nc --geopoints[0].val 
+    airTemperature --geopoints[0].points.palette.name cold_hot 
+    --geopoints[0].height.on --geopoints[0].track.on 
+    --geopoints[0].track.width 3 --geopoints[0].track.points.on 
+    --geopoints[0].points.size.value 0.4 --landscape.on --colorbar.on 
+    --coast.on --scene.title.on --view.lon 8 --view.lat 45 --view.fov 7 
+    --render.width 1200 
+```
+## Observations: drift of the radiosondes (lat/lon) -- obstracklatlon
+![](samples/obstracklatlon/TEST_0000.png)
+
+```
+    --geopoints[0].on --geopoints[0].path 
+    share/glgrib/testdata/geopoints/obs-sonde.nc --geopoints[0].val 
+    airTemperature --geopoints[0].points.palette.name cold_hot 
+    --geopoints[0].track.on --geopoints[0].track.width 3 --colorbar.on 
+    --coast.on --grid.on --scene.title.on --view.projection LATLON 
+    --view.lon 10 --view.lat 51 --view.fov 7 --render.width 1200 
+```
+## Observations: aircraft winds at their height -- obsheightwind
+![](samples/obsheightwind/TEST_0000.png)
+
+```
+    --geopoints[0].on --geopoints[0].path 
+    share/glgrib/testdata/geopoints/obs-aircraft.nc 
+    --geopoints[0].height.on --geopoints[0].track.on 
+    --geopoints[0].track.by flight --geopoints[0].track.width 1 
+    --geopoints[0].wind.on --geopoints[0].wind.knots.on 
+    --geopoints[0].wind.vector.barb.on 
+    --geopoints[0].wind.vector.barb.color yellow 
+    --geopoints[0].wind.length 25 --geopoints[0].wind.thin 30 
+    --landscape.on --coast.on --scene.title.on --view.lon 10 --view.lat 40 
+    --view.fov 4 --render.width 1200 
+```

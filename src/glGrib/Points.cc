@@ -21,11 +21,26 @@ void Points::setupVertexAttributes () const
 
   glVertexAttribPointer (attr, 3, GL_FLOAT, GL_FALSE, 0, nullptr);
   glVertexAttribDivisor (attr, 1);
+
+  auto hattr = program->getAttributeLocation ("aHgt");
+  if (d.hgtbuffer)
+    {
+      d.hgtbuffer->bind (GL_ARRAY_BUFFER);
+      glEnableVertexAttribArray (hattr);
+      glVertexAttribPointer (hattr, 1, GL_FLOAT, GL_FALSE, 0, nullptr);
+      glVertexAttribDivisor (hattr, 1);
+    }
+  else
+    {
+      glDisableVertexAttribArray (hattr);
+      glVertexAttrib1f (hattr, 0.0f);
+    }
 }
 
 void Points::setup 
   (const OptionsPoints & o, const std::vector<float> & lon, 
-   const std::vector<float> & lat, const std::vector<float> & val)
+   const std::vector<float> & lat, const std::vector<float> & val,
+   const std::vector<float> & hgt)
 {
   d.opts = o;
 
@@ -33,7 +48,8 @@ void Points::setup
   std::vector<int> keep;
   keep.reserve (lon.size ());
   for (size_t i = 0; i < lon.size (); i++)
-    if (std::isfinite (lon[i]) && std::isfinite (lat[i]) && std::isfinite (val[i]))
+    if (std::isfinite (lon[i]) && std::isfinite (lat[i]) && std::isfinite (val[i])
+     && (hgt.empty () || std::isfinite (hgt[i])))
       keep.push_back (i);
 
   d.len = keep.size ();
@@ -64,6 +80,17 @@ void Points::setup
     lls.assign (3, 0.0f);
 
   d.llsbuffer = OpenGLBufferPtr<float> (lls);
+
+  d.hgtbuffer = OpenGLBufferPtr<float> ();
+  if (! hgt.empty ())
+    {
+      std::vector<float> h;
+      for (int i : keep)
+        h.push_back (hgt[i]);
+      if (h.empty ())
+        h.push_back (0.0f);
+      d.hgtbuffer = OpenGLBufferPtr<float> (h);
+    }
   d.values = BufferPtr<float> (std::max (d.len, 1));
 
   d.p = Palette (d.opts.palette, d.min, d.max);

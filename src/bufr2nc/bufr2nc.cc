@@ -53,6 +53,7 @@ glgrib-bufr2nc - convert BUFR observations into a CF netCDF file for glgrib
   glgrib-bufr2nc -p point -K -k airTemperature -k '#2#windSpeed' -o t.nc synop.bufr
   glgrib-bufr2nc --list-keys synop.bufr
   glgrib-bufr2nc -D mf-definitions -o airep.nc airep.bufr
+  glgrib-bufr2nc -D mf-definitions -a flagDeQualiteSurParametre -o temp.nc temp.bufr
   glgrib --geopoints[0].on --geopoints[0].path synop.nc --geopoints[0].lon lon
          --geopoints[0].lat lat --geopoints[0].val airTemperature
 
@@ -70,7 +71,8 @@ a sounding) is an entry of the dimension C<obs>, with the coordinates
 =item C<lat>, C<lon> : degrees
 
 =item C<z> : vertical coordinate, when the preset has one (pressure of the levels of
-a sounding or of an AMV, flight level of an aircraft, height of a GPS radio occultation)
+a sounding or of an AMV, flight level of an aircraft, height of a GPS radio occultation,
+depth or water pressure of an ocean profile)
 
 =item C<station> : station identifier (WMO block and station numbers, ship or buoy
 identifier, aircraft registration, station name), when the preset has one
@@ -82,19 +84,33 @@ tables) and its CF standard name when there is one. Radiances have a second dime
 C<channel>, with the channel numbers in the variable C<channel>. Missing values are
 C<_FillValue>. Observations without position, or without any value, are not written.
 
-The keys come from a I<preset>, chosen from the data category of the first message,
-or with B<-p>; messages of another data category are skipped. B<-k> adds keys,
+The keys come from a I<preset>, chosen from the first message (the first preset of its
+data category whose required keys it has), or with B<-p>; messages of another data
+category, or without the required keys of the preset, are skipped. B<-k> adds keys,
 B<-K> keeps only the keys given with B<-k>.
 
 =head1 PRESETS
 
 =over 4
 
-=item B<surface> (data categories 0 and 1): SYNOP, ships, buoys. Temperature, dew
+=item B<surface> (data categories 0, 1 and 31): SYNOP, ships, buoys. Temperature, dew
 point and wind are also read under their older keys (C<airTemperatureAt2M>,
 C<dewpointTemperatureAt2M>, C<windDirectionAt10M>, C<windSpeedAt10M>, of the WMO tables
 used by Météo-France SYNOP and SHIP messages) when the newer ones are absent; they are
 written under the newer names. B<--list-presets> shows these alternatives as C<key|older>.
+
+=item B<ocean> (data category 31, messages with C<depthBelowWaterSurface> or
+C<waterPressure>): ocean profiles (TESAC, BATHY, Argo floats), one observation per depth.
+C<z> is the depth, or the water pressure (Argo), with C<positive = "down">. There are at
+most as many levels as values of C<oceanographicWaterTemperature>: in Argo messages, the
+pressures of the biogeochemical profiles that follow are not levels of the temperature and
+salinity.
+
+=item B<waves> (data category 31, messages with a wave height): wave observations
+(WAVEOB). C<significantWaveHeightNote1>, C<spectralPeakPeriod> and
+C<directionOfDominantWaveNote2> of the WMO tables used by Météo-France are read as
+C<significantWaveHeight>, C<spectralPeakWavePeriod> and
+C<directionFromWhichDominantWavesAreComing>.
 
 =item B<gnss> (data category 0, subcategory 14): ground-based GNSS
 
@@ -149,6 +165,20 @@ at each channel when it has one value per channel.
 =item B<-K>, B<--keys-only>
 
 Write only the keys given with B<-k>.
+
+=item B<-a>, B<--attribute> I<ATTR>
+
+For every variable I<X>, also write the attribute I<ATTR> of its key (the ecCodes key
+C<X-E<gt>ATTR>) as the variable I<X>C<_>I<ATTR>, with the same dimensions; I<X> names it in
+its attribute C<ancillary_variables> (CF). May be repeated. Attributes are the quality
+information that follows the values in a message (operator 2 22 000 and a data present
+bitmap): C<-a percentConfidence> gives the confidence of AMVs (C<-a
+percentConfidence-E<gt>percentConfidence> the next quality block), and, for Météo-France
+messages, C<-a flagDeQualiteSurParametre> the quality flag of every value (code table
+0 33 192). The variable has the units of the attribute, and for code and flag tables the
+attribute C<comment> names the table; the meanings of the values are not written. In
+uncompressed messages with several subsets, ecCodes attaches all the attributes to the
+first subset: the attributes of the other subsets are missing.
 
 =item B<-c>, B<--category> I<N>
 
@@ -268,22 +298,24 @@ struct VarDef
   int stride;         // LEVELS : every stride-th occurrence
   bool perChannel;    // CHANNELS : one value per channel
   std::vector<std::string> alternatives;  // other keys of the same quantity, used when key is absent
+  std::string attribute;  // -a : the attribute of the key (KEY->attribute), not the key
+  int parent;             // -a : index of the variable of the key (-1 : none)
 };
 
 VarDef var (const std::string & key, int rank = 1, int stride = 1)
 {
-  return VarDef {key, key, rank - 1, stride, false, {}};
+  return VarDef {key, key, rank - 1, stride, false, {}, "", -1};
 }
 
 // A key, or when it is absent the first present of other keys (older names of the WMO tables)
 VarDef var (const std::string & key, const std::vector<std::string> & alternatives)
 {
-  return VarDef {key, key, 0, 1, false, alternatives};
+  return VarDef {key, key, 0, 1, false, alternatives, "", -1};
 }
 
 VarDef channelVar (const std::string & key)
 {
-  return VarDef {key, key, 0, 1, true, {}};
+  return VarDef {key, key, 0, 1, true, {}, "", -1};
 }
 
 struct Preset
@@ -296,6 +328,7 @@ struct Preset
   bool station;                  // write the station identifier
   std::vector<VarDef> vertical;  // z : candidates, the first present is used
   std::string latDisplacement, lonDisplacement, timeOffset;  // LEVELS
+  std::string levelKey;          // LEVELS : at most as many levels as occurrences of this key, when present
   std::string channel;           // CHANNELS : channel numbers, keys separated by commas (the first present)
   std::string required;          // messages without any of these keys (separated by commas) are skipped
   std::vector<VarDef> vars;
@@ -307,12 +340,26 @@ std::vector<Preset> presets ()
 
   // gnss before surface : same data category
   p.push_back (Preset {"gnss", "ground-based GNSS (zenith delays, water vapour)",
-               Geometry::POINT, {0}, 14, true, {}, "", "", "", "", "",
+               Geometry::POINT, {0}, 14, true, {}, "", "", "", "", "", "",
                {var ("precipitableWater"), var ("componentOfZenithPathDelayDueToWaterVapour"),
                 var ("airTemperature"), var ("nonCoordinatePressure"), var ("relativeHumidity")}});
 
+  // ocean and waves before surface : same data category 31
+  p.push_back (Preset {"ocean", "ocean profiles (TESAC, BATHY, Argo floats), one observation per depth",
+               Geometry::LEVELS, {31}, -1, true, {var ("depthBelowWaterSurface"), var ("waterPressure")},
+               "", "", "", "oceanographicWaterTemperature", "", "depthBelowWaterSurface,waterPressure",
+               {var ("oceanographicWaterTemperature"), var ("salinity"), var ("totalWaterDepth")}});
+
+  p.push_back (Preset {"waves", "wave observations (WAVEOB)",
+               Geometry::POINT, {31}, -1, true, {}, "", "", "", "", "",
+               "significantWaveHeight,significantWaveHeightNote1,maximumWaveHeight",
+               {var ("significantWaveHeight", {"significantWaveHeightNote1"}), var ("maximumWaveHeight"),
+                var ("averageWavePeriod"), var ("spectralPeakWavePeriod", {"spectralPeakPeriod"}),
+                var ("directionFromWhichDominantWavesAreComing", {"directionOfDominantWaveNote2"}),
+                var ("totalWaterDepth")}});
+
   p.push_back (Preset {"surface", "SYNOP, ships, buoys",
-               Geometry::POINT, {0, 1}, -1, true, {}, "", "", "", "", "",
+               Geometry::POINT, {0, 1, 31}, -1, true, {}, "", "", "", "", "", "",
                {var ("airTemperature", {"airTemperatureAt2M"}),
                 var ("dewpointTemperature", {"dewpointTemperatureAt2M"}), var ("relativeHumidity"),
                 var ("pressureReducedToMeanSeaLevel"), var ("nonCoordinatePressure"),
@@ -324,39 +371,39 @@ std::vector<Preset> presets ()
 
   p.push_back (Preset {"temp", "soundings, one observation per level",
                Geometry::LEVELS, {2}, -1, true, {var ("pressure"), var ("height")},
-               "latitudeDisplacement", "longitudeDisplacement", "timePeriod", "", "",
+               "latitudeDisplacement", "longitudeDisplacement", "timePeriod", "", "", "",
                {var ("airTemperature"), var ("dewpointTemperature"), var ("windDirection"),
                 var ("windSpeed"), var ("nonCoordinateGeopotentialHeight")}});
 
   p.push_back (Preset {"aircraft", "AIREP, AMDAR, ACARS",
-               Geometry::POINT, {4}, -1, true, {var ("flightLevel"), var ("height")}, "", "", "", "", "",
+               Geometry::POINT, {4}, -1, true, {var ("flightLevel"), var ("height")}, "", "", "", "", "", "",
                {var ("airTemperature"), var ("windDirection"), var ("windSpeed"),
                 var ("nonCoordinatePressure"), var ("mixingRatio"), var ("relativeHumidity"),
                 var ("degreeOfTurbulence")}});
 
   p.push_back (Preset {"amv", "atmospheric motion vectors",
-               Geometry::POINT, {5}, -1, false, {var ("pressure")}, "", "", "", "", "",
+               Geometry::POINT, {5}, -1, false, {var ("pressure")}, "", "", "", "", "", "",
                {var ("windDirection"), var ("windSpeed"), var ("airTemperature"),
                 var ("satelliteIdentifier"), var ("satelliteZenithAngle")}});
 
   p.push_back (Preset {"scatterometer", "scatterometers (ASCAT ...)",
-               Geometry::POINT, {12}, -1, false, {}, "", "", "", "", "",
+               Geometry::POINT, {12}, -1, false, {}, "", "", "", "", "", "",
                {var ("windSpeedAt10M"), var ("windDirectionAt10M"),
                 var ("modelWindSpeedAt10M"), var ("modelWindDirectionAt10M"),
                 var ("surfaceSoilMoisture"), var ("backscatter"), var ("satelliteIdentifier")}});
 
   p.push_back (Preset {"gpsro", "GPS radio occultations, refractivity at each height",
-               Geometry::LEVELS, {3}, 50, false, {var ("height")}, "", "", "", "", "atmosphericRefractivity",
+               Geometry::LEVELS, {3}, 50, false, {var ("height")}, "", "", "", "", "", "atmosphericRefractivity",
                {var ("atmosphericRefractivity", 1, 2), var ("satelliteIdentifier")}});
 
   p.push_back (Preset {"radiance", "brightness temperatures (microwave, infrared)",
-               Geometry::CHANNELS, {3, 21}, -1, false, {}, "", "", "",
+               Geometry::CHANNELS, {3, 21}, -1, false, {}, "", "", "", "",
                "channelNumber," + std::string (TOVS_CHANNEL), "brightnessTemperature," + std::string (IASI_RADIANCE),
                {channelVar ("brightnessTemperature"), var ("satelliteIdentifier"),
                 var ("satelliteZenithAngle"), var ("solarZenithAngle"), var ("fieldOfViewNumber")}});
 
   p.push_back (Preset {"point", "no keys (use -k), any data category",
-               Geometry::POINT, {}, -1, true, {}, "", "", "", "", "", {}});
+               Geometry::POINT, {}, -1, true, {}, "", "", "", "", "", "", {}});
 
   return p;
 }
@@ -393,6 +440,14 @@ const KeyInfo * keyInfo (const std::string & key)
     {"seaSurfaceTemperature",            {"sea_surface_temperature",                "K"}},
     {"oceanographicWaterTemperature",    {"sea_water_temperature",                  "K"}},
     {"significantWaveHeight",            {"sea_surface_wave_significant_height",    "m"}},
+    {"maximumWaveHeight",                {"sea_surface_wave_maximum_height",        "m"}},
+    {"averageWavePeriod",                {"sea_surface_wave_mean_period",           "s"}},
+    {"spectralPeakWavePeriod",           {"sea_surface_wave_period_at_variance_spectral_density_maximum", "s"}},
+    {"directionFromWhichDominantWavesAreComing", {"sea_surface_wave_from_direction", "degree"}},
+    {"salinity",                         {"sea_water_salinity",                     "1e-3"}},
+    {"totalWaterDepth",                  {"sea_floor_depth_below_sea_surface",      "m"}},
+    {"depthBelowWaterSurface",           {"depth",                                  "m"}},
+    {"waterPressure",                    {"sea_water_pressure",                     "Pa"}},
     {"nonCoordinateGeopotentialHeight",  {"geopotential_height",                    "m"}},
     {"precipitableWater",                {"atmosphere_mass_content_of_water_vapor", "kg m-2"}},
     {"componentOfZenithPathDelayDueToWaterVapour", {"",                             "m"}},
@@ -432,7 +487,10 @@ std::string cfUnits (const std::string & units)
     return "m";
   if (units == "N units")
     return "1";
-  if ((units == "CODE TABLE") || (units == "FLAG TABLE") || (units == "Numeric") || (units == "CCITT IA5"))
+  if ((units == "0/00") || (units == "Part per thousand"))
+    return "1e-3";
+  if ((units == "CODE TABLE") || (units == "FLAG TABLE") || (units == "Code table") || (units == "Flag table")
+   || (units == "Numeric") || (units == "CCITT IA5"))
     return "1";
   return units;
 }
@@ -518,6 +576,40 @@ public:
     return missing (v);
   }
 
+  // The attribute attr (KEY->attr) of n occurrences of a key, as values () ; ecCodes only gives the
+  // attributes of a ranked key (#r#KEY->attr). In uncompressed messages, the ranks run on through the
+  // subsets
+  std::vector<double> attribute (const std::string & key, const std::string & attr, int offset, int stride, int n) const
+  {
+    std::vector<double> v (nsub * n, NAN);
+    if (compressed)
+      {
+        std::vector<double> w (nsub);
+        for (int i = 0; i < n; i++)
+          {
+            size_t size = nsub;
+            std::string k = rank (offset + stride * i + 1, key) + "->" + attr;
+            if (codes_get_double_array (h, k.c_str (), w.data (), &size) != 0)
+              continue;
+            for (size_t s = 0; s < nsub; s++)
+              v[s * n + i] = size == nsub ? w[s] : (size == 1 ? w[0] : NAN);
+          }
+      }
+    else
+      {
+        int m = count (key);
+        for (size_t s = 0; s < nsub; s++)
+          for (int i = 0; i < n; i++)
+            {
+              int j = offset + stride * i;
+              double x;
+              if ((j < m) && (codes_get_double (h, (rank (s * m + j + 1, key) + "->" + attr).c_str (), &x) == 0))
+                v[s * n + i] = x;
+            }
+      }
+    return missing (v);
+  }
+
   // First occurrence of a string key in every subset ("" when missing)
   std::vector<std::string> strings (const std::string & key) const
   {
@@ -596,6 +688,7 @@ struct Layout
   const Preset * preset = nullptr;
   std::vector<VarDef> vars;
   std::vector<std::string> units;       // per variable
+  std::vector<std::string> comments;    // per variable : code table of the values
   std::vector<int> channels;            // channel numbers
   std::string channelKey;               // key of the channel numbers
   std::string channelComment;           // where the channel numbers come from
@@ -977,6 +1070,7 @@ void decode (const Layout & lay, const MessageRef & ref, Chunk & c)
       station.resize (nsub);
       auto block = m.values ("blockNumber", 0, 1, 1), number = m.values ("stationNumber", 0, 1, 1);
       auto marine = m.values ("marineObservingPlatformIdentifier", 0, 1, 1);
+      auto buoy = m.values ("buoyOrPlatformIdentifier", 0, 1, 1);
       for (size_t s = 0; s < nsub; s++)
         if ((! std::isnan (block[s])) && (! std::isnan (number[s])))
           {
@@ -986,6 +1080,8 @@ void decode (const Layout & lay, const MessageRef & ref, Chunk & c)
           }
         else if (! std::isnan (marine[s]))
           station[s] = std::to_string ((long)marine[s]);
+        else if (! std::isnan (buoy[s]))
+          station[s] = std::to_string ((long)buoy[s]);
       for (const char * key : {"shipOrMobileLandStationIdentifier", "aircraftRegistrationNumberOrOtherIdentification",
                                "aircraftFlightNumber", "stationOrSiteName"})
         {
@@ -1006,6 +1102,8 @@ void decode (const Layout & lay, const MessageRef & ref, Chunk & c)
     {
       if (! lay.z.key.empty ())
         nlev = m.count (lay.z.key) / lay.z.stride;
+      if ((! p.levelKey.empty ()) && (m.count (p.levelKey) > 0))
+        nlev = std::min (nlev, (size_t)m.count (p.levelKey));
       if (nlev == 0)
         {
           c.skipped++;
@@ -1044,7 +1142,25 @@ void decode (const Layout & lay, const MessageRef & ref, Chunk & c)
     {
       const VarDef & d = lay.vars[v];
       const std::string & key = presentKey (m, d);
-      if (d.perChannel && (! lay.radianceKey.empty ()) && (d.key == channelValueKey (p)))
+      if (! d.attribute.empty ())
+        {
+          // As its variable : per channel, per level, or per subset
+          const VarDef & q = lay.vars[d.parent];
+          if (q.perChannel)
+            values[v] = m.attribute (key, d.attribute, 0, 1, lay.channels.size ());
+          else if ((p.geometry == Geometry::LEVELS) && ((size_t)m.count (key) >= q.offset + q.stride * (nlev - 1) + 1))
+            values[v] = m.attribute (key, d.attribute, q.offset, q.stride, nlev);
+          else if (p.geometry == Geometry::LEVELS)
+            {
+              auto w = m.attribute (key, d.attribute, q.offset, 1, 1);
+              values[v].resize (nsub * nlev);
+              for (size_t s = 0; s < nsub; s++)
+                std::fill (values[v].begin () + s * nlev, values[v].begin () + (s + 1) * nlev, w[s]);
+            }
+          else
+            values[v] = m.attribute (key, d.attribute, q.offset, 1, 1);
+        }
+      else if (d.perChannel && (! lay.radianceKey.empty ()) && (d.key == channelValueKey (p)))
         values[v] = iasiBrightnessTemperature (lay, m, lay.channels.size ());
       else if (d.perChannel)
         values[v] = m.values (key, 0, 1, lay.channels.size ());
@@ -1087,6 +1203,8 @@ void decode (const Layout & lay, const MessageRef & ref, Chunk & c)
         bool any = false;
         for (size_t v = 0; (v < values.size ()) && (! any); v++)
           {
+            if (! lay.vars[v].attribute.empty ())
+              continue;
             size_t w = lay.width (v);
             for (size_t k = 0; k < w; k++)
               if (! std::isnan (values[v][o * w + k]))
@@ -1204,8 +1322,18 @@ Chunk decodeProcesses (const Layout & lay, const std::vector<MessageRef> & index
 
 // The first messages : preset, units, channels
 
+// Name of the variable of an attribute : X_ATTR (X_A_B for A->B)
+std::string attributeName (const std::string & name, const std::string & attr)
+{
+  std::string a = attr;
+  for (size_t i; (i = a.find ("->")) != std::string::npos; )
+    a.replace (i, 2, "_");
+  return name + "_" + a;
+}
+
 void resolveLayout (Layout & lay, const std::vector<Preset> & all, const std::string & presetName,
-                    const std::vector<VarDef> & extra, bool keysOnly, const std::vector<MessageRef> & index)
+                    const std::vector<VarDef> & extra, bool keysOnly, const std::vector<std::string> & attributes,
+                    const std::vector<MessageRef> & index)
 {
   if (! presetName.empty ())
     for (const auto & p : all)
@@ -1219,6 +1347,7 @@ void resolveLayout (Layout & lay, const std::vector<Preset> & all, const std::st
   std::vector<bool> known;
   bool first = true;
   int probed = 0;
+  long decodedCategory = -1, decodedSubcategory = -1;  // of the first message decoded, without preset
 
   for (const auto & ref : index)
     {
@@ -1228,11 +1357,19 @@ void resolveLayout (Layout & lay, const std::vector<Preset> & all, const std::st
       long category, subcategory;
       categoryOf (h, category, subcategory);
 
+      if (((lay.preset != nullptr) && (! selected (lay, category, subcategory))) || (codes_set_long (h, "unpack", 1) != 0))
+        {
+          codes_handle_delete (h);
+          continue;
+        }
+
+      Message m (h);
+
       if (lay.preset == nullptr)
         {
-          // The first preset of the data category of this message
+          // The first preset of the data category of this message that has its required keys
           for (const auto & p : all)
-            if ((! p.categories.empty ()) && matches (p, category, subcategory)
+            if ((! p.categories.empty ()) && matches (p, category, subcategory) && hasAny (m, p.required)
              && (lay.categories.empty () || (std::find (lay.categories.begin (), lay.categories.end (), category) != lay.categories.end ())))
               {
                 lay.preset = &p;
@@ -1240,18 +1377,16 @@ void resolveLayout (Layout & lay, const std::vector<Preset> & all, const std::st
               }
           if (lay.preset == nullptr)
             {
+              if (decodedCategory < 0)
+                {
+                  decodedCategory = category;
+                  decodedSubcategory = subcategory;
+                }
               codes_handle_delete (h);
               continue;
             }
         }
 
-      if ((! selected (lay, category, subcategory)) || (codes_set_long (h, "unpack", 1) != 0))
-        {
-          codes_handle_delete (h);
-          continue;
-        }
-
-      Message m (h);
       const Preset & p = *lay.preset;
 
       if (! hasAny (m, p.required))
@@ -1299,8 +1434,20 @@ void resolveLayout (Layout & lay, const std::vector<Preset> & all, const std::st
                 if ((! d.perChannel) && (m.count (d.key) == nchan) && (nchan > 1) && (d.offset == 0))
                   d.perChannel = true;
             }
+          // -a : the attributes of every variable, as variables
+          size_t nvar = vars.size ();
+          for (size_t v = 0; v < nvar; v++)
+            for (const auto & a : attributes)
+              {
+                VarDef d = vars[v];
+                d.name = attributeName (vars[v].name, a);
+                d.attribute = a;
+                d.parent = v;
+                vars.push_back (d);
+              }
           units.resize (vars.size ());
           known.resize (vars.size ());
+          lay.comments.resize (vars.size ());
         }
 
       // Vertical coordinate : the first candidate present
@@ -1322,11 +1469,20 @@ void resolveLayout (Layout & lay, const std::vector<Preset> & all, const std::st
           {
             char u[128];
             size_t l = sizeof (u);
-            std::string key = "#" + std::to_string (vars[v].offset + 1) + "#" + presentKey (m, vars[v]) + "->units";
-            if (codes_get_string (h, key.c_str (), u, &l) == 0)
+            std::string key = "#" + std::to_string (vars[v].offset + 1) + "#" + presentKey (m, vars[v])
+                            + (vars[v].attribute.empty () ? "" : "->" + vars[v].attribute);
+            if (codes_get_string (h, (key + "->units").c_str (), u, &l) == 0)
               {
                 units[v] = cfUnits (u);
                 known[v] = true;
+                // Code and flag tables : the descriptor, for the meaning of the values
+                char code[32];
+                size_t lc = sizeof (code);
+                if (((strcmp (u, "CODE TABLE") == 0) || (strcmp (u, "Code table") == 0)
+                  || (strcmp (u, "FLAG TABLE") == 0) || (strcmp (u, "Flag table") == 0))
+                 && (codes_get_string (h, (key + "->code").c_str (), code, &lc) == 0) && (strlen (code) == 6))
+                  lay.comments[v] = std::string (tolower (u[0]) == 'f' ? "flag" : "code") + " table "
+                                  + code[0] + " " + std::string (code + 1, 2) + " " + std::string (code + 3);
               }
           }
 
@@ -1338,8 +1494,11 @@ void resolveLayout (Layout & lay, const std::vector<Preset> & all, const std::st
         break;
     }
 
+  if ((lay.preset == nullptr) && (decodedCategory >= 0))
+    fatal ("no preset for these messages (data category " + std::to_string (decodedCategory) + ", subcategory "
+         + std::to_string (decodedSubcategory) + ", without the keys of the presets of that category): use -p and -k");
   if (lay.preset == nullptr)
-    fatal ("no message of a known data category (use -p and -k)");
+    fatal ("no message can be decoded (-v prints why; local tables are given with -D)");
   if (first)
     fatal ("no message can be decoded for preset " + lay.preset->name + " (-v prints why; local tables are given with -D)");
   if ((lay.preset->geometry == Geometry::LEVELS) && lay.z.key.empty ())
@@ -1347,7 +1506,7 @@ void resolveLayout (Layout & lay, const std::vector<Preset> & all, const std::st
 
   // Units of the variables not found in the first messages
   for (size_t v = 0; v < vars.size (); v++)
-    if (! known[v])
+    if ((! known[v]) && vars[v].attribute.empty ())
       if (const KeyInfo * k = keyInfo (vars[v].key))
         units[v] = k->units;
   if (lay.zUnits.empty () && (! lay.z.key.empty ()))
@@ -1426,6 +1585,11 @@ void writeNetCDF (const std::string & path, const Layout & lay, const Chunk & c)
           putText (nc, vz, "standard_name", "air_pressure");
           putText (nc, vz, "positive", "down");
         }
+      else if ((lay.z.key == "depthBelowWaterSurface") || (lay.z.key == "waterPressure"))
+        {
+          putText (nc, vz, "standard_name", lay.z.key == "waterPressure" ? "sea_water_pressure" : "depth");
+          putText (nc, vz, "positive", "down");
+        }
       else
         {
           putText (nc, vz, "standard_name", lay.z.key == "flightLevel" ? "altitude" : "height");
@@ -1456,9 +1620,20 @@ void writeNetCDF (const std::string & path, const Layout & lay, const Chunk & c)
       int dims[2] = {dobs, dchan};
       check (nc_def_var (nc, d.name.c_str (), NC_FLOAT, d.perChannel ? 2 : 1, dims, &ids[v]), d.name);
       std::string longName = d.offset > 0 ? "#" + std::to_string (d.offset + 1) + "#" + d.key : d.key;
+      if (! d.attribute.empty ())
+        longName += "->" + d.attribute;
       putText (nc, ids[v], "long_name", longName);
-      putText (nc, ids[v], "standard_name", standardName (d.key, p.name));
+      if (d.attribute.empty ())
+        putText (nc, ids[v], "standard_name", standardName (d.key, p.name));
       putText (nc, ids[v], "units", lay.units[v]);
+      if (v < lay.comments.size ())
+        putText (nc, ids[v], "comment", lay.comments[v]);
+      // CF : the attributes of a variable are its ancillary variables
+      std::string ancillary;
+      for (const auto & a : lay.vars)
+        if (a.parent == (int)v)
+          ancillary += (ancillary.empty () ? "" : " ") + a.name;
+      putText (nc, ids[v], "ancillary_variables", ancillary);
       putText (nc, ids[v], "coordinates", coordinates);
       check (nc_put_att_float (nc, ids[v], "_FillValue", NC_FLOAT, 1, &FILL), "_FillValue");
       deflate (ids[v]);
@@ -1627,7 +1802,7 @@ VarDef parseKey (const std::string & arg)
     }
   if (name.empty ())
     name = rank > 1 ? key + "_" + std::to_string (rank) : key;
-  return VarDef {name, key, rank - 1, 1, false, {}};
+  return VarDef {name, key, rank - 1, 1, false, {}, "", -1};
 }
 
 void usage ()
@@ -1638,6 +1813,7 @@ void usage ()
     "  -p, --preset NAME      preset (default: from the data category of the first message)\n"
     "  -k, --key [NAME=]KEY   add the key KEY (ecCodes name, possibly with a rank: #2#windSpeed)\n"
     "  -K, --keys-only        write only the keys given with -k\n"
+    "  -a, --attribute ATTR   also write the attribute ATTR of every variable X (X->ATTR) as X_ATTR\n"
     "  -c, --category N       only messages of data category N\n"
     "  -j, --processes N      processes (default: number of cores)\n"
     "  -t, --threads N        OpenMP threads per process (default 1)\n"
@@ -1657,7 +1833,7 @@ int main (int argc, char * argv[])
 
   std::string output, presetName;
   std::vector<VarDef> extra;
-  std::vector<std::string> definitions;
+  std::vector<std::string> definitions, attributes;
   bool keysOnly = false, listP = false, listK = false;
   int threads = 1, nproc = std::max (1L, sysconf (_SC_NPROCESSORS_ONLN));
   Layout lay;
@@ -1669,6 +1845,7 @@ int main (int argc, char * argv[])
     {"preset",       required_argument, nullptr, 'p'},
     {"key",          required_argument, nullptr, 'k'},
     {"keys-only",    no_argument,       nullptr, 'K'},
+    {"attribute",    required_argument, nullptr, 'a'},
     {"category",     required_argument, nullptr, 'c'},
     {"threads",      required_argument, nullptr, 't'},
     {"processes",    required_argument, nullptr, 'j'},
@@ -1682,13 +1859,14 @@ int main (int argc, char * argv[])
   };
 
   int opt;
-  while ((opt = getopt_long (argc, argv, "o:p:k:Kc:t:j:D:vh", options, nullptr)) != -1)
+  while ((opt = getopt_long (argc, argv, "o:p:k:Ka:c:t:j:D:vh", options, nullptr)) != -1)
     switch (opt)
       {
         case 'o': output = optarg; break;
         case 'p': presetName = optarg; break;
         case 'k': extra.push_back (parseKey (optarg)); break;
         case 'K': keysOnly = true; break;
+        case 'a': attributes.push_back (optarg); break;
         case 'c': lay.categories.push_back (atol (optarg)); break;
         case 't': threads = atoi (optarg); break;
         case 'j': nproc = std::max (1, atoi (optarg)); break;
@@ -1740,7 +1918,7 @@ int main (int argc, char * argv[])
       return 0;
     }
 
-  resolveLayout (lay, all, presetName, extra, keysOnly, index);
+  resolveLayout (lay, all, presetName, extra, keysOnly, attributes, index);
 
   Chunk c = nproc > 1 ? decodeProcesses (lay, index, nproc) : decodeRange (lay, index, 0, index.size ());
 

@@ -32,6 +32,9 @@ sed 's/MASTER/24/;s/RADIANCE/scaledIasiRadiance/g' "$T/iasi.filter" > iasi24.fil
 sed 's/MASTER/41/;s/RADIANCE/scaledRadiance/g' "$T/iasi.filter" > iasi41.filter
 codes_bufr_filter -o iasi24.bufr iasi24.filter "$SAMPLE"
 codes_bufr_filter -o iasi41.bufr iasi41.filter "$SAMPLE"
+codes_bufr_filter -o ocean.bufr "$T/ocean.filter" "$SAMPLE"
+codes_bufr_filter -o waves.bufr "$T/waves.filter" "$SAMPLE"
+codes_bufr_filter -o quality.bufr "$T/quality.filter" "$SAMPLE"
 
 # Data section of a netCDF file
 data ()
@@ -66,6 +69,18 @@ ncdump -h amsua.nc | grep -q 'channel:comment = "AMSU-A channels'
 check iasi24 iasi
 "$B" -o iasi41.nc iasi41.bufr
 check iasi41 iasi
+
+# Ocean profiles (one observation per depth) and waves : same data category 31
+"$B" -o ocean.nc ocean.bufr | grep 'preset ocean'
+check ocean ocean
+ncdump -h ocean.nc | grep -q 'z:standard_name = "depth"'
+"$B" -o waves.nc waves.bufr | grep 'preset waves'
+check waves waves
+
+# Attributes of the values (quality information) as ancillary variables
+"$B" -p point -K -k airTemperature -k windSpeed -a percentConfidence -o quality.nc quality.bufr
+check quality quality
+ncdump -h quality.nc | grep -q 'airTemperature:ancillary_variables = "airTemperature_percentConfidence"'
 
 # Same result with processes and threads
 "$B" -j 2 -t 2 -o synop-j2.nc synop.bufr

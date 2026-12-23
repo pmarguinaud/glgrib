@@ -30,6 +30,12 @@ data:
 
  totalSnowDepth = _ ;
 
+ presentWeather = _ ;
+
+ \3HourPressureChange = _ ;
+
+ characteristicOfPressureTendency = _ ;
+
  seaSurfaceTemperature = _ ;
 
  oceanographicWaterTemperature = _ ;

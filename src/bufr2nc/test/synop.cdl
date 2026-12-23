@@ -16,7 +16,7 @@ data:
 
  relativeHumidity = _, _, _, _, _, _, _, _ ;
 
- pressureReducedToMeanSeaLevel = _, _, _, _, _, _, _, _ ;
+ pressureReducedToMeanSeaLevel = 101320, 101850, _, _, _, _, _, _ ;
 
  nonCoordinatePressure = _, _, _, _, _, _, _, _ ;
 
@@ -31,6 +31,12 @@ data:
  cloudCoverTotal = _, _, _, _, _, _, _, _ ;
 
  totalSnowDepth = _, _, _, _, _, _, _, _ ;
+
+ presentWeather = 61, _, _, _, _, _, _, _ ;
+
+ \3HourPressureChange = -150, 40, _, _, _, _, _, _ ;
+
+ characteristicOfPressureTendency = 7, 2, _, _, _, _, _, _ ;
 
  seaSurfaceTemperature = _, _, _, _, _, _, _, _ ;
 

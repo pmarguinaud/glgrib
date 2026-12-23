@@ -366,6 +366,7 @@ std::vector<Preset> presets ()
                 var ("windDirection", {"windDirectionAt10M"}), var ("windSpeed", {"windSpeedAt10M"}),
                 var ("maximumWindGustSpeed"),
                 var ("horizontalVisibility"), var ("cloudCoverTotal"), var ("totalSnowDepth"),
+                var ("presentWeather"), var ("3HourPressureChange"), var ("characteristicOfPressureTendency"),
                 var ("seaSurfaceTemperature"), var ("oceanographicWaterTemperature"),
                 var ("significantWaveHeight"), var ("heightOfStationGroundAboveMeanSeaLevel")}});
 
@@ -437,6 +438,9 @@ const KeyInfo * keyInfo (const std::string & key)
     {"horizontalVisibility",             {"visibility_in_air",                      "m"}},
     {"cloudCoverTotal",                  {"cloud_area_fraction",                    "%"}},
     {"totalSnowDepth",                   {"surface_snow_thickness",                 "m"}},
+    {"presentWeather",                   {"",                                       "1"}},
+    {"3HourPressureChange",              {"",                                       "Pa"}},
+    {"characteristicOfPressureTendency", {"",                                       "1"}},
     {"seaSurfaceTemperature",            {"sea_surface_temperature",                "K"}},
     {"oceanographicWaterTemperature",    {"sea_water_temperature",                  "K"}},
     {"significantWaveHeight",            {"sea_surface_wave_significant_height",    "m"}},

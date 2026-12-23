@@ -57,7 +57,7 @@ class GeoStations
 public:
   GeoStations () : VAID (this) { }
   // Elements written around the station
-  enum { TEMPERATURE, DEWPOINT, WEATHER, PRESSURE, TENDENCY, VISIBILITY, NELEMENTS };
+  enum { TEMPERATURE, DEWPOINT, WEATHER, PRESSURE, TENDENCY, VISIBILITY, CHARACTERISTIC, NELEMENTS };
   // Candidates : one flag per observation ; text : the strings of each element (one per
   // observation) ; octas : the cloud cover (0 to 8 ; 9 : sky obscured ; -1 : missing)
   void setup (const OptionsGeoPoints &, const std::vector<float> &, const std::vector<float> &,

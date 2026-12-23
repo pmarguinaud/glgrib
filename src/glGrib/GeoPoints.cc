@@ -2,6 +2,7 @@
 #include "glGrib/Trigonometry.h"
 #include "glGrib/Resolve.h"
 #include "glGrib/SQLite.h"
+#include "glGrib/Utf8.h"
 
 #include <iostream>
 #include <stdexcept>
@@ -308,7 +309,7 @@ std::vector<double> readTimes (const netCDF::NcFile & nc, const std::string & na
 
 // Value of a field at a position (degrees) : barycentric interpolation in the triangle of the
 // grid containing the point ; NaN outside the grid or next to a missing value
-std::string stationText (int, float, const std::string &, bool);
+std::string stationText (int, float, const std::string &, const OptionsGeoPoints &);
 
 float fieldAt (const Field * field, float lon, float lat)
 {
@@ -703,7 +704,8 @@ void GeoPoints::setup (const OptionsGeoPoints & o, const std::vector<Field *> & 
       std::vector<std::vector<std::string>> text (GeoStations::NELEMENTS, std::vector<std::string> (n));
       const std::string var[GeoStations::NELEMENTS] =
         {opts.station.temperature.var, opts.station.dewpoint.var, opts.station.weather.var,
-         opts.station.pressure.var, opts.station.tendency.var, opts.station.visibility.var};
+         opts.station.pressure.var, opts.station.tendency.var, opts.station.visibility.var,
+         opts.station.weather.symbols.on ? opts.station.tendency.characteristic.var : std::string ()};
       for (int e = 0; e < GeoStations::NELEMENTS; e++)
         {
           if (var[e] == "")
@@ -717,7 +719,7 @@ void GeoPoints::setup (const OptionsGeoPoints & o, const std::vector<Field *> & 
           auto x = readNC (nc, var[e]);
           const std::string units = textAttribute (v, "units");
           for (size_t i = 0; i < n; i++)
-            text[e][i] = stationText (e, x[i], units, opts.station.pressure.coded.on);
+            text[e][i] = stationText (e, x[i], units, opts);
         }
       std::vector<float> octas (n, -1.0f);
       if (opts.station.cloud.var != "")
@@ -789,6 +791,48 @@ void GeoPoints::setup (const OptionsGeoPoints & o, const std::vector<Field *> & 
 namespace
 {
 
+// Present weather as a WMO symbol of the weather symbol font (fonts/wx-symbols, made from
+// MetPy's wx_symbols.ttf ; code points as in MetPy's metpy.plots.wx_symbols, BSD-3-Clause,
+// Copyright (c) 2016,2017,2019 MetPy Developers) : code table 4677 (0 to 99) and 4680
+// (automatic stations, 100 to 199) ; empty when there is no symbol
+std::string weatherSymbol (int ww)
+{
+  char32_t cp = 0;
+  if ((ww >= 4) && (ww <= 92))
+    cp = 0xE9A2 + (ww - 4) + (ww >= 8 ? 2 : 0);   // 7 has two variants
+  else if ((ww >= 93) && (ww <= 99))
+    {
+      static const char32_t last[7] = {0xE9FD, 0xEA00, 0xEA03, 0xEA06, 0xEA07, 0xEA0A, 0xEA0B};
+      cp = last[ww - 93];
+    }
+  else if ((ww >= 100) && (ww <= 199))
+    {
+      // Offsets from 0xE94F, -1 : no symbol
+      static const signed char automatic[100] =
+      {
+        -1, -1, -1, -2,  0,  1, -1, -1, -1, -1,   2,  3,  4, -1, -1, -1, -1, -1,  5, -1, // 100-119
+         6,  7,  8,  9, 10, 11, 12, 13, 14, 15,  16, 17, 18, 19, 20, 21, -1, -1, -1, -1, // 120-139
+        22, 23, 24, 25, 26, 27, 28, 29, 30, -1,  31, 32, 33, 34, 35, 36, 37, 38, 39, -1, // 140-159
+        40, 41, 42, 43, 44, 45, 46, 47, 48, -1,  49, 50, 51, 52, 53, 54, 55, 56, 57, -1, // 160-179
+        58, 59, 60, 61, 62, 63, 64, 65, -1, 66,  67, 68, 69, 72, 73, 74, 77, -1, -1, 78, // 180-199
+      };
+      const int o = automatic[ww - 100];
+      if (o == -2)
+        cp = 0xEA0C;
+      else if (o >= 0)
+        cp = 0xE94F + o;
+    }
+  return cp ? utf8::encode (std::u32string (1, cp)) : std::string ();
+}
+
+// Characteristic of the pressure tendency (code table 0200, 0 10 063 : 0 to 8)
+std::string tendencySymbol (int a)
+{
+  if ((a < 0) || (a > 8))
+    return "";
+  return utf8::encode (std::u32string (1, static_cast<char32_t> (0xE900 + a)));
+}
+
 // Present weather (WMO code table 4677 for manned stations, 0 20 003 values 0 to 99 ; 4680 for
 // automatic stations, values 100 to 199), written as in METAR reports ; empty when nothing
 // significant
@@ -833,8 +877,9 @@ std::string weatherCode (int ww)
 }
 
 // The text of an element of a station plot
-std::string stationText (int e, float x, const std::string & units, bool coded)
+std::string stationText (int e, float x, const std::string & units, const OptionsGeoPoints & opts)
 {
+  const bool coded = opts.station.pressure.coded.on;
   if (! std::isfinite (x))
     return "";
   char tmp[32];
@@ -850,7 +895,11 @@ std::string stationText (int e, float x, const std::string & units, bool coded)
           return tmp;
         }
       case GeoStations::WEATHER:
+        if (opts.station.weather.symbols.on)
+          return weatherSymbol (static_cast<int> (std::round (x)));
         return weatherCode (static_cast<int> (std::round (x)));
+      case GeoStations::CHARACTERISTIC:
+        return tendencySymbol (static_cast<int> (std::round (x)));
       case GeoStations::PRESSURE:
         {
           // Tenths of hPa ; the last three digits when coded
@@ -979,20 +1028,28 @@ const std::vector<char> & GeoStations::thin (const View & view) const
     {+r, +0.5f * line, StringTypes::SW, opts.station.pressure.color},
     {+r,         0.0f, StringTypes::W,  opts.station.tendency.color},
     {+r, -0.5f * line, StringTypes::NW, opts.station.visibility.color},
+    {+r,         0.0f, StringTypes::W,  opts.station.tendency.color},
   };
 
   FontPtr font = getGlGribFontPtr (opts.station.font);
+  // The characteristic of the tendency : right of the tendency (three characters)
+  place[CHARACTERISTIC].dx = r + (3.0f * font->getAspect () + 0.2f) * line;
+  const bool symbols = opts.station.weather.symbols.on;
+  FontPtr wfont = symbols ? getGlGribFontPtr (opts.station.weather.font) : font;
   labels.clear ();
   for (int e = 0; e < NELEMENTS; e++)
     {
       if (T[e].empty ())
         continue;
+      // Weather symbols : their own font
+      const bool sym = symbols && ((e == WEATHER) || (e == CHARACTERISTIC));
+      const OptionsFont & f = sym ? opts.station.weather.font : opts.station.font;
       auto l = std::make_shared<String3D<0,0>> ();
-      l->setup (font, T[e], X[e], Y[e], Z[e], A[e], opts.station.font.bitmap.scale,
+      l->setup (sym ? wfont : font, T[e], X[e], Y[e], Z[e], A[e], f.bitmap.scale,
                 place[e].align, place[e].dx, place[e].dy);
       l->setForegroundColor (place[e].color);
-      l->setBackgroundColor (opts.station.font.color.background);
-      l->setHalo (opts.station.font.halo.width);
+      l->setBackgroundColor (f.color.background);
+      l->setHalo (f.halo.width);
       labels.push_back (l);
     }
 

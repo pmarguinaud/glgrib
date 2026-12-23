@@ -447,3 +447,31 @@
     --scene.title.on --view.projection LATLON --view.lon 22 --view.lat 43 
     --view.fov 4 --render.width 1200 
 ```
+## Observations: station plots, present weather as METAR text -- obsstationtext
+![](samples/obsstationtext/TEST_0000.png)
+
+```
+    --geopoints[0].on --geopoints[0].path 
+    share/glgrib/testdata/geopoints/obs-synop.nc --geopoints[0].station.on 
+    --geopoints[0].station.weather.symbols.off --geopoints[0].wind.on 
+    --geopoints[0].wind.vector.barb.on --geopoints[0].wind.knots.on 
+    --geopoints[0].wind.vector.barb.step 10 
+    --geopoints[0].wind.vector.barb.pennant.step 50 
+    --geopoints[0].wind.vector.barb.circle.level 2.5 --coast.on --grid.on 
+    --scene.title.on --view.projection LATLON --view.lon 22 --view.lat 43 
+    --view.fov 4 --render.width 1200 
+```
+## Observations: the present weather symbols, codes 0 to 99 -- obsstationsymbols
+![](samples/obsstationsymbols/TEST_0000.png)
+
+```
+    --geopoints[0].on --geopoints[0].path 
+    share/glgrib/testdata/geopoints/obs-ww.nc --geopoints[0].station.on 
+    --geopoints[0].station.thin 1 --geopoints[0].station.temperature.var 
+    code --geopoints[0].station.temperature.color #ffd24d 
+    --geopoints[0].station.dewpoint.var  
+    --geopoints[0].station.pressure.var  
+    --geopoints[0].station.visibility.var  --scene.title.on 
+    --view.projection LATLON --view.lon 11.6 --view.lat 41 --view.fov 4.2 
+    --render.width 1200 --render.height 1000 
+```

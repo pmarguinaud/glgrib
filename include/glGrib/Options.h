@@ -2244,13 +2244,16 @@ public:
     DESC (station.dewpoint.color,     Colour of the dewpoint);
     DESC (station.weather.var,        Present weather (left ; WMO code 0 20 003 ; written as in METAR reports) : variable ; empty : not drawn);
     DESC (station.weather.color,      Colour of the weather);
+    DESC (station.weather.symbols.on, Present weather drawn as WMO symbols (font station.weather.font) ; otherwise written as in METAR reports);
     DESC (station.pressure.var,       Pressure (upper right ; tenths of hPa ; last three digits) : variable ; empty : not drawn);
     DESC (station.pressure.color,     Colour of the pressure);
     DESC (station.tendency.var,       Pressure tendency (right ; tenths of hPa) : variable ; empty : not drawn);
     DESC (station.tendency.color,     Colour of the tendency);
+    DESC (station.tendency.characteristic.var, Characteristic of the tendency (0 10 063 ; symbol right of it ; with weather.symbols.on) : variable ; empty : none);
     DESC (station.visibility.var,     Visibility (lower right ; km) : variable ; empty : not drawn);
     DESC (station.visibility.color,   Colour of the visibility);
     INCLUDE_N (station.font,     Font of the values);
+    INCLUDE_N (station.weather.font, Font of the weather symbols);
 
     BLOC (omb,                   Observation minus model : a field interpolated at the observations);
     DESC (omb.on,                Draw the observation minus the field (val minus the field));
@@ -2383,6 +2386,8 @@ public:
     {
       std::string var = "presentWeather";
       OptionColor color = OptionColor (255, 255, 255);
+      struct { bool on = true; } symbols;
+      OptionsFont font = weatherFont ();
     } weather;
     struct
     {
@@ -2394,6 +2399,7 @@ public:
     {
       std::string var = "3HourPressureChange";
       OptionColor color = OptionColor (255, 255, 255);
+      struct { std::string var = "characteristicOfPressureTendency"; } characteristic;
     } tendency;
     struct
     {
@@ -2406,6 +2412,13 @@ private:
   static OptionsFont stationFont ()
   {
     OptionsFont f ("fonts/dejavu-sans.sdf.txt", 0.018f);
+    f.color.background = OptionColor (0, 0, 0, 255);
+    f.halo.width = 0.12f;
+    return f;
+  }
+  static OptionsFont weatherFont ()
+  {
+    OptionsFont f ("fonts/wx-symbols.sdf.txt", 0.03f);
     f.color.background = OptionColor (0, 0, 0, 255);
     f.halo.width = 0.12f;
     return f;

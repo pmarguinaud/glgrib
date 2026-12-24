@@ -139,10 +139,22 @@ void Shell::do_pick (const std::vector<std::string> & args, Render * gwindow)
     listStr.push_back (l);
 }
 
+namespace
+{
+
+// The option prefix itself, or an option whose name continues with a . after it
+bool isUnder (const std::string & name, const std::string & prefix)
+{
+  return (name.compare (0, prefix.size (), prefix) == 0)
+      && ((name.size () == prefix.size ()) || (name[prefix.size ()] == '.'));
+}
+
+}
+
 void Shell::do_set (const std::vector<std::string> & args, Render * gwindow)
 {
   int argc = args.size ();
-  const char * argv[argc];
+  std::vector<const char *> argv (argc);
   
   for (size_t i = 0; i < args.size (); i++)
     argv[i] = args[i].c_str ();
@@ -157,144 +169,135 @@ void Shell::do_set (const std::vector<std::string> & args, Render * gwindow)
   OptionsParser p;
   opts.traverse ("", &p);
   
-  if (p.parse (argc, argv))
-    {
-      typedef std::function<void ()> sof_t;
-  
-      class hof_t : public std::map<std::string,sof_t>
-      {
-      public:
-  
-        typedef std::set<std::string>::iterator opts_set_it;
-  
-        void add (const std::string & name, sof_t func)
-        {
-          insert (std::pair<std::string,sof_t>(name, func));
-        }
-        sof_t get (const std::string & name)
-        {
-          hof_t::iterator it = find (name);
-          return it->second;
-        }
-        void set (const std::string & opt_name)
-        {
-          // Choose longest (most specialized) option available
-          std::string specialized;
-          for (hof_t::const_iterator it = begin (); it != end (); ++it) 
-            {
-              const std::string & name = it->first;
-              if ((name == opt_name.substr (0, name.size ())) && (name.size () > specialized.size ()))
-                specialized = name;
-            }
-          if (specialized != "")
-            opts_set.insert (specialized);
-          else
-            opts_not.insert (opt_name);
-        }
-        void run ()
-        {
-  
-          // Remove options which already exist in a less specialized (shorter) form
-          while (1)
-            {
-              int tt;
-  
-            again:
-  
-              tt = 0;
-  
-              for (opts_set_it it1 = opts_set.begin (); it1 != opts_set.end (); ++it1)
-              for (opts_set_it it2 = opts_set.begin (); it2 != opts_set.end (); ++it2)
-                {
-                  const std::string & n1 = *it1, & n2 = *it2;
-                  if (n1 == n2)
-                    continue;
-                  if (n1.substr (0, n2.size ()) == n2) // n2 shorter than n1: remove n1
-                    {
-                      opts_set.erase (n1);
-                      tt++;
-                    }
-                  if (n2.substr (0, n1.size ()) == n1) // n1 shorter than n2: remove n2
-                    {
-                      opts_set.erase (n2);
-                      tt++;
-                    }
-                  if (tt > 0)
-                    goto again;
-                }
-              if (tt == 0)
-                break;
-            }
-  
-          for (opts_set_it it = opts_set.begin (); it != opts_set.end (); ++it)
-            {
-              hof_t::iterator it_hof = find (*it);
-              const sof_t & sof = it_hof->second;
-              sof ();
-            }
-          
-  
-          if (opts_not.size () > 0)
-            {
-              std::cout << "Warning: the following options where not applied : " << std::endl;
-              for (opts_set_it it = opts_not.begin (); it != opts_not.end (); ++it)
-                std::cout << "   " << *it << std::endl;
-            }
-  
-        }
-  
-        std::set<std::string> opts_set;
-        std::set<std::string> opts_not;
-      };
-  
-      hof_t hof;
-  
-      hof.add ("--render.height"             , [&opts,&scene,gwindow]() { gwindow->setOptions            (opts.render             );  });
-      hof.add ("--render.width"              , [&opts,&scene,gwindow]() { gwindow->setOptions            (opts.render             );  });
-      hof.add ("--render.title"              , [&opts,&scene,gwindow]() { gwindow->setOptions            (opts.render             );  });
-      hof.add ("--render.position"           , [&opts,&scene,gwindow]() { gwindow->setOptions            (opts.render             );  });
-      hof.add ("--view"                      , [&opts,&scene,gwindow]() { scene.setViewOptions           (opts.view               );  });
-      hof.add ("--landscape"                 , [&opts,&scene,gwindow]() { scene.setLandscapeOptions      (opts.landscape          );  });
-      hof.add ("--grid"                      , [&opts,&scene,gwindow]() { scene.setGridOptions           (opts.grid               );  });
-      hof.add ("--land"                      , [&opts,&scene,gwindow]() { scene.setLandOptions           (opts.land               );  });
-      hof.add ("--ticks"                     , [&opts,&scene,gwindow]() { scene.setTicksOptions          (opts.ticks              );  });
-      hof.add ("--grid.color"                , [&opts,&scene,gwindow]() { scene.setGridColorOptions      (opts.grid.color         );  });
-      hof.add ("--grid.scale"                , [&opts,&scene,gwindow]() { scene.setGridScaleOptions      (opts.grid.scale         );  });
-      hof.add ("--coast"                     , [&opts,&scene,gwindow]() { scene.setCoastOptions          (opts.coast              );  });
-      hof.add ("--cities"                    , [&opts,&scene,gwindow]() { scene.setCitiesOptions         (opts.cities             );  });
-      hof.add ("--border"                    , [&opts,&scene,gwindow]() { scene.setBorderOptions         (opts.border             );  });
-      hof.add ("--land"                      , [&opts,&scene,gwindow]() { scene.setLandOptions           (opts.land               );  });
-      hof.add ("--rivers"                    , [&opts,&scene,gwindow]() { scene.setRiversOptions         (opts.rivers             );  });
-      hof.add ("--colorbar"                  , [&opts,&scene,gwindow]() { scene.setColorBarOptions       (opts.colorbar           );  });
-      hof.add ("--mapscale"                  , [&opts,&scene,gwindow]() { scene.setMapScaleOptions       (opts.mapscale           );  });
-      hof.add ("--arrowkey"                  , [&opts,&scene,gwindow]() { scene.setArrowKeyOptions       (opts.arrowkey           );  });
-      hof.add ("--scene.image"               , [&opts,&scene,gwindow]() { scene.setImageOptions          (opts.scene.image        );  });
-      hof.add ("--scene.text"                , [&opts,&scene,gwindow]() { scene.setTextOptions           (opts.scene.text         );  });
-      hof.add ("--scene.date"                , [&opts,&scene,gwindow]() { scene.setDateOptions           (opts.scene.date         );  });
-      hof.add ("--scene.title"               , [&opts,&scene,gwindow]() { scene.setTitleOptions          (opts.scene.title        );  });
-      hof.add ("--scene.light"               , [&opts,&scene,gwindow]() { scene.setLightOptions          (opts.scene.light        );  });
-      hof.add ("--scene.lon_at_hour"         , [&opts,&scene,gwindow]() { scene.setSceneOptions          (opts.scene              );  });
-      hof.add ("--scene.rotate_earth"        , [&opts,&scene,gwindow]() { scene.setSceneOptions          (opts.scene              );  });
-      hof.add ("--departements"              , [&opts,&scene,gwindow]() { scene.setDepartementsOptions   (opts.departements       );  });
-      hof.add ("--shell.prompt.on"           , [&opts,&scene,this   ]() { this->opts.prompt.on =          opts.shell.prompt.on;       });
+  if (! p.parse (argc, argv.data ()))
+    return;
 
-#define SFO(j) \
-do { \
-          hof.add ("--field[" #j "]"             , [&opts,&scene,gwindow]() { scene.setFieldOptions          (j, opts.field[j]        );  });  \
-          hof.add ("--field[" #j "].palette"     , [&opts,&scene,gwindow]() { scene.setFieldPaletteOptions   (j, opts.field[j].palette);  });  \
-} while (0)
-      SFO  (0); SFO  (1); SFO  (2); SFO  (3);
-      SFO  (4); SFO  (5); SFO  (6); SFO  (7);
-      SFO  (8); SFO  (9); SFO (10); SFO (11);
-#undef SFO
-          
-      std::set<std::string> seen = p.getSeenOptions ();
-    
-      for (std::set<std::string>::iterator it = seen.begin (); it != seen.end (); ++it)
-        hof.set (*it);
-    
-      hof.run ();
-    
+  // Setters : each rebuilds the object of the options under its prefix
+  typedef std::function<void ()> setter_t;
+  std::vector<std::pair<std::string,setter_t>> setters;
+
+  auto add = [&setters] (const std::string & prefix, setter_t setter)
+  {
+    setters.push_back (std::make_pair (prefix, setter));
+  };
+
+  auto render = [&opts,gwindow] () { gwindow->setOptions (opts.render); };
+
+  add ("--render.height"        , render);
+  add ("--render.width"         , render);
+  add ("--render.title"         , render);
+  add ("--render.position"      , render);
+  add ("--render.fullscreen"    , render);
+  add ("--view"                 , [&opts,&scene] () { scene.setViewOptions           (opts.view               ); });
+  add ("--landscape"            , [&opts,&scene] () { scene.setLandscapeOptions      (opts.landscape          ); });
+  add ("--grid"                 , [&opts,&scene] () { scene.setGridOptions           (opts.grid               ); });
+  add ("--grid.color"           , [&opts,&scene] () { scene.setGridColorOptions      (opts.grid.color         ); });
+  add ("--grid.scale"           , [&opts,&scene] () { scene.setGridScaleOptions      (opts.grid.scale         ); });
+  add ("--land"                 , [&opts,&scene] () { scene.setLandOptions           (opts.land               ); });
+  add ("--ticks"                , [&opts,&scene] () { scene.setTicksOptions          (opts.ticks              ); });
+  add ("--coast"                , [&opts,&scene] () { scene.setCoastOptions          (opts.coast              ); });
+  add ("--cities"               , [&opts,&scene] () { scene.setCitiesOptions         (opts.cities             ); });
+  add ("--border"               , [&opts,&scene] () { scene.setBorderOptions         (opts.border             ); });
+  add ("--rivers"               , [&opts,&scene] () { scene.setRiversOptions         (opts.rivers             ); });
+  add ("--departements"         , [&opts,&scene] () { scene.setDepartementsOptions   (opts.departements       ); });
+  add ("--colorbar"             , [&opts,&scene] () { scene.setColorBarOptions       (opts.colorbar           ); });
+  add ("--mapscale"             , [&opts,&scene] () { scene.setMapScaleOptions       (opts.mapscale           ); });
+  add ("--arrowkey"             , [&opts,&scene] () { scene.setArrowKeyOptions       (opts.arrowkey           ); });
+  add ("--scene.image"          , [&opts,&scene] () { scene.setImageOptions          (opts.scene.image        ); });
+  add ("--scene.text"           , [&opts,&scene] () { scene.setTextOptions           (opts.scene.text         ); });
+  add ("--scene.date"           , [&opts,&scene] () { scene.setDateOptions           (opts.scene.date         ); });
+  add ("--scene.title"          , [&opts,&scene] () { scene.setTitleOptions          (opts.scene.title        ); });
+  add ("--scene.light"          , [&opts,&scene] () { scene.setLightOptions          (opts.scene.light        ); });
+  add ("--scene.lon_at_hour"    , [&opts,&scene] () { scene.setSceneOptions          (opts.scene              ); });
+  add ("--scene.rotate_earth"   , [&opts,&scene] () { scene.setSceneOptions          (opts.scene              ); });
+  add ("--scene.travelling"     , [&opts,&scene] () { scene.setSceneOptions          (opts.scene              ); });
+  add ("--scene.select"         , [&opts,&scene] () { scene.setSceneOptions          (opts.scene              ); });
+  add ("--scene.center"         , [&opts,&scene] () { scene.setSceneOptions          (opts.scene              ); });
+  add ("--shell.prompt.on"      , [&opts,this  ] () { this->opts.prompt.on = opts.shell.prompt.on;           });
+
+  for (size_t j = 0; j < opts.field.size (); j++)
+    {
+      const std::string f = "--field[" + std::to_string (j) + "]";
+      add (f             , [&opts,&scene,j] () { scene.setFieldOptions        (j, opts.field[j]        ); });
+      add (f + ".palette", [&opts,&scene,j] () { scene.setFieldPaletteOptions (j, opts.field[j].palette); });
+    }
+
+  // After the fields : observation minus model uses them
+  for (size_t j = 0; j < opts.geopoints.size (); j++)
+    add ("--geopoints[" + std::to_string (j) + "]", 
+         [&opts,&scene,j] () { scene.setGeoPointsOptions (j, opts.geopoints[j]); });
+
+  // Options read only when glgrib starts
+  const std::vector<std::string> fixed = {"--render", "--scene.interpolation", "--shell", "--review", "--diff"};
+
+  const std::set<std::string> seen = p.getSeenOptions ();
+
+  // Each option goes to the setter of the longest prefix
+  std::set<std::string> run, notapplied, notchanged;
+
+  for (const auto & name : seen)
+    {
+      std::string best;
+      for (const auto & s : setters)
+        if (isUnder (name, s.first) && (s.first.size () > best.size ()))
+          best = s.first;
+      if (best != "")
+        {
+          run.insert (best);
+          continue;
+        }
+      if (std::any_of (fixed.begin (), fixed.end (), [&name] (const std::string & f) { return isUnder (name, f); }))
+        notchanged.insert (name);
+      else
+        notapplied.insert (name);
+    }
+
+  // A setter rebuilds everything under its prefix : the setters of the options under it are not needed
+  std::set<std::string> skip;
+  for (const auto & r1 : run)
+  for (const auto & r2 : run)
+    if ((r1 != r2) && isUnder (r1, r2))
+      skip.insert (r1);
+
+  // Options given to the fields : they win over the preferences of glGrib.db when the field is created again
+  std::vector<std::set<std::string>> fieldSeen (opts.field.size ());
+  for (size_t j = 0; j < opts.field.size (); j++)
+    {
+      const std::string f = "--field[" + std::to_string (j) + "].";
+      for (const auto & name : seen)
+        if (name.compare (0, f.size (), f) == 0)
+          fieldSeen[j].insert ("--" + name.substr (f.size ()));
+      opts.field[j].seen.insert (fieldSeen[j].begin (), fieldSeen[j].end ());
+    }
+
+  // In the order of the declaration of the setters
+  std::set<std::string> done;
+  for (const auto & s : setters)
+    if ((run.find (s.first) != run.end ()) && (skip.find (s.first) == skip.end ()))
+      {
+        // Several prefixes for one setter : called once
+        if (done.find (s.first) != done.end ())
+          continue;
+        done.insert (s.first);
+        s.second ();
+      }
+
+  for (size_t j = 0; j < opts.field.size (); j++)
+    if (fieldSeen[j].size () > 0)
+      scene.addFieldSeen (j, fieldSeen[j]);
+
+  if (notapplied.size () > 0)
+    {
+      std::cout << "Warning: the following options were not applied : " << std::endl;
+      for (const auto & name : notapplied)
+        std::cout << "   " << name << std::endl;
+    }
+
+  if (notchanged.size () > 0)
+    {
+      std::cout << "Warning: the following options cannot be changed once glgrib has started : " << std::endl;
+      for (const auto & name : notchanged)
+        std::cout << "   " << name << std::endl;
     }
   
 }

@@ -680,6 +680,13 @@ void Scene::setFieldPaletteOptions (int j, const OptionsPalette & opts)
   fld->setPaletteOptions (opts);
 }
 
+void Scene::addFieldSeen (int j, const std::set<std::string> & seen)
+{
+  if ((j < 0) || (j >= static_cast<int> (fieldlist.size ())) || (fieldlist[j] == nullptr))
+    return;
+  fieldlist[j]->addSeen (seen);
+}
+
 void Scene::setDateOptions (const OptionsDate & o)
 {
   strdate = "";
@@ -716,6 +723,17 @@ void Scene::setSceneOptions (const OptionsScene & o)
 {
   d.opts.scene.rotate_earth = o.rotate_earth;
   d.opts.scene.lon_at_hour  = o.lon_at_hour;
+  d.opts.scene.travelling   = o.travelling;
+
+  if (o.select.field_rank != d.opts.scene.select.field_rank)
+    d.currentFieldRank = o.select.field_rank;
+  d.opts.scene.select = o.select;
+
+  const bool center = o.center.on && ((! d.opts.scene.center.on) 
+                   || (o.center.gridpoint != d.opts.scene.center.gridpoint));
+  d.opts.scene.center = o.center;
+  if (center)
+    centerOnCurrentField ();
 }
 
 }

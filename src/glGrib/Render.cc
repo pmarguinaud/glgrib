@@ -32,27 +32,11 @@ void cleanup (std::string & str, char r)
       str[i] = r;
 }
 
+// The options different from the defaults, quoted : they can be given again to glgrib
 const std::string getOptionsString (Options opts0)
 {
-  std::vector<std::string> listStr;
   Options opts1;
-  OptionsParser p1, p0;
-
-  opts0.traverse ("", &p0);
-  opts1.traverse ("", &p1);
-
-  p0.getValue (&listStr, "--", true, false, &p1);
-
-  std::string options;
-
-  for (const auto & str : listStr)
-    {
-      if (options.size () > 0)
-        options += std::string (" ");
-      options += str;
-    }
-
-  return options;
+  return opts0.asOption (opts1);
 }
 
 }

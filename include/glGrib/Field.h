@@ -128,6 +128,7 @@ public:
     opts.palette = palette.getOptions ();
     return opts; 
   }
+  void addSeen (const std::set<std::string> & s) { opts.seen.insert (s.begin (), s.end ()); }
   void setScale (float s) { opts.scale = s; hilo.setScale (s); }
   float getScale () const override { return opts.scale; }
   const Palette & getPalette () const

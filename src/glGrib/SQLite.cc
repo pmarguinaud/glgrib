@@ -58,9 +58,8 @@ void oget (sqlite3_ptr db, sqlite3_stmt_ptr req, int rank, char * t)
 void oget (sqlite3_ptr db, sqlite3_stmt_ptr req, int rank, std::string * t)
 {
   const char * str = (const char *)sqlite3_column_text (req->data, rank);
-  t->clear ();
-  t->resize (strlen (str) + 1);
-  strcpy (&(*t)[0], str);
+  // The text, without the terminating null character
+  t->assign (str == nullptr ? "" : str);
 }
 
 void ogetList (sqlite3_ptr, sqlite3_stmt_ptr, int) {}

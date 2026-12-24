@@ -348,3 +348,55 @@
     --colorbar.on --scene.title.on --view.lon 5 --view.lat 47 --view.fov 6 
     --render.width 1200 
 ```
+## Observations: surface temperature minus model (O-B) -- obsomb
+![](samples/obsomb/TEST_0000.png)
+
+```
+    --field[0].path share/glgrib/testdata/geopoints/model-t2m.grib2 
+    --field[0].type CONTOUR --field[0].contour.number 12 
+    --field[0].palette.colors grey --geopoints[0].on --geopoints[0].path 
+    share/glgrib/testdata/geopoints/obs-surface.nc --geopoints[0].val 
+    airTemperature --geopoints[0].points.scale 1.002 
+    --geopoints[0].select.time.on --geopoints[0].select.time.date 
+    2023/02/26_06:00:00 --geopoints[0].select.time.closest.on 
+    --geopoints[0].points.palette.name cold_hot --geopoints[0].omb.on 
+    --geopoints[0].qc.on --geopoints[0].qc.values 0 1 
+    --geopoints[0].pick.on --geopoints[0].pick.lat 48.8 
+    --geopoints[0].pick.lon 2.3 --scene.select.field_rank -1 
+    --landscape.on --coast.on --colorbar.on --scene.title.on --view.lon 10 
+    --view.lat 50 --view.fov 6 --render.width 1200 
+```
+## Observations: temperature minus model at 500 hPa (soundings) -- obsomb500
+![](samples/obsomb500/TEST_0000.png)
+
+```
+    --field[0].path share/glgrib/testdata/geopoints/model-t500.grib2 
+    --field[0].type CONTOUR --field[0].palette.colors grey 
+    --geopoints[0].on --geopoints[0].path 
+    share/glgrib/testdata/geopoints/obs-temp.nc --geopoints[0].val 
+    airTemperature --geopoints[0].points.palette.name cold_hot 
+    --geopoints[0].points.size.value 1.5 --geopoints[0].points.scale 1.002 
+    --geopoints[0].select.level.on --geopoints[0].select.level.value 50000 
+    --geopoints[0].select.level.tolerance 0.01 --geopoints[0].omb.on 
+    --scene.select.field_rank -1 --landscape.on --coast.on --colorbar.on 
+    --scene.title.on --view.lon 10 --view.lat 50 --view.fov 6 
+    --render.width 1200 
+```
+## Observations: model at the observations over the model field -- obsombmodel
+![](samples/obsombmodel/TEST_0000.png)
+
+```
+    --field[0].path share/glgrib/testdata/geopoints/model-t2m.grib2 
+    --field[0].palette.name cold_hot --field[0].palette.min 262 
+    --field[0].palette.max 294 --geopoints[0].on --geopoints[0].path 
+    share/glgrib/testdata/geopoints/obs-surface.nc --geopoints[0].val 
+    airTemperature --geopoints[0].points.scale 1.002 
+    --geopoints[0].select.time.on --geopoints[0].select.time.date 
+    2023/02/26_06:00:00 --geopoints[0].select.time.closest.on 
+    --geopoints[0].points.palette.name cold_hot 
+    --geopoints[0].points.palette.min 262 
+    --geopoints[0].points.palette.max 294 --geopoints[0].omb.on 
+    --geopoints[0].omb.model.on --scene.select.field_rank -1 --coast.on 
+    --colorbar.on --scene.title.on --view.lon 10 --view.lat 50 --view.fov 
+    6 --render.width 1200 
+```

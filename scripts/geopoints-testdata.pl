@@ -709,3 +709,67 @@ my @fill = (['_FillValue', '9.96921e+36f']);
     ['airTemperature', 'float', \@t, [['long_name', 'airTemperature'], ['standard_name', 'air_temperature'], ['units', 'K'], ['coordinates', 'time lat lon z'], @fill]],
   );
 }
+
+# Model fields (B6, observation minus model) : GRIB2 on a 0.5 degree grid over Europe, valid at
+# 06:00 ; the truth of the observations minus a bias, so that O - B shows the bias (and the
+# observations 12 K too warm)
+sub gribField
+{
+  my ($file, $sample, $set, $f) = @_;
+  my @v;
+  for (my $lat = 70.0; $lat >= 30.0 - 1e-6; $lat -= 0.5)
+    {
+      for (my $lon = -20.0; $lon <= 40.0 + 1e-6; $lon += 0.5)
+        {
+          push (@v, sprintf ('%.3f', $f->($lon, $lat)));
+        }
+    }
+  my $values = join (",\n", map { join (', ', @v[$_ * 11 .. $_ * 11 + 10]) } (0 .. scalar (@v) / 11 - 1));
+  my $tmp = &tempdir (CLEANUP => 1);
+  my $fh = 'FileHandle'->new (">$tmp/rules") or die ("Cannot write $tmp/rules: $!");
+  $fh->print (<< "RULES");
+set dataDate = 20230226;
+set dataTime = 600;
+$set
+set Ni = 121;
+set Nj = 81;
+set latitudeOfFirstGridPointInDegrees = 70;
+set longitudeOfFirstGridPointInDegrees = -20;
+set latitudeOfLastGridPointInDegrees = 30;
+set longitudeOfLastGridPointInDegrees = 40;
+set iDirectionIncrementInDegrees = 0.5;
+set jDirectionIncrementInDegrees = 0.5;
+set packingType = "grid_simple";
+set bitsPerValue = 16;
+set values = {
+$values
+};
+write "$file";
+RULES
+  $fh->close ();
+  my $samples = `codes_info -s`;
+  chomp ($samples);
+  system ('grib_filter', "$tmp/rules", "$samples/$sample") and die ("grib_filter failed for $file");
+  print "$file\n";
+}
+
+# Bias of the model at the surface (K) : too cold in the north west, too warm in the south east
+sub surfaceBias
+{
+  my ($lon, $lat) = @_;
+  return 2.0 * sin (($lon - 5.0) / 7.0) * cos (($lat - 50.0) / 5.0);
+}
+
+&gribField
+(
+  "$dir/model-t2m.grib2", 'regular_ll_sfc_grib2.tmpl',
+  'set shortName = "2t";',
+  sub { &temperature ($_[0], $_[1]) - &surfaceBias ($_[0], $_[1]) },
+);
+
+&gribField
+(
+  "$dir/model-t500.grib2", 'regular_ll_pl_grib2.tmpl',
+  "set shortName = \"t\";\nset typeOfLevel = \"isobaricInhPa\";\nset level = 500;",
+  sub { &temperature ($_[0], $_[1], 50000.0) - 1.2 * cos ($_[0] / 8.0) },
+);

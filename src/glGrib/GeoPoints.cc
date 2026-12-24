@@ -288,7 +288,42 @@ std::vector<double> readTimes (const netCDF::NcFile & nc, const std::string & na
 };
 
 
-void GeoPoints::setup (const OptionsGeoPoints & o)
+// Value of a field at a position (degrees) : barycentric interpolation in the triangle of the
+// grid containing the point ; NaN outside the grid or next to a missing value
+float fieldAt (const Field * field, float lon, float lat)
+{
+  const auto & geometry = field->getGeometry ();
+  const auto & values = field->getValues ();
+  if (values.empty () || (! values[0].allocated ()))
+    return NaN;
+  const auto & v = values[0];
+  const float valmis = field->getMeta ()[0].valmis;
+  int it = geometry->getTriangle (lon, lat);
+  if (it < 0)
+    return NaN;
+  int jglo[3], itri[3];
+  glm::vec3 X[3];
+  geometry->getTriangleNeighbours (it, jglo, itri, X);
+  for (int k = 0; k < 3; k++)
+    if ((v[jglo[k]] == valmis) || (! std::isfinite (v[jglo[k]])))
+      return NaN;
+  const glm::vec3 p = lonlat2xyz (deg2rad * lon, deg2rad * lat);
+  const glm::vec3 nt = glm::cross (X[1] - X[0], X[2] - X[0]);
+  const float n2 = glm::dot (nt, nt);
+  if (n2 <= 0.0f)
+    return NaN;
+  float s = 0.0f, ws = 0.0f;
+  for (int k = 0; k < 3; k++)
+    {
+      const glm::vec3 & B = X[(k+1)%3], & C = X[(k+2)%3];
+      const float wk = std::max (0.0f, glm::dot (glm::cross (C - B, p - B), nt) / n2);
+      s += wk * v[jglo[k]];
+      ws += wk;
+    }
+  return ws > 0.0f ? s / ws : NaN;
+}
+
+void GeoPoints::setup (const OptionsGeoPoints & o, const std::vector<Field *> & fields)
 {
   if (! o.on)
     return;
@@ -431,6 +466,71 @@ void GeoPoints::setup (const OptionsGeoPoints & o)
         rejected[i] = std::find (opts.qc.values.begin (), opts.qc.values.end (), q[i]) == opts.qc.values.end ();
     }
 
+  // Observation minus model : the field at each observation, checked for its time, its level
+  // and its units (warnings), observations too far in time from the field dropped
+  ombModel.clear ();
+  ombName = "";
+  if (opts.omb.on)
+    {
+      if (! points)
+        throw std::runtime_error ("omb.on needs val");
+      const int r = opts.omb.field;
+      if ((r < 0) || (r >= static_cast<int> (fields.size ())) || (fields[r] == nullptr))
+        throw std::runtime_error ("omb.field " + std::to_string (r) + ": no such field");
+      const Field * field = fields[r];
+      const auto & meta = field->getMeta ()[0];
+      // The name of the field when it has one (FA, shortName), "model" otherwise
+      ombName = meta.CLNOMA != "" ? meta.CLNOMA : (meta.shortName != "" ? meta.shortName : "model");
+
+      ombModel.assign (n, NaN);
+#pragma omp parallel for
+      for (size_t i = 0; i < n; i++)
+        if (keep[i] && std::isfinite (lon[i]) && std::isfinite (lat[i]))
+          ombModel[i] = opts.omb.scale * fieldAt (field, lon[i], lat[i]) + opts.omb.offset;
+
+      // Time : validity of the field
+      std::string tName = findCoordinate (nc, "time", "T", "");
+      if ((opts.omb.window > 0.0f) && (tName != ""))
+        {
+          auto t = readTimes (nc, tName);
+          const double tf = OptionDate::tFromDate (meta.term);
+          size_t nfar = 0;
+          for (size_t i = 0; i < n; i++)
+            if (keep[i] && (std::abs (t[i] - tf) > opts.omb.window))
+              {
+                keep[i] = false;
+                nfar++;
+              }
+          if (nfar > 0)
+            std::cerr << "Warning: omb: " << nfar << " observations more than " << opts.omb.window
+                      << " s from the validity of " << ombName << " are not drawn" << std::endl;
+        }
+
+      // Level : a field on pressure levels and the level selected
+      if (meta.typeOfLevel == "isobaricInhPa")
+        {
+          if (! opts.select.level.on)
+            std::cerr << "Warning: omb: " << ombName << " is at " << meta.level
+                      << " hPa, and no level of the observations is selected (select.level)" << std::endl;
+          else if (std::abs (opts.select.level.value - 100.0 * meta.level) > 0.01 * 100.0 * meta.level)
+            std::cerr << "Warning: omb: " << ombName << " is at " << meta.level
+                      << " hPa, the observations at " << opts.select.level.value << std::endl;
+        }
+      else if (opts.select.level.on)
+        std::cerr << "Warning: omb: " << ombName << " is on " << meta.typeOfLevel
+                  << " levels, the observations at a level of " << opts.select.level.value << std::endl;
+
+      // Units
+      const std::string units = textAttribute (getVariable (nc, opts.val), "units");
+      if ((units != "") && (meta.units != "") && (units != meta.units)
+       && (opts.omb.scale == 1.0f) && (opts.omb.offset == 0.0f))
+        std::cerr << "Warning: omb: " << opts.val << " in " << units << ", " << ombName
+                  << " in " << meta.units << " (omb.scale, omb.offset)" << std::endl;
+
+      for (size_t i = 0; i < n; i++)
+        val[i] = opts.omb.model.on ? ombModel[i] : val[i] - ombModel[i];
+    }
+
   std::vector<float> rval (n, NaN);
   std::vector<bool> intrack (n, false);
   size_t nrej = 0;
@@ -484,6 +584,8 @@ void GeoPoints::setup (const OptionsGeoPoints & o)
     if (name == "")
       name = opts.val;
     std::string units = textAttribute (var, "units");
+    if (opts.omb.on)
+      name += opts.omb.model.on ? ", " + ombName + " at the observations" : " - " + ombName;
     if ((units != "") && (units != "1"))
       name += " (" + units + ")";
     if (channel != "")
@@ -497,7 +599,21 @@ void GeoPoints::setup (const OptionsGeoPoints & o)
     title = name;
   }
 
-  Points::setup (opts.points, lon, lat, val, hgt);
+  OptionsPoints po = opts.points;
+  if (opts.omb.on && (! opts.omb.model.on) && opts.omb.symmetric.on
+   && (po.palette.min == OptionsPalette::defaultMin ()) && (po.palette.max == OptionsPalette::defaultMax ()))
+    {
+      float m = 0.0f;
+      for (size_t i = 0; i < n; i++)
+        if (std::isfinite (val[i]))
+          m = std::max (m, std::abs (val[i]));
+      if (m > 0.0f)
+        {
+          po.palette.min = -m;
+          po.palette.max = +m;
+        }
+    }
+  Points::setup (po, lon, lat, val, hgt);
 
   if (opts.qc.on && opts.qc.rejected.on && (nrej > 0))
     {
@@ -997,6 +1113,23 @@ std::vector<std::string> GeoPoints::report (int k) const
           line += ")";
         }
       lines.push_back (line);
+    }
+
+  // Observation minus model
+  if (opts.omb.on)
+    {
+      float o = NaN;
+      for (const auto & c : columns)
+        if ((c.name == opts.val) && (c.kind == 0))
+          o = c.m == 1 ? c.v[i] : NaN;
+      if ((! std::isfinite (o)) && (opts.channel >= 0))
+        for (const auto & c : columns)
+          if (c.name == opts.val)
+            for (int j = 0; j < c.m; j++)
+              if (c.labels[j] == formatValue (opts.channel))
+                o = c.v[i * c.m + j];
+      lines.push_back ("  " + ombName + (ombName == "model" ? "" : " (model)") + " = " + formatValue (ombModel[i]));
+      lines.push_back ("  O - B = " + formatValue (o - ombModel[i]));
     }
 
   // Height drawn (height.on), in metres

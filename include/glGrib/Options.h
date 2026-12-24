@@ -2229,6 +2229,15 @@ public:
     DESC (pick.distance,         Largest distance on the screen between the position given and the observation (pixels));
     DESC (pick.color,            Colour of the mark of the observation picked);
     INCLUDE_N (pick.font,        Font of the report);
+
+    BLOC (omb,                   Observation minus model : a field interpolated at the observations);
+    DESC (omb.on,                Draw the observation minus the field (val minus the field));
+    DESC (omb.field,             Rank of the field (--field[N]));
+    DESC (omb.model.on,          Draw the field at the observations instead of the difference);
+    DESC (omb.scale,             Factor applied to the field (units of the observation));
+    DESC (omb.offset,            Added to the field after omb.scale (units of the observation));
+    DESC (omb.window,            Largest time difference between an observation and the validity of the field (seconds ; 0 : no limit));
+    DESC (omb.symmetric.on,      Palette range symmetric around zero (unless palette.min and palette.max are given));
   }
   bool on = false;
   struct
@@ -2311,6 +2320,22 @@ public:
     OptionColor color = OptionColor (255, 255, 0);
     OptionsFont font = pickFont ();
   } pick;
+  struct
+  {
+    bool on = false;
+    int field = 0;
+    struct
+    {
+      bool on = false;
+    } model;
+    float scale = 1.0f;
+    float offset = 0.0f;
+    float window = 10800.0f;
+    struct
+    {
+      bool on = true;
+    } symmetric;
+  } omb;
 private:
   static OptionsFont pickFont ()
   {

@@ -26,8 +26,9 @@ int main (int argc, const char * argv[])
   else if (strcmp (name, "glgrib-egl") == 0)
     opts.render.backend = "egl";
 
+  // Help : success; errors : failure
   if (! opts.parse (argc, argv))
-    return 1;
+    return opts.helpShown ? 0 : 1;
 
   try
     {

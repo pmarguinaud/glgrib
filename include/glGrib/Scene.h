@@ -229,6 +229,8 @@ public:
 
   void setFieldOptions (int, const OptionsField &);
   void setFieldPaletteOptions (int, const OptionsPalette &);
+  // Options given to a field after its creation (shell) : they win over the user preferences
+  void addFieldSeen (int, const std::set<std::string> &);
   void setGridColorOptions (const OptionColor &);
   void setGridScaleOptions (float);
   void setColorBarOptions (const OptionsColorbar &);

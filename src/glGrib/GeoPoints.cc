@@ -3,6 +3,7 @@
 #include "glGrib/Resolve.h"
 #include "glGrib/SQLite.h"
 #include "glGrib/Utf8.h"
+#include "glGrib/Palette.h"
 
 #include <iostream>
 #include <stdexcept>
@@ -623,7 +624,7 @@ void GeoPoints::setup (const OptionsGeoPoints & o, const std::vector<Field *> & 
 
   OptionsPoints po = opts.points;
   if (opts.omb.on && (! opts.omb.model.on) && opts.omb.symmetric.on
-   && (po.palette.min == OptionsPalette::defaultMin ()) && (po.palette.max == OptionsPalette::defaultMax ()))
+   && Palette::isDefaultMin (po.palette.min) && Palette::isDefaultMax (po.palette.max))
     {
       float m = 0.0f;
       for (size_t i = 0; i < n; i++)

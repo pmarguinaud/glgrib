@@ -3,208 +3,188 @@
 #include "glGrib/Palette.h"
 #include "glGrib/SQLite.h"
 #include "glGrib/Grok.h"
-#include "glGrib/Projection.h"
-#include "glGrib/View.h"
 
 #include <cstring>
+#include <locale>
 #include <time.h>
 #include <cmath>
 #include <map>
 #include <list>
+#include <fstream>
 
 namespace glGrib
 {
 
-std::istream & operator >> (std::istream & in, OptionProjection & p)
+// Values
+
+const std::string OptionsUtil::floatToString (float f)
 {
+  // Fewest digits that read back to the same float : 0.1 is written 0.1,
+  // and the largest float 3.40282347e+38
   std::string str;
-  in >> str;
-  Projection::typeFromString (str);  // Throws if the name is unknown
-  p = OptionProjection (str);
-  return in;
+  for (int p = 6; p <= 9; p++)
+    {
+      std::ostringstream out;
+      out.imbue (std::locale::classic ());
+      out.precision (p);
+      out << f;
+      str = out.str ();
+      std::istringstream in (str);
+      in.imbue (std::locale::classic ());
+      float g;
+      if ((in >> g) && (g == f))
+        break;
+    }
+  return str;
 }
 
-std::istream & operator >> (std::istream & in, OptionTransformation & t)
+namespace
 {
-  std::string str;
-  in >> str;
-  View::typeFromString (str);        // Throws if the name is unknown
-  t = OptionTransformation (str);
-  return in;
+
+// Read a whole number : the text must hold the number and nothing else
+template <typename T>
+void readNumber (const std::string & str, T * v, const char * what)
+{
+  std::istringstream in (str);
+  in.imbue (std::locale::classic ());
+  T x;
+  in >> x;
+  if (in.fail ())
+    throw std::runtime_error (what);
+  in >> std::ws;
+  if (! in.eof ())
+    throw std::runtime_error (what);
+  *v = x;
 }
 
-std::istream & operator >> (std::istream & in, OptionLandscapeProjection & p)
+}
+
+void OptionsUtil::stringToFloat (const std::string & str, float * v)
 {
-  std::string str;
-  in >> str;
-  if ((str != "LONLAT") && (str != "WEBMERCATOR"))
-    throw std::runtime_error ("Unknown landscape projection `" + str
-                            + "' : valid projections are LONLAT, WEBMERCATOR");
-  p = OptionLandscapeProjection (str);
-  return in;
+  readNumber (str, v, "not a number, or out of the range of floats");
+}
+
+void OptionsUtil::stringToInt (const std::string & str, int * v)
+{
+  long int i;
+  readNumber (str, &i, "not an integer");
+  if ((i < std::numeric_limits<int>::min ()) || (i > std::numeric_limits<int>::max ()))
+    throw std::runtime_error ("out of the range of integers");
+  *v = static_cast<int> (i);
+}
+
+void OptionPaletteName::check (const std::string & name)
+{
+  // Built in : see Palette::createByName; default and none : no palette name
+  static const std::set<std::string> builtin =
+    {"default", "none", "cold_hot_temp", "cold_hot", "cloud", "cloud_auto"};
+
+  if (builtin.find (name) != builtin.end ())
+    return;
+
+  SQLite db (Resolve ("glGrib.db"));
+  SQLite::stmt st = db.prepare ("SELECT name FROM PALETTES WHERE name = ?;");
+  st.bindall (&name);
+  std::string n;
+  if (! st.fetchRow (&n))
+    throw std::runtime_error ("unknown palette : neither built in nor in table PALETTES of glGrib.db");
+}
+
+namespace
+{
+
+// Without the blanks at both ends (lists written by former versions : "#000000ff ")
+const std::string trim (const std::string & str)
+{
+  const size_t i = str.find_first_not_of (" \t");
+  if (i == std::string::npos)
+    return "";
+  const size_t j = str.find_last_not_of (" \t");
+  return str.substr (i, j - i + 1);
+}
+
 }
 
 namespace OptionsParserDetail
 {
 
-template <> const std::string optionTmpl    <int>                  ::type () { return std::string ("INTEGER"); }
-template <> const std::string optionTmpl    <float>                ::type () { return std::string ("FLOAT"); }
-template <> const std::string optionTmplList<int>                  ::type () { return std::string ("INTEGER-LIST"); }
-template <> const std::string optionTmplList<float>                ::type () { return std::string ("FLOAT-LIST"); }
-template <> const std::string optionTmpl     <OptionBlock>         ::type () { return std::string ("BLOCK"); }
-template <> const bool        optionTmpl     <OptionBlock>         ::hasHelp () { return false; }
-template <> const std::string optionTmpl     <OptionDate>          ::type () { return std::string ("DATE"); }
-template <> const std::string optionTmpl     <OptionColor>         ::type () { return std::string ("COLOR"); }
-template <> const std::string optionTmpl     <OptionScale>         ::type () { return std::string ("SCALE"); }
-template <> const std::string optionTmpl     <OptionLongitude>     ::type () { return std::string ("LONGITUDE"); }
-template <> const std::string optionTmpl     <OptionLatitude>      ::type () { return std::string ("LATITUDE"); }
-template <> const std::string optionTmpl     <OptionAngle>         ::type () { return std::string ("ANGLE"); }
-template <> const std::string optionTmpl     <OptionFieldType>     ::type () { return std::string ("FIELD-TYPE"); }
-template <> const std::string optionTmpl     <OptionPath>          ::type () { return std::string ("PATH"); }
-template <> const std::string optionTmpl     <OptionProjection>    ::type () { return std::string ("PROJECTION"); }
-template <> const std::string optionTmpl     <OptionPaletteName>   ::type () { return std::string ("PALETTE-NAME"); }
-template <> const std::string optionTmpl     <OptionTransformation>::type () { return std::string ("TRANSFORMATION"); }
-template <> const std::string optionTmpl     <OptionLandscapeProjection>::type () { return std::string ("LANDSCAPE-PROJECTION"); }
-template <> const std::string optionTmpl     <OptionFieldRef>      ::type () { return std::string ("FIELD-REF"); }
-template <> const std::string optionTmpl     <std::string>         ::type () { return std::string ("STRING"); }
-template <> const std::string optionTmpl     <std::string>         ::asString () const { return *value; }
-template <> const std::string optionTmpl     <std::string>         ::asJSON   () const { return OptionsUtil::escape (*value); }
-template <> const std::string optionTmpl     <OptionPath>          ::asJSON   () const { return OptionsUtil::escape (*value); }
-template <> const std::string optionTmpl     <OptionFieldRef>      ::asJSON   () const { return OptionsUtil::escape (*value); }
-template <> const std::string optionTmpl     <std::string>         ::asOption () const { return name + " " + OptionsUtil::escape (*value); }
-template <> const std::string optionTmplList<OptionColor>          ::type () { return std::string ("COLOR-LIST"); }
-template <> const std::string optionTmplList<OptionPath>           ::type () { return std::string ("PATH-LIST"); }
-template <> const std::string optionTmplList<OptionFieldRef>       ::type () { return std::string ("FIELD-REF-LIST"); }
-template <> const std::string optionTmplList<std::string>          ::type () { return std::string ("STRING-LIST"); }
-
-
 namespace
 {
 
-template <typename T> 
-const std::string listOfStringLikeAsString (const T & t) 
-{ 
-  std::string str; 
-  for (auto it = t.value->begin (); it != t.value->end (); ++it)
-    str = str + " " + *it;
-  return str;
+const std::vector<std::string> split (const std::string & str)
+{
+  std::vector<std::string> list;
+  std::istringstream in (str);
+  std::string word;
+  while (in >> word)
+    list.push_back (word);
+  return list;
 }
 
-template <typename T> 
-const std::string listOfStringLikeAsJSON (const T & t) 
-{ 
-  std::string json; 
-  for (auto it = t.value->begin (); it != t.value->end (); ++it)
-    {
-      if (it != t.value->begin ())
-        json += ",";
-      json += OptionsUtil::escape (*it);
-    }
-  return std::string ("[") + json + std::string ("]");
-}
-
-template <typename T> 
-const std::string listOfStringLikeAsOption (const T & t) 
-{ 
-  std::string str = t.name + " ";
-  for (auto it = t.value->begin (); it != t.value->end (); ++it)
-    str = str + " " + OptionsUtil::escape (*it);
+const std::string upper (std::string str)
+{
+  for (auto & c : str)
+    c = std::toupper (c);
   return str;
 }
 
 }
 
-template <> const std::string optionTmplList<std::string>::asString () const 
-{ 
-  return listOfStringLikeAsString (*this);
-}
-
-template <> const std::string optionTmplList<std::string>::asJSON () const 
-{ 
-  return listOfStringLikeAsJSON (*this);
-}
-
-template <> const std::string optionTmplList<std::string>::asOption () const 
-{ 
-  return listOfStringLikeAsOption (*this);
-}
-
-template <> const std::string optionTmplList<OptionPath>::asString () const 
-{ 
-  return listOfStringLikeAsString (*this);
-}
-
-template <> const std::string optionTmplList<OptionPath>::asJSON () const 
-{ 
-  return listOfStringLikeAsJSON (*this);
-}
-
-template <> const std::string optionTmplList<OptionPath>::asOption () const 
-{ 
-  return listOfStringLikeAsOption (*this);
-}
-
-template <> const std::string optionTmplList<OptionFieldRef>::asString () const 
-{ 
-  return listOfStringLikeAsString (*this);
-}
-
-template <> const std::string optionTmplList<OptionFieldRef>::asJSON () const 
-{ 
-  return listOfStringLikeAsJSON (*this);
-}
-
-template <> const std::string optionTmplList<OptionFieldRef>::asOption () const 
-{ 
-  return listOfStringLikeAsOption (*this);
-}
-
-template <> const std::string optionTmpl<bool>::type () { return std::string ("BOOLEAN"); }
-
-template <> void optionTmpl<bool>::set ()
+optionBase * optionBase::setChoices (const std::string & values)
 {
-  *value = true;
+  choices = split (values);
+  return this;
 }
 
-template <> void optionTmpl<std::string>::set (const std::string & v)
+optionBase * optionBase::setRange (double min, double max)
 {
-  *value = std::string (v);
+  range = true;
+  rmin = min;
+  rmax = max;
+  return this;
 }
 
-template <> void optionTmplList<std::string>::set (const std::string & v)
+const std::string optionBase::getChoices () const
 {
-  value->push_back (std::string (v));
+  std::string str;
+  for (const auto & c : choices)
+    str += (str.size () ? " " : "") + c;
+  return str;
 }
 
-template <> void optionTmpl<bool>::clear ()
+const std::string optionBase::getRange () const
 {
-  if (value != nullptr) 
-    *value = false; 
+  if (! range)
+    return "";
+  std::ostringstream out;
+  out << rmin << " to " << rmax;
+  return out.str ();
 }
 
-template <> const std::string optionTmpl<bool>::asString () const
+const std::string optionBase::choose (const std::string & str) const
 {
-  return *value ? std::string ("TRUE") : std::string ("FALSE");
+  if (choices.size () == 0)
+    return str;
+  for (const auto & c : choices)
+    if (upper (c) == upper (trim (str)))
+      return c;
+  throw std::runtime_error (badValue (str, "accepted values : " + getChoices ()));
 }
 
-template <> const std::string optionTmpl<bool>::asJSON () const
+void optionBase::checkRange (double x, const std::string & str) const
 {
-  return *value ? std::string ("true") : std::string ("false");
+  if (range && ((x < rmin) || (x > rmax)))
+    throw std::runtime_error (badValue (str, "accepted values : " + getRange ()));
 }
 
-template <> const std::string optionTmpl<bool>::asOption () const
+const std::string optionBase::badValue (const std::string & str, const std::string & why) const
 {
-  std::string val = name;
-  val.replace (val.length () - 3, 3, (*value ? ".on" : ".off"));
-  return val;
-}
-
-template <> int optionTmpl<bool>::hasArg () const
-{
-  return 0;
+  return "Option " + name + " : `" + str + "' is not a valid " + type () + " (" + why + ")";
 }
 
 };
+
+// Option values of the type of OptionDate and OptionColor
 
 std::ostream & operator << (std::ostream & out, const OptionDate & date)
 {
@@ -215,17 +195,40 @@ std::istream & operator >> (std::istream & in, OptionDate & date)
 {
   std::string str;
   in >> str;
-  OptionDate::parse (&date, str.c_str ());
+  OptionDate::parse (&date, str);
   return in;
 }
 
-void OptionDate::parse (OptionDate * date, const std::string & v)
+void OptionDate::parse (OptionDate * date, const std::string & str)
 {
-  sscanf (v.c_str (), "%4ld/%2ld/%2ld_%2ld:%2ld:%2ld", &date->year, 
-          &date->month, &date->day, &date->hour, &date->minute, &date->second);
+  const std::string v = trim (str);
+  OptionDate d;
+  int n = 0;
+  if ((sscanf (v.c_str (), "%4ld/%2ld/%2ld_%2ld:%2ld:%2ld%n", &d.year, &d.month, &d.day,
+               &d.hour, &d.minute, &d.second, &n) == 6) && (n == static_cast<int> (v.size ())))
+    ;
+  else if ((d = OptionDate (), n = 0, sscanf (v.c_str (), "%4ld/%2ld/%2ld%n", &d.year, &d.month, &d.day, &n) == 3)
+        && (n == static_cast<int> (v.size ())))
+    ;
+  else
+    throw std::runtime_error ("dates are written YYYY/MM/DD_hh:mm:ss or YYYY/MM/DD");
+
+  // The date by default (not set)
+  if (d == OptionDate ())
+    {
+      *date = d;
+      return;
+    }
+
+  if ((d.month < 1) || (d.month > 12) || (d.day < 1) || (d.day > 31)
+   || (d.hour < 0) || (d.hour > 23) || (d.minute < 0) || (d.minute > 59)
+   || (d.second < 0) || (d.second > 60))
+    throw std::runtime_error ("a field of the date is out of range");
+
+  *date = d;
 }
 
-const std::string OptionDate::asString () const 
+const std::string OptionDate::asString () const
 {
   char tmp[128];
   sprintf (tmp, "%4.4ld/%2.2ld/%2.2ld_%2.2ld:%2.2ld:%2.2ld", year, month, day, hour, minute, second);
@@ -249,18 +252,18 @@ OptionDate OptionDate::date_from_t (time_t time)
 
 time_t OptionDate::tFromDate (const OptionDate & d)
 {
-  struct tm t;                  
+  struct tm t;
   memset (&t, 0, sizeof (t));
-  t.tm_sec    = d.second;       
-  t.tm_min    = d.minute;       
-  t.tm_hour   = d.hour;         
-  t.tm_mday   = d.day;          
-  t.tm_mon    = d.month - 1;    
-  t.tm_year   = d.year - 1900;  
-  return timegm (&t);             
+  t.tm_sec    = d.second;
+  t.tm_min    = d.minute;
+  t.tm_hour   = d.hour;
+  t.tm_mday   = d.day;
+  t.tm_mon    = d.month - 1;
+  t.tm_year   = d.year - 1900;
+  return timegm (&t);
 }
 
-OptionDate OptionDate::interpolate 
+OptionDate OptionDate::interpolate
 (
   const OptionDate & d1, const OptionDate & d2, const float alpha
 )
@@ -277,20 +280,19 @@ std::istream & operator >> (std::istream & in, OptionColor & color)
 {
   std::string str;
   in >> str;
-  OptionColor::parse (&color, str.c_str ());
+  OptionColor::parse (&color, str);
   return in;
 }
 
-void OptionColor::parse (OptionColor * value, const std::string & v)
+void OptionColor::parse (OptionColor * value, const std::string & str)
 {
-  if ((v[0] == '#') && (v.length () == 7 || v.length () == 9))
-    {
-      *value = colorByHexa (v);
-    }
-  else 
-    {
-      *value = colorByName (v);
-    }
+  const std::string v = trim (str);
+  if (v.size () == 0)
+    throw std::runtime_error ("empty colour");
+  if (v[0] == '#')
+    *value = colorByHexa (v);
+  else
+    *value = colorByName (v);
 }
 
 OptionColor::OptionColor (const std::string & str)
@@ -301,30 +303,23 @@ OptionColor::OptionColor (const std::string & str)
 OptionColor OptionColor::colorByHexa (const std::string & name)
 {
   OptionColor color;
-  if (name.length () == 7)
-    {
-      if (sscanf (name.c_str (), "#%2x%2x%2x", &color.r, &color.g, &color.b) != 3)
-        goto error;
-    }
-  else if (name.length () == 9)
-    {
-      if (sscanf (name.c_str (), "#%2x%2x%2x%2x", &color.r, &color.g, &color.b, &color.a) != 4)
-        goto error;
-    }
-  else
-    {
-      goto error;
-    }
-  return color;
 
-error:
-  throw std::runtime_error ("Cannot parse hexa color");
+  const bool hexa = std::all_of (name.begin () + 1, name.end (), [] (char c) { return isxdigit (c); });
+
+  if (hexa && (name.length () == 7))
+    sscanf (name.c_str (), "#%2x%2x%2x", &color.r, &color.g, &color.b);
+  else if (hexa && (name.length () == 9))
+    sscanf (name.c_str (), "#%2x%2x%2x%2x", &color.r, &color.g, &color.b, &color.a);
+  else
+    throw std::runtime_error ("colours are written #rrggbb, #rrggbbaa, name or name#aa");
+
+  return color;
 }
 
 namespace
 {
 typedef std::map<std::string,std::string> name2hexa_t;
-name2hexa_t name2hexa = 
+name2hexa_t name2hexa =
 {
    {"red",   "#ff0000"},
    {"green", "#00ff00"},
@@ -336,54 +331,54 @@ name2hexa_t name2hexa =
 
 OptionColor OptionColor::colorByName (const std::string & n)
 {
-  OptionColor color;
-
   int len = n.length ();
-  std::string name;
+  std::string name = n;
+  int alpha = 255;
 
-  if ((len > 3) && (n[len-3] == '#') && isalpha (n[len-2]) && isalpha (n[len-1]))
+  // name#aa : alpha in hexadecimal
+  if ((len > 3) && (n[len-3] == '#') && isxdigit (n[len-2]) && isxdigit (n[len-1]))
     {
       name = n.substr (0, len-3);
-      sscanf (name.substr (len-2).c_str (), "%2x", &color.a);
-    }
-  else
-    {
-      name = n;
+      sscanf (n.substr (len-2).c_str (), "%2x", &alpha);
     }
 
-  name2hexa_t::const_iterator it = name2hexa.find (std::string (name));
+  OptionColor color;
+
+  name2hexa_t::const_iterator it = name2hexa.find (name);
   if (it != name2hexa.end ())
-    return colorByHexa (it->second.c_str ());
-
-  SQLite db (Resolve ("glGrib.db"));
-
-  SQLite::stmt st = db.prepare ("SELECT hexa FROM COLORS WHERE name = ?;");
-  st.bindall (&name);
-
-  std::string hexa;
-  if (st.fetchRow (&hexa))
     {
-      if (sscanf (&hexa[0], "#%2x%2x%2x", &color.r, &color.g, &color.b) != 3)
-        throw std::runtime_error ("Cannot parse hexa color");
-      name2hexa.insert (std::pair<std::string,std::string>(std::string (name), hexa));
+      color = colorByHexa (it->second);
     }
   else
     {
-      throw std::runtime_error (std::string ("Cannot find color `") + std::string (name) + std::string ("'"));
+      SQLite db (Resolve ("glGrib.db"));
+
+      SQLite::stmt st = db.prepare ("SELECT hexa FROM COLORS WHERE name = ?;");
+      st.bindall (&name);
+
+      std::string hexa;
+      if (! st.fetchRow (&hexa))
+        throw std::runtime_error ("unknown colour name");
+      color = colorByHexa (hexa);
+      name2hexa.insert (std::pair<std::string,std::string> (name, hexa));
     }
+
+  color.a = alpha;
 
   return color;
 }
 
+// Tokens
+
 const std::string OptionsUtil::escape (const std::string & token)
-{ 
+{
   std::string tok;
 
   for (size_t i = 0; i < token.length (); i++)
     {
-      if (token[i] == '"') 
+      if (token[i] == '"')
         tok.push_back ('\\');
-      if (token[i] == '\\') 
+      if (token[i] == '\\')
         tok.push_back ('\\');
       tok.push_back (token[i]);
     }
@@ -391,10 +386,32 @@ const std::string OptionsUtil::escape (const std::string & token)
   return '"' + tok + '"';
 }
 
+const std::string OptionsUtil::stripComment (const std::string & line)
+{
+  int q = 0, qq = 0;
+  for (size_t i = 0; i < line.length (); i++)
+    {
+      char c = line[i];
+      if (c == '\\')
+        {
+          i++;
+          continue;
+        }
+      if ((c == '"') && (q == 0))
+        qq = 1 - qq;
+      else if ((c == '\'') && (qq == 0))
+        q = 1 - q;
+      else if ((c == '#') && (q == 0) && (qq == 0)
+            && ((i == 0) || (line[i-1] == ' ') || (line[i-1] == '\t'))
+            && ((i + 1 == line.length ()) || (line[i+1] == ' ') || (line[i+1] == '\t')))
+        return line.substr (0, i);
+    }
+  return line;
+}
 
 const std::string OptionsUtil::nextToken (std::string * line)
 {
-  while (line->length () && (*line)[0] == ' ')
+  while (line->length () && (((*line)[0] == ' ') || ((*line)[0] == '\t')))
     *line = line->substr (1);
 
   std::string token = std::string ("");
@@ -409,7 +426,7 @@ const std::string OptionsUtil::nextToken (std::string * line)
 
       if ((qq == 0) && (q == 0))
         {
-          if (c == ' ')
+          if ((c == ' ') || (c == '\t'))
             break;
           if (c == '"')
             {
@@ -458,7 +475,22 @@ cont:
   return token;
 }
 
-bool OptionsParser::parse (int _argc, const char * _argv[], 
+// Parser
+
+void OptionsParser::add (OptionsParserDetail::optionBase * option, const OptionsCallback::opt * o)
+{
+  if (o != nullptr)
+    option->hidden = o->hidden;
+  if (! name2option.insert (std::make_pair (option->name, option)).second)
+    {
+      const std::string name = option->name;
+      delete option;
+      throw std::logic_error ("Option " + name + " declared twice");
+    }
+  listoptions.push_back (option->name);
+}
+
+bool OptionsParser::parse (int _argc, const char * _argv[],
 		           const std::set<std::string> * skip)
 {
   int argc = _argc;
@@ -471,11 +503,11 @@ bool OptionsParser::parse (int _argc, const char * _argv[],
   try
     {
       OptionsParserDetail::optionBase * opt = nullptr;
+      int nval = 0; // Number of values given to opt
 
       while (argv.size () > 0)
         {
-          std::list<std::string>::iterator it = argv.begin ();
-          std::string arg = *it;
+          std::string arg = argv.front ();
           argv.pop_front ();
           int len = arg.length ();
 
@@ -486,11 +518,12 @@ bool OptionsParser::parse (int _argc, const char * _argv[],
               std::list<std::string> ll;
               std::ifstream fp (include);
               if (! fp)
-                throw std::runtime_error (std::string ("Cannot open file `") 
+                throw std::runtime_error (std::string ("Cannot open file `")
                       + include + std::string ("' for reading"));
               std::string line;
               while (std::getline (fp, line))
                 {
+                  line = OptionsUtil::stripComment (line);
                   while (1)
                     {
                       std::string token = OptionsUtil::nextToken (&line);
@@ -509,120 +542,125 @@ bool OptionsParser::parse (int _argc, const char * _argv[],
             }
           else if (arg == std::string ("}-")) // Close option group
             {
+              if (ctx.size () == 0)
+                throw std::runtime_error ("`}-' closes no group of options");
               ctx.pop_back ();
+              opt = nullptr;
             }
-          else if (arg.substr (0, 2) == std::string ("--"))
+          else if ((len > 2) && (arg.substr (0, 2) == std::string ("--")))
             {
-              int len = arg.length ();
-              if (arg.substr (len-2, 2) == std::string ("-{")) // Start option group
+              if ((len > 4) && (arg.substr (len-2, 2) == std::string ("-{"))) // Start option group
                 {
                   ctx.push_back (arg.substr (2, len-4));
+                  opt = nullptr;
+                  continue;
+                }
+
+              if (ctx.size () > 0) // We have an active option group; prepend its name to the option being processed
+                {
+                  std::string a = arg.substr (2);
+                  arg = "";
+                  for (size_t i = 0; i < ctx.size (); i++)
+                    if (i == 0)
+                      arg = ctx[i];
+                    else
+                      arg = arg + "." + ctx[i];
+                  arg = "--" + arg + "." + a;
+                }
+
+              if ((arg == "--pod") || (arg == "--json") || (arg == "--help") || (arg == "--help-long"))
+                {
+                  help = true;
+                  if (arg == "--pod")
+                    showPOD ();
+                  else if (arg == "--json")
+                    showJSON ();
+                  else if (arg == "--help")
+                    showHelpShort ();
+                  else if (argv.size () > 0) // --help-long PREFIX
+                    {
+                      std::string prefix = argv.front ();
+                      if (prefix.substr (0, 2) != "--")
+                        prefix = "--" + prefix;
+                      showHelpLong (prefix);
+                    }
+                  else
+                    showHelpLong ();
+                  return false;
+                }
+
+              auto it = name2option.find (arg);
+              bool off = false;
+
+              if (it != name2option.end ()) // Set option
+                {
+                  opt = it->second;
+                  // A group of options given alone (as written by former versions of get) does nothing
+                  if (opt->isBlock ())
+                    {
+                      nval = 0;
+                      do_skip = false;
+                      continue;
+                    }
+                }
+              else if ((arg.length () > 4) && (arg.substr (arg.length () - 4, 4) == ".off"))
+                {
+                  std::string a = arg;
+                  a.replace (a.length () - 4, 4, ".on");
+                  it = name2option.find (a);
+                  if ((it == name2option.end ()) || it->second->hasArg ())
+                    throw std::runtime_error (std::string ("Unknown option ") + arg);
+                  arg = a;
+                  opt = it->second;
+                  off = true;
                 }
               else
                 {
-
-                  if (ctx.size () > 0) // We have an active option group; prepend its name to the option being processed
-                    {
-                      std::string a = arg.substr (2);
-                      arg = "";
-                      for (size_t i = 0; i < ctx.size (); i++)
-                        if (i == 0)
-                          arg = ctx[i];
-                        else
-                          arg = arg + "." + ctx[i];
-                      arg = "--" + arg + "." + a;
-                    }
-
-                  if (arg == "--pod")
-                    {
-                      showPOD ();
-                      return false;
-                    }
-
-                  if (arg == "--json")
-                    {
-                      showJSON ();
-                      return false;
-                    }
-
-                  if (arg == "--help")
-                    {
-                      showHelpShort ();
-                      return false;
-                    }
-
-                  if (arg == "--help-long")
-                    {
-                      showHelpLong ();
-                      return false;
-                    }
-
-                  bool found = name2option.find (arg) != name2option.end ();
-
-                  if (found) // Set option
-                    {
-                      do_skip = skip && (skip->find (arg) != skip->end ());
-
-                      seen.insert (arg);
-                      opt = name2option[arg];
-		      if (! do_skip)
-		        {
-                          opt->clear (); // Clear option; this means that if options appears several times, then the last setting is taken into account
-                          if (! opt->hasArg ())
-                            opt->set ();
-			}
-                    }
-                  else if (arg.substr (arg.length () - 4, 4) == ".off")
-                    {
-                      std::string a = arg;
-                      a.replace (a.length () - 4, 4, ".on"); 
-                      found = name2option.find (a) != name2option.end ();
-                      if (found) // Unset option
-                        {
-                          do_skip = skip && (skip->find (a) != skip->end ());
-                          seen.insert (a);
-                          opt = name2option[a];
-			  if (! do_skip)
-                            opt->clear (); // Set boolean option to false
-                        }
-                    }
-
-                  if (! found)
-                    throw std::runtime_error (std::string ("Unknown option ") + arg);
+                  throw std::runtime_error (std::string ("Unknown option ") + arg);
                 }
+
+              do_skip = skip && (skip->find (arg) != skip->end ());
+              seen.insert (arg);
+              nval = 0;
+
+	      if (! do_skip)
+		{
+                  // If an option appears several times, the last setting is taken into account
+                  opt->clear ();
+                  if ((! opt->hasArg ()) && (! off)) // --x.on
+                    opt->set ();
+		}
             }
           else if (opt == nullptr)
             {
               throw std::runtime_error (std::string ("Error parsing options: no valid option for `") + arg + std::string ("'"));
             }
-          else if (! do_skip)
+          else
             {
-              opt->set (arg);
+              nval++;
+              if (opt->hasArg () && (! opt->isList ()) && (nval > 1))
+                throw std::runtime_error ("Option " + opt->name + " takes one value (`" + arg + "' is one too many)");
+              if (! do_skip)
+                opt->set (arg);
+              else if (! opt->hasArg ())
+                opt->set (arg); // Throws
             }
 
         }
+
+      if (ctx.size () > 0)
+        throw std::runtime_error ("Group of options --" + ctx.back () + "-{ not closed by }-");
     }
   catch (const std::exception & e)
     {
-      std::cout << "Failed to parse options : " << e.what () << std::endl;
+      std::cerr << "Failed to parse options : " << e.what () << std::endl;
       return false;
     }
-
-
 
   return true;
 }
 
-
-void OptionsParser::startBlock 
-  (const std::string & path, const std::string & name, 
-   const std::string & desc, const OptionsCallback::opt * opt)
-{
-  createOption (std::string ("--") + path, new OptionsParserDetail::optionTmpl<OptionBlock> 
-                (path, desc, (OptionBlock*)nullptr), opt); 
-}
-
-bool OptionsBase::parse (int argc, const char * argv[], 
+bool OptionsBase::parse (int argc, const char * argv[],
 		                 const std::set<std::string> * skip)
 {
   OptionsParser p;
@@ -634,7 +672,7 @@ bool OptionsBase::parse (const char * args, const std::set<std::string> * skip)
 {
   std::string line (args);
   std::vector<std::string> list;
- 
+
   while (1)
     {
       std::string token = OptionsUtil::nextToken (&line);
@@ -644,14 +682,14 @@ bool OptionsBase::parse (const char * args, const std::set<std::string> * skip)
     }
 
   int argc = 1 + list.size ();
-  const char * argv [argc];
+  std::vector<const char *> argv (argc);
 
   for (size_t i = 0; i < list.size (); i++)
     argv[1+i] = list[i].c_str ();
 
   OptionsParser p;
   traverse ("", &p);
-  return p.parse (argc, argv, skip);
+  return p.parse (argc, argv.data (), skip);
 }
 
 bool Options::parse (int argc, const char * argv[], const std::set<std::string> * skip)
@@ -706,22 +744,20 @@ bool Options::parse (int argc, const char * argv[], const std::set<std::string> 
   OptionsParser p;
   traverse ("", &p);
   if (! p.parse (argc, argv, skip))
-    return false;
+    {
+      helpShown = p.helpShown ();
+      return false;
+    }
 
   std::set<std::string> seen = p.getSeenOptions ();
 
-  // Should go in method like postProcessOption
+  // Options given for each field, without the prefix --field[i]
   for (size_t i = 0; i < field.size (); i++)
     {
-      std::string prefix = "--field[" +  std::to_string (i) + "]";
-      for (std::set<std::string>::iterator it = seen.begin (); it != seen.end (); ++it)
-        if (it->substr (0, prefix.length ()) == prefix)
-          {
-            std::string str = *it;
-	    str.replace (0, 1 + prefix.length (), "");
-	    str = "--" + str;
-            field[i].seen.insert (str);
-	  }
+      std::string prefix = "--field[" +  std::to_string (i) + "].";
+      for (const auto & s : seen)
+        if (s.substr (0, prefix.length ()) == prefix)
+          field[i].seen.insert ("--" + s.substr (prefix.length ()));
     }
 
   return true;
@@ -729,14 +765,36 @@ bool Options::parse (int argc, const char * argv[], const std::set<std::string> 
 
 bool OptionsParser::seenOption (const std::string & name) const
 {
-  for (std::set<std::string>::const_iterator it = seen.begin (); 
-       it != seen.end (); ++it)
-    {
-      const std::string & n = *it;
-      if (n.substr (0, name.length ()) == name)
-        return true;
-    }
+  for (const auto & n : seen)
+    if (n.substr (0, name.length ()) == name)
+      return true;
   return false;
+}
+
+namespace
+{
+
+// Under a prefix : the option itself, or an option whose name continues with . or [
+bool underPrefix (const std::string & name, const std::string & prefix)
+{
+  if (name.substr (0, prefix.size ()) != prefix)
+    return false;
+  if ((name.size () == prefix.size ()) || (prefix == "--"))
+    return true;
+  const char c = name[prefix.size ()];
+  return (c == '.') || (c == '[') || (prefix.back () == '.');
+}
+
+// Long names and descriptions : a buffer of the size of the text
+const std::string format (const char * fmt, const std::string & name, const std::string & type,
+                          const std::string & value, const std::string & desc)
+{
+  const int size = snprintf (nullptr, 0, fmt, name.c_str (), type.c_str (), value.c_str (), desc.c_str ());
+  std::vector<char> str (size + 1);
+  snprintf (str.data (), str.size (), fmt, name.c_str (), type.c_str (), value.c_str (), desc.c_str ());
+  return std::string (str.data ());
+}
+
 }
 
 const std::string OptionsParser::getPOD
@@ -761,21 +819,26 @@ pod += getHelpShort ();
 
 glgrib is an application to display fields encoded in GRIB edition 2 using OpenGL.
 
-Features : raster, contour, vector, colorbar, mapscale, coastlines, borders. Lat/lon, lambert, 
-gaussian grid. GLFW backend for interactive display, EGL backend for batch processing without 
-X11 display. Backends are plugins, loaded at run time (--render.backend auto, glfw or egl); 
-glgrib --backends lists those installed. glgrib-glfw and glgrib-egl are glgrib with --render.backend 
+Features : raster, contour, vector, colorbar, mapscale, coastlines, borders. Lat/lon, lambert,
+gaussian grid. GLFW backend for interactive display, EGL backend for batch processing without
+X11 display. Backends are plugins, loaded at run time (--render.backend auto, glfw or egl);
+glgrib --backends lists those installed. glgrib-glfw and glgrib-egl are glgrib with --render.backend
 glfw and egl.
+
+Options are given as --name value; boolean options as --name.on or --name.off. Options taking
+a list take every value up to the next option. --name-{ ... }- prefixes name. to the options
+between the braces. --{file} reads options from file; a # at the start of a word followed by a
+blank starts a comment.
 
 Tested on :
 
-VGA compatible controller: Intel Corporation Xeon E3-1200 v3/4th Gen Core Processor Integrated Graphics Controller (rev 06) 
+VGA compatible controller: Intel Corporation Xeon E3-1200 v3/4th Gen Core Processor Integrated Graphics Controller (rev 06)
 
-VGA compatible controller: Intel Corporation HD Graphics 530 (rev 06) 
+VGA compatible controller: Intel Corporation HD Graphics 530 (rev 06)
 
-VGA compatible controller: Advanced Micro Devices, Inc. [AMD/ATI] Wani [Radeon R5/R6/R7 Graphics] (rev c8) 
+VGA compatible controller: Advanced Micro Devices, Inc. [AMD/ATI] Wani [Radeon R5/R6/R7 Graphics] (rev c8)
 
-3D controller: NVIDIA Corporation GV100GL [Tesla V100S PCIe 32GB] (rev a1) 
+3D controller: NVIDIA Corporation GV100GL [Tesla V100S PCIe 32GB] (rev a1)
 
 
 =head1 OPTIONS
@@ -785,9 +848,7 @@ VGA compatible controller: Advanced Micro Devices, Inc. [AMD/ATI] Wani [Radeon R
 
 )POD";
 
-  int len = prefix.size ();
-
-  const char * format = R"FORMAT(
+  const char * fmt = R"FORMAT(
 =item C<%s>
 
 Type : C<%s>
@@ -798,36 +859,17 @@ Description : %s
 
 )FORMAT";
 
-  std::vector<std::string> list;
-
-  if (sort)
+  for (auto & it : filterOptions (prefix, show_hidden, sort))
     {
-      for (name2option_t::iterator it = name2option.begin (); 
-           it != name2option.end (); ++it)
-        list.push_back (it->first);
+      OptionsParserDetail::optionBase * opt = it->second;
+      if (! opt->hasHelp ())
+        continue;
+      pod += format (fmt, it->first, opt->type (), opt->asHelp (), opt->desc);
+      if (opt->getChoices () != "")
+        pod += "Values : C<" + opt->getChoices () + ">\n\n";
+      if (opt->getRange () != "")
+        pod += "Values : C<" + opt->getRange () + ">\n\n";
     }
-  else
-    {
-      list = listoptions;
-    }
-
-  for (const auto & opt_name : list)
-    if (opt_name.substr (0, len) == prefix)
-      {   
-        auto it = name2option.find (opt_name);
-	OptionsParserDetail::optionBase * opt = it->second;
-        if (! opt->hasHelp ())
-          continue;
-        if ((! show_hidden) && (opt->hidden))
-          continue;
-        // Long names and descriptions : a buffer of the size of the text
-        const int size = snprintf (nullptr, 0, format, it->first.c_str (), opt->type ().c_str (),
-                                   opt->asString ().c_str (), opt->desc.c_str ());
-        std::vector<char> str (size + 1);
-        snprintf (str.data (), str.size (), format, it->first.c_str (), opt->type ().c_str (), 
-                  opt->asString ().c_str (), opt->desc.c_str ());
-	pod += std::string (str.data ());
-      }   
 
   pod += R"POD(
 
@@ -877,7 +919,7 @@ const std::string OptionsParser::getHelpShort () const
 {
   std::string help = R"HELP(
 
-Review (use PageUp/PageDown) : 
+Review (use PageUp/PageDown) :
 
   $ glgrib share/data/diff/ICMSHFCST+0001
 
@@ -891,50 +933,59 @@ Diff :
   $ glgrib --diff  share/data/diff/ICMSHFCST+0001 share/data/diff/ICMSHFCST+0002
 
 With full options :
-  
+
   $ glgrib --field[0].path share/data/ecmwf/ecmf_0_1_0_ml_137_q.grib2 --coast.on
 
-Use option --help-long to get full help.
+Use option --help-long to get full help, --help-long PREFIX for the options under PREFIX
+(for instance --help-long --field[0].palette).
 
 )HELP";
 
   return help;
 }
-  
-void OptionsParser::showHelpLong ()
+
+void OptionsParser::showHelpLong (const std::string & prefix)
 {
   showHelpShort ();
   std::cout << "All options:" << std::endl << std::endl;
-  std::cout << getHelp ("--");
+  // Options of a prefix : also the hidden ones (--field[1], ...)
+  std::cout << getHelp (prefix, prefix != "--");
 }
 
-const std::string OptionsParser::asOption (OptionsParser & p2) 
+const std::string OptionsParser::asOption (OptionsParser & p2)
 {
   std::string str;
 
-  for (name2option_t::const_iterator it = name2option.begin (); 
-       it != name2option.end (); ++it)
+  for (auto & it : filterOptions ("--", true, false, &p2))
     {
-	OptionsParserDetail::optionBase * opt1 = it->second;
-	OptionsParserDetail::optionBase * opt2 = p2.name2option[it->first];
-
-	std::string str1 = opt1->asOption ();
-	std::string str2 = opt2->asOption ();
-
-	if (str1 != str2)
-	  str = str + str1 + " ";
+      const std::string opt = it->second->asOption ();
+      if (opt != "")
+        str += (str.size () ? " " : "") + opt;
     }
 
   return str;
 }
 
-void OptionsParser::getValue 
-   (std::vector<std::string> * list, const std::string & prefix, 
+bool OptionsParser::isEqual (OptionsParser & p2)
+{
+  for (const auto & it : name2option)
+    {
+      auto it2 = p2.name2option.find (it.first);
+      if ((it2 == p2.name2option.end ()) || (! it.second->isEqual (it2->second)))
+        return false;
+    }
+  return name2option.size () == p2.name2option.size ();
+}
+
+void OptionsParser::getValue
+   (std::vector<std::string> * list, const std::string & prefix,
     bool show_hidden, bool sort, OptionsParser * p1)
 {
   for (auto & it : filterOptions (prefix, show_hidden, sort, p1))
     {
       OptionsParserDetail::optionBase * opt = it->second;
+      if (opt->isBlock ())
+        continue;
       if (opt->hasArg ())
         {
           list->push_back (it->first);
@@ -948,66 +999,43 @@ void OptionsParser::getValue
 
 }
 
-const std::string OptionsParser::getHelp 
+const std::string OptionsParser::getHelp
   (const std::string & prefix, bool show_hidden, bool sort)
 {
   std::string help;
 
   size_t name_size = 0, type_size = 0;
-  int len = prefix.size ();
 
-  for (name2option_t::iterator it = name2option.begin (); 
-       it != name2option.end (); ++it)
-    if (it->first.substr (0, len) == prefix)
-      {   
-        name_size = std::max (it->first.length (), name_size);
-        type_size = std::max (it->second->type ().length (), type_size);
-      }   
+  const auto list = filterOptions (prefix, show_hidden, sort);
 
-  char format[64];
-  sprintf (format, 
+  for (auto & it : list)
+    {
+      name_size = std::max (it->first.length (), name_size);
+      type_size = std::max (it->second->type ().length (), type_size);
+    }
+
+  char fmt[64];
+  sprintf (fmt,
            " %%-%lds : %%-%lds :"
-	   "      %%s\n" 
 	   "      %%s\n"
-	   "\n",
+	   "      %%s\n",
 	   name_size, type_size);
 
-  std::vector<std::string> list;
-
-  if (sort)
+  for (auto & it : list)
     {
-      for (name2option_t::iterator it = name2option.begin (); 
-           it != name2option.end (); ++it)
-        list.push_back (it->first);
+      OptionsParserDetail::optionBase * opt = it->second;
+      if (! opt->hasHelp ())
+        continue;
+      help += format (fmt, it->first, opt->type (), opt->asHelp (), opt->desc);
+      if (opt->getChoices () != "")
+        help += "      Values : " + opt->getChoices () + "\n";
+      if (opt->getRange () != "")
+        help += "      Values : " + opt->getRange () + "\n";
+      help += "\n";
     }
-  else
-    {
-      list = listoptions;
-    }
-
-  for (const auto & opt_name : list)
-    if (opt_name.substr (0, len) == prefix)
-      {   
-        auto it = name2option.find (opt_name);
-	OptionsParserDetail::optionBase * opt = it->second;
-        if (! opt->hasHelp ())
-          continue;
-        if ((! show_hidden) && (opt->hidden))
-          continue;
-        // Long names and descriptions : a buffer of the size of the text
-        const int size = snprintf (nullptr, 0, format, it->first.c_str (), opt->type ().c_str (),
-                                   opt->asString ().c_str (), opt->desc.c_str ());
-        std::vector<char> str (size + 1);
-        snprintf (str.data (), str.size (), format, it->first.c_str (), opt->type ().c_str (), 
-                  opt->asString ().c_str (), opt->desc.c_str ());
-	help += std::string (str.data ());
-      }   
 
   return help;
 }
-
-
-
 
 const std::vector<OptionsParser::name2option_t::iterator>
 OptionsParser::filterOptions
@@ -1016,48 +1044,41 @@ OptionsParser::filterOptions
 {
   std::vector<name2option_t::iterator> listOpts;
 
-  OptionsParser * p0 = this;
-
-  int len = prefix.size ();
-
   std::vector<std::string> list;
 
   if (sort)
     {
-      for (name2option_t::iterator it0 = p0->name2option.begin (); 
-           it0 != p0->name2option.end (); ++it0)
-        list.push_back (it0->first);
+      for (const auto & it : name2option)
+        list.push_back (it.first);
     }
   else
     {
-      list = p0->listoptions;
+      list = listoptions;
     }
 
   for (const auto & opt_name : list)
-    if (opt_name.substr (0, len) == prefix)
-      {   
-        auto it0 = p0->name2option.find (opt_name);
+    if (underPrefix (opt_name, prefix))
+      {
+        auto it0 = name2option.find (opt_name);
 	OptionsParserDetail::optionBase * opt0 = it0->second;
 
         if ((! show_hidden) && (opt0->hidden))
           continue;
 
-
         if (p1 != nullptr)
           {
-            auto it1 = p1->name2option.find (it0->first);
-            OptionsParserDetail::optionBase * opt1 = it1->second;
-            if (opt0->isEqual (opt1))
+            auto it1 = p1->name2option.find (opt_name);
+            if ((it1 != p1->name2option.end ()) && opt0->isEqual (it1->second))
               continue;
           }
 
         listOpts.push_back (it0);
-      }   
+      }
 
   return listOpts;
 }
 
-const std::string OptionsParser::getJSON 
+const std::string OptionsParser::getJSON
    (const std::string & prefix, bool show_hidden, bool sort, OptionsParser * p1)
 {
   std::string json = "[";
@@ -1070,12 +1091,13 @@ const std::string OptionsParser::getJSON
       if (json.length () > 1)
         json += ",";
 
-      json += std::string ("[\"") + it->first + "\",\"" 
-                + opt->type () + "\",\"" + opt->desc + "\"";
- 
+      json += "[" + OptionsUtil::escape (it->first) + ","
+                  + OptionsUtil::escape (opt->type ()) + ","
+                  + OptionsUtil::escape (opt->desc);
+
       if (json_opt.length () > 0)
-        json += std::string (",") + json_opt;
- 
+        json += "," + json_opt;
+
       json += "]";
     }
 
@@ -1084,7 +1106,7 @@ const std::string OptionsParser::getJSON
   return json;
 }
 
-const std::string OptionsBase::asOption (OptionsBase & opt2) 
+const std::string OptionsBase::asOption (OptionsBase & opt2)
 {
   auto & opt1 = *this;
   OptionsParser p1, p2;
@@ -1096,8 +1118,7 @@ const std::string OptionsBase::asOption (OptionsBase & opt2)
 
 bool OptionsField::parseUnseen (const char * args)
 {
-  parse (args, &seen);
-  return true;
+  return parse (args, &seen);
 }
 
 bool operator== (const OptionsBase & o1, const OptionsBase & o2)
@@ -1107,12 +1128,7 @@ bool operator== (const OptionsBase & o1, const OptionsBase & o2)
   OptionsParser p1, p2;
   _o1->traverse ("", &p1);
   _o2->traverse ("", &p2);
-  std::vector<std::string> str1, str2;
-
-  p1.getValue (&str1, "--", true);
-  p2.getValue (&str2, "--", true);
-
-  return str1 == str2;
+  return p1.isEqual (p2);
 }
 
 }

@@ -9,6 +9,8 @@
 #include <stdexcept>
 #include <limits>
 #include <algorithm>
+#include <type_traits>
+#include <cmath>
 #include <time.h>
 
 
@@ -19,6 +21,13 @@ namespace OptionsUtil
 {
   const std::string nextToken (std::string *);
   const std::string escape (const std::string &);
+  // Remove a comment : a # at the start of a token, followed by a blank or the end of the line
+  const std::string stripComment (const std::string &);
+  // Shortest text that reads back to the same float
+  const std::string floatToString (float);
+  // Strict conversions : the whole text must be a number
+  void stringToFloat (const std::string &, float *);
+  void stringToInt (const std::string &, int *);
 };
 
 
@@ -44,24 +53,24 @@ public:
   }
 
   OptionFloatLike & operator += (float s)
-  { 
+  {
     value += s;
     return *this;
   }
 
   OptionFloatLike & operator -= (float s)
-  { 
+  {
     value -= s;
     return *this;
   }
 
   friend bool operator == (const OptionFloatLike & s1, const OptionFloatLike & s2)
-  {  
+  {
     return s1.value == s2.value;
   }
 
   friend bool operator != (const OptionFloatLike & s1, const OptionFloatLike & s2)
-  {  
+  {
     return ! (s1 == s2);
   }
 
@@ -80,15 +89,17 @@ private:
   float value = 0.0f;
 };
 
-#define DEF_OPTION_FLOAT(c) \
+// Floats with a type name of their own (shown by the help)
+#define DEF_OPTION_FLOAT(c,n) \
 class c : public OptionFloatLike \
-{ public: using OptionFloatLike::OptionFloatLike; }
+{ public: using OptionFloatLike::OptionFloatLike; \
+  static const char * typeName () { return n; } }
 
 
-DEF_OPTION_FLOAT (OptionScale);
-DEF_OPTION_FLOAT (OptionLongitude);
-DEF_OPTION_FLOAT (OptionLatitude);
-DEF_OPTION_FLOAT (OptionAngle);
+DEF_OPTION_FLOAT (OptionScale,     "SCALE");
+DEF_OPTION_FLOAT (OptionLongitude, "LONGITUDE");
+DEF_OPTION_FLOAT (OptionLatitude,  "LATITUDE");
+DEF_OPTION_FLOAT (OptionAngle,     "ANGLE");
 
 class OptionStringLike
 {
@@ -96,6 +107,9 @@ public:
   OptionStringLike () {}
   OptionStringLike (const std::string & p) : value (p) {}
   OptionStringLike (const char * p) : value (p) {}
+
+  // Called before a value is accepted; throws if it is not valid
+  static void check (const std::string &) {}
 
   operator const std::string & () const
   {
@@ -141,11 +155,11 @@ public:
   friend bool operator!= (OptionStringLike const & osl1, const char * osl2)
   {
     return ! (osl1 == osl2);
-  } 
+  }
   friend bool operator!= (OptionStringLike const & osl1, OptionStringLike const & osl2)
   {
     return ! (osl1 == osl2);
-  } 
+  }
   std::string operator+ (const std::string & s) const
   {
     return value + s;
@@ -159,23 +173,27 @@ private:
 };
 
 
-#define DEF_OPTION_STRING(c) \
+// Strings with a type name of their own (shown by the help)
+#define DEF_OPTION_STRING(c,n) \
 class c : public OptionStringLike \
-{ public: using OptionStringLike::OptionStringLike; }
+{ public: using OptionStringLike::OptionStringLike; \
+  static const char * typeName () { return n; } }
 
-DEF_OPTION_STRING (OptionFieldType);
-DEF_OPTION_STRING (OptionPath);
-DEF_OPTION_STRING (OptionProjection);
-DEF_OPTION_STRING (OptionTransformation);
-DEF_OPTION_STRING (OptionLandscapeProjection);
-DEF_OPTION_STRING (OptionFieldRef);
+DEF_OPTION_STRING (OptionFieldType,           "FIELD-TYPE");
+DEF_OPTION_STRING (OptionPath,                "PATH");
+DEF_OPTION_STRING (OptionProjection,          "PROJECTION");
+DEF_OPTION_STRING (OptionTransformation,      "TRANSFORMATION");
+DEF_OPTION_STRING (OptionLandscapeProjection, "LANDSCAPE-PROJECTION");
+DEF_OPTION_STRING (OptionFieldRef,            "FIELD-REF");
 
-// Names are checked when the option is parsed (see Projection::typeFromString
-// and View::typeFromString)
-std::istream & operator >> (std::istream &, OptionProjection &);
-std::istream & operator >> (std::istream &, OptionTransformation &);
-std::istream & operator >> (std::istream &, OptionLandscapeProjection &);
-DEF_OPTION_STRING (OptionPaletteName);
+// The name of a palette of glGrib.db, or one of the palettes built in
+class OptionPaletteName : public OptionStringLike
+{
+public:
+  using OptionStringLike::OptionStringLike;
+  static const char * typeName () { return "PALETTE-NAME"; }
+  static void check (const std::string &);
+};
 
 class OptionColor
 {
@@ -189,13 +207,13 @@ public:
   explicit OptionColor (const std::string &);
 
   int r = 255, g = 255, b = 255, a = 255;
-  const std::string asString () const 
+  const std::string asString () const
   {
-    char str[32]; 
-    sprintf (str, "#%2.2x%2.2x%2.2x%2.2x", r, g, b, a); 
-    return std::string (str); 
+    char str[32];
+    sprintf (str, "#%2.2x%2.2x%2.2x%2.2x", r, g, b, a);
+    return std::string (str);
   }
-  const std::string asJSON () const 
+  const std::string asJSON () const
   {
     return std::string ("\"") + asString () + std::string ("\"");
   }
@@ -211,15 +229,16 @@ public:
   friend bool operator!= (OptionColor const & col1, OptionColor const & col2)
   {
     return ! (col1 == col2);
-  } 
+  }
 };
 
 class OptionDate
 {
 public:
+  // YYYY/MM/DD_hh:mm:ss or YYYY/MM/DD; throws if the date is not valid
   static void parse (OptionDate *, const std::string &);
   OptionDate () {}
-  explicit OptionDate (int _year, int _month, int _day, int _hour, int _minute, int _second) : 
+  explicit OptionDate (int _year, int _month, int _day, int _hour, int _minute, int _second) :
     year (_year), month (_month), day (_day), hour (_hour), minute (_minute), second (_second) {}
   long int year = 0, month = 0, day = 0, hour = 0, minute = 0, second = 0;
   static OptionDate interpolate (const OptionDate &, const OptionDate &, const float);
@@ -240,15 +259,99 @@ public:
   }
 };
 
-class OptionBlock
+// How the values of each type are read and written.
+// read throws on any text that is not a whole valid value; write gives a text that read
+// takes back to the same value; help is the value shown by the help; number gives the
+// value of numeric types, for range checks.
+template <typename T, typename Enable = void>
+struct OptionValue;
+
+template <>
+struct OptionValue<int>
 {
-public:
-  friend std::ostream & operator << (std::ostream & os, const OptionBlock &) { return os; }
-  friend std::istream & operator >> (std::istream & is, OptionBlock &) { return is; }
-  friend bool operator== (OptionBlock const & o1, OptionBlock const & o2) { return &o1 == &o2; }
+  static const char * type () { return "INTEGER"; }
+  static void read (const std::string & s, int * v) { OptionsUtil::stringToInt (s, v); }
+  static const std::string write (int v) { return std::to_string (v); }
+  static const std::string help (int v) { return write (v); }
+  static bool number (int v, double * x) { *x = v; return true; }
 };
 
-namespace OptionsParserDetail 
+template <>
+struct OptionValue<float>
+{
+  static const char * type () { return "FLOAT"; }
+  static void read (const std::string & s, float * v) { OptionsUtil::stringToFloat (s, v); }
+  static const std::string write (float v) { return OptionsUtil::floatToString (v); }
+  // +/- the largest float : not set (min and max taken from the field, for instance)
+  static const std::string help (float v)
+  {
+    return std::abs (v) == std::numeric_limits<float>::max () ? "unset" : write (v);
+  }
+  static bool number (float v, double * x) { *x = v; return true; }
+};
+
+template <>
+struct OptionValue<bool>
+{
+  static const char * type () { return "BOOLEAN"; }
+};
+
+template <>
+struct OptionValue<std::string>
+{
+  static const char * type () { return "STRING"; }
+  static void read (const std::string & s, std::string * v) { *v = s; }
+  static const std::string write (const std::string & v) { return v; }
+  static const std::string help (const std::string & v) { return v; }
+  static bool number (const std::string &, double *) { return false; }
+};
+
+template <>
+struct OptionValue<OptionColor>
+{
+  static const char * type () { return "COLOR"; }
+  static void read (const std::string & s, OptionColor * v) { OptionColor::parse (v, s); }
+  static const std::string write (const OptionColor & v) { return v.asString (); }
+  static const std::string help (const OptionColor & v) { return v.asString (); }
+  static bool number (const OptionColor &, double *) { return false; }
+};
+
+template <>
+struct OptionValue<OptionDate>
+{
+  static const char * type () { return "DATE"; }
+  static void read (const std::string & s, OptionDate * v) { OptionDate::parse (v, s); }
+  static const std::string write (const OptionDate & v) { return v.asString (); }
+  static const std::string help (const OptionDate & v) { return v.asString (); }
+  static bool number (const OptionDate &, double *) { return false; }
+};
+
+template <typename T>
+struct OptionValue<T, typename std::enable_if<std::is_base_of<OptionFloatLike,T>::value>::type>
+{
+  static const char * type () { return T::typeName (); }
+  static void read (const std::string & s, T * v)
+  {
+    float f;
+    OptionsUtil::stringToFloat (s, &f);
+    *v = T (f);
+  }
+  static const std::string write (const T & v) { return OptionValue<float>::write (v); }
+  static const std::string help (const T & v) { return OptionValue<float>::help (v); }
+  static bool number (const T & v, double * x) { *x = v; return true; }
+};
+
+template <typename T>
+struct OptionValue<T, typename std::enable_if<std::is_base_of<OptionStringLike,T>::value>::type>
+{
+  static const char * type () { return T::typeName (); }
+  static void read (const std::string & s, T * v) { T::check (s); *v = T (s); }
+  static const std::string write (const T & v) { return v.asString (); }
+  static const std::string help (const T & v) { return v.asString (); }
+  static bool number (const T &, double *) { return false; }
+};
+
+namespace OptionsParserDetail
 {
 
   class optionBase
@@ -256,69 +359,86 @@ namespace OptionsParserDetail
   public:
     optionBase (const std::string & n, const std::string & d) : name (n), desc (d) {}
     virtual ~optionBase () {}
-    virtual int hasArg () const { return 1; }
-    virtual void set (const std::string &) 
-    { throw std::runtime_error (std::string ("Set method is not defined")); }
-    virtual void set () 
-    { throw std::runtime_error (std::string ("Set method is not defined")); }
-    std::string name;
-    std::string desc;
-    virtual const bool hasHelp () = 0;
-    virtual const std::string type ()  = 0;
+    // false for booleans and blocks, which take no value
+    virtual bool hasArg () const { return true; }
+    virtual bool isList () const { return false; }
+    virtual bool isBlock () const { return false; }
+    // Set a boolean
+    virtual void set ()
+    { throw std::runtime_error ("Option " + name + " needs a value"); }
+    // Read one value (lists : add one value); throws if it is not valid
+    virtual void set (const std::string &) = 0;
+    // Called when the option is given : a list is emptied, a boolean is cleared
+    virtual void clear () = 0;
+    virtual const std::string type () const = 0;
+    // The value; the value in JSON; the option and its value, as they would be given
     virtual const std::string asString () const = 0;
     virtual const std::string asJSON   () const = 0;
     virtual const std::string asOption () const = 0;
-    virtual void clear () = 0;
+    // The default shown by the help
+    virtual const std::string asHelp   () const { return asString (); }
     virtual bool isEqual (const optionBase *) const = 0;
+    bool hasHelp () const { return ! isBlock (); }
+
+    // Accepted values, separated by blanks; strings are compared regardless of case
+    optionBase * setChoices (const std::string &);
+    // Accepted range of numbers
+    optionBase * setRange (double, double);
+    const std::string getChoices () const;
+    const std::string getRange () const;
+    // The accepted value equal to a text (the text if there is no list of values)
+    const std::string choose (const std::string &) const;
+    void checkRange (double, const std::string &) const;
+    const std::string badValue (const std::string &, const std::string &) const;
+
+    std::string name;
+    std::string desc;
     bool hidden = false;
+  private:
+    std::vector<std::string> choices;
+    bool range = false;
+    double rmin = 0.0, rmax = 0.0;
   };
- 
+
+  template <class T>
+  void readValue (const optionBase * opt, const std::string & str, T * v)
+  {
+    const std::string s = opt->choose (str);
+    try
+      {
+        OptionValue<T>::read (s, v);
+      }
+    catch (const std::exception & e)
+      {
+        throw std::runtime_error (opt->badValue (str, e.what ()));
+      }
+    double x;
+    if (OptionValue<T>::number (*v, &x))
+      opt->checkRange (x, str);
+  }
+
   template <class T>
   class optionTmpl : public optionBase
   {
   public:
-    optionTmpl (const std::string & n, const std::string & d, T * v = nullptr) : optionBase (n, d), value (v) {}
+    optionTmpl (const std::string & n, const std::string & d, T * v) : optionBase (n, d), value (v) {}
     T * value = nullptr;
-    const std::string asString () const { std::ostringstream ss; ss << *value; return std::string (ss.str ()); }
-    const std::string asJSON   () const { return OptionsUtil::escape (asString ()); }
-    const std::string asOption () const { return name + " " + OptionsUtil::escape (asString ()); }
-    void set ()
+    void set (const std::string & str) override
     {
+      T v = *value;
+      readValue (this, str, &v);
+      *value = v;
     }
-    void set (const std::string & v)  
-    {   
-      try 
-        {
-          std::stringstream in (v);
-          in >> *value;
-        }
-      catch (const std::exception & e)
-        {
-          throw std::runtime_error (std::string ("Parsing option ") + name 
-                + std::string (" failed : ") + e.what ());
-        }
-      catch (...)
-        {
-          throw std::runtime_error (std::string ("Parsing option ") + name 
-                + std::string (" failed"));
-        }
-    }   
-    const bool hasHelp () { return true; }
-    const std::string type () { return std::string ("UNKNOWN"); }
-    void clear () {}
-    int hasArg () const { return 1; }
-    bool isEqual (const optionBase * _o) const
+    void clear () override {}
+    const std::string type () const override { return OptionValue<T>::type (); }
+    const std::string asString () const override { return OptionValue<T>::write (*value); }
+    const std::string asJSON   () const override { return OptionsUtil::escape (asString ()); }
+    const std::string asOption () const override { return name + " " + OptionsUtil::escape (asString ()); }
+    const std::string asHelp   () const override { return OptionValue<T>::help (*value); }
+    bool isEqual (const optionBase * _o) const override
     {
-      const optionTmpl<T> * o = nullptr;
-      try
-        {
-          o = dynamic_cast<const optionTmpl<T>*>(_o);
-	}
-      catch (...)
-        {
-          return false;
-        }
-      return *(o->value) == *value;
+      const optionTmpl<T> * o = dynamic_cast<const optionTmpl<T>*> (_o);
+      return (o != nullptr) && (*(o->value) == *value);
     }
   };
 
@@ -326,169 +446,155 @@ namespace OptionsParserDetail
   class optionTmplList : public optionBase
   {
   public:
-    optionTmplList (const std::string & n, const std::string & d, std::vector<T> * v = nullptr) : optionBase (n, d), value (v) {}
+    optionTmplList (const std::string & n, const std::string & d, std::vector<T> * v) : optionBase (n, d), value (v) {}
     std::vector<T> * value = nullptr;
-    const std::string asOption () const 
-    { 
-      std::string str = name;
-      for (typename std::vector<T>::iterator it = value->begin(); it != value->end (); ++it)
-        {
-          std::ostringstream ss;
-          ss << (*it) << " ";
-	  str = str + " " + OptionsUtil::escape (std::string (ss.str ()));
-	}
+    bool isList () const override { return true; }
+    void set (const std::string & str) override
+    {
+      T v = T ();
+      readValue (this, str, &v);
+      value->push_back (v);
+    }
+    void clear () override { value->clear (); }
+    const std::string type () const override { return std::string (OptionValue<T>::type ()) + "-LIST"; }
+    const std::string asString () const override
+    {
+      std::string str;
+      for (const auto & v : *value)
+        str += (str.size () ? " " : "") + OptionValue<T>::write (v);
       return str;
     }
-    const std::string asString () const
-    {
-      std::ostringstream ss;
-      for (typename std::vector<T>::iterator it = value->begin(); it != value->end (); ++it)
-        ss << (*it) << " ";
-      return std::string (ss.str ());
-    }
-    const std::string asJSON () const
+    const std::string asJSON () const override
     {
       std::string json;
-      for (typename std::vector<T>::iterator it = value->begin(); it != value->end (); ++it)
-        {
-          std::ostringstream ss;
-          ss << (*it);
-          if (it != value->begin ())
-            json += ",";
-          json += OptionsUtil::escape (std::string (ss.str ()));
-        }
-      return std::string ("[") + json + std::string ("]");
+      for (const auto & v : *value)
+        json += (json.size () ? "," : "") + OptionsUtil::escape (OptionValue<T>::write (v));
+      return "[" + json + "]";
     }
-    void set (const std::string & v)  
-    {   
-      try 
-        {
-          std::stringstream in (v);
-          T val;
-	  in >> val;
-          value->push_back (val);
-        }
-      catch (...)
-        {
-          throw std::runtime_error (std::string ("Parsing option ") + name 
-                + std::string (" failed"));
-        }
-    }   
-    void clear () { if (value) value->clear (); }
-    const bool hasHelp () { return true; }
-    const std::string type () { return std::string ("UNKNOWN"); }
-    bool isEqual (const optionBase * _o) const 
+    const std::string asOption () const override
     {
-      const optionTmplList<T> * o = nullptr;
-      try
-        {
-          o = dynamic_cast<const optionTmplList<T>*>(_o);
-	}
-      catch (...)
-        {
-          return false;
-        }
-      return *(o->value) == *value;
+      std::string str = name;
+      for (const auto & v : *value)
+        str += " " + OptionsUtil::escape (OptionValue<T>::write (v));
+      return str;
+    }
+    bool isEqual (const optionBase * _o) const override
+    {
+      const optionTmplList<T> * o = dynamic_cast<const optionTmplList<T>*> (_o);
+      return (o != nullptr) && (*(o->value) == *value);
     }
   };
 
-  template <> const std::string optionTmpl    <int>                   ::type ();
-  template <> const std::string optionTmpl    <float>                 ::type ();
-  template <> const std::string optionTmplList<int>                   ::type ();
-  template <> const std::string optionTmplList<float>                 ::type ();
-  template <> const std::string optionTmpl    <OptionDate>            ::type ();
-  template <> const std::string optionTmpl    <OptionBlock>           ::type ();
-  template <> const bool        optionTmpl    <OptionBlock>           ::hasHelp ();
-  template <> const std::string optionTmpl    <OptionColor>           ::type ();
-  template <> const std::string optionTmpl    <OptionScale>           ::type ();
-  template <> const std::string optionTmpl    <OptionProjection>      ::type ();
-  template <> const std::string optionTmpl    <OptionPaletteName>     ::type ();
-  template <> const std::string optionTmpl    <OptionTransformation>  ::type ();
-  template <> const std::string optionTmpl    <OptionLandscapeProjection> ::type ();
-  template <> const std::string optionTmpl    <OptionFieldType>       ::type ();
-  template <> const std::string optionTmpl    <OptionPath>            ::type ();
-  template <> const std::string optionTmplList<OptionPath>            ::type ();
-  template <> const std::string optionTmplList<OptionPath>            ::asString () const;
-  template <> const std::string optionTmplList<OptionPath>            ::asJSON   () const;
-  template <> const std::string optionTmplList<OptionPath>            ::asOption () const;
-  template <> const std::string optionTmpl    <OptionFieldRef>        ::type ();
-  template <> const std::string optionTmplList<OptionFieldRef>        ::type ();
-  template <> const std::string optionTmplList<OptionFieldRef>        ::asString () const;
-  template <> const std::string optionTmplList<OptionFieldRef>        ::asJSON   () const;
-  template <> const std::string optionTmplList<OptionFieldRef>        ::asOption () const;
-  template <> const std::string optionTmpl    <std::string>           ::type ();
-  template <> const std::string optionTmpl    <std::string>           ::asString () const;
-  template <> const std::string optionTmpl    <std::string>           ::asJSON   () const;
-  template <> const std::string optionTmpl    <std::string>           ::asOption () const;
-  template <> const std::string optionTmplList<std::string>           ::type ();
-  template <> const std::string optionTmplList<std::string>           ::asString () const;
-  template <> const std::string optionTmplList<std::string>           ::asJSON   () const;
-  template <> const std::string optionTmplList<std::string>           ::asOption () const;
-  template <> const std::string optionTmpl    <bool>                  ::type ();
-  template <> void optionTmpl                 <bool>                  ::set ();
-  template <> void optionTmplList             <std::string>           ::set (const std::string &);
-  template <> void optionTmpl                 <std::string>           ::set (const std::string &);
-  template <> void optionTmpl                 <bool>                  ::clear ();
-  template <> const std::string optionTmpl    <bool>                  ::asString () const;
-  template <> const std::string optionTmpl    <bool>                  ::asJSON   () const;
-  template <> const std::string optionTmpl    <bool>                  ::asOption () const;
-  template <> int optionTmpl                  <bool>                  ::hasArg () const;
+  // Booleans : --x.on sets, --x.off clears; no value
+  class optionBool : public optionBase
+  {
+  public:
+    optionBool (const std::string & n, const std::string & d, bool * v) : optionBase (n, d), value (v) {}
+    bool * value = nullptr;
+    bool hasArg () const override { return false; }
+    void set () override { *value = true; }
+    void set (const std::string & str) override
+    {
+      throw std::runtime_error ("Option " + name + " takes no value (`" + str + "'); use "
+                              + name + " or " + name.substr (0, name.length () - 3) + ".off");
+    }
+    void clear () override { *value = false; }
+    const std::string type () const override { return OptionValue<bool>::type (); }
+    const std::string asString () const override { return *value ? "TRUE" : "FALSE"; }
+    const std::string asJSON   () const override { return *value ? "true" : "false"; }
+    const std::string asOption () const override
+    {
+      return name.substr (0, name.length () - 3) + (*value ? ".on" : ".off");
+    }
+    bool isEqual (const optionBase * _o) const override
+    {
+      const optionBool * o = dynamic_cast<const optionBool*> (_o);
+      return (o != nullptr) && (*(o->value) == *value);
+    }
+  };
+
+  // A group of options (BLOC and INCLUDE_N) : for the help and the JSON tree; no value
+  class optionBlock : public optionBase
+  {
+  public:
+    optionBlock (const std::string & n, const std::string & d) : optionBase (n, d) {}
+    bool hasArg () const override { return false; }
+    bool isBlock () const override { return true; }
+    void set () override
+    { throw std::runtime_error (name + " is a group of options, not an option"); }
+    void set (const std::string &) override { set (); }
+    void clear () override {}
+    const std::string type () const override { return "BLOCK"; }
+    const std::string asString () const override { return ""; }
+    const std::string asJSON   () const override { return "\"\""; }
+    const std::string asOption () const override { return ""; }
+    bool isEqual (const optionBase * _o) const override
+    {
+      return dynamic_cast<const optionBlock*> (_o) != nullptr;
+    }
+  };
+
+  inline const std::string optionName (const std::string & path, const char * name)
+  {
+    return "--" + path + (path == "" ? "" : ".") + name;
+  }
+
+  template <typename T>
+  optionBase * makeOption (const std::string & n, const char * d, T * v)
+  {
+    return new optionTmpl<T> (n, d, v);
+  }
+
+  template <typename T>
+  optionBase * makeOption (const std::string & n, const char * d, std::vector<T> * v)
+  {
+    return new optionTmplList<T> (n, d, v);
+  }
+
+  inline optionBase * makeOption (const std::string & n, const char * d, bool * v)
+  {
+    return new optionBool (n, d, v);
+  }
 
 };
 
 class OptionsBase;
 
+// Receives the options of a traversal of an options tree
 class OptionsCallback
 {
 public:
-
   class opt
   {
   public:
-  virtual void _dummy_ () {}
+    bool hidden = false;
   };
-
-  virtual void startBlock (const std::string & path, const std::string & name, const std::string & desc, const OptionsCallback::opt * = nullptr)
-  {
-  }
-
-#define DEF_APPLY(T) \
-  virtual void apply (const std::string & path, const std::string & name, OptionsBase *, \
-                      const std::string & desc, T * data, const opt * = nullptr) {}
-  DEF_APPLY (float);
-  DEF_APPLY (bool);
-  DEF_APPLY (int);
-  DEF_APPLY (std::vector<std::string>);
-  DEF_APPLY (std::string);
-  DEF_APPLY (std::vector<float>);
-  DEF_APPLY (std::vector<int>);
-  DEF_APPLY (OptionColor);
-  DEF_APPLY (std::vector<OptionColor>);
-  DEF_APPLY (OptionScale);
-  DEF_APPLY (OptionLongitude);
-  DEF_APPLY (OptionLatitude);
-  DEF_APPLY (OptionAngle);
-  DEF_APPLY (OptionProjection);
-  DEF_APPLY (OptionPaletteName);
-  DEF_APPLY (OptionTransformation);
-  DEF_APPLY (OptionLandscapeProjection);
-  DEF_APPLY (OptionPath);
-  DEF_APPLY (OptionFieldType);
-  DEF_APPLY (std::vector<OptionPath>);
-  DEF_APPLY (OptionFieldRef);
-  DEF_APPLY (std::vector<OptionFieldRef>);
-  DEF_APPLY (OptionDate);
-#undef DEF_APPLY
+  virtual ~OptionsCallback () {}
+  // Takes ownership of the option
+  virtual void add (OptionsParserDetail::optionBase *, const opt * = nullptr) = 0;
 };
 
 
 class OptionsParser : public OptionsCallback
 {
 public:
-  virtual const std::string asOption (OptionsParser &);
+  OptionsParser () {}
+  OptionsParser (const OptionsParser &) = delete;
+  OptionsParser & operator= (const OptionsParser &) = delete;
+  ~OptionsParser ()
+  {
+    for (auto & it : name2option)
+      delete it.second;
+  }
+
+  void add (OptionsParserDetail::optionBase *, const OptionsCallback::opt * = nullptr) override;
+
+  // false on error, or if help was printed (then helpShown () is true)
   bool parse (int, const char * [], const std::set<std::string> * = nullptr);
+  bool helpShown () const { return help; }
+
   void showHelpShort ();
-  void showHelpLong ();
+  void showHelpLong (const std::string & = "--");
   void showJSON ();
   void showPOD ();
   const std::string getHelpShort () const;
@@ -496,21 +602,19 @@ public:
   const std::string getHelp (const std::string &, bool = false, bool = false);
   const std::string getJSON (const std::string &, bool = false, bool = false,
                              glGrib::OptionsParser * = nullptr);
-  void getValue (std::vector<std::string> *, const std::string &, 
+  // Names and values of the options under a prefix (different from those of another parser)
+  void getValue (std::vector<std::string> *, const std::string &,
                  bool = false, bool = false, OptionsParser * = nullptr);
-  ~OptionsParser ()
-  {
-    for (name2option_t::iterator it = name2option.begin (); 
-         it != name2option.end (); ++it)
-      delete it->second;
-  }
-  
+  // The options different from those of another parser, as they would be given
+  const std::string asOption (OptionsParser &);
+  // All options equal to those of another parser
+  bool isEqual (OptionsParser &);
+
   bool seenOption (const std::string &) const;
   void getOptions (std::vector<std::string> * vs)
   {
-    for (name2option_t::iterator it = name2option.begin (); 
-         it != name2option.end (); ++it)
-      vs->push_back (it->first);
+    for (const auto & it : name2option)
+      vs->push_back (it.first);
   }
 
   const std::set<std::string> getSeenOptions () const
@@ -526,95 +630,28 @@ public:
     return nullptr;
   }
 
-  class opt : public OptionsCallback::opt
-  {
-  public:
-    bool hidden = false;
-  };
-
 private:
-
-  const std::string getonsDoc (const std::string &, bool = false, bool = false);
 
   std::vector<std::string> ctx;
   std::set<std::string> seen;
+  bool help = false;
 
-  class name2option_t : public std::map<std::string,OptionsParserDetail::optionBase*> 
-  {
-  public:
-    void insert (const std::string name, OptionsParserDetail::optionBase * opt)
-    {
-      std::map<std::string,OptionsParserDetail::optionBase*>::insert 
-        (std::pair<std::string,OptionsParserDetail::optionBase *>(name, opt));
-    }
-  };
+  typedef std::map<std::string,OptionsParserDetail::optionBase*> name2option_t;
 
   name2option_t name2option;
   std::vector<std::string> listoptions;
 
   const std::vector<name2option_t::iterator> filterOptions
-     (const std::string &, bool = false, bool = false, 
+     (const std::string &, bool = false, bool = false,
       glGrib::OptionsParser * = nullptr);
-
-  const std::string getOptName (const std::string & path, const std::string & name)
-  {
-    return "--" + path + (path == "" ? "" : ".") + name;
-  }
-
-  void createOption (const std::string & opt_name, 
-                     OptionsParserDetail::optionBase * option, 
-                     const OptionsCallback::opt * _o)
-  {
-    const opt * o = dynamic_cast<const opt*>(_o);
-    if (o != nullptr)
-      option->hidden = o->hidden;
-    name2option.insert (opt_name, option);
-    listoptions.push_back (opt_name);
-  }
-
-#define DEF_APPLY(T,C) \
-  void apply (const std::string & path, const std::string & name,    \
-              OptionsBase *, const std::string & desc, T * data,     \
-              const OptionsCallback::opt * o = nullptr) override     \
-  {                                                                            \
-    std::string opt_name = getOptName (path, name);                            \
-    createOption (opt_name, new C (opt_name, desc, data), o);                  \
-  }
-
-  DEF_APPLY (float                             , OptionsParserDetail::optionTmpl<float> );
-  DEF_APPLY (bool                              , OptionsParserDetail::optionTmpl<bool>);
-  DEF_APPLY (int                               , OptionsParserDetail::optionTmpl<int>);
-  DEF_APPLY (std::vector<std::string>          , OptionsParserDetail::optionTmplList<std::string>);
-  DEF_APPLY (std::string                       , OptionsParserDetail::optionTmpl<std::string>);
-  DEF_APPLY (std::vector<float>                , OptionsParserDetail::optionTmplList<float>);
-  DEF_APPLY (std::vector<int>                  , OptionsParserDetail::optionTmplList<int>);
-  DEF_APPLY (OptionColor                       , OptionsParserDetail::optionTmpl<OptionColor>);
-  DEF_APPLY (std::vector<OptionColor>          , OptionsParserDetail::optionTmplList<OptionColor>);
-  DEF_APPLY (OptionScale                       , OptionsParserDetail::optionTmpl<OptionScale>);
-  DEF_APPLY (OptionLongitude                   , OptionsParserDetail::optionTmpl<OptionLongitude>);
-  DEF_APPLY (OptionLatitude                    , OptionsParserDetail::optionTmpl<OptionLatitude>);
-  DEF_APPLY (OptionAngle                       , OptionsParserDetail::optionTmpl<OptionAngle>);
-  DEF_APPLY (OptionFieldType                   , OptionsParserDetail::optionTmpl<OptionFieldType>);
-  DEF_APPLY (OptionPath                        , OptionsParserDetail::optionTmpl<OptionPath>);
-  DEF_APPLY (OptionProjection                  , OptionsParserDetail::optionTmpl<OptionProjection>);
-  DEF_APPLY (OptionPaletteName                 , OptionsParserDetail::optionTmpl<OptionPaletteName>);
-  DEF_APPLY (OptionTransformation              , OptionsParserDetail::optionTmpl<OptionTransformation>);
-  DEF_APPLY (OptionLandscapeProjection         , OptionsParserDetail::optionTmpl<OptionLandscapeProjection>);
-  DEF_APPLY (std::vector<OptionPath>           , OptionsParserDetail::optionTmplList<OptionPath>);
-  DEF_APPLY (OptionFieldRef                    , OptionsParserDetail::optionTmpl<OptionFieldRef>);
-  DEF_APPLY (std::vector<OptionFieldRef>       , OptionsParserDetail::optionTmplList<OptionFieldRef>);
-  DEF_APPLY (OptionDate                        , OptionsParserDetail::optionTmpl<OptionDate>);
-
-#undef DEF_APPLY
-
-  void startBlock (const std::string & path, const std::string & name, const std::string & desc, const OptionsCallback::opt * = nullptr) override;
 
 };
 
-class OptionsBase 
+class OptionsBase
 {
 public:
-  virtual void traverse (const std::string &, OptionsCallback *, 
+  virtual ~OptionsBase () {}
+  virtual void traverse (const std::string &, OptionsCallback *,
                          const OptionsCallback::opt * = nullptr) {}
   virtual bool parse (int, const char * [], const std::set<std::string> * = nullptr);
   virtual bool parse (const char *, const std::set<std::string> * = nullptr);
@@ -623,32 +660,48 @@ public:
 };
 
 
-#define DESC(name, desc) do { cb->apply (p, #name, this, #desc, &name, o); } while (0)
+// Option name (member of the class), description
+#define DESC(name, desc) \
+  do { cb->add (OptionsParserDetail::makeOption (OptionsParserDetail::optionName (p, #name), \
+                #desc, &name), o); } while (0)
+
+// Hidden from the help
 #define DESC_H(name, desc) \
-  do { OptionsParser::opt o; o.hidden = true; \
-       cb->apply (p, #name, this, #desc, &name, &o); } while (0)
+  do { OptionsCallback::opt h; h.hidden = true; \
+       cb->add (OptionsParserDetail::makeOption (OptionsParserDetail::optionName (p, #name), \
+                #desc, &name), &h); } while (0)
+
+// Accepted values, as a string of words separated by blanks
+#define DESC_C(name, values, desc) \
+  do { cb->add (OptionsParserDetail::makeOption (OptionsParserDetail::optionName (p, #name), \
+                #desc, &name)->setChoices (values), o); } while (0)
+
+// Accepted range
+#define DESC_R(name, min, max, desc) \
+  do { cb->add (OptionsParserDetail::makeOption (OptionsParserDetail::optionName (p, #name), \
+                #desc, &name)->setRange (min, max), o); } while (0)
 
 #define INCLUDE_N(name,desc) \
   do { \
     const std::string pp = p + ( p == "" ? "" : ".") + #name; \
-    cb->startBlock (pp, #name, #desc, o); \
+    cb->add (new OptionsParserDetail::optionBlock ("--" + pp, #desc), o); \
     name.traverse (pp, cb, o); \
   } while (0)
 
 #define BLOC(name,desc) \
   do { \
     const std::string pp = p + ( p == "" ? "" : ".") + #name; \
-    cb->startBlock (pp, #name, #desc, o); \
+    cb->add (new OptionsParserDetail::optionBlock ("--" + pp, #desc), o); \
   } while (0)
 
 #define INCLUDE(name) do { name.traverse (p + ( p == "" ? "" : ".") + #name, cb, o); } while (0)
 
 #define INCLUDE_H(name) \
-  do { OptionsParser::opt o; o.hidden = true; \
-       name.traverse (p + ( p == "" ? "" : ".") + #name, cb, &o); } while (0) \
+  do { OptionsCallback::opt h; h.hidden = true; \
+       name.traverse (p + ( p == "" ? "" : ".") + #name, cb, &h); } while (0)
 
 #define DEFINE virtual void traverse (const std::string & p, OptionsCallback * cb, \
-                                      const OptionsCallback::opt * o = nullptr)    
+                                      const OptionsCallback::opt * o = nullptr)
 
 class OptionsGeometry : public OptionsBase
 {
@@ -906,7 +959,7 @@ public:
     DESC (arrow.head_size, Vector head size (fraction of the arrow length));
     DESC (arrow.head_min,  Minimum head size in pixels);
     DESC (arrow.ref,       Speed drawn as long as the distance between arrows (0 : maximum of the field));
-    DESC (arrow.kind,      Arrow kind);
+    DESC_C (arrow.kind, "0 1 2 3", Arrow kind);
     DESC (arrow.fill.on,   Fill arrow);
     DESC (arrow.fixed.on,  Fixed sized arrow);
     DESC (arrow.min,       Vector min value);
@@ -1035,7 +1088,7 @@ public:
     DESC (points.size.variable.on,  Variable field point size);
     DESC (points.size.factor.on,  Apply scale factor to point size);
 
-    DESC (pack.bits,    Number of bits used to pack field: 8 16 or 32);
+    DESC_C (pack.bits, "8 16 32", Number of bits used to pack field);
 
     DESC (nearest.on,   Each point takes the value of the nearest grid point (categorical fields));
 
@@ -1244,7 +1297,7 @@ class OptionsField : public OptionsBase
 public:
   DEFINE
   {
-    DESC (type,                Field type : SCALAR VECTOR STREAM PARTICLE CONTOUR VERTICAL);
+    DESC_C (type, "SCALAR VECTOR STREAM PARTICLE CONTOUR ISOFILL VERTICAL", Field type);
     DESC (visible.on,          Field is visible);
     DESC (user_pref.on,        Lookup field settings in database);
     DESC (path,                List of GRIB files);                    
@@ -1362,7 +1415,7 @@ public:
     DESC (lines.color,             Tick color);
     DESC (lines.length,            Tick length);
     DESC (lines.width,             Tick width);
-    DESC (lines.kind,              Tick kind);
+    DESC_C (lines.kind, "0 1",     Tick kind);
 
     BLOC (labels,                  Tick labels options);
     DESC (labels.on,               Display tick labels);
@@ -1537,7 +1590,7 @@ public:
   {
     DESC (on,                  Enable landscape);
     DESC (visible.on,          Landscape is visible);
-    DESC (projection,          Projection : LONLAT or WEBMERCATOR);
+    DESC_C (projection, "LONLAT WEBMERCATOR", Projection of the landscape image);
     DESC (flat.on,             Make Earth flat);
     DESC (path,                Path to landscape image in BMP format);
  
@@ -1549,7 +1602,7 @@ public:
     DESC (color,               Color);
     INCLUDE (lonlat.position);
     INCLUDE (geometry);
-    DESC (format,              Format = RGB/RGBA);
+    DESC_C (format, "RGB RGBA", Format of the landscape image);
   }
 
   struct
@@ -1558,7 +1611,6 @@ public:
   } visible;
   OptionLandscapeProjection projection = "LONLAT";
   std::string path  = "landscape/Whole_world_-_land_and_oceans_08000.png";
-  float  orography  = 0.05;
   struct
   {
     std::string path = "";
@@ -1592,9 +1644,9 @@ public:
   {
     DESC (visible.on,         Lines are visible);
     DESC (path,               Path to lines file);
-    DESC (color,              Coastlines color);
-    DESC (scale,              Coastlines scale);
-    DESC (format,             Input format);
+    DESC (color,              Line color);
+    DESC (scale,              Line scale);
+    DESC_C (format, "gshhg shapeline", Input format : GSHHG binary file or shapefile);
     DESC (selector,           Selector);
     DESC (latmin,             Minimum latitude);
     DESC (latmax,             Maximum latitude);
@@ -1619,7 +1671,7 @@ public:
   DEFINE
   {
     DESC (on,       Run in offline mode);
-    DESC (frames,   Number of frames to issue in offline mode);
+    DESC_R (frames, 0, 1e9, Number of frames to issue in offline mode);
     DESC (format,   PNG format output);
   }
   bool on  = false;
@@ -1632,8 +1684,8 @@ class OptionsRender : public OptionsBase
 public:
   DEFINE
   {
-    DESC (width,                 Window width);
-    DESC (height,                Window height);
+    DESC_R (width,  1, 32768,    Window width);
+    DESC_R (height, 1, 32768,    Window height);
     DESC (statistics.on,         Issue statistics when window is closed);
     DESC (antialiasing.on,       Enable antialiasing);
     DESC (antialiasing.samples,  Samples for antialiasing);
@@ -1652,7 +1704,7 @@ public:
     DESC (fullscreen.on,         Window in fullscreen mode);
     DESC (fullscreen.x.on,       Window in fullscreen mode in X direction);
     DESC (fullscreen.y.on,       Window in fullscreen mode in Y direction);
-    DESC (backend,               Backend : glfw for windows or egl for offscreen rendering or auto);
+    DESC_C (backend, "auto glfw egl", Backend : glfw for windows or egl for offscreen rendering or auto);
     DESC (egl.gbm.on,            Enable gbm);
     DESC (egl.gbm.path,          Path to gbm device);
     DESC (egl.device,            Device rank);
@@ -1769,7 +1821,7 @@ public:
   DEFINE
   {
     DESC (on,             Enable travelling); 
-    DESC (frames,         Number of frames);
+    DESC_R (frames, 1, 1e9, Number of frames);
     INCLUDE (pos1);
     INCLUDE (pos2);
   }
@@ -1785,7 +1837,7 @@ public:
   DEFINE
   {
     DESC (on,             Enable interpolation);
-    DESC (frames,         Number of frames);
+    DESC_R (frames, 1, 1e9, Number of frames);
   }
   bool on = false;
   int frames = 10;
@@ -1802,7 +1854,7 @@ public:
     DESC (y0,            Lower ordinate);
     DESC (x1,            Right abscissa);
     DESC (y1,            Upper ordinate);
-    DESC (align,         Image alignment);
+    DESC_C (align, "C N S W E NE SE NW SW", Image alignment);
   }  
   bool on = false;
   OptionPath path;
@@ -1819,8 +1871,8 @@ public:
     DESC (s,              Strings to be displayed);
     DESC (x,              Coordinates of strings : x in window heights from the side given by side);
     DESC (y,              Coordinates of strings : y from 0 at the bottom to 1 at the top);
-    DESC (a,              Text alignment);
-    DESC (side,           Side of the window x refers to : RIGHT for x from 1 - width / height to 1 or LEFT for x from 0 to width / height);
+    DESC_C (a, "C N S W E NE SE NW SW", Text alignment);
+    DESC_C (side, "LEFT RIGHT", Side of the window x refers to : RIGHT for x from 1 - width / height to 1 or LEFT for x from 0 to width / height);
     INCLUDE (font);
   }
   bool on = false;
@@ -1852,7 +1904,7 @@ public:
     DESC (on, Enable title);
     DESC (x,  Coordinates);
     DESC (y,  Coordinates);
-    DESC (a,  Alignment);
+    DESC_C (a, "C N S W E NE SE NW SW", Alignment);
     INCLUDE (font);
     DESC (text, Title);
   }
@@ -1918,7 +1970,7 @@ public:
   DEFINE
   {
     DESC (on,            Clip the view to the viewport rectangle);
-    DESC (dlon,          Obsolete and ignored);
+    DESC_H (dlon,        Obsolete and ignored);
     DESC (dlat,          Lat/lon and Mercator : distance in latitude from the poles where the map stops);
     DESC (polar,         Polar projections : latitude in the other hemisphere where the map stops);
     DESC (xmin,          Min viewport x coordinate (fraction of the window width));
@@ -1938,8 +1990,8 @@ class OptionsView : public OptionsBase
 public:
   DEFINE
   {
-    DESC (projection,         Mercator XYZ latlon polar_north polar_south);
-    DESC (transformation,     Perspective or orthographic);
+    DESC_C (projection, "XYZ LATLON MERCATOR POLAR_NORTH POLAR_SOUTH", Projection);
+    DESC_C (transformation, "PERSPECTIVE ORTHOGRAPHIC", Perspective or orthographic);
     DESC (lon,                Longitude of the centre of the view);
     DESC (lat,                Latitude of the centre of the view);
     DESC (roll,               Camera roll);
@@ -2518,10 +2570,10 @@ public:
     INCLUDE_H (field[8]); INCLUDE_H (field[9]); 
 
     INCLUDE   (geopoints[0]); INCLUDE_H (geopoints[1]); 
-    INCLUDE   (geopoints[2]); INCLUDE_H (geopoints[3]); 
-    INCLUDE   (geopoints[4]); INCLUDE_H (geopoints[5]); 
-    INCLUDE   (geopoints[6]); INCLUDE_H (geopoints[7]); 
-    INCLUDE   (geopoints[8]); INCLUDE_H (geopoints[9]); 
+    INCLUDE_H (geopoints[2]); INCLUDE_H (geopoints[3]); 
+    INCLUDE_H (geopoints[4]); INCLUDE_H (geopoints[5]); 
+    INCLUDE_H (geopoints[6]); INCLUDE_H (geopoints[7]); 
+    INCLUDE_H (geopoints[8]); INCLUDE_H (geopoints[9]); 
 
     INCLUDE (coast);
     INCLUDE (cities);
@@ -2573,13 +2625,17 @@ public:
   OptionsTicks ticks;
   OptionsScene scene;
   OptionsView view;
-  OptionsFont font;
   OptionsShell shell;
   OptionsLand land;
+  // Not an option : true when parse has printed the help (or the JSON or the POD)
+  bool helpShown = false;
   virtual bool parse (int, const char * [], const std::set<std::string> * = nullptr);
 };
 
 #undef DESC
+#undef DESC_H
+#undef DESC_C
+#undef DESC_R
 #undef INCLUDE
 #undef INCLUDE_H
 

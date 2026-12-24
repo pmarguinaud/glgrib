@@ -69,10 +69,10 @@
     --field[0].palette-{ --values 0. 0.0005 0.001 0.002 0.005 0.010 0.020 
     0.050 0.100 0.200 0.250 --colors white #ffffd9 #edf8b1 #c7e9b4 #7fcdbb 
     #41b6c4 #1d91c0 #225ea8 #253494 #081d58 }- --coast.on 
-    --coast.lines.color black --field[0].palette.linear.on 1000. 
-    --colorbar.on --render.width 1200 --colorbar.font.color.foreground 
-    black --view.projection LATLON --view.fov 15 --view.lat -20.1373 
-    --view.lon -60.4499 --grid.on --grid.color black 
+    --coast.lines.color black --field[0].palette.linear.on --colorbar.on 
+    --render.width 1200 --colorbar.font.color.foreground black 
+    --view.projection LATLON --view.fov 15 --view.lat -20.1373 --view.lon 
+    -60.4499 --grid.on --grid.color black 
 ```
 ## Temperature with fixed palette -- fixedpaltemp
 ![](samples/fixedpaltemp/TEST_0000.png)

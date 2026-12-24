@@ -99,8 +99,7 @@
     --field[0].path share/glgrib/testdata/t1198c2.2/SURFNEBUL.BASSE.grb 
     share/glgrib/testdata/t1198c2.2/SURFNEBUL.MOYENN.grb 
     share/glgrib/testdata/t1198c2.2/SURFNEBUL.HAUTE.grb --field[0].scale 
-    1.03 1.03 1.03 --field[0].palette.name cloud_auto cloud_auto 
-    cloud_auto --scene.light.rotate.rate 10 
+    1.03 --field[0].palette.name cloud_auto --scene.light.rotate.rate 10 
 ```
 ## Display field with options in file -- optionsfile
 ![](samples/optionsfile/TEST_0000.png)

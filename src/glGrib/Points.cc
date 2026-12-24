@@ -121,6 +121,7 @@ void Points::render (const View & view, const OptionsLight &, const int offset, 
   program->set ("palmin", d.p.getMin ());
   program->set ("palmax", d.p.getMax ());
   program->set ("pointSiz", d.opts.size.value);
+  program->set ("pointKm", d.opts.size.km);
 
   program->set ("lpointSiz", d.opts.size.variable.on ? 1 : 0);
 

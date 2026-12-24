@@ -334,6 +334,11 @@ std::string Scene::getCurrentFieldName () const
       const std::vector<FieldMetadata> & meta = fld->getMeta ();
       name = meta[0].getName ();
     }
+  else if (const GeoPoints * points = getCurrentGeoPoints ())
+    {
+      // Observations : name, units, channel and level of the values
+      name = points->getTitle ();
+    }
   return name;
 }
 

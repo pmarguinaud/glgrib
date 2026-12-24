@@ -1,0 +1,402 @@
+#!/usr/bin/env perl
+
+use strict;
+use warnings;
+
+use FileHandle;
+use File::Temp qw (tempdir);
+use Getopt::Long;
+use POSIX qw (floor);
+use Time::Local qw (timegm);
+
+# Synthetic observations in CF netCDF files (as glgrib-bufr2nc writes them), for the tests of
+# --geopoints : surface stations with three reports and a quality flag, soundings, a swath of
+# brightness temperatures with three channels. The values are made up (smooth functions of the
+# position), so that the files can be distributed with glgrib.
+
+my $dir = 'share/glgrib/testdata/geopoints';
+
+&GetOptions
+(
+  'dir=s' => \$dir,
+) or die ("Usage: $0 [--dir DIR]\n");
+
+# Reproducible pseudo-random numbers
+my $seed = 12345;
+
+sub rnd
+{
+  $seed = ($seed * 1103515245 + 12345) % 2147483648;
+  return $seed / 2147483648;
+}
+
+sub fmt
+{
+  my ($v) = @_;
+  return '_' unless (defined ($v));
+  return sprintf ('%.2f', $v);
+}
+
+sub list
+{
+  my ($v, $f) = @_;
+  $f //= \&fmt;
+  my @l = map { $f->($_) } (@$v);
+  my @line;
+  while (my @w = splice (@l, 0, 10))
+    {
+      push (@line, '    ' . join (', ', @w));
+    }
+  return join (",\n", @line);
+}
+
+sub ncgen
+{
+  my ($cdl, $file) = @_;
+  my $tmp = &tempdir (CLEANUP => 1);
+  my $fh = 'FileHandle'->new (">$tmp/x.cdl") or die ("Cannot write $tmp/x.cdl: $!");
+  $fh->print ($cdl);
+  $fh->close ();
+  system ('ncgen', '-k', 'nc4', '-o', $file, "$tmp/x.cdl")
+    and die ("ncgen failed for $file");
+  print "$file\n";
+}
+
+my $t0 = &timegm (0, 0, 6, 26, 1, 2023);   # 2023-02-26 06:00 UTC
+
+# Temperature of a position (K), at the surface and at a pressure (Pa)
+sub temperature
+{
+  my ($lon, $lat, $p) = @_;
+  my $t = 288.0 - 0.6 * ($lat - 35.0) + 3.0 * sin ($lon / 5.0) + 2.0 * cos ($lat / 3.0);
+  $t -= 6.5e-3 * 7000.0 * log (100000.0 / $p) if (defined ($p));
+  return $t;
+}
+
+# Surface stations : three reports (05:00, 06:00, 06:30), some missing ; flag 0 (good),
+# 1 (doubtful), 2 (wrong : the value is off by 12 K)
+{
+  my (@time, @lat, @lon, @station, @t, @flag);
+  my $id = 0;
+  for (my $lat = 36.0; $lat <= 64.0; $lat += 1.25)
+    {
+      for (my $lon = -10.0; $lon <= 30.0; $lon += 1.25)
+        {
+          my $y = $lat + 0.8 * (&rnd () - 0.5);
+          my $x = $lon + 0.8 * (&rnd () - 0.5);
+          my $name = sprintf ('%05d', 10000 + $id++);
+          for my $dt (-3600, 0, 1800)
+            {
+              next if (&rnd () < 0.15);
+              my $v = &temperature ($x, $y) + $dt / 3600.0;
+              my $r = &rnd ();
+              my $f = $r < 0.05 ? 2 : ($r < 0.10 ? 1 : 0);
+              $v += 12.0 if ($f == 2);
+              push (@time, $t0 + $dt);
+              push (@lat, $y);
+              push (@lon, $x);
+              push (@station, "\"$name\"");
+              push (@t, $v);
+              push (@flag, $f);
+            }
+        }
+    }
+  my $n = scalar (@t);
+  my $times = &list (\@time, sub { $_[0] });
+  my $lats = &list (\@lat);
+  my $lons = &list (\@lon);
+  my $stations = &list (\@station, sub { $_[0] });
+  my $ts = &list (\@t);
+  my $flags = &list (\@flag, sub { $_[0] });
+  &ncgen (<< "CDL", "$dir/obs-surface.nc");
+netcdf obs {
+dimensions:
+	obs = $n ;
+variables:
+	double time(obs) ;
+		time:standard_name = "time" ;
+		time:units = "seconds since 1970-01-01 00:00:00" ;
+	float lat(obs) ;
+		lat:standard_name = "latitude" ;
+		lat:units = "degrees_north" ;
+	float lon(obs) ;
+		lon:standard_name = "longitude" ;
+		lon:units = "degrees_east" ;
+	string station(obs) ;
+		station:long_name = "station identifier" ;
+	float airTemperature(obs) ;
+		airTemperature:long_name = "airTemperature" ;
+		airTemperature:standard_name = "air_temperature" ;
+		airTemperature:units = "K" ;
+		airTemperature:coordinates = "time lat lon" ;
+		airTemperature:ancillary_variables = "airTemperature_flag" ;
+		airTemperature:_FillValue = 9.96921e+36f ;
+	float airTemperature_flag(obs) ;
+		airTemperature_flag:long_name = "airTemperature->flag" ;
+		airTemperature_flag:units = "1" ;
+		airTemperature_flag:comment = "synthetic quality flag: 0 good, 1 doubtful, 2 wrong" ;
+		airTemperature_flag:_FillValue = 9.96921e+36f ;
+
+// global attributes:
+		:Conventions = "CF-1.8" ;
+		:featureType = "point" ;
+		:title = "Synthetic surface observations (glgrib tests)" ;
+data:
+ time =
+$times ;
+ lat =
+$lats ;
+ lon =
+$lons ;
+ station =
+$stations ;
+ airTemperature =
+$ts ;
+ airTemperature_flag =
+$flags ;
+}
+CDL
+}
+
+# Soundings : ten pressure levels
+{
+  my (@time, @lat, @lon, @station, @z, @t);
+  my @p = (100000, 92500, 85000, 70000, 50000, 40000, 30000, 25000, 20000, 10000);
+  my $id = 0;
+  for (my $lat = 37.0; $lat <= 63.0; $lat += 4.0)
+    {
+      for (my $lon = -8.0; $lon <= 28.0; $lon += 4.5)
+        {
+          my $y = $lat + 1.5 * (&rnd () - 0.5);
+          my $x = $lon + 1.5 * (&rnd () - 0.5);
+          my $name = sprintf ('%05d', 20000 + $id++);
+          for my $p (@p)
+            {
+              push (@time, $t0);
+              push (@lat, $y);
+              push (@lon, $x);
+              push (@station, "\"$name\"");
+              push (@z, $p);
+              push (@t, &temperature ($x, $y, $p));
+            }
+        }
+    }
+  my $n = scalar (@t);
+  my $times = &list (\@time, sub { $_[0] });
+  my $lats = &list (\@lat);
+  my $lons = &list (\@lon);
+  my $stations = &list (\@station, sub { $_[0] });
+  my $zs = &list (\@z, sub { $_[0] });
+  my $ts = &list (\@t);
+  &ncgen (<< "CDL", "$dir/obs-temp.nc");
+netcdf obs {
+dimensions:
+	obs = $n ;
+variables:
+	double time(obs) ;
+		time:standard_name = "time" ;
+		time:units = "seconds since 1970-01-01 00:00:00" ;
+	float lat(obs) ;
+		lat:standard_name = "latitude" ;
+		lat:units = "degrees_north" ;
+	float lon(obs) ;
+		lon:standard_name = "longitude" ;
+		lon:units = "degrees_east" ;
+	float z(obs) ;
+		z:long_name = "pressure" ;
+		z:standard_name = "air_pressure" ;
+		z:units = "Pa" ;
+		z:axis = "Z" ;
+		z:positive = "down" ;
+	string station(obs) ;
+		station:long_name = "station identifier" ;
+	float airTemperature(obs) ;
+		airTemperature:long_name = "airTemperature" ;
+		airTemperature:standard_name = "air_temperature" ;
+		airTemperature:units = "K" ;
+		airTemperature:coordinates = "time lat lon z" ;
+		airTemperature:_FillValue = 9.96921e+36f ;
+
+// global attributes:
+		:Conventions = "CF-1.8" ;
+		:featureType = "point" ;
+		:title = "Synthetic soundings (glgrib tests)" ;
+data:
+ time =
+$times ;
+ lat =
+$lats ;
+ lon =
+$lons ;
+ z =
+$zs ;
+ station =
+$stations ;
+ airTemperature =
+$ts ;
+}
+CDL
+}
+
+# A swath : 30 fields of view across, every 50 km along a track ; brightness temperatures of
+# channels 1, 5 and 8
+{
+  my (@time, @lat, @lon, @bt);
+  my @channel = (1, 5, 8);
+  my $r = 6371.229;
+  for my $i (0 .. 99)
+    {
+      # Track from 30N 20W to the north-east
+      my $lat0 = 30.0 + $i * 50.0 / $r * 180.0 / 3.14159265 * 0.8;
+      my $lon0 = -20.0 + $i * 50.0 / $r * 180.0 / 3.14159265 * 0.6 / cos ($lat0 * 3.14159265 / 180.0);
+      for my $j (-15 .. 14)
+        {
+          my $d = ($j + 0.5) * 50.0 / $r * 180.0 / 3.14159265;
+          my $y = $lat0 - 0.6 * $d;
+          my $x = $lon0 + 0.8 * $d / cos ($y * 3.14159265 / 180.0);
+          push (@time, $t0 + $i * 7);
+          push (@lat, $y);
+          push (@lon, $x);
+          my $t = &temperature ($x, $y);
+          push (@bt, $t - 5.0, $t - 30.0 + 0.5 * $j, $t - 55.0 + 4.0 * sin ($i / 10.0));
+        }
+    }
+  my $n = scalar (@time);
+  my $times = &list (\@time, sub { $_[0] });
+  my $lats = &list (\@lat);
+  my $lons = &list (\@lon);
+  my $bts = &list (\@bt);
+  my $channels = join (', ', @channel);
+  &ncgen (<< "CDL", "$dir/obs-radiance.nc");
+netcdf obs {
+dimensions:
+	obs = $n ;
+	channel = 3 ;
+variables:
+	double time(obs) ;
+		time:standard_name = "time" ;
+		time:units = "seconds since 1970-01-01 00:00:00" ;
+	float lat(obs) ;
+		lat:standard_name = "latitude" ;
+		lat:units = "degrees_north" ;
+	float lon(obs) ;
+		lon:standard_name = "longitude" ;
+		lon:units = "degrees_east" ;
+	int channel(channel) ;
+		channel:long_name = "channel number" ;
+	float brightnessTemperature(obs, channel) ;
+		brightnessTemperature:long_name = "brightnessTemperature" ;
+		brightnessTemperature:standard_name = "brightness_temperature" ;
+		brightnessTemperature:units = "K" ;
+		brightnessTemperature:coordinates = "time lat lon" ;
+		brightnessTemperature:_FillValue = 9.96921e+36f ;
+
+// global attributes:
+		:Conventions = "CF-1.8" ;
+		:featureType = "point" ;
+		:title = "Synthetic swath of brightness temperatures (glgrib tests)" ;
+data:
+ time =
+$times ;
+ lat =
+$lats ;
+ lon =
+$lons ;
+ channel = $channels ;
+ brightnessTemperature =
+$bts ;
+}
+CDL
+}
+
+# Ocean profiles : seven depths ; times in hours (another CF time unit), depth positive down
+{
+  my (@time, @lat, @lon, @station, @z, @t, @s);
+  my @d = (0, 10, 50, 100, 200, 500, 1000);
+  my $id = 0;
+  for (my $lat = 30.0; $lat <= 60.0; $lat += 2.5)
+    {
+      for (my $lon = -40.0; $lon <= -8.0; $lon += 3.0)
+        {
+          next if (&rnd () < 0.3);
+          my $y = $lat + 2.0 * (&rnd () - 0.5);
+          my $x = $lon + 2.0 * (&rnd () - 0.5);
+          my $name = sprintf ('%07d', 6900000 + $id++);
+          my $sst = 273.15 + 26.0 - 0.6 * ($y - 30.0) + 1.5 * sin ($x / 4.0);
+          for my $d (@d)
+            {
+              push (@time, ($t0 - &timegm (0, 0, 0, 1, 0, 2023)) / 3600.0 + int (24 * &rnd ()) - 12);
+              push (@lat, $y);
+              push (@lon, $x);
+              push (@station, "\"$name\"");
+              push (@z, $d);
+              push (@t, 277.15 + ($sst - 277.15) * exp (- $d / 300.0));
+              push (@s, 35.0 + 0.8 * exp (- $d / 500.0) * cos ($y / 5.0));
+            }
+        }
+    }
+  my $n = scalar (@t);
+  my $times = &list (\@time, sub { $_[0] });
+  my $lats = &list (\@lat);
+  my $lons = &list (\@lon);
+  my $stations = &list (\@station, sub { $_[0] });
+  my $zs = &list (\@z, sub { $_[0] });
+  my $ts = &list (\@t);
+  my $ss = &list (\@s);
+  &ncgen (<< "CDL", "$dir/obs-ocean.nc");
+netcdf obs {
+dimensions:
+	obs = $n ;
+variables:
+	double time(obs) ;
+		time:standard_name = "time" ;
+		time:units = "hours since 2023-01-01 00:00:00" ;
+	float lat(obs) ;
+		lat:standard_name = "latitude" ;
+		lat:units = "degrees_north" ;
+	float lon(obs) ;
+		lon:standard_name = "longitude" ;
+		lon:units = "degrees_east" ;
+	float z(obs) ;
+		z:long_name = "depthBelowWaterSurface" ;
+		z:standard_name = "depth" ;
+		z:units = "m" ;
+		z:axis = "Z" ;
+		z:positive = "down" ;
+	string station(obs) ;
+		station:long_name = "station identifier" ;
+	float oceanographicWaterTemperature(obs) ;
+		oceanographicWaterTemperature:long_name = "oceanographicWaterTemperature" ;
+		oceanographicWaterTemperature:standard_name = "sea_water_temperature" ;
+		oceanographicWaterTemperature:units = "K" ;
+		oceanographicWaterTemperature:coordinates = "time lat lon z" ;
+		oceanographicWaterTemperature:_FillValue = 9.96921e+36f ;
+	float salinity(obs) ;
+		salinity:long_name = "salinity" ;
+		salinity:standard_name = "sea_water_salinity" ;
+		salinity:units = "1e-3" ;
+		salinity:coordinates = "time lat lon z" ;
+		salinity:_FillValue = 9.96921e+36f ;
+
+// global attributes:
+		:Conventions = "CF-1.8" ;
+		:featureType = "point" ;
+		:title = "Synthetic ocean profiles (glgrib tests)" ;
+data:
+ time =
+$times ;
+ lat =
+$lats ;
+ lon =
+$lons ;
+ z =
+$zs ;
+ station =
+$stations ;
+ oceanographicWaterTemperature =
+$ts ;
+ salinity =
+$ss ;
+}
+CDL
+}

@@ -473,3 +473,239 @@ $ss ;
 }
 CDL
 }
+
+# Tracks (B5) : drifting radiosondes, aircraft, drifting buoys, radio occultations
+
+# Wind aloft (u, v ; m/s) at a pressure, as upperWind
+sub upperUV
+{
+  my ($lon, $lat, $p) = @_;
+  my $l = log ($p / 25000.0);
+  my $u = 5.0 + 55.0 * exp (- (($lat - 47.0) / 6.0) ** 2) * exp (- 2.0 * $l * $l);
+  my $v = 12.0 * sin ($lon / 8.0) * exp (- $l * $l);
+  return ($u, $v);
+}
+
+# Standard atmosphere : pressure (Pa) of a height (m)
+sub pressureOfHeight
+{
+  my ($h) = @_;
+  return 101325.0 * (1.0 - $h / 44330.77) ** (1.0 / 0.190263);
+}
+
+# Temperature (K) at a height (m) : 6.5 K/km up to 11 km, constant up to 20 km, then +1 K/km
+sub temperatureAt
+{
+  my ($lon, $lat, $h) = @_;
+  my $t = &temperature ($lon, $lat) - 6.5e-3 * ($h < 11000.0 ? $h : 11000.0);
+  $t += 1.0e-3 * ($h - 20000.0) if ($h > 20000.0);
+  return $t;
+}
+
+# A file of observations : variables (name, type, values, attributes), one dimension obs
+sub obsFile
+{
+  my ($file, $title, @var) = @_;
+  my $n = scalar (@{ $var[0][2] });
+  my ($decl, $data) = ('', '');
+  for my $v (@var)
+    {
+      my ($name, $type, $values, $attr) = @$v;
+      $decl .= "\t$type $name(obs) ;\n";
+      for my $a (@$attr)
+        {
+          my ($k, $x) = @$a;
+          $decl .= "\t\t$name:$k = " . ($x =~ m/^[-+0-9.e]+f?$/o ? $x : "\"$x\"") . " ;\n";
+        }
+      my $f = ($type eq 'string') ? sub { "\"$_[0]\"" } : (($type eq 'double') ? sub { $_[0] } : undef);
+      $data .= " $name =\n" . &list ($values, $f) . " ;\n";
+    }
+  &ncgen (<< "CDL", $file);
+netcdf obs {
+dimensions:
+	obs = $n ;
+variables:
+$decl
+// global attributes:
+		:Conventions = "CF-1.8" ;
+		:featureType = "point" ;
+		:title = "$title" ;
+data:
+$data}
+CDL
+}
+
+my @time_attr = (['standard_name', 'time'], ['units', 'seconds since 1970-01-01 00:00:00'], ['calendar', 'standard']);
+my @lat_attr = (['standard_name', 'latitude'], ['units', 'degrees_north']);
+my @lon_attr = (['standard_name', 'longitude'], ['units', 'degrees_east']);
+my @fill = (['_FillValue', '9.96921e+36f']);
+
+# Radiosondes : launched at 11:00, rising at 5 m/s, drifting with the wind ; one report every
+# 30 s up to 20 hPa (the time and the position of each level, as BUFR 3 09 052)
+{
+  my (@time, @lat, @lon, @station, @z, @t, @dd, @ff);
+  my $id = 0;
+  for (my $lat = 39.0; $lat <= 63.0; $lat += 8.0)
+    {
+      for (my $lon = -6.0; $lon <= 26.0; $lon += 8.0)
+        {
+          my ($x, $y) = ($lon, $lat);
+          my $name = sprintf ('%05d', 30000 + $id++);
+          for (my $s = 0; ; $s += 30)
+            {
+              my $h = 100.0 + 5.0 * $s;
+              my $p = &pressureOfHeight ($h);
+              last if ($p < 2000.0);
+              push (@time, $t0 + 5 * 3600 + $s);
+              push (@lat, $y);
+              push (@lon, $x);
+              push (@station, $name);
+              push (@z, sprintf ('%.0f', $p));
+              push (@t, &temperatureAt ($x, $y, $h));
+              my ($u, $v) = &upperUV ($x, $y, $p);
+              my ($d, $f) = &wind ($u, $v);
+              push (@dd, $d);
+              push (@ff, $f);
+              $x += 30.0 * $u / (111200.0 * cos ($y * 3.14159265358979 / 180.0));
+              $y += 30.0 * $v / 111200.0;
+            }
+        }
+    }
+  &obsFile
+  (
+    "$dir/obs-sonde.nc", 'Synthetic drifting radiosondes (glgrib tests)',
+    ['time', 'double', \@time, \@time_attr],
+    ['lat', 'float', \@lat, \@lat_attr],
+    ['lon', 'float', \@lon, \@lon_attr],
+    ['z', 'float', \@z, [['long_name', 'pressure'], ['standard_name', 'air_pressure'], ['units', 'Pa'], ['axis', 'Z'], ['positive', 'down']]],
+    ['station', 'string', \@station, [['long_name', 'station identifier']]],
+    ['airTemperature', 'float', \@t, [['long_name', 'airTemperature'], ['standard_name', 'air_temperature'], ['units', 'K'], ['coordinates', 'time lat lon z'], @fill]],
+    ['windDirection', 'float', \@dd, [['long_name', 'windDirection'], ['standard_name', 'wind_from_direction'], ['units', 'degree'], @fill]],
+    ['windSpeed', 'float', \@ff, [['long_name', 'windSpeed'], ['standard_name', 'wind_speed'], ['units', 'm s-1'], @fill]],
+  );
+}
+
+# Aircraft : twelve flights between airports, cruising at 11 km, 230 m/s ; one report a minute
+{
+  my %airport =
+  (
+    LFPG => [2.55, 49.01], EGLL => [-0.45, 51.47], EDDF => [8.57, 50.03], LEMD => [-3.57, 40.47],
+    LIRF => [12.25, 41.80], EHAM => [4.76, 52.31], ESSA => [17.92, 59.65], LGAV => [23.94, 37.94],
+    LPPT => [-9.13, 38.77], EPWA => [20.97, 52.17], LTFM => [28.81, 40.98], ENGM => [11.10, 60.19],
+  );
+  my @flight = qw (LFPG-LGAV EGLL-LTFM LEMD-ESSA LPPT-EPWA EHAM-LIRF ENGM-LEMD EDDF-LPPT LIRF-EGLL
+                   LGAV-EHAM ESSA-LFPG EPWA-LEMD LTFM-ENGM);
+  my (@time, @lat, @lon, @id, @h, @t, @dd, @ff);
+  my $k = 0;
+  for my $f (@flight)
+    {
+      my ($a, $b) = map { $airport{$_} } split (m/-/o, $f);
+      my $c = cos (($a->[1] + $b->[1]) * 3.14159265358979 / 360.0);
+      my $dist = 111200.0 * sqrt ((($b->[0] - $a->[0]) * $c) ** 2 + ($b->[1] - $a->[1]) ** 2);
+      my $duration = $dist / 230.0;
+      my $name = sprintf ('MF%03d', ++$k);
+      for (my $s = 0; $s <= $duration; $s += 60)
+        {
+          my $r = $s / $duration;
+          my $x = $a->[0] + $r * ($b->[0] - $a->[0]);
+          my $y = $a->[1] + $r * ($b->[1] - $a->[1]);
+          my $edge = 230.0 * ($s < $duration - $s ? $s : $duration - $s);
+          my $alt = 11000.0 * ($edge < 200000.0 ? $edge / 200000.0 : 1.0);
+          push (@time, $t0 - 3600 + 420 * $k + $s);
+          push (@lat, $y);
+          push (@lon, $x);
+          push (@id, $name);
+          push (@h, sprintf ('%.0f', $alt));
+          push (@t, &temperatureAt ($x, $y, $alt));
+          my ($d, $v) = &wind (&upperUV ($x, $y, &pressureOfHeight ($alt)));
+          push (@dd, $d);
+          push (@ff, $v);
+        }
+    }
+  &obsFile
+  (
+    "$dir/obs-aircraft.nc", 'Synthetic aircraft reports (glgrib tests)',
+    ['time', 'double', \@time, \@time_attr],
+    ['lat', 'float', \@lat, \@lat_attr],
+    ['lon', 'float', \@lon, \@lon_attr],
+    ['z', 'float', \@h, [['long_name', 'flightLevel'], ['standard_name', 'altitude'], ['units', 'm'], ['axis', 'Z'], ['positive', 'up']]],
+    ['flight', 'string', \@id, [['long_name', 'aircraft flight number']]],
+    ['airTemperature', 'float', \@t, [['long_name', 'airTemperature'], ['standard_name', 'air_temperature'], ['units', 'K'], ['coordinates', 'time lat lon z'], @fill]],
+    ['windDirection', 'float', \@dd, [['long_name', 'windDirection'], ['standard_name', 'wind_from_direction'], ['units', 'degree'], @fill]],
+    ['windSpeed', 'float', \@ff, [['long_name', 'windSpeed'], ['standard_name', 'wind_speed'], ['units', 'm s-1'], @fill]],
+  );
+}
+
+# Drifting buoys : twenty days, a report every six hours ; a mean drift and eddies of 60 km ;
+# buoy 6200003 silent for four days
+{
+  my (@time, @lat, @lon, @station, @sst);
+  my $id = 0;
+  for (my $lat = 40.0; $lat <= 56.0; $lat += 8.0)
+    {
+      for (my $lon = -40.0; $lon <= -16.0; $lon += 6.0)
+        {
+          my $name = sprintf ('%07d', 6200000 + $id++);
+          my $phi = 0.7 * $id;
+          my $period = (3.0 + 0.4 * ($id % 4)) * 86400.0;
+          for (my $s = 0; $s <= 20 * 86400; $s += 6 * 3600)
+            {
+              next if (($name eq '6200003') && ($s > 8 * 86400) && ($s < 12 * 86400));
+              my $w = 2.0 * 3.14159265358979 * $s / $period;
+              my $dx = 0.12 * $s + 30000.0 * (cos ($w + $phi) - cos ($phi));
+              my $dy = 0.04 * $s + 30000.0 * (sin ($w + $phi) - sin ($phi));
+              my $y = $lat + $dy / 111200.0;
+              my $x = $lon + $dx / (111200.0 * cos ($y * 3.14159265358979 / 180.0));
+              push (@time, $t0 - 20 * 86400 + $s);
+              push (@lat, $y);
+              push (@lon, $x);
+              push (@station, $name);
+              push (@sst, 273.15 + 26.0 - 0.6 * ($y - 30.0) + 1.5 * sin ($x / 4.0) + 0.5 * sin ($s / 86400.0));
+            }
+        }
+    }
+  &obsFile
+  (
+    "$dir/obs-buoy.nc", 'Synthetic drifting buoys (glgrib tests)',
+    ['time', 'double', \@time, \@time_attr],
+    ['lat', 'float', \@lat, \@lat_attr],
+    ['lon', 'float', \@lon, \@lon_attr],
+    ['station', 'string', \@station, [['long_name', 'station identifier']]],
+    ['seaSurfaceTemperature', 'float', \@sst, [['long_name', 'seaSurfaceTemperature'], ['standard_name', 'sea_surface_temperature'], ['units', 'K'], ['coordinates', 'time lat lon'], @fill]],
+  );
+}
+
+# Radio occultations : the tangent point moves by about 300 km from 0 to 40 km ; temperature
+# every 500 m
+{
+  my (@time, @lat, @lon, @station, @h, @t);
+  for my $k (0 .. 11)
+    {
+      my $y0 = 36.0 + 2.2 * $k;
+      my $x0 = -10.0 + 3.1 * $k;
+      my $az = 0.9 * $k;
+      my $name = sprintf ('RO%02d', $k + 1);
+      for (my $alt = 0.0; $alt <= 40000.0; $alt += 500.0)
+        {
+          my $r = $alt / 40000.0;
+          my $y = $y0 + 2.7 * $r * cos ($az);
+          my $x = $x0 + 2.7 * $r * sin ($az) / cos ($y * 3.14159265358979 / 180.0);
+          push (@time, $t0 + 600 * $k + $r * 120);
+          push (@lat, $y);
+          push (@lon, $x);
+          push (@station, $name);
+          push (@h, $alt);
+          push (@t, &temperatureAt ($x, $y, $alt));
+        }
+    }
+  &obsFile
+  (
+    "$dir/obs-gnssro.nc", 'Synthetic radio occultations (glgrib tests)',
+    ['time', 'double', \@time, \@time_attr],
+    ['lat', 'float', \@lat, \@lat_attr],
+    ['lon', 'float', \@lon, \@lon_attr],
+    ['z', 'float', \@h, [['long_name', 'height'], ['standard_name', 'height'], ['units', 'm'], ['axis', 'Z'], ['positive', 'up']]],
+    ['station', 'string', \@station, [['long_name', 'occultation identifier']]],
+    ['airTemperature', 'float', \@t, [['long_name', 'airTemperature'], ['standard_name', 'air_temperature'], ['units', 'K'], ['coordinates', 'time lat lon z'], @fill]],
+  );
+}

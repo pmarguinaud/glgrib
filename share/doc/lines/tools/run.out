@@ -1,0 +1,166 @@
+
+### GSHHG files : levels, closed polygons, longitudes (own parser)
+/home/marguina/glgrib/study/share/glgrib/coastlines/gshhg/GSHHS_bin/gshhs_c.b: 1781 polygons, longitudes -180 .. 359.995 deg, 307 points with lon < 0, 25 polygons south of 60S
+  level 1: 738 lines, 7270 points, closed (first == last) 738, jumps of more than 180 deg 12
+  level 2: 994 lines, 4987 points, closed (first == last) 994, jumps of more than 180 deg 10
+  level 3: 24 lines, 99 points, closed (first == last) 24, jumps of more than 180 deg 0
+  level 5: 5 lines, 221 points, closed (first == last) 4, jumps of more than 180 deg 0
+  level 6: 20 lines, 468 points, closed (first == last) 19, jumps of more than 180 deg 0
+  version 15: 1781
+  greenwich flag 0: 1770
+  greenwich flag 1: 5
+  greenwich flag 2: 3
+  greenwich flag 3: 3
+/home/marguina/glgrib/study/share/glgrib/coastlines/gshhg/GSHHS_bin/gshhs_h.b: 153462 polygons, longitudes -180 .. 359.999 deg, 31343 points with lon < 0, 674 polygons south of 60S
+  level 1: 144744 lines, 1626452 points, closed (first == last) 144744, jumps of more than 180 deg 12
+  level 2: 6600 lines, 243571 points, closed (first == last) 6600, jumps of more than 180 deg 14
+  level 3: 1434 lines, 20552 points, closed (first == last) 1434, jumps of more than 180 deg 4
+  level 4: 11 lines, 216 points, closed (first == last) 11, jumps of more than 180 deg 0
+  level 5: 329 lines, 33314 points, closed (first == last) 328, jumps of more than 180 deg 0
+  level 6: 344 lines, 49366 points, closed (first == last) 343, jumps of more than 180 deg 0
+  version 15: 153462
+  greenwich flag 0: 153446
+  greenwich flag 1: 7
+  greenwich flag 2: 6
+  greenwich flag 3: 3
+/home/marguina/glgrib/study/share/glgrib/coastlines/gshhg/WDBII_bin/wdb_borders_f.b: 1154 polygons, longitudes 0.000556 .. 360 deg, 0 points with lon < 0, 0 polygons south of 60S
+  level 1: 453 lines, 384462 points, closed (first == last) 6, jumps of more than 180 deg 0
+  level 2: 654 lines, 342740 points, closed (first == last) 1, jumps of more than 180 deg 0
+  level 3: 47 lines, 24211 points, closed (first == last) 0, jumps of more than 180 deg 0
+  version 15: 1154
+  greenwich flag 0: 1154
+/home/marguina/glgrib/study/share/glgrib/coastlines/gshhg/WDBII_bin/wdb_rivers_f.b: 25954 polygons, longitudes 0 .. 360 deg, 0 points with lon < 0, 0 polygons south of 60S
+  level 0: 55 lines, 116647 points, closed (first == last) 55, jumps of more than 180 deg 2
+  level 1: 2381 lines, 254679 points, closed (first == last) 0, jumps of more than 180 deg 0
+  level 2: 4438 lines, 472104 points, closed (first == last) 0, jumps of more than 180 deg 0
+  level 3: 7553 lines, 744411 points, closed (first == last) 0, jumps of more than 180 deg 0
+  level 4: 8985 lines, 694853 points, closed (first == last) 0, jumps of more than 180 deg 0
+  level 6: 246 lines, 29695 points, closed (first == last) 0, jumps of more than 180 deg 0
+  level 7: 877 lines, 93586 points, closed (first == last) 0, jumps of more than 180 deg 0
+  level 8: 977 lines, 84180 points, closed (first == last) 0, jumps of more than 180 deg 0
+  level 10: 107 lines, 9683 points, closed (first == last) 0, jumps of more than 180 deg 0
+  level 11: 93 lines, 8225 points, closed (first == last) 0, jumps of more than 180 deg 0
+  level 13: 242 lines, 21392 points, closed (first == last) 0, jumps of more than 180 deg 0
+  version 15: 25954
+  greenwich flag 0: 25953
+  greenwich flag 1: 1
+
+### Reading times and sizes (GSHHG::read, ShapeLib::read)
+/home/marguina/glgrib/study/share/glgrib/coastlines/gshhg/GSHHS_bin/gshhs_h.b (gshhg, levels 1)
+  read in 0.273 s, max RSS +21936 kB, vectors 24576 kB (capacity)
+  points 1626452, indices 1771196, strips 144744, segments 1481708, single-point strips 0
+  segments with |dlon| > 180 deg 12, longer than 5 deg 0, longest 0.43924 deg
+  GPU memory 19625 kB
+/home/marguina/glgrib/study/share/glgrib/coastlines/gshhg/GSHHS_bin/gshhs_f.b (gshhg, levels 1)
+  read in 0.435 s, max RSS +173688 kB, vectors 196608 kB (capacity)
+  points 9453074, indices 9632906, strips 179832, segments 9273242, single-point strips 0
+  segments with |dlon| > 180 deg 12, longer than 5 deg 0, longest 0.0989117 deg
+  GPU memory 111480 kB
+/home/marguina/glgrib/study/share/glgrib/coastlines/gshhg/GSHHS_bin/gshhs_h.b (gshhg, levels 1234)
+  read in 0.200 s, max RSS +24212 kB, vectors 24576 kB (capacity)
+  points 1890791, indices 2043580, strips 152789, segments 1738002, single-point strips 0
+  segments with |dlon| > 180 deg 30, longer than 5 deg 0, longest 0.43924 deg
+  GPU memory 22754 kB
+/home/marguina/glgrib/study/share/glgrib/coastlines/gshhg/WDBII_bin/wdb_borders_f.b (gshhg, levels 1)
+  read in 0.064 s, max RSS +5648 kB, vectors 6144 kB (capacity)
+  points 384462, indices 384915, strips 453, segments 384009, single-point strips 0
+  segments with |dlon| > 180 deg 0, longer than 5 deg 0, longest 3.00029 deg
+  GPU memory 4507 kB
+/home/marguina/glgrib/study/share/glgrib/coastlines/gshhg/WDBII_bin/wdb_rivers_f.b (gshhg, levels all)
+  read in 0.536 s, max RSS +41368 kB, vectors 49152 kB (capacity)
+  points 2529455, indices 2555409, strips 25954, segments 2503501, single-point strips 0
+  segments with |dlon| > 180 deg 2, longer than 5 deg 0, longest 0.917919 deg
+  GPU memory 29743 kB
+/home/marguina/glgrib/study/share/glgrib/coastlines/departements/departements-20180101.shp (shapeline, levels all)
+  read in 0.161 s, max RSS +26660 kB, vectors 24576 kB (capacity)
+  points 1863167, indices 1864868, strips 1702, segments 1861465, single-point strips 0
+  segments with |dlon| > 180 deg 0, longer than 5 deg 0, longest 0.111906 deg
+  GPU memory 21840 kB
+
+### N2 : longitude/latitude selection (lonmin lonmax latmin latmax)
+-- none
+  points 1626452, indices 1771196, strips 144744, segments 1481708, single-point strips 0
+-- latmin -60 only (expected : north of 60S; latmin is never tested)
+  points 1626452, indices 1771196, strips 144744, segments 1481708, single-point strips 0
+-- latmin 30 latmax 60 (expected : 30N..60N)
+  points 12, indices 144767, strips 12, segments 0, single-point strips 12
+-- lonmin -180 lonmax 180 latmin 30 latmax 60
+  points 443942, indices 588805, strips 40399, segments 403543, single-point strips 32
+
+### N4 : shapefiles cut at the date line and at the South Pole
+/home/marguina/glgrib/study/share/glgrib/coastlines/shp/GSHHS_h_L1.shp: type Polygon, 144749 records, 144749 parts, 1626465 vertices; segments along 90S 0, along the 180 deg meridian 10
+/home/marguina/glgrib/study/share/glgrib/coastlines/shp/GSHHS_i_L5.shp: type Polygon, 162 records, 162 parts, 7138 vertices; segments along 90S 0, along the 180 deg meridian 0
+/home/marguina/glgrib/study/share/glgrib/coastlines/naturalearth/ne_10m_land.shp: type Polygon, 11 records, 6838 parts, 445428 vertices; segments along 90S 0, along the 180 deg meridian 29
+
+### N5 : DBase reads every field one byte early
+/home/marguina/glgrib/study/share/glgrib/coastlines/departements/departements-20180101.dbf: 102 records, record length 345, 5 fields
+  field 'code_insee' type C length 80
+  field 'nom' type C length 80
+  field 'nuts3' type C length 80
+  field 'wikipedia' type C length 80
+  field 'surf_km2' type N length 24
+  record 0: [974] [La Réunion] [FR940] [fr:La Réunion] [2505.00000000000000]
+  record 1: [11] [Aude] [FR811] [fr:Aude (département)] [6343.00000000000000]
+/home/marguina/glgrib/study/share/glgrib/coastlines/shp/GSHHS_c_L1.dbf: 742 records, record length 212, 6 fields
+  field 'id' type C length 80
+  field 'level' type N length 9
+  field 'source' type C length 80
+  field 'parent_id' type N length 9
+  field 'sibling_id' type N length 9
+  field 'area' type N length 24
+  record 0: [0-E] [] [1WVS] [-] [1] [050654050.69449999928474]
+  record 1: [0-W] [] [1WVS] [-] [1] [050654050.69449999928474]
+-- the same values in the .db files of the source tree
+0-E||1WVS|-|1|050654050.69449999928474
+0-W||1WVS|-|1|050654050.69449999928474
+-- selector 'level = 1' on GSHHS_c_L1 (742 records of level 1) :
+0
+-- numbers stored as text : surf_km2 > 5000 (text) vs CAST (numeric)
+77
+76
+Métropole de Lyon|538.00000000000000
+Territoire-de-Belfort|611.00000000000000
+
+### N6 : the .db cache written next to the shapefile
+ro : exit status 134 :   what():  Cannot open database /tmp/glgrib-lines.40478/ro/departements-20180101.db: unable to open database file
+nodbf : exit status 134 :   what():  near ")": syntax error
+files left : 0 departements-20180101.db
+wrongfmt : exit status 134 :   what():  near ")": syntax error
+files left : 0 gshhs.db
+-- shapefiles of the source tree without a .db (crash when installed read-only) :
+   shp/GSHHS_c_L6.shp
+   shp/GSHHS_h_L4.shp
+   shp/GSHHS_h_L6.shp
+   shp/GSHHS_i_L4.shp
+   shp/GSHHS_i_L6.shp
+   shp/GSHHS_l_L2.shp
+   shp/GSHHS_l_L3.shp
+   shp/GSHHS_l_L4.shp
+   shp/GSHHS_l_L5.shp
+   shp/GSHHS_l_L6.shp
+
+### N7 : errors abort glgrib
+nofile : exit status 134 :   what():  Cannot open GSHHG data
+badsel : exit status 134 :   what():  no such column: foo
+gshhgshp : exit status 0 : 
+shellbadpath : exit status 134 :   what():  Cannot open GSHHG data
+
+### N8 : point shapefile drawn as a line
+point shapefile, 3 records: indices 0 1 2
+
+### N9 : shell set --X.off then --X.on loses the options
+--coast.lines.color #ff0000ff 
+--coast.lines.color #ffffffff 
+--border.lines.color #ff0000ff 
+--border.lines.color #ffffffff 
+--cities.points.color #ff0000ff 
+--cities.points.color #ffffffff 
+
+### N10 : the alpha of the line colour is ignored
+opaque : exit status 0 : 
+alpha : exit status 0 : 
+pixels that differ : 0
+
+### glGribDBase2SQLite
+no argument : exit status 134 :   what():  basic_string: construction from null is not valid
+missing .dbf : exit status 134 :   what():  near ")": syntax error, left 0 missing.db

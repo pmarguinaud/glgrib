@@ -52,14 +52,14 @@ std::string hexa (const glm::vec4 & v)
                                     std::lround (255 * v[2]), std::lround (255 * v[3])));
 }
 
-// Index of the colour taken by the scalar shader (enlight.h, smoothed off)
+// Index of the colour taken by the shaders (paletteIndex of palette.h)
 int shaderIndex (const glGrib::Palette & p, float val)
 {
-  int n = p.opts.ncolors;
-  float pal = p.getMax () > p.getMin () ? 1.0f + (n - 2) * (val - p.getMin ()) / (p.getMax () - p.getMin ())
-                                        : 0.5f * (1.0f + (n - 1));
-  pal = std::max (1.0f, std::min (pal, float (n - 1)));
-  return int (std::round (pal));
+  int n = p.size ();
+  if (p.getMax () <= p.getMin ())
+    return n / 2;
+  float x = (val - p.getMin ()) / (p.getMax () - p.getMin ());
+  return std::max (1, std::min (1 + int (std::floor ((n - 1) * x)), n - 1));
 }
 
 glGrib::OptionsPalette parse (const std::vector<std::string> & args)
@@ -86,14 +86,14 @@ void show (const std::string & title, const std::vector<std::string> & args,
     {
       glGrib::Palette p (parse (args), fmin, fmax);
       std::cout << "   palette range : " << p.getMin () << " .. " << p.getMax ()
-                << ", " << p.size () << " entries, rgba from creation : " << p.rgba.size () << std::endl;
+                << ", " << p.size () << " entries" << std::endl;
       for (float v : vals)
         {
-          int ks = p.opts.fixed.on ? p.getColorIndex (v) : shaderIndex (p, v);
+          int ks = p.fixed () ? p.getColorIndex (v) : shaderIndex (p, v);
           std::cout << "   " << std::setw (10) << v
                     << "   getColor " << hexa (p.getColor (v))
                     << " (index " << std::setw (3) << p.getColorIndex (v) << ")"
-                    << "   shader " << hexa (p.rgba_[ks]) << " (index " << std::setw (3) << ks << ")"
+                    << "   shader " << hexa (p.rgba[ks]) << " (index " << std::setw (3) << ks << ")"
                     << std::endl;
         }
     }
@@ -183,6 +183,34 @@ int main (int argc, const char * argv[])
     show ("blue_red_5 (5 colours in glGrib.db): 5 classes expected",
           {"--palette.name", "blue_red_5"},
           0.0f, 5.0f, {0.5, 1, 1.25, 1.5, 2.5, 3.5, 4.5});
+
+  if (want ("generate"))
+    show ("generate.levels 5 with 2 colours, without rainbow.on",
+          {"--palette.colors", "red", "blue", "--palette.values", "0", "10", "--palette.generate.on", "--palette.generate.levels", "5"},
+          0.0f, 10.0f, {5});
+
+  if (want ("reverse"))
+    {
+      show ("jet", {"--palette.name", "jet"}, 0.0f, 1.0f, {0, 1});
+      show ("jet reversed", {"--palette.name", "jet", "--palette.reverse.on"}, 0.0f, 1.0f, {0, 1});
+    }
+
+  if (want ("thin"))
+    show ("classes narrower than an entry: 0.0015 is green",
+          {"--palette.colors", "red", "green", "blue", "--palette.values", "0", "0.001", "0.002", "1"},
+          0.0f, 1.0f, {0.0005, 0.0015, 0.5});
+
+  if (want ("options"))
+    {
+      // The options given back (snapshots, preferences) are those given
+      glGrib::OptionsPalette o = parse ({"--palette.colors", "red", "green", "blue", "--palette.reverse.on",
+                                         "--palette.rainbow.on", "--palette.values", "0", "1", "2", "3", "4"});
+      glGrib::Palette p (o, 0.0f, 4.0f);
+      const auto & g = p.getOptions ();
+      std::cout << "== options given back" << std::endl;
+      std::cout << "   colours " << hexa (g.colors.front ()) << " " << g.colors.size ()
+                << ", values " << g.values.size () << std::endl;
+    }
 
   if (want ("roundtrunc"))
     show ("jet: index of getColor (CPU: contours, isofill) and of the shader (raster)",

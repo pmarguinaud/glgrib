@@ -6,7 +6,7 @@ set -u
 
 G=$(pwd)
 D=$G/share/glgrib/testdata
-F=$G/share/doc/palette/fig
+F=${FIG:-$G/share/doc/palette/fig}
 W=${TMPDIR:-/tmp}/glgrib-palette.$$
 mkdir -p $W $F
 

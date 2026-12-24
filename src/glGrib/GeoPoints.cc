@@ -15,6 +15,7 @@
 #include <ctime>
 
 #include <netcdf>
+#include <netcdf.h>
 
 namespace glGrib
 {
@@ -94,6 +95,23 @@ void applyAttributes (const netCDF::NcVar & var, std::vector<float> & v)
       for (auto & x : v)
         if (x == miss)
           x = NaN;
+    }
+  // Without _FillValue, the default fill value of the type means missing too (netCDF users guide)
+  if (atts.find ("_FillValue") == atts.end ())
+    {
+      float fill = NaN;
+      switch (var.getType ().getId ())
+        {
+          case NC_FLOAT: fill = NC_FILL_FLOAT; break;
+          case NC_DOUBLE: fill = static_cast<float> (NC_FILL_DOUBLE); break;
+          case NC_INT: fill = static_cast<float> (NC_FILL_INT); break;
+          case NC_SHORT: fill = static_cast<float> (NC_FILL_SHORT); break;
+          default: break;
+        }
+      if (fill == fill)
+        for (auto & x : v)
+          if (x == fill)
+            x = NaN;
     }
   float scale = 1.0f, offset = 0.0f;
   auto its = atts.find ("scale_factor"), ito = atts.find ("add_offset");
@@ -290,6 +308,8 @@ std::vector<double> readTimes (const netCDF::NcFile & nc, const std::string & na
 
 // Value of a field at a position (degrees) : barycentric interpolation in the triangle of the
 // grid containing the point ; NaN outside the grid or next to a missing value
+std::string stationText (int, float, const std::string &, bool);
+
 float fieldAt (const Field * field, float lon, float lat)
 {
   const auto & geometry = field->getGeometry ();
@@ -332,7 +352,7 @@ void GeoPoints::setup (const OptionsGeoPoints & o, const std::vector<Field *> & 
 
   netCDF::NcFile nc (opts.path, netCDF::NcFile::read);
 
-  if ((opts.val == "") && (! opts.wind.on) && (! opts.track.on))
+  if ((opts.val == "") && (! opts.wind.on) && (! opts.track.on) && (! opts.station.on))
     throw std::runtime_error (std::string ("Missing field value"));
   points = opts.val != "";
 
@@ -387,7 +407,8 @@ void GeoPoints::setup (const OptionsGeoPoints & o, const std::vector<Field *> & 
   // Observations with something to draw
   std::vector<bool> present (n);
   for (size_t i = 0; i < n; i++)
-    present[i] = (val[i] == val[i]) || (opts.wind.on && (wdir[i] == wdir[i]) && (wspeed[i] == wspeed[i]));
+    present[i] = (val[i] == val[i]) || (opts.wind.on && (wdir[i] == wdir[i]) && (wspeed[i] == wspeed[i]))
+              || opts.station.on;
 
   // Selected observations
   std::vector<bool> keep (n, true);
@@ -676,10 +697,80 @@ void GeoPoints::setup (const OptionsGeoPoints & o, const std::vector<Field *> & 
         title = "tracks (" + opts.track.by + ")";
     }
 
+  // Station plots : the values written around each station, the cloud cover
+  if (opts.station.on)
+    {
+      std::vector<std::vector<std::string>> text (GeoStations::NELEMENTS, std::vector<std::string> (n));
+      const std::string var[GeoStations::NELEMENTS] =
+        {opts.station.temperature.var, opts.station.dewpoint.var, opts.station.weather.var,
+         opts.station.pressure.var, opts.station.tendency.var, opts.station.visibility.var};
+      for (int e = 0; e < GeoStations::NELEMENTS; e++)
+        {
+          if (var[e] == "")
+            continue;
+          netCDF::NcVar v = nc.getVar (var[e]);
+          if (v.isNull ())
+            {
+              std::cerr << "Warning: station: no variable " << var[e] << " in " << opts.path << std::endl;
+              continue;
+            }
+          auto x = readNC (nc, var[e]);
+          const std::string units = textAttribute (v, "units");
+          for (size_t i = 0; i < n; i++)
+            text[e][i] = stationText (e, x[i], units, opts.station.pressure.coded.on);
+        }
+      std::vector<float> octas (n, -1.0f);
+      if (opts.station.cloud.var != "")
+        {
+          netCDF::NcVar v = nc.getVar (opts.station.cloud.var);
+          if (v.isNull ())
+            std::cerr << "Warning: station: no variable " << opts.station.cloud.var << " in " << opts.path << std::endl;
+          else
+            {
+              auto x = readNC (nc, opts.station.cloud.var);
+              std::string units = textAttribute (v, "units");
+              std::transform (units.begin (), units.end (), units.begin (), ::tolower);
+              const bool okta = (units.find ("okta") != std::string::npos) || (units.find ("octa") != std::string::npos);
+              for (size_t i = 0; i < n; i++)
+                if (std::isfinite (x[i]))
+                  {
+                    // Percent (BUFR 0 20 010) : 113 when the sky is obscured
+                    float o = okta ? std::round (x[i]) : (x[i] > 100.0f ? 9.0f : std::round (8.0f * x[i] / 100.0f));
+                    octas[i] = std::max (0.0f, std::min (9.0f, o));
+                  }
+            }
+        }
+      std::vector<char> candidate (n);
+      for (size_t i = 0; i < n; i++)
+        candidate[i] = keep[i] && std::isfinite (lon[i]) && std::isfinite (lat[i]);
+      stations.setup (opts, lon, lat, candidate, text, octas);
+      if (! points)
+        {
+          title = "station plots";
+          if (opts.select.level.on)
+            {
+              char tmp[64];
+              snprintf (tmp, sizeof (tmp), ", z = %g", opts.select.level.value);
+              title += tmp;
+            }
+        }
+    }
+
   if (opts.wind.on)
     {
-      winds.setup (opts, lon, lat, wdir, wspeed, hgt);
-      if (! points)
+      if (opts.station.on)
+        {
+          // Station plots : the barbs above the ground, as the circles and the values
+          OptionsGeoPoints ow = opts;
+          ow.points.scale = opts.points.scale * 1.002f;
+          winds.setup (ow, lon, lat, wdir, wspeed, hgt);
+          winds.setMask (&stations.getKept ());
+        }
+      else
+        {
+          winds.setup (opts, lon, lat, wdir, wspeed, hgt);
+        }
+      if ((! points) && (! opts.station.on))
         {
           char tmp[64];
           snprintf (tmp, sizeof (tmp), " (%s)", opts.wind.knots.on ? "kt" : "m/s");
@@ -691,6 +782,256 @@ void GeoPoints::setup (const OptionsGeoPoints & o, const std::vector<Field *> & 
             }
         }
     }
+}
+
+// Station plots
+
+namespace
+{
+
+// Present weather (WMO code table 4677 for manned stations, 0 20 003 values 0 to 99 ; 4680 for
+// automatic stations, values 100 to 199), written as in METAR reports ; empty when nothing
+// significant
+std::string weatherCode (int ww)
+{
+  static const char * manned[100] =
+  {
+    "", "", "", "", "FU", "HZ", "DU", "SA", "PO", "SS",                                // 00-09
+    "BR", "MIFG", "MIFG", "LTG", "VIRGA", "VCSH", "VCSH", "TS", "SQ", "FC",          // 10-19
+    "REDZ", "RERA", "RESN", "RERASN", "REFZRA", "RESHRA", "RESHSN", "REGR", "REFG", "RETS", // 20-29
+    "SS", "SS", "SS", "+SS", "+SS", "+SS", "DRSN", "DRSN", "BLSN", "+BLSN",          // 30-39
+    "VCFG", "BCFG", "FG", "FG", "FG", "FG", "FG", "FG", "FZFG", "FZFG",              // 40-49
+    "-DZ", "-DZ", "DZ", "DZ", "+DZ", "+DZ", "-FZDZ", "FZDZ", "-RADZ", "RADZ",        // 50-59
+    "-RA", "-RA", "RA", "RA", "+RA", "+RA", "-FZRA", "FZRA", "-RASN", "RASN",        // 60-69
+    "-SN", "-SN", "SN", "SN", "+SN", "+SN", "IC", "SG", "SN", "PL",                  // 70-79
+    "-SHRA", "SHRA", "+SHRA", "-SHRASN", "SHRASN", "-SHSN", "SHSN", "-SHGS", "SHGS", "-SHGR", // 80-89
+    "SHGR", "-RA", "RA", "-SN", "SN", "TSRA", "TSGR", "+TSRA", "TSSA", "+TSGR",      // 90-99
+  };
+  if ((ww >= 0) && (ww < 100))
+    return manned[ww];
+  // Automatic stations : the main values
+  static const std::map<int,std::string> automatic =
+  {
+    {104, "HZ"}, {105, "HZ"}, {110, "BR"}, {112, "LTG"}, {118, "SQ"}, {120, "FG"},
+    {121, "UP"}, {122, "DZ"}, {123, "RA"}, {124, "SN"}, {125, "FZRA"}, {126, "TS"},
+    {130, "FG"}, {131, "FG"}, {132, "FG"}, {133, "FG"}, {134, "FG"}, {135, "FZFG"},
+    {140, "UP"}, {141, "-UP"}, {142, "+UP"}, {143, "-RA"}, {144, "+RA"}, {145, "-SN"}, {146, "+SN"},
+    {150, "DZ"}, {151, "-DZ"}, {152, "DZ"}, {153, "+DZ"}, {154, "-FZDZ"}, {155, "FZDZ"}, {156, "+FZDZ"},
+    {157, "-RADZ"}, {158, "+RADZ"},
+    {160, "RA"}, {161, "-RA"}, {162, "RA"}, {163, "+RA"}, {164, "-FZRA"}, {165, "FZRA"}, {166, "+FZRA"},
+    {167, "-RASN"}, {168, "+RASN"},
+    {170, "SN"}, {171, "-SN"}, {172, "SN"}, {173, "+SN"}, {174, "-PL"}, {175, "PL"}, {176, "+PL"},
+    {177, "SG"}, {178, "IC"},
+    {180, "SH"}, {181, "-SHRA"}, {182, "SHRA"}, {183, "+SHRA"}, {184, "+SHRA"}, {185, "-SHSN"},
+    {186, "SHSN"}, {187, "+SHSN"}, {189, "GR"},
+    {190, "TS"}, {191, "TS"}, {192, "TS"}, {193, "TSGR"}, {194, "+TS"}, {195, "+TSGR"},
+  };
+  auto it = automatic.find (ww);
+  return it == automatic.end () ? "" : it->second;
+}
+
+}
+
+// The text of an element of a station plot
+std::string stationText (int e, float x, const std::string & units, bool coded)
+{
+  if (! std::isfinite (x))
+    return "";
+  char tmp[32];
+  switch (e)
+    {
+      case GeoStations::TEMPERATURE: case GeoStations::DEWPOINT:
+        {
+          // Celsius, rounded
+          float c = ((units == "K") || (units == "kelvin")) ? x - 273.15f : x;
+          snprintf (tmp, sizeof (tmp), "%.0f", c);
+          if (std::string (tmp) == "-0")
+            return "0";
+          return tmp;
+        }
+      case GeoStations::WEATHER:
+        return weatherCode (static_cast<int> (std::round (x)));
+      case GeoStations::PRESSURE:
+        {
+          // Tenths of hPa ; the last three digits when coded
+          float hpa = units == "Pa" ? x / 100.0f : x;
+          int t = static_cast<int> (std::round (10.0f * hpa));
+          if (coded)
+            snprintf (tmp, sizeof (tmp), "%03d", t % 1000);
+          else
+            snprintf (tmp, sizeof (tmp), "%.1f", t / 10.0f);
+          return tmp;
+        }
+      case GeoStations::TENDENCY:
+        {
+          // Tenths of hPa, signed
+          float hpa = units == "Pa" ? x / 100.0f : x;
+          int t = static_cast<int> (std::round (10.0f * hpa));
+          snprintf (tmp, sizeof (tmp), "%c%02d", t < 0 ? '-' : '+', std::abs (t));
+          return tmp;
+        }
+      case GeoStations::VISIBILITY:
+        {
+          // Kilometres : one decimal below 5 km
+          float km = units == "km" ? x : x / 1000.0f;
+          snprintf (tmp, sizeof (tmp), km < 5.0f ? "%.1f" : "%.0f", km);
+          return tmp;
+        }
+    }
+  return "";
+}
+
+void GeoStations::setup (const OptionsGeoPoints & o, const std::vector<float> & lon_, const std::vector<float> & lat_,
+                         const std::vector<char> & candidate_, const std::vector<std::vector<std::string>> & text_,
+                         const std::vector<float> & octas_)
+{
+  opts = o;
+  lon = lon_;
+  lat = lat_;
+  candidate = candidate_;
+  text = text_;
+  octas = octas_;
+  kept.assign (lon.size (), 0);
+  thinWidth = -1;
+  nkept = 0;
+  ready = true;
+}
+
+// Stations drawn : in the window, on the visible side of the Earth, and not too close to the
+// stations drawn before them (in the order of the file) : a station plot is about twice as
+// wide as it is high, so that two stations are too close when they are less than station.thin
+// pixels apart horizontally and less than half of it vertically
+const std::vector<char> & GeoStations::thin (const View & view) const
+{
+  if ((view.getMVP () == thinMVP) && (view.getWidth () == thinWidth) && (view.getHeight () == thinHeight))
+    return kept;
+  thinMVP = view.getMVP ();
+  thinWidth = view.getWidth ();
+  thinHeight = view.getHeight ();
+
+  const float d = std::max (opts.station.thin, 1.0f);
+  const int width = view.getWidth (), height = view.getHeight ();
+  std::map<std::pair<int,int>,std::vector<glm::vec2>> grid;
+
+  kept.assign (lon.size (), 0);
+  std::vector<float> st;
+  std::vector<float> X[NELEMENTS], Y[NELEMENTS], Z[NELEMENTS], A[NELEMENTS];
+  std::vector<std::string> T[NELEMENTS];
+
+  for (size_t i = 0; i < lon.size (); i++)
+    {
+      if (! candidate[i])
+        continue;
+      const glm::vec3 xyz = lonlat2xyz (deg2rad * lon[i], deg2rad * lat[i]);
+      if (! view.isOnVisibleSide (xyz))
+        continue;
+      float x, y;
+      view.getScreenCoordsFromXYZ (&x, &y, xyz);
+      if ((x < 0) || (y < 0) || (x > width) || (y > height))
+        continue;
+      const int cx = static_cast<int> (std::floor (x / d)), cy = static_cast<int> (std::floor (y / d));
+      bool close = false;
+      for (int jx = cx - 1; (jx <= cx + 1) && (! close); jx++)
+      for (int jy = cy - 1; (jy <= cy + 1) && (! close); jy++)
+        {
+          auto it = grid.find (std::make_pair (jx, jy));
+          if (it != grid.end ())
+            for (const auto & p : it->second)
+              if ((std::abs (p.x - x) < d) && (std::abs (p.y - y) < 0.5f * d))
+                close = true;
+        }
+      if (close)
+        continue;
+      grid[std::make_pair (cx, cy)].push_back (glm::vec2 (x, y));
+      kept[i] = 1;
+
+      st.push_back (deg2rad * lon[i]);
+      st.push_back (deg2rad * lat[i]);
+      st.push_back (octas[i]);
+
+      // Labels above the circle (as the coastlines)
+      const float s = opts.points.scale * 1.002f;
+      for (int e = 0; e < NELEMENTS; e++)
+        if (text[e][i] != "")
+          {
+            X[e].push_back (s * xyz.x);
+            Y[e].push_back (s * xyz.y);
+            Z[e].push_back (s * xyz.z);
+            A[e].push_back (0.0f);
+            T[e].push_back (text[e][i]);
+          }
+    }
+
+  nkept = st.size () / 3;
+  if (nkept > 0)
+    buffer = OpenGLBufferPtr<float> (st);
+  VAID.clear ();
+
+  // Places of the elements (window height units) : left and right of the circle
+  const float h = static_cast<float> (std::max (height, 1));
+  const float r = (opts.station.radius + opts.station.width + 2.0f) / h;
+  const float line = opts.station.font.bitmap.scale;
+  struct { float dx, dy; StringTypes::align_t align; OptionColor color; } place[NELEMENTS] =
+  {
+    {-r, +0.5f * line, StringTypes::SE, opts.station.temperature.color},
+    {-r, -0.5f * line, StringTypes::NE, opts.station.dewpoint.color},
+    {-r,         0.0f, StringTypes::E,  opts.station.weather.color},
+    {+r, +0.5f * line, StringTypes::SW, opts.station.pressure.color},
+    {+r,         0.0f, StringTypes::W,  opts.station.tendency.color},
+    {+r, -0.5f * line, StringTypes::NW, opts.station.visibility.color},
+  };
+
+  FontPtr font = getGlGribFontPtr (opts.station.font);
+  labels.clear ();
+  for (int e = 0; e < NELEMENTS; e++)
+    {
+      if (T[e].empty ())
+        continue;
+      auto l = std::make_shared<String3D<0,0>> ();
+      l->setup (font, T[e], X[e], Y[e], Z[e], A[e], opts.station.font.bitmap.scale,
+                place[e].align, place[e].dx, place[e].dy);
+      l->setForegroundColor (place[e].color);
+      l->setBackgroundColor (opts.station.font.color.background);
+      l->setHalo (opts.station.font.halo.width);
+      labels.push_back (l);
+    }
+
+  return kept;
+}
+
+void GeoStations::setupVertexAttributes () const
+{
+  Program * program = Program::load ("STATION");
+  buffer->bind (GL_ARRAY_BUFFER);
+  auto attr = program->getAttributeLocation ("aStation");
+  glEnableVertexAttribArray (attr);
+  glVertexAttribPointer (attr, 3, GL_FLOAT, GL_FALSE, 0, nullptr);
+  glVertexAttribDivisor (attr, 1);
+}
+
+void GeoStations::render (const View & view) const
+{
+  thin (view);
+
+  if ((nkept > 0) && (opts.station.cloud.var != ""))
+    {
+      Program * program = Program::load ("STATION");
+      program->use ();
+      view.setMVP (program);
+      program->set ("scale0", opts.points.scale);
+      program->set ("radius", opts.station.radius);
+      program->set ("width", opts.station.width);
+      program->set ("pixel", 2.0f / std::max (view.getHeight (), 1));
+      program->set ("ratio", view.getRatio ());
+      program->set ("color0", opts.station.color);
+      VAID.bind ();
+      drawElementsInstanced (GL_TRIANGLES, {0, 1, 2, 2, 3, 0}, nkept);
+      VAID.unbind ();
+      view.delMVP (program);
+    }
+
+  for (const auto & l : labels)
+    l->render (view, OptionsLight ());
 }
 
 // Tracks
@@ -754,11 +1095,12 @@ void GeoWinds::setup (const OptionsGeoPoints & o, const std::vector<float> & lon
                       const std::vector<float> & hgt)
 {
   opts = o;
-  lon.clear (); lat.clear (); n.clear (); d.clear (); h.clear ();
+  lon.clear (); lat.clear (); n.clear (); d.clear (); h.clear (); idx.clear ();
   nmax = 0.0f;
   for (size_t i = 0; i < lon_.size (); i++)
     if (std::isfinite (lon_[i]) && std::isfinite (lat_[i]) && std::isfinite (dir[i]) && std::isfinite (speed[i]))
       {
+        idx.push_back (i);
         lon.push_back (lon_[i]);
         lat.push_back (lat_[i]);
         h.push_back (hgt.empty () ? 0.0f : hgt[i]);
@@ -789,18 +1131,27 @@ void GeoWinds::thin (const View & view) const
 
   for (size_t i = 0; i < n.size (); i++)
     {
-      glm::vec3 xyz = lonlat2xyz (deg2rad * lon[i], deg2rad * lat[i]);
-      if (! view.isOnVisibleSide (xyz))
-        continue;
-      float x, y;
-      view.getScreenCoordsFromXYZ (&x, &y, xyz);
-      if ((x < 0) || (y < 0) || (x > width) || (y > height))
-        continue;
-      if (thin > 0.0f)
+      // Station plots : the winds of the stations drawn
+      if (mask != nullptr)
         {
-          std::pair<int,int> cell (static_cast<int> (std::floor (x / thin)), static_cast<int> (std::floor (y / thin)));
-          if (! used.insert (cell).second)
+          if (! (*mask)[idx[i]])
             continue;
+        }
+      else
+        {
+          glm::vec3 xyz = lonlat2xyz (deg2rad * lon[i], deg2rad * lat[i]);
+          if (! view.isOnVisibleSide (xyz))
+            continue;
+          float x, y;
+          view.getScreenCoordsFromXYZ (&x, &y, xyz);
+          if ((x < 0) || (y < 0) || (x > width) || (y > height))
+            continue;
+          if (thin > 0.0f)
+            {
+              std::pair<int,int> cell (static_cast<int> (std::floor (x / thin)), static_cast<int> (std::floor (y / thin)));
+              if (! used.insert (cell).second)
+                continue;
+            }
         }
       ll.push_back (deg2rad * lon[i]);
       ll.push_back (deg2rad * lat[i]);
@@ -1241,7 +1592,10 @@ void GeoPoints::render (const View & view, const OptionsLight & light) const
     rejectedPoints->render (view, light);
   if (tracks.isReady ())
     tracks.render (view, getPalette (), (! points) || (opts.points.palette.name == "none"));
-  if ((! points) || (opts.track.on && (! opts.track.points.on)))
+  // Station plots : the stations drawn in this view, before the winds that follow them
+  if (stations.isReady ())
+    stations.thin (view);
+  if ((! points) || opts.station.on || (opts.track.on && (! opts.track.points.on)))
     ;
   else if (opts.time.on)
     {
@@ -1253,6 +1607,8 @@ void GeoPoints::render (const View & view, const OptionsLight & light) const
     }
   if (winds.isReady ())
     winds.render (view, light);
+  if (stations.isReady ())
+    stations.render (view);
 }
 
 void GeoPoints::update ()

@@ -278,6 +278,19 @@ public:
     setReady ();
   }
 
+  // Every string moved by dx, dy from its anchor (units of the window height : the same
+  // distance on the screen whatever the zoom), with the alignment align
+  void setup (glGrib::const_FontPtr ff, const string_v & str,
+              const float_v & _X, const float_v & _Y, const float_v & _Z, const float_v & _A,
+              float s, align_t _align, float dx, float dy)
+  {
+    float_v _x (str.size (), dx), _y (str.size (), dy);
+    this->str.setup (ff, str, _x, _y, s, align_v{_align}, _X, _Y, _Z, _A);
+    collision.X = _X; collision.Y = _Y; collision.Z = _Z; collision.A = _A;
+    collision.visible.clear ();
+    setReady ();
+  }
+
   // Collision handling : labels which would overlap a label of higher
   // priority (larger value; by default, the first ones) are hidden
   void setCollision (bool on, const float_v & priority = float_v{})

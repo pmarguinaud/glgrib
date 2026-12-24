@@ -10,7 +10,7 @@ On Debian or Ubuntu:
 ```sh
 apt install cmake pkgconf g++ perl libperl-dev python3-dev \
   libopengl-dev libegl-dev libgbm-dev libglfw3-dev libx11-dev libglm-dev \
-  libeccodes-dev libnetcdf-c++4-dev libshp-dev libpng-dev libreadline-dev \
+  libeccodes-dev libnetcdf-c++4-dev libnetcdf-dev libshp-dev libpng-dev libreadline-dev \
   libsqlite3-dev libssl-dev libcurl4-openssl-dev
 ```
 
@@ -93,6 +93,10 @@ directory with the prefix `/usr`, and to `<prefix>/lib/pythonX.Y/site-packages` 
 ```sh
 NAME=land AUTO=1 COMP=1 GLGRIB_BIN=build/bin/glgrib-egl scripts/runtest.pl
 ```
+
+`ctest --test-dir build` tests `glgrib-bufr2nc` (BUFR observations into netCDF, `src/bufr2nc`): it encodes
+small BUFR files with `codes_bufr_filter` and compares the netCDF files with references
+(`src/bufr2nc/test`). It needs `libeccodes-tools` and `netcdf-bin`; without them, CMake skips the test.
 
 ## Debian packages
 

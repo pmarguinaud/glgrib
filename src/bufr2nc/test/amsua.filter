@@ -1,0 +1,14 @@
+# ATOVS radiances: one compressed message, two subsets, AMSU-A channels 1 and 5 given by their
+# code in table 0 02 150 (28 and 32), as in the ATOVS messages
+set dataCategory = 3;
+set numberOfSubsets = 2;
+set compressedData = 1;
+set unexpandedDescriptors = {001007, 301011, 301012, 005001, 006001, 102002, 002150, 012163};
+set satelliteIdentifier = 223;
+set year = 2025; set month = 10; set day = 19; set hour = 21; set minute = {30, 31};
+set latitude = {45.5, 46.5}; set longitude = {-5.25, -4.25};
+set #1#tovsOrAtovsOrAvhrrInstrumentationChannelNumber = 28;
+set #2#tovsOrAtovsOrAvhrrInstrumentationChannelNumber = 32;
+set #1#brightnessTemperature = {215.5, 216.5}; set #2#brightnessTemperature = {250.25, 251.25};
+set pack = 1;
+write;

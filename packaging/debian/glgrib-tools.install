@@ -1,0 +1,4 @@
+usr/bin/glgrib-bufr2nc
+usr/share/man/man1/glgrib-bufr2nc.1
+usr/bin/glgrib-bufrdc2eccodes
+usr/share/man/man1/glgrib-bufrdc2eccodes.1

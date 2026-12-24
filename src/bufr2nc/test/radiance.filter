@@ -1,0 +1,12 @@
+# Radiances: one compressed message, two subsets, two channels
+set dataCategory = 21;
+set numberOfSubsets = 2;
+set compressedData = 1;
+set unexpandedDescriptors = {001007, 301011, 301012, 005001, 006001, 102002, 005042, 012163};
+set satelliteIdentifier = 225;
+set year = 2023; set month = 2; set day = 26; set hour = 6; set minute = {10, 11};
+set latitude = {10.5, 11.5}; set longitude = {20.25, 21.25};
+set #1#channelNumber = 1; set #2#channelNumber = 2;
+set #1#brightnessTemperature = {250.1, 251.1}; set #2#brightnessTemperature = {260.2, 261.2};
+set pack = 1;
+write;

@@ -1,0 +1,20 @@
+# IASI scaled radiances: one compressed message, two subsets, channels 1, 2 and 3; two bands with
+# their scale factors (channels 1 and 2: 6; from channel 3: 7). The scaled radiances are those of
+# 250, 260, 270 K (first subset) and 255, 265, 275 K (second subset).
+# MASTER and RADIANCE are replaced by run.sh: 0 14 046 is scaledIasiRadiance up to master version 30,
+# scaledRadiance from version 31.
+set dataCategory = 3;
+set numberOfSubsets = 2;
+set compressedData = 1;
+set masterTablesVersionNumber = MASTER;
+set unexpandedDescriptors = {001007, 002019, 301011, 301012, 005001, 006001,
+                             103002, 025140, 025141, 025142, 102003, 005042, 014046};
+set satelliteIdentifier = 4; set satelliteInstruments = 221;
+set year = 2025; set month = 10; set day = 19; set hour = 21; set minute = {40, 41};
+set latitude = {40.5, 41.5}; set longitude = {10.25, 11.25};
+set #1#startChannel = 1; set #1#endChannel = 2; set #1#channelScaleFactor = 6;
+set #2#startChannel = 3; set #2#endChannel = 8461; set #2#channelScaleFactor = 7;
+set #1#channelNumber = 1; set #2#channelNumber = 2; set #3#channelNumber = 3;
+set #1#RADIANCE = {800, 862}; set #2#RADIANCE = {926, 993}; set #3#RADIANCE = {10615, 11324};
+set pack = 1;
+write;

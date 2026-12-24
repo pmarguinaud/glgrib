@@ -1,0 +1,22 @@
+data:
+
+ time = 1677391800, 1677391860 ;
+
+ lat = 10.5, 11.5 ;
+
+ lon = 20.25, 21.25 ;
+
+ channel = 1, 2 ;
+
+ brightnessTemperature =
+  250.1, 260.2,
+  251.1, 261.2 ;
+
+ satelliteIdentifier = 225, 225 ;
+
+ satelliteZenithAngle = _, _ ;
+
+ solarZenithAngle = _, _ ;
+
+ fieldOfViewNumber = _, _ ;
+}

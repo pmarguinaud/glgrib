@@ -17,6 +17,7 @@ Build-Depends: debhelper-compat (= 13),
                libglm-dev,
                libx11-dev,
                libnetcdf-c++4-dev,
+               libnetcdf-dev,
                libpng-dev,
                libreadline-dev,
                libshp-dev,
@@ -92,6 +93,22 @@ Depends: ${misc:Depends},
 Description: Render geophysical fields encoded in GRIB edition 2 using OpenGL
  This package provides glgrib-egl, which is glgrib with the EGL backend
  (--render.backend egl, no X11 display needed), and the EGL backend itself.
+
+Package: glgrib-tools
+Architecture: any
+Depends: ${shlibs:Depends},
+         ${misc:Depends},
+         perl
+Description: Tools for glgrib: BUFR observations into netCDF files
+ glgrib-bufr2nc decodes BUFR observations (SYNOP, ships, buoys, soundings,
+ aircraft, satellite winds, scatterometers, radio occultations, radiances)
+ with ecCodes and writes them into netCDF files that follow the CF
+ conventions for discrete sampling geometries; glgrib displays them with
+ its --geopoints options.
+ .
+ glgrib-bufrdc2eccodes converts the local BUFR tables of a centre from the
+ text format of BUFRDC into ecCodes definitions, which glgrib-bufr2nc reads
+ with its -D option.
 
 Package: libglgrib-headers
 Section: libdevel

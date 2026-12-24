@@ -1,0 +1,18 @@
+data:
+
+ time = 1677391200, 1677391200, 1677396600, 1677391200 ;
+
+ lat = 51.5, 60.1, 52.1, 48.77 ;
+
+ lon = -0.1, -1.2, 5.2, 2.01 ;
+
+ station = "03772", "03005", "06260", "07145" ;
+
+ airTemperature = 276.3, 272.4, 277.5, 275 ;
+
+ windSpeed = 3, 4, 5, 6 ;
+
+ airTemperature_percentConfidence = 80, 90, 70, 85 ;
+
+ windSpeed_percentConfidence = 55, 65, 75, 45 ;
+}

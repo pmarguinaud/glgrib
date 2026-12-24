@@ -92,6 +92,7 @@ set_target_properties (glgrib::eccodes PROPERTIES
 )
 
 pkg_check_modules (NETCDF_CXX4 REQUIRED IMPORTED_TARGET netcdf-cxx4)
+pkg_check_modules (NETCDF      REQUIRED IMPORTED_TARGET netcdf)
 pkg_check_modules (SHAPELIB    REQUIRED IMPORTED_TARGET shapelib)
 pkg_check_modules (READLINE    REQUIRED IMPORTED_TARGET readline)
 
@@ -122,8 +123,11 @@ include (GlgribHelpers)
 
 # Subdirectories
 
+enable_testing ()
+
 add_subdirectory (src/LFI)
 add_subdirectory (src/glGrib)
+add_subdirectory (src/bufr2nc)
 
 if (GLGRIB_WITH_PERL)
   add_subdirectory (src/perl5)

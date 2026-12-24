@@ -1,0 +1,48 @@
+data:
+
+ time = 1677391200, 1677391200, 1677391200, 1677391200, 1677396600, 
+    1677391200, 1677391200, 1677396600 ;
+
+ lat = 48.8, 45.7, 51.5, 60.1, 52.1, 51.5, 60.1, 52.1 ;
+
+ lon = 2.3, 4.9, -0.1, -1.2, 5.2, -0.1, -1.2, 5.2 ;
+
+ station = "07149", "07480", "03772", "03005", "06260", "03772", "03005", 
+    "06260" ;
+
+ airTemperature = 280.1, 278.2, 276.3, 272.4, 277.5, 276.3, 272.4, 277.5 ;
+
+ dewpointTemperature = _, _, _, _, _, _, _, _ ;
+
+ relativeHumidity = _, _, _, _, _, _, _, _ ;
+
+ pressureReducedToMeanSeaLevel = 101320, 101850, _, _, _, _, _, _ ;
+
+ nonCoordinatePressure = _, _, _, _, _, _, _, _ ;
+
+ windDirection = 10, 20, 30, 40, 50, 30, 40, 50 ;
+
+ windSpeed = 1, _, 3, 4, 5, 3, 4, 5 ;
+
+ maximumWindGustSpeed = _, _, _, _, _, _, _, _ ;
+
+ horizontalVisibility = _, _, _, _, _, _, _, _ ;
+
+ cloudCoverTotal = _, _, _, _, _, _, _, _ ;
+
+ totalSnowDepth = _, _, _, _, _, _, _, _ ;
+
+ presentWeather = 61, _, _, _, _, _, _, _ ;
+
+ \3HourPressureChange = -150, 40, _, _, _, _, _, _ ;
+
+ characteristicOfPressureTendency = 7, 2, _, _, _, _, _, _ ;
+
+ seaSurfaceTemperature = _, _, _, _, _, _, _, _ ;
+
+ oceanographicWaterTemperature = _, _, _, _, _, _, _, _ ;
+
+ significantWaveHeight = _, _, _, _, _, _, _, _ ;
+
+ heightOfStationGroundAboveMeanSeaLevel = _, _, _, _, _, _, _, _ ;
+}

@@ -1,0 +1,127 @@
+
+### A1: travelling of the test 'travelling' (72 frames, travelling.frames 100 by default)
+frame    0 view    0.000    0.000  30.000 light     0.000    0.000 no field date none
+frame   70 view   63.000   31.500  16.000 light     0.000    0.000 no field date none
+frame   71 view   63.900   31.950  15.800 light     0.000    0.000 no field date none
+
+### A1: interpolation of the test 'interpolation' (72 frames, interpolation.frames 200)
+frame    0 view    0.000    0.000  20.000 light     0.000    0.000 slot  0.000 term 2019/07/10_01:00:00 palette 253.15 313.15 date 2019/07/10_01:00:00
+frame   71 view    0.000    0.000  20.000 light     0.000    0.000 slot  0.355 term 2019/07/10_13:25:30 palette 253.15 313.15 date 2019/07/10_13:25:30
+
+### A1: travelling over 4 frames : 5 images to reach pos2
+frame    0 view    0.000    0.000  30.000 light     0.000    0.000 no field date none
+frame    1 view   22.500   11.250  25.000 light     0.000    0.000 no field date none
+frame    2 view   45.000   22.500  20.000 light     0.000    0.000 no field date none
+frame    3 view   67.500   33.750  15.000 light     0.000    0.000 no field date none
+frame    4 view   90.000   45.000  10.000 light     0.000    0.000 no field date none
+frame    5 view   90.000   45.000  10.000 light     0.000    0.000 no field date none
+
+### A2: interpolation, field[1] has one file only
+share/doc/animation/tools/run.sh : ligne 32 : 40963 Erreur de segmentation  $P "$@" > probe.out 2>&1
+frame    0 view    0.000    0.000  20.000 light     0.000    0.000 slot  0.000 term 2019/07/10_01:00:00 palette 253.15 313.15 date 2019/07/10_01:00:00
+   probe: exit status 139
+share/doc/animation/tools/run.sh : ligne 52 : 41022 Erreur de segmentation  $GLGRIB --render.offscreen.frames 3 --field[0].path $D/interp/01.grb $D/interp/36.grb --field[1].path $D/interp/01.grb --scene.interpolation.on --scene.interpolation.frames 2 > out.txt 2>&1
+glgrib: exit status 139
+
+### A3: one frame late : the colour bar, the view (lon_at_hour) and the sun (date_from_grib) follow the field of the previous frame
+frame    0 view  165.000    0.000  20.000 light   165.000   22.092 slot  0.000 term 2019/07/10_01:00:00 palette 255.56 304.41 colorbar 255.56 304.41 date 2019/07/10_01:00:00
+frame    1 view  165.000    0.000  20.000 light   165.000   22.092 slot  0.250 term 2019/07/10_09:45:00 palette 259.75 307.32 colorbar 255.56 304.41 date 2019/07/10_09:45:00
+frame    2 view   33.750    0.000  20.000 light    33.750   22.092 slot  0.500 term 2019/07/10_18:30:00 palette 263.93 317.56 colorbar 259.75 307.32 date 2019/07/10_18:30:00
+frame    3 view  262.500    0.000  20.000 light   -97.500   22.092 slot  0.750 term 2019/07/11_03:15:00 palette 268.12 327.80 colorbar 263.93 317.56 date 2019/07/11_03:15:00
+frame    4 view  131.250    0.000  20.000 light   131.250   21.954 slot  1.000 term 2019/07/11_12:00:00 palette 271.67 338.03 colorbar 268.12 327.80 date 2019/07/11_12:00:00
+frame    5 view    0.000    0.000  20.000 light     0.000   21.954 slot  1.000 term 2019/07/11_12:00:00 palette 271.67 338.03 colorbar 271.67 338.03 date 2019/07/11_12:00:00
+
+### A4: interpolated vector field : arrows not sampled for the view (pixels different from the same field without interpolation)
+pixels different, frame 0 (slot 0) : 26435
+
+### A5: light rotation is ignored when the sun position comes from a date
+frame    0 view    0.000    0.000  20.000 light     0.000   23.431 no field date none
+frame    1 view    0.000    0.000  20.000 light     0.000   23.431 no field date none
+frame    2 view    0.000    0.000  20.000 light     0.000   23.431 no field date none
+
+### A5: light rotation without date
+frame    0 view    0.000    0.000  20.000 light   -10.000    0.000 no field date none
+frame    1 view    0.000    0.000  20.000 light   -20.000    0.000 no field date none
+frame    2 view    0.000    0.000  20.000 light   -30.000    0.000 no field date none
+
+### A5: earth rotation is ignored with lon_at_hour
+frame    0 view  165.000    0.000  20.000 light     0.000    0.000 slot  0.000 term 2019/07/10_01:00:00 palette 253.15 313.15 date 2019/07/10_01:00:00
+frame    1 view  165.000    0.000  20.000 light     0.000    0.000 slot  0.000 term 2019/07/10_01:00:00 palette 253.15 313.15 date 2019/07/10_01:00:00
+frame    2 view  165.000    0.000  20.000 light     0.000    0.000 slot  0.000 term 2019/07/10_01:00:00 palette 253.15 313.15 date 2019/07/10_01:00:00
+
+### A5: earth rotation is suspended during a travelling
+frame    0 view    0.000    0.000  20.000 light     0.000    0.000 no field date none
+frame    1 view   20.000    0.000  20.000 light     0.000    0.000 no field date none
+frame    2 view   40.000    0.000  20.000 light     0.000    0.000 no field date none
+frame    3 view   50.000    0.000  20.000 light     0.000    0.000 no field date none
+frame    4 view   60.000    0.000  20.000 light     0.000    0.000 no field date none
+
+### A5: light moved by hand (setLightPos) with a date : overwritten
+frame    0 view    0.000    0.000  20.000 light     0.000   23.431 no field date none
+setLightPos (45.000, 43.431)
+frame    1 view    0.000    0.000  20.000 light     0.000   23.431 no field date none
+frame    2 view    0.000    0.000  20.000 light     0.000   23.431 no field date none
+
+### A6: Ctrl-TAB (Window::toggleRotateLight) : setSceneOptions drops the light
+toggleRotateLight: asked rotate.on = 1
+toggleRotateLight: scene has rotate.on = 0
+frame    0 view    0.000    0.000  20.000 light     0.000    0.000 no field date none
+frame    1 view    0.000    0.000  20.000 light     0.000    0.000 no field date none
+
+### A7: travelling given by the shell after 4 frames : jumps to pos2
+frame    0 view    0.000    0.000  20.000 light     0.000    0.000 no field date none
+frame    1 view    0.000    0.000  20.000 light     0.000    0.000 no field date none
+frame    2 view    0.000    0.000  20.000 light     0.000    0.000 no field date none
+frame    3 view    0.000    0.000  20.000 light     0.000    0.000 no field date none
+shell: --scene.travelling.on --scene.travelling.frames 4 ... (0,0,30) -> (90,45,10)
+frame    4 view   90.000   45.000  10.000 light     0.000    0.000 no field date none
+frame    5 view   90.000   45.000  10.000 light     0.000    0.000 no field date none
+frame    6 view   90.000   45.000  10.000 light     0.000    0.000 no field date none
+frame    7 view   90.000   45.000  10.000 light     0.000    0.000 no field date none
+
+### A8: travelling without fov : fov 0, black images
+TEST_0000.png mean intensity 0
+TEST_0001.png mean intensity 0
+TEST_0002.png mean intensity 0
+
+### A9: sub-solar point, glgrib (probe) and glgrib formula (sun.py)
+2024/02/11_12:00:00 light 0.000 -14.259
+2024/09/22_12:44:00 light -11.000 -1.008
+2024/11/03_12:00:00 light 0.000 -16.246
+date (UTC)           lon gl   lat gl  lon noaa lat noaa    dlon    dlat
+2024-01-01 00:00   -180.000  -22.914  -179.330  -23.095  -0.670   0.181
+2024-02-11 12:00      0.000  -14.259     3.549  -14.326  -3.549   0.067
+2024-03-20 03:06    133.500   -0.403   135.509   -0.297  -2.009  -0.106
+2024-05-14 12:00      0.000   18.779    -0.982   18.585   0.982   0.193
+2024-06-20 20:51   -132.750   23.433  -132.423   23.451  -0.327  -0.018
+2024-09-22 12:44    -11.000   -1.008   -12.846    0.519   1.846  -1.527
+2024-11-03 12:00      0.000  -16.246    -4.090  -14.881   4.090  -1.365
+2024-12-21 09:20     40.000  -23.428    39.448  -23.419   0.552  -0.009
+2024-12-31 18:00    -90.000  -22.995   -89.358  -23.113  -0.642   0.118
+2019-07-10 01:00    165.000   22.092   166.254   22.406  -1.254  -0.314
+2019-07-11 12:00      0.000   21.954     1.311   22.226  -1.311  -0.272
+2025: largest longitude error 4.10 deg on 2025-11-02 00:00:00
+2025: largest latitude  error -1.96 deg on 2025-10-07 00:00:00
+
+### A10: rotations : the earth turns westward, light and view are never wrapped
+frame    0 view   10.000    0.000  20.000 light   -10.000    0.000 no field date none
+frame   39 view  400.000    0.000  20.000 light  -400.000    0.000 no field date none
+
+### A11: interpolation : palette range of each frame (user_pref.off, no min/max)
+frame 0 0.000 term 2019/07/10_01:00:00 palette 255.56 304.41
+frame 1 0.250 term 2019/07/10_09:45:00 palette 259.75 307.32
+frame 2 0.500 term 2019/07/10_18:30:00 palette 263.93 317.56
+frame 3 0.750 term 2019/07/11_03:15:00 palette 268.12 327.80
+frame 4 1.000 term 2019/07/11_12:00:00 palette 271.67 338.03
+
+### A12: snapshot numbers : an existing file shifts the numbers
+total 12
+0 out.txt
+4 TEST_0000.png
+0 TEST_0001.png
+4 TEST_0002.png
+4 TEST_0003.png
+
+### A13: cost of interpolation (40 frames of glob025, 2 levels)
+interpolation.on : 27.82 s
+interpolation.off: 15.43 s

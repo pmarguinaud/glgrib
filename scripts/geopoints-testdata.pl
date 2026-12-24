@@ -791,7 +791,7 @@ sub mslp
 }
 
 {
-  my (@time, @lat, @lon, @station, @t, @td, @p, @dp, @dd, @ff, @ww, @n, @vis);
+  my (@time, @lat, @lon, @station, @t, @td, @p, @dp, @dd, @ff, @ww, @n, @vis, @a);
   my $id = 0;
   for (my $lat = 36.0; $lat <= 64.0; $lat += 1.5)
     {
@@ -870,6 +870,12 @@ sub mslp
           push (@p, (&rnd () < 0.05) ? undef : $pr);
           push (@dp, $pr - &mslp ($x + 1.2, $y));
 
+          # Characteristic of the tendency (code table 0200) : rising (1, 2, 3), steady (4),
+          # falling (6, 7, 8), from the change and the station number (no random number, so that
+          # the other values do not change)
+          my $k = $id % 3;
+          push (@a, $dp[-1] > 50.0 ? (1, 2, 3)[$k] : ($dp[-1] < -50.0 ? (6, 7, 8)[$k] : 4));
+
           # Wind, calm at some stations of the high
           my ($d, $f) = &surfaceWind ($x, $y);
           $f *= 0.4 if ($high > 0.4);
@@ -890,6 +896,7 @@ sub mslp
     ['dewpointTemperature', 'float', \@td, [['standard_name', 'dew_point_temperature'], ['units', 'K'], @fill]],
     ['pressureReducedToMeanSeaLevel', 'float', \@p, [['standard_name', 'air_pressure_at_mean_sea_level'], ['units', 'Pa'], @fill]],
     ['3HourPressureChange', 'float', \@dp, [['standard_name', 'tendency_of_air_pressure'], ['long_name', 'pressure change in 3 hours'], ['units', 'Pa'], @fill]],
+    ['characteristicOfPressureTendency', 'int', \@a, [['long_name', 'characteristic of pressure tendency (WMO code table 0200)'], ['_FillValue', '-2147483647']]],
     ['windDirection', 'float', \@dd, [['standard_name', 'wind_from_direction'], ['units', 'degree'], @fill]],
     ['windSpeed', 'float', \@ff, [['standard_name', 'wind_speed'], ['units', 'm s-1'], @fill]],
     ['presentWeather', 'int', \@ww, [['long_name', 'present weather (WMO code table 4677)'], ['_FillValue', '-2147483647']]],
@@ -905,3 +912,37 @@ sub mslp
   "set shortName = \"msl\";",
   sub { &mslp ($_[0], $_[1]) },
 );
+
+# The present weather symbols : codes 0 to 99 on a grid of 10 x 10 stations (code 10 * i + j
+# in row i, column j), cloud cover 0 to 8 and obscured, the 9 characteristics of the tendency
+{
+  my (@time, @lat, @lon, @station, @ww, @n, @a, @dp);
+  for my $i (0 .. 9)
+    {
+      for my $j (0 .. 9)
+        {
+          push (@time, $t0);
+          push (@lat, 50.0 - 2.0 * $i);
+          push (@lon, 2.5 * $j);
+          push (@station, sprintf ('%05d', 60000 + 10 * $i + $j));
+          push (@ww, 10 * $i + $j);
+          push (@n, ($j == 9) ? 113 : sprintf ('%.0f', 12.5 * $j));
+          push (@a, $j % 9);
+          push (@dp, 10 * $j);
+        }
+    }
+
+  &obsFile
+  (
+    "$dir/obs-ww.nc", 'present weather codes 0 to 99, one station each',
+    ['time', 'double', \@time, \@time_attr],
+    ['lat', 'float', \@lat, \@lat_attr],
+    ['lon', 'float', \@lon, \@lon_attr],
+    ['station', 'string', \@station, [['long_name', 'station identifier'], ['cf_role', 'timeseries_id']]],
+    ['presentWeather', 'int', \@ww, [['long_name', 'present weather (WMO code table 4677)'], ['_FillValue', '-2147483647']]],
+    ['code', 'float', \@ww, [['long_name', 'present weather code (the label)'], @fill]],
+    ['cloudCoverTotal', 'float', \@n, [['standard_name', 'cloud_area_fraction'], ['units', '%'], @fill]],
+    ['3HourPressureChange', 'float', \@dp, [['standard_name', 'tendency_of_air_pressure'], ['units', 'Pa'], @fill]],
+    ['characteristicOfPressureTendency', 'int', \@a, [['long_name', 'characteristic of pressure tendency (WMO code table 0200)'], ['_FillValue', '-2147483647']]],
+  );
+}

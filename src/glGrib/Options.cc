@@ -820,10 +820,13 @@ Description : %s
           continue;
         if ((! show_hidden) && (opt->hidden))
           continue;
-	char str[256];
-        sprintf (&str[0], format, it->first.c_str (), opt->type ().c_str (), 
-                 opt->asString ().c_str (), opt->desc.c_str ());
-	pod += std::string (str);
+        // Long names and descriptions : a buffer of the size of the text
+        const int size = snprintf (nullptr, 0, format, it->first.c_str (), opt->type ().c_str (),
+                                   opt->asString ().c_str (), opt->desc.c_str ());
+        std::vector<char> str (size + 1);
+        snprintf (str.data (), str.size (), format, it->first.c_str (), opt->type ().c_str (), 
+                  opt->asString ().c_str (), opt->desc.c_str ());
+	pod += std::string (str.data ());
       }   
 
   pod += R"POD(
@@ -991,10 +994,13 @@ const std::string OptionsParser::getHelp
           continue;
         if ((! show_hidden) && (opt->hidden))
           continue;
-	char str[256];
-        sprintf (&str[0], format, it->first.c_str (), opt->type ().c_str (), 
-                 opt->asString ().c_str (), opt->desc.c_str ());
-	help += std::string (str);
+        // Long names and descriptions : a buffer of the size of the text
+        const int size = snprintf (nullptr, 0, format, it->first.c_str (), opt->type ().c_str (),
+                                   opt->asString ().c_str (), opt->desc.c_str ());
+        std::vector<char> str (size + 1);
+        snprintf (str.data (), str.size (), format, it->first.c_str (), opt->type ().c_str (), 
+                  opt->asString ().c_str (), opt->desc.c_str ());
+	help += std::string (str.data ());
       }   
 
   return help;

@@ -272,7 +272,12 @@ void FieldScalar<N>::setup (const Field::Privatizer, Loader * ld, const OptionsF
     {
       widenRegion (opts.scalar.widen.values, opts.scalar.widen.radius, geometry, data);
       if (opts.scalar.widen.merge.on)
-        mergeRegion (opts.scalar.widen.values, geometry, data, meta1, opts);
+        {
+          mergeRegion (opts.scalar.widen.values, geometry, data, meta1, opts);
+          // The range may include the merge value : the shader unpacks
+          // the values with the range of this->meta
+          this->meta.back () = meta1;
+        }
     }
 
   if (opts.scalar.points.on && opts.scalar.discrete.on)

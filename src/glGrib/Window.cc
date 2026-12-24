@@ -301,7 +301,7 @@ else if ((key == GLFW_KEY_##k) && (mm == mods))     \
       glGribWindowIfKey (CONTROL, C     ,  Clone current window                                 , duplicate              (), 0);
       glGribWindowIfKey (CONTROL, P     ,  Try next projection                                  , nextProjection         (), 0);
       glGribWindowIfKey (SHIFT,   P     ,  Try next transformation                              , toggleTransformType    (), 0);
-      glGribWindowIfKey (CONTROL, S     ,  Save current palette                                 , saveCurrentPalette     (), 0);
+      glGribWindowIfKey (CONTROL, S     ,  Save field options                                   , saveCurrentPalette     (), 0);
       glGribWindowIfKey (ALT,     S     ,  Resample current field                               , resampleCurrentField   (), 0);
       glGribWindowIfKey (NONE,    V     ,  Hide/show vector arrows                              , toggleShowVector       (), 0);
       glGribWindowIfKey (CONTROL, V     ,  Hide/show vector norm                                , toggleShowNorm         (), 0);

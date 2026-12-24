@@ -1,0 +1,16 @@
+digraph flow {
+  rankdir=LR; node [shape=box, fontname="Helvetica", fontsize=10]; edge [fontname="Helvetica", fontsize=9];
+  tree [label="Options tree\n(C++ structs,\nOptions.h)", style=filled, fillcolor="#ffe9b0"];
+  trav [label="traverse (path, cb)\nDESC / BLOC / INCLUDE", shape=ellipse];
+  parser [label="OptionsParser\nname -> optionTmpl<T>*\n(3481 entries)", style=filled, fillcolor="#d8e8ff"];
+  tree -> trav -> parser;
+  argv [label="argv, --{file},\ngroups -{ }-"]; argv -> parser [label="parse"];
+  db [label="glGrib.db\nGRIB2OPTIONS\nCLNOMA2OPTIONS"]; db -> parser [label="parseUnseen\n(skip seen)"];
+  shell [label="shell set"]; shell -> parser [label="parse"];
+  parser -> help [label="getHelp"]; help [label="--help-long"];
+  parser -> pod  [label="getPOD"];  pod  [label="--pod, man page"];
+  parser -> json [label="getJSON"]; json [label="--json, shell json,\nTk GUI"];
+  parser -> get  [label="getValue"]; get [label="shell get,\nPNG tEXt Options,\noperator =="];
+  parser -> save [label="asOption"]; save [label="Field::saveOptions\n-> glGrib.db"];
+  shell -> setters [label="changed prefixes"]; setters [label="Scene::set*Options\n(hand-written table)"];
+}

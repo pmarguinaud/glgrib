@@ -15,7 +15,7 @@ export MESA_SHADER_CACHE_DISABLE=true
 
 # probe.cc uses Batch (diff and interp cases), which lives in the EGL backend plugin
 g++ -fopenmp -std=c++11 -O1 -I$HOME/glgrib/usr/include -I$G/include $T/probe.cc -o $W/probe \
-    -L$G/lib -lglGrib $G/lib/glgrib/backends/egl.so -leccodes -Wl,-rpath,$G/lib:$G/lib/glgrib/backends
+    -L$G/lib -lglGrib $G/lib/glgrib/backends/egl.so -leccodes -lcrypto -Wl,-rpath,$G/lib:$G/lib/glgrib/backends
 
 P=$W/probe
 

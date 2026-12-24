@@ -1,0 +1,222 @@
+#!/bin/bash
+# Check the fixes of FIXES.md with the glgrib of this source tree.
+# Run from the top of the source tree after the build : share/doc/loading/tools/check.sh
+# Exit status : number of failures
+
+set -u
+
+G=$(pwd)
+T=$G/share/doc/loading/tools
+D=$G/share/glgrib/testdata
+W=${TMPDIR:-/tmp}/glgrib-loading-check.$$
+mkdir -p $W
+
+export GLGRIB_PREFIX=$G
+export MESA_SHADER_CACHE_DISABLE=true
+
+g++ -fopenmp -std=c++11 -O1 -I$HOME/glgrib/usr/include -I$G/include $T/probe.cc -o $W/probe \
+    -L$G/lib -lglGrib $G/lib/glgrib/backends/egl.so -leccodes -lcrypto -Wl,-rpath,$G/lib:$G/lib/glgrib/backends
+
+P=$W/probe
+
+fail=0
+
+check ()
+{
+  local what=$1 expected=$2 got=$3
+  if [ "$got" == "$expected" ]
+  then
+    echo "ok     $what"
+  else
+    echo "FAILED $what : expected '$expected', got '$got'"
+    fail=$((fail+1))
+  fi
+}
+
+newrun ()
+{
+  rm -rf "${W:?}"/run
+  mkdir -p $W/run
+}
+
+# Run glgrib off screen in $W/run; print the exit status and the "Cannot load field" message, if any
+glgrib ()
+{
+  newrun
+  (cd $W/run && timeout ${TIMEOUT:-120} $G/bin/glgrib --render.backend egl --render.offscreen.on \
+                --render.offscreen.format TEST_%N.png "$@" > out.txt 2>&1)
+  local status=$?
+  echo "$status $(grep -o 'Cannot load field : .*' $W/run/out.txt | head -1 | sed -e "s:$G/::g" -e "s: share/glgrib/testdata/[^ ,]*::g")"
+}
+
+images ()
+{
+  ls $W/run/*.png 2>/dev/null | wc -l
+}
+
+echo "## L1 : slots and number of files"
+check "slot 1, one file"           "0 Cannot load field : Slot 1 needs 2 files, 1 given" \
+      "$(glgrib --field[0].path $D/t850.grb --field[0].slot 1)"
+check "slot 0.5, one file"         "0 Cannot load field : Slot 0.5 needs 2 files, 1 given" \
+      "$(glgrib --field[0].path $D/t850.grb --field[0].slot 0.5)"
+check "slot -1"                    "0 Cannot load field : Slot -1 is negative" \
+      "$(glgrib --field[0].path $D/interp/01.grb --field[0].slot -1)"
+check "diff.on, one file"          "0 Cannot load field : Slot 0 with diff.on needs 2 files, 1 given" \
+      "$(glgrib --field[0].path $D/t850.grb --field[0].diff.on)"
+check "diff.on, two files, slot 1" "0 Cannot load field : Slot 1 with diff.on needs 3 files, 2 given" \
+      "$(glgrib --field[0].path $D/interp/01.grb $D/interp/36.grb --field[0].diff.on --field[0].slot 1)"
+check "vector, one file"           "0 Cannot load field : Slot 0 needs 2 files, 1 given" \
+      "$(glgrib --field[0].path $D/interp/01.grb --field[0].type VECTOR)"
+check "vector, three files, slot 0.5" "0 Cannot load field : Slot 0.5 needs 4 files, 3 given" \
+      "$(glgrib --field[0].path $D/interp/01.grb $D/interp/01.grb $D/interp/36.grb --field[0].type VECTOR --field[0].slot 0.5)"
+check "interpolation, fields of 2 and 1 slots" "0 " \
+      "$(glgrib --field[0].path $D/interp/01.grb $D/interp/36.grb --field[1].path $D/t850.grb \
+                --scene.interpolation.on --scene.interpolation.frames 2 --render.offscreen.frames 4)"
+check "  4 frames written"         4 "$(images)"
+check "mpiview, slot 1"            "0 " \
+      "$(glgrib --field[0].path $D/discrete/SURFTEMPERATURE.grb $D/discrete/SURFTEMPERATURE.grb --field[0].slot 1 \
+                --field[0].mpiview.on --field[0].mpiview.path $D/discrete/MYPROC.grb)"
+
+echo "## L2 : FA errors and leaks"
+check "FA article that does not exist" "0 Cannot load field : File does not contain NOT.A.FIELD" \
+      "$(glgrib --field[0].path $D/fa/PGD.t479.fa%NOT.A.FIELD)"
+check "FA file without article"    "0 Cannot load field : An article is needed to read the FA file :" \
+      "$(glgrib --field[0].path $D/fa/PGD.t479.fa | sed -e 's/ [^ ]*%ARTICLE//')"
+check "FA article after a missing one" "0 " \
+      "$(glgrib --field[0].path $D/fa/PGD.t479.fa%NOT.A.FIELD --field[1].path $D/fa/PGD.t479.fa%SFX.FRAC_SEA \
+         | sed -e 's/Cannot load field : File does not contain NOT.A.FIELD//')"
+for ref in "$D/joachim_surf.grib%level" "$D/joachim_surf.grib%level=abc" "$D/joachim_surf.grib%shortName=\"zz\"" \
+           $D/nonexistent.grb "$D/fa/PGD.t479.fa%NOT.A.FIELD"
+do
+  check "20 failed loads of ${ref#$D/} : no file descriptor left open" "6 -> 6" \
+        "$($P fdleak "$ref" 2>&1 | grep -o '[0-9]* -> [0-9]*')"
+done
+
+echo "## L3 : review and batch diff walk the file by position"
+TIMEOUT=60 glgrib --review.on --review.path $D/joachim_surf.grib > /dev/null
+check "review of joachim_surf.grib ends" "0 25" "$? $(images)"
+TIMEOUT=60 glgrib --diff.on --diff.path $D/joachim_surf.grib $D/joachim_surf.grib > /dev/null
+check "batch diff of joachim_surf.grib ends" "0 25" "$? $(images)"
+TIMEOUT=100 glgrib --review.on --review.path $D/wgust_ens.grib > /dev/null
+check "review of wgust_ens.grib ends" "0 153" "$? $(images)"
+
+echo "## L4 : validity date"
+term ()
+{
+  $P meta "$1" 2>&1 | grep -o 'term [0-9-]* [0-9:]*'
+}
+check "GRIB1 t850.grb"              "term 2010-03-05 12:00" "$(term $D/t850.grb)"
+check "GRIB1 joachim_surf.grib 18-24 h" "term 2011-12-16 12:00" "$(term "$D/joachim_surf.grib%stepRange=\"18-24\",shortName=\"10fg6\"")"
+check "GRIB2 accumulation 54-60 h"  "term 2019-01-03 12:00" "$(term $D/t1198c2.2/ATMONEBUL.BASSE.grb)"
+check "GRIB2 102 h"                 "term 2019-07-14 06:00" "$(term $D/glob01/lfpw_0_3_1_sfc_0_prmsl+0102.grib2)"
+check "FA article"                  "term 1990-02-15 12:00" "$(term $D/fa/PGD.t479.fa%SFX.FRAC_SEA)"
+grib_set -s indicatorOfUnitOfTimeRange=13 $D/t850.grb $W/t850_15mn.grb > /dev/null 2>&1
+check "GRIB1 unit 13 (15 minutes), 24 steps" "term 2010-03-04 18:00" "$(term $W/t850_15mn.grb)"
+grib_set -s indicatorOfUnitOfTimeRange=254 $D/t850.grb $W/t850_sec.grb > /dev/null 2>&1
+check "GRIB1 unit 254 (second) : no exception" 0 "$($P meta $W/t850_sec.grb > /dev/null 2>&1; echo $?)"
+
+echo "## L5 : missing value of diff and interpolation"
+missing ()
+{
+  $P "$@" 2>&1 | grep -o '[0-9]* of [0-9]* points'
+}
+$P shift $D/interp/01.grb $W/shift > /dev/null 2>&1
+check "diff of a file with itself"  "138078 of 803757 points" "$(missing diff $D/interp/01.grb $D/interp/01.grb)"
+check "diff A - B (zeros kept)"     "138078 of 803757 points" "$(missing diff $W/shift.a $W/shift.b)"
+check "diff B - A"                  "138078 of 803757 points" "$(missing diff $W/shift.b $W/shift.a)"
+check "interpolation"               "138078 of 803757 points" "$(missing interp $D/interp/01.grb $D/interp/36.grb 0.5)"
+check "diff : missing value outside the range" yes \
+      "$($P diff $D/interp/01.grb $D/interp/36.grb 2>&1 | awk '/valmis/ {print (($10 > $8) || ($10 < $6)) ? "yes" : "no"}')"
+
+echo "## L7 : cost of loading"
+count ()
+{
+  # Number of times the file $1 is opened by glgrib "$@" (two openat per read : lfi_grok, then fopen)
+  local f=$1
+  shift
+  newrun
+  (cd $W/run && strace -f -e trace=openat -o st.txt $G/bin/glgrib --render.backend egl --render.offscreen.on \
+                --render.offscreen.format TEST_%N.png "$@" > out.txt 2>&1)
+  grep -c "$f" $W/run/st.txt
+}
+check "vector field : u and v read once" "2 2" \
+      "$(count WIND.U --field[0].path $D/arpt1798_wind/S105WIND.U.PHYS.grb $D/arpt1798_wind/S105WIND.V.PHYS.grb \
+                      --field[0].type VECTOR) $(grep -c WIND.V $W/run/st.txt)"
+printf -- "set --field[0].path $D/t1798/SURFNEBUL.BASSE.grb\nsnapshot\n" > $W/sh.in
+check "field set by a shell script : read once" 2 "$(count SURFNEBUL --shell.on --shell.script $W/sh.in)"
+check "metadata-only load of a cached handle under 5 ms" yes \
+      "$($P timing $D/t1798/SURFNEBUL.BASSE.grb 2>&1 | sed -e 's/.*load (nullptr) \([0-9.]*\) ms, load (values).*/\1/' | awk '{print ($1 < 5) ? "yes" : "no"}')"
+# The review reads each message at its offset : the messages of joachim_surf.grib are read about
+# twice (index, then display), instead of half of the file for each message
+newrun
+(cd $W/run && strace -f -e trace=openat,read,close -o st.txt $G/bin/glgrib --render.backend egl --render.offscreen.on \
+              --render.offscreen.format TEST_%N.png --review.on --review.path $D/joachim_surf.grib > out.txt 2>&1)
+bytes=$(awk '/openat.*joachim/ {fd[$NF] = 1; next} match ($2, /^(read|close)\(([0-9]+)/, m) && (m[2] in fd) {if (m[1] == "read") s += $NF; else delete fd[m[2]]} END {print s}' $W/run/st.txt)
+check "review of joachim_surf.grib reads less than 4 times the file" yes \
+      "$(awk -v b=$bytes -v s=$(stat -c %s $D/joachim_surf.grib) 'BEGIN {print (b < 4 * s) ? "yes" : "no"}')"
+
+echo "## L8 : GRIB selectors"
+sel ()
+{
+  $P meta "$D/joachim_surf.grib%$1" 2>&1 | grep -o 'exception: [A-Za-z ]*selector\|stepRange [0-9-]*' | head -1
+}
+check "level=24abc rejected"         "exception: Malformed GRIB selector" "$(sel 'level=24abc,shortName="msl"')"
+check "stepRange=24abc (a string) matches nothing" "exception: No match" \
+      "$($P meta "$D/joachim_surf.grib%stepRange=24abc,shortName=\"msl\"" 2>&1 | grep -o 'exception: No match')"
+check "level=0.5 rejected"           "exception: Malformed GRIB selector" "$(sel 'level=0.5')"
+check "level= rejected"              "exception: Malformed GRIB selector" "$(sel 'level=')"
+check "stepRange=24 is a string : 24, not 18-24" "stepRange 24" "$(sel 'stepRange=24,shortName="tp"')"
+check "stepRange=18-24 unquoted"     "stepRange 18-24" "$(sel 'stepRange=18-24,shortName="10fg6"')"
+check "level=0 (integer) : first message" "stepRange 12" "$(sel 'level=0')"
+
+echo "## L9 : checks in the callers"
+check "u and v on different grids" "0 Cannot load field : Components u and v have different grids :," \
+      "$(glgrib --field[0].path $D/interp/01.grb $D/t850.grb --field[0].type VECTOR)"
+check "diff of two grids : message" "0 Cannot load field : The two fields of the diff have different grids :," \
+      "$(glgrib --field[0].path $D/t850.grb $D/glob01/lfpw_0_3_1_sfc_0_prmsl+0102.grib2 --field[0].diff.on)"
+check "interpolation of two grids : message" "0 Cannot load field : Slots 0 and 1 have different grids :," \
+      "$(glgrib --field[0].path $D/t850.grb $D/glob01/lfpw_0_3_1_sfc_0_prmsl+0102.grib2 --field[0].slot 0.5)"
+check "diff.on rejected for vector fields" "0 Cannot load field : diff.on is not supported by vector fields" \
+      "$(glgrib --field[0].path $D/interp/01.grb $D/interp/01.grb $D/interp/36.grb $D/interp/36.grb \
+                --field[0].type VECTOR --field[0].diff.on)"
+# missing.on for contour and vector fields : the points close to the value are left out
+for type in CONTOUR VECTOR
+do
+  glgrib --field[0].path $D/interp/01.grb $D/interp/01.grb --field[0].type $type > /dev/null
+  \cp -f $W/run/TEST_0000.png $W/a.png 2> /dev/null
+  glgrib --field[0].path $D/interp/01.grb $D/interp/01.grb --field[0].type $type \
+         --field[0].missing.on --field[0].missing.value 290 --field[0].missing.epsilon 10 > /dev/null
+  check "missing.on changes the $type image" yes \
+        "$(compare -metric AE $W/a.png $W/run/TEST_0000.png null: 2>&1 | awk '{print ($1 > 1000) ? "yes" : "no"}')"
+done
+
+echo "## L11 : file type (glgrib FILE)"
+(printf 'TTAA00 LFPW 241200\r\r\n'; cat $D/t850.grb) > $W/header.grb
+mkdir -p "$W/50%"
+\cp -f $D/t850.grb "$W/50%/t850.grb"
+grok ()
+{
+  $P grok "$1" 2>&1 | grep -o 'Grok [A-Z_]*'
+}
+check "GRIB with a WMO header"     "Grok GRIB"    "$(grok $W/header.grb)"
+check "file that does not exist"   "Grok MISSING" "$(grok $D/nonexistent.grb)"
+check "glgrib nonexistent.grb : exit status 1" 1 "$(cd $W && $G/bin/glgrib $D/nonexistent.grb > /dev/null 2>&1; echo $?)"
+check "50%/t850.grb"               "Grok GRIB"    "$(grok "$W/50%/t850.grb")"
+check "50%/t850.grb is loaded"     "term 2010-03-05 12:00" "$(term "$W/50%/t850.grb")"
+printf 'set --field[0].path GRIB\n' > $W/s.sh
+check "a shell script"             "Grok UNKNOWN" "$(grok $W/s.sh)"
+
+echo "## L12 : Resolve"
+mkdir -p $W/home/.glGribrc
+\cp -f $G/share/glgrib/glGrib.db $W/home/.glGribrc/
+check "\$HOME/.glGribrc is searched" "$W/home/.glGribrc/glGrib.db" \
+      "$(HOME=$W/home $P resolve glGrib.db 2>&1 | sed -e 's/Resolve (glGrib.db) = //' -e 's/ ;.*//')"
+
+echo "## L13 : code"
+check "MD5 digest read twice" "900150983CD24FB0D6963F7D28E17F72 900150983CD24FB0D6963F7D28E17F72" "$($P md5 2>&1)"
+
+rm -rf "${W:?}"
+
+echo
+echo "$fail failure(s)"
+exit $fail

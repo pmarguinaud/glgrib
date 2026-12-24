@@ -31,6 +31,7 @@
 #include "glGrib/Backend.h"
 #include "glGrib/Grok.h"
 #include "glGrib/Resolve.h"
+#include "glGrib/MD5.h"
 
 namespace
 {
@@ -67,8 +68,7 @@ void showMeta (const std::string & file)
   std::cout << file.substr (file.find_last_of ('/') + 1) << std::endl
             << "  name '" << meta.getName () << "' CLNOMA '" << meta.CLNOMA << "' shortName '" << meta.shortName << "'"
             << " d/c/n " << meta.discipline << "/" << meta.parameterCategory << "/" << meta.parameterNumber << std::endl
-            << "  base " << date (meta.base) << " forecastTime " << meta.forecastTime
-            << " unit " << meta.indicatorOfUnitOfTimeRange << " term " << date (meta.term) << std::endl;
+            << "  base " << date (meta.base) << " term " << date (meta.term) << std::endl;
   glGrib::HandlePtr ghp = ld.handleFromFile (file);
   codes_handle * h = ghp->getCodesHandle ();
   long vd = 0, vt = 0;
@@ -143,21 +143,13 @@ void fdleak (const std::string & file)
 
 void iterate (const std::string & file)
 {
+  // Walk by position (Container::size, getExt)
   glGrib::Container * cont = glGrib::Container::create (file, true);
   cont->buildIndex ();
-  std::string e;
-  std::cout << "getNextExt over " << file.substr (file.find_last_of ('/') + 1) << " :" << std::endl;
-  for (int i = 0; i < 6; i++)
-    {
-      e = cont->getNextExt (e);
-      if (e == "")
-        {
-          std::cout << "  end" << std::endl;
-          return;
-        }
-      std::cout << "  " << i << " " << e << std::endl;
-    }
-  std::cout << "  ... (stopped after 6 steps)" << std::endl;
+  std::cout << "walk over " << file.substr (file.find_last_of ('/') + 1) << " : " << cont->size () << " messages" << std::endl;
+  for (size_t i = 0; i < cont->size (); i++)
+    std::cout << "  " << i << " " << cont->getExt (i) << std::endl;
+  std::cout << "  end" << std::endl;
 }
 
 void combine (const std::string & f1, const std::string & f2, float slot, bool diff)
@@ -239,16 +231,23 @@ int main (int argc, const char * argv[])
       else if (which == "grok")
         {
           // What "glgrib FILE" does with each file
-          const char * kind[] = {"UNKNOWN", "LFI", "GRIB", "LFI_EXT", "GRIB_EXT"};
+          const char * kind[] = {"UNKNOWN", "LFI", "GRIB", "LFI_EXT", "GRIB_EXT", "MISSING"};
           for (const auto & f : args)
             {
               glGrib::Options opts;
               const char * argv1[] = {"glgrib", f.c_str ()};
-              opts.parse (2, argv1);
+              bool ok = opts.parse (2, argv1);
               std::cout << f.substr (f.find_last_of ('/') + 1) << " : Grok " << kind[static_cast<int> (glGrib::Grok (f))]
                         << " ; shell.on " << opts.shell.on << " review.on " << opts.review.on
-                        << " field[0].path " << opts.field[0].path.size () << std::endl;
+                        << " field[0].path " << opts.field[0].path.size () << " parse " << ok << std::endl;
             }
+        }
+      else if (which == "md5")
+        {
+          // The digest of a context read twice
+          glGrib::MD5 ctx;
+          ctx.update ("abc", 3);
+          std::cout << ctx.asString () << " " << ctx.asString () << std::endl;
         }
       else if (which == "resolve")
         {

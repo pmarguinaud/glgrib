@@ -7,6 +7,9 @@
 #include <string>
 #include <vector>
 #include <memory>
+#include <string>
+#include <vector>
+#include "glGrib/String.h"
 
 
 namespace glGrib
@@ -70,6 +73,15 @@ public:
   bool useColorBar () const { return points; }
   // Name, units, channel and level of the values
   const std::string & getTitle () const { return title; }
+  // Picking : the observation drawn nearest to a position on the screen (pixels), within
+  // pick.distance ; the report shows every variable of the observation. pickAt returns a
+  // short line for the window title, and shows the report on the screen
+  int pick (const View &, float, float) const;
+  std::vector<std::string> report (int) const;
+  std::string pickAt (const View &, float, float) const;
+  std::string pickLatLon (const View &, float, float) const;
+  void clearPick () const;
+  const Object2D * getPickPanel () const { return pickPanel.get (); }
   GeoPoints * clone () const
   {
     GeoPoints * geopoint = new GeoPoints ();
@@ -84,6 +96,30 @@ private:
   bool points = true;                      // val given : coloured points
   GeoWinds winds;
   GeoTracks tracks;
+
+  // Picking : observations drawn (index in the file, position, height)
+  std::vector<int> pickObs;
+  std::vector<float> pickLon, pickLat, pickHgt;
+  std::vector<bool> pickRejected;
+  std::string lonName, latName;
+  void setPicked (int) const;
+  mutable int picked = -1;
+  mutable std::shared_ptr<String2D<0,0>> pickPanel;
+  mutable std::shared_ptr<Points> pickMarker;
+  mutable glm::mat4 pickMVP = glm::mat4 (0.0f);
+  // Columns of the file (read on the first report)
+  struct column_t
+  {
+    std::string name, units;
+    int kind = 0;                        // 0 : numbers, 1 : strings, 2 : times
+    int m = 1;                           // Values per observation
+    std::vector<float> v;
+    std::vector<std::string> s;
+    std::vector<double> t;
+    std::vector<std::string> labels;     // Coordinate of the second dimension
+    std::string dim;                     // Name of the second dimension
+  };
+  mutable std::vector<column_t> columns;
 };
 
 

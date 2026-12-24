@@ -302,7 +302,8 @@ void GeoPoints::setup (const OptionsGeoPoints & o)
   points = opts.val != "";
 
   // Coordinates : given, or found from their CF attributes
-  std::string lonName = opts.lon, latName = opts.lat;
+  lonName = opts.lon;
+  latName = opts.lat;
   if (lonName == "")
     lonName = findCoordinate (nc, "longitude", "X", "degrees_east");
   if (latName == "")
@@ -450,6 +451,27 @@ void GeoPoints::setup (const OptionsGeoPoints & o)
           if (opts.wind.on)
             wspeed[i] = NaN;
         }
+    }
+
+  // Observations that can be picked : those drawn (rejected ones too, when drawn in grey)
+  pickObs.clear (); pickLon.clear (); pickLat.clear (); pickHgt.clear (); pickRejected.clear ();
+  columns.clear ();
+  picked = -1;
+  pickPanel = nullptr;
+  pickMarker = nullptr;
+  for (size_t i = 0; i < n; i++)
+    {
+      if ((! keep[i]) || (! present[i]) || (! std::isfinite (lon[i])) || (! std::isfinite (lat[i])))
+        continue;
+      if (rejected[i] && (! (opts.qc.rejected.on && std::isfinite (rval[i]))))
+        continue;
+      if ((! hgt.empty ()) && (! std::isfinite (hgt[i])))
+        continue;
+      pickObs.push_back (i);
+      pickLon.push_back (lon[i]);
+      pickLat.push_back (lat[i]);
+      pickHgt.push_back (hgt.empty () ? 0.0f : hgt[i]);
+      pickRejected.push_back (rejected[i]);
     }
 
   // Name of the values : long name, units, channel, level
@@ -820,8 +842,268 @@ void GeoWinds::render (const View & view, const OptionsLight & light) const
   view.delMVP (program);
 }
 
+// Picking
+
+int GeoPoints::pick (const View & view, float x, float y) const
+{
+  const bool plane = view.isPlane ();
+  int best = -1;
+  float dbest = opts.pick.distance * opts.pick.distance;
+  for (size_t k = 0; k < pickObs.size (); k++)
+    {
+      glm::vec3 xyz = lonlat2xyz (deg2rad * pickLon[k], deg2rad * pickLat[k]);
+      if (! view.isOnVisibleSide (xyz))
+        continue;
+      if (! plane)
+        xyz = xyz * (opts.points.scale * (1.0f + pickHgt[k]));
+      float px, py;
+      view.getScreenCoordsFromXYZ (&px, &py, xyz);
+      const float d = (px - x) * (px - x) + (py - y) * (py - y);
+      if (d < dbest)
+        {
+          dbest = d;
+          best = k;
+        }
+    }
+  return best;
+}
+
+namespace
+{
+
+std::string formatValue (float v)
+{
+  if (! std::isfinite (v))
+    return "missing";
+  char tmp[32];
+  snprintf (tmp, sizeof (tmp), "%g", v);
+  return tmp;
+}
+
+std::string formatTime (double t)
+{
+  if (! std::isfinite (t))
+    return "missing";
+  time_t tt = static_cast<time_t> (std::floor (t));
+  struct tm tm;
+  gmtime_r (&tt, &tm);
+  char tmp[32];
+  strftime (tmp, sizeof (tmp), "%Y-%m-%d %H:%M:%S", &tm);
+  return tmp;
+}
+
+}
+
+// Report of an observation : every variable of the dimension of the observations, in the
+// order of the file
+std::vector<std::string> GeoPoints::report (int k) const
+{
+  std::vector<std::string> lines;
+  if ((k < 0) || (k >= static_cast<int> (pickObs.size ())))
+    return lines;
+  const int i = pickObs[k];
+
+  {
+    std::string file = opts.path;
+    auto slash = file.rfind ('/');
+    if (slash != std::string::npos)
+      file = file.substr (slash + 1);
+    lines.push_back (file + ", observation " + std::to_string (i));
+  }
+
+  if (columns.empty ())
+    {
+      netCDF::NcFile nc (opts.path, netCDF::NcFile::read);
+      netCDF::NcVar lonVar = getVariable (nc, lonName);
+      const std::string obsDim = lonVar.getDim (0).getName ();
+      const size_t n = lonVar.getDim (0).getSize ();
+      std::vector<netCDF::NcVar> vars;
+      for (const auto & it : nc.getVars ())
+        vars.push_back (it.second);
+      std::sort (vars.begin (), vars.end (), [] (const netCDF::NcVar & a, const netCDF::NcVar & b)
+                 { return a.getId () < b.getId (); });
+      for (const auto & var : vars)
+        {
+          const auto dims = var.getDims ();
+          if (dims.empty () || (dims[0].getName () != obsDim) || (dims.size () > 2))
+            continue;
+          column_t c;
+          c.name = var.getName ();
+          c.units = textAttribute (var, "units");
+          const bool chars = (var.getType () == netCDF::NcType::nc_CHAR);
+          if ((var.getType () == netCDF::NcType::nc_STRING) || chars)
+            {
+              c.kind = 1;
+              c.s = readStrings (nc, c.name);
+            }
+          else if (dims.size () == 1)
+            {
+              if (textAttribute (var, "standard_name") == "time")
+                {
+                  c.kind = 2;
+                  c.t = readTimes (nc, c.name);
+                }
+              else
+                {
+                  c.v = readNC (nc, c.name);
+                }
+            }
+          else
+            {
+              c.m = dims[1].getSize ();
+              c.dim = dims[1].getName ();
+              c.v.resize (n * c.m);
+              var.getVar (c.v.data ());
+              applyAttributes (var, c.v);
+              netCDF::NcVar cvar = nc.getVar (dims[1].getName ());
+              std::vector<float> lab (c.m, NaN);
+              if ((! cvar.isNull ()) && (cvar.getDimCount () == 1))
+                lab = readNC (nc, dims[1].getName ());
+              for (int j = 0; j < c.m; j++)
+                c.labels.push_back (std::isfinite (lab[j]) ? formatValue (lab[j]) : std::to_string (j + 1));
+            }
+          columns.push_back (c);
+        }
+    }
+
+  for (const auto & c : columns)
+    {
+      std::string line = (c.name == opts.val ? "* " : "  ") + c.name + " = ";
+      if (c.kind == 1)
+        line += c.s[i];
+      else if (c.kind == 2)
+        line += formatTime (c.t[i]);
+      else if (c.m == 1)
+        line += formatValue (c.v[i]);
+      else if ((c.m > 6) && (opts.channel >= 0))
+        {
+          // The channel shown only
+          for (int j = 0; j < c.m; j++)
+            if (c.labels[j] == formatValue (opts.channel))
+              line += formatValue (c.v[i * c.m + j]) + " (" + c.labels[j] + ")";
+        }
+      else if (c.m > 6)
+        line += std::to_string (c.m) + " values";
+      else
+        for (int j = 0; j < c.m; j++)
+          line += (j > 0 ? " " : "") + formatValue (c.v[i * c.m + j]);
+      if ((c.kind == 0) && (c.units != "") && (c.units != "1"))
+        line += " " + c.units;
+      if ((c.m > 1) && (c.m <= 6))
+        {
+          line += " (" + c.dim;
+          for (const auto & l : c.labels)
+            line += " " + l;
+          line += ")";
+        }
+      lines.push_back (line);
+    }
+
+  // Height drawn (height.on), in metres
+  if (opts.height.on)
+    lines.push_back ("  height = " + formatValue (std::round (pickHgt[k] / opts.height.scale * 6371229.0f)) + " m");
+
+  if (opts.qc.on)
+    lines.push_back (std::string ("  quality control: ") + (pickRejected[k] ? "rejected" : "accepted"));
+
+  return lines;
+}
+
+void GeoPoints::clearPick () const
+{
+  picked = -1;
+  pickPanel = nullptr;
+  pickMarker = nullptr;
+}
+
+// Report on the screen, mark at the observation
+void GeoPoints::setPicked (int k) const
+{
+  if (k == picked)
+    return;
+  clearPick ();
+  if (k < 0)
+    return;
+  picked = k;
+
+  auto lines = report (k);
+
+  // Panel : top right, one line per variable (fixed width font)
+  const auto & font = opts.pick.font;
+  FontPtr ff = getGlGribFontPtr (font);
+  size_t len = 0;
+  for (const auto & l : lines)
+    len = std::max (len, l.size ());
+  const float s = font.bitmap.scale;
+  const float adv = ff->getFixedAdvance () > 0.0f ? ff->getFixedAdvance () : 0.6f;
+  const float x = 0.99f - (len + 1) * adv * s;
+  std::vector<float> xx, yy;
+  for (size_t j = 0; j < lines.size (); j++)
+    {
+      xx.push_back (x);
+      yy.push_back (0.98f - 1.25f * s * (j + 1));
+    }
+  pickPanel = std::make_shared<String2D<0,0>> ();
+  pickPanel->setup (ff, lines, xx, yy, s, StringTypes::SW);
+  pickPanel->setForegroundColor (font.color.foreground);
+  pickPanel->setBackgroundColor (font.color.background);
+  pickPanel->setHalo (font.halo.width);
+  pickPanel->setSide (Object2D::RIGHT);
+
+  // Mark : a larger point under the observation
+  OptionsPoints po = opts.points;
+  po.palette.name = "none";
+  po.color = opts.pick.color;
+  po.size.variable.on = false;
+  po.size.km = 0.0f;
+  po.size.value = std::max (1.0f, 2.0f * opts.points.size.value);
+  pickMarker = std::make_shared<RejectedPoints> ();
+  pickMarker->setup (po, {pickLon[k]}, {pickLat[k]}, {0.0f}, {pickHgt[k]});
+}
+
+std::string GeoPoints::pickAt (const View & view, float x, float y) const
+{
+  int k = pick (view, x, y);
+  setPicked (k);
+  if (k < 0)
+    return "";
+  // Short line : the identifier, the time and the value
+  std::string line;
+  for (const auto & l : report (k))
+    {
+      auto eq = l.find (" = ");
+      if (eq == std::string::npos)
+        continue;
+      std::string name = l.substr (2, eq - 2);
+      if ((name == "station") || (name == "flight") || (name == opts.track.by) || (name == "time") || (l[0] == '*'))
+        line += (line == "" ? "" : ", ") + l.substr (2);
+    }
+  return line;
+}
+
+std::string GeoPoints::pickLatLon (const View & view, float lat, float lon) const
+{
+  float x, y;
+  view.getScreenCoordsFromLatLon (&x, &y, lat, lon);
+  return pickAt (view, x, y);
+}
+
 void GeoPoints::render (const View & view, const OptionsLight & light) const
 {
+  // pick.on : the report of the observation nearest to pick.lat, pick.lon, computed again
+  // when the view changes
+  if (opts.pick.on && (view.getMVP () != pickMVP))
+    {
+      pickMVP = view.getMVP ();
+      const int k0 = picked;
+      pickLatLon (view, opts.pick.lat, opts.pick.lon);
+      if ((picked >= 0) && (picked != k0))
+        for (const auto & l : report (picked))
+          std::cout << l << std::endl;
+    }
+  if (pickMarker)
+    pickMarker->render (view, light);
+
   if (rejectedPoints)
     rejectedPoints->render (view, light);
   if (tracks.isReady ())

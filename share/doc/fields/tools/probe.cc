@@ -8,6 +8,7 @@
 //   normed  TYPE FILE...         : palette range at setup and after setPaletteOptions
 //   height  TYPE BITS FILE...    : packing of the height buffer
 //   value   TYPE FILE...         : getValue at the point of the minimum and at a missing point
+//   scale   S OPT...             : getScale and scale of the contour labels after setScale (S)
 
 #include <iostream>
 #include <iomanip>
@@ -38,6 +39,7 @@
 #include "glGrib/FieldVector.h"
 #include "glGrib/FieldStream.h"
 #include "glGrib/FieldParticle.h"
+#include "glGrib/FieldContour.h"
 #include "glGrib/Batch.h"
 #undef protected
 #undef private
@@ -213,6 +215,27 @@ void value (glGrib::Loader * ld, const std::string & type, const std::vector<std
 
 }
 
+void scale (glGrib::Loader * ld, float sc, const std::vector<std::string> & a)
+{
+  auto opts = parse (a);
+  auto * f = glGrib::Field::create (opts, ld);
+  std::cout << "  " << opts.type << " getScale " << f->getScale ();
+  f->setScale (sc);
+  std::cout << "; after setScale (" << sc << "): getScale " << f->getScale ();
+  if (auto * c = dynamic_cast<glGrib::FieldContour *> (f))
+    {
+      float lmin = 1e9, lmax = -1e9;
+      for (const auto & is : c->iso)
+        {
+          lmin = std::min (lmin, is.d.labels.getScale ());
+          lmax = std::max (lmax, is.d.labels.getScale ());
+        }
+      std::cout << ", labels " << lmin << " .. " << lmax;
+    }
+  std::cout << std::endl;
+  delete f;
+}
+
 int main (int argc, const char * argv[])
 {
   std::string which = argc > 1 ? argv[1] : "";
@@ -246,6 +269,8 @@ int main (int argc, const char * argv[])
         hilo (&ld, std::stof (argv[2]), argv[3], std::vector<std::string> (argv + 4, argv + argc));
       else if (which == "normed")
         normed (&ld, argv[2], std::vector<std::string> (argv + 3, argv + argc));
+      else if (which == "scale")
+        scale (&ld, std::stof (argv[2]), std::vector<std::string> (argv + 3, argv + argc));
       else if (which == "value")
         value (&ld, argv[2], std::vector<std::string> (argv + 3, argv + argc));
       else

@@ -1,0 +1,32 @@
+# Surface reports with a quality block (2 22 000, data present bitmap, 0 33 007 percent confidence)
+# of the temperature and the wind speed: one compressed message with three subsets, one
+# uncompressed message with one subset (ecCodes attaches the attributes of the later subsets of
+# an uncompressed message to the first subset)
+set dataCategory = 0;
+set numberOfSubsets = 3;
+set compressedData = 1;
+set inputDataPresentIndicator = {1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 0};
+set inputDelayedDescriptorReplicationFactor = {2};
+set unexpandedDescriptors = {001001, 001002, 004001, 004002, 004003, 004004, 004005, 005001, 006001, 012101, 011001, 011002, 222000, 101012, 031031, 001031, 001032, 101000, 031001, 033007};
+set blockNumber = {3, 3, 6}; set stationNumber = {772, 5, 260};
+set year = {2023, 2023, 2023}; set month = {2, 2, 2}; set day = {26, 26, 26}; set hour = {6, 6, 7}; set minute = {0, 0, 30};
+set latitude = {51.5, 60.1, 52.1}; set longitude = {-0.1, -1.2, 5.2};
+set airTemperature = {276.3, 272.4, 277.5}; set windDirection = {30, 40, 50}; set windSpeed = {3, 4, 5};
+set #1#airTemperature->percentConfidence = {80, 90, 70}; set #1#windSpeed->percentConfidence = {55, 65, 75};
+set generatingApplication = 1;
+set pack = 1;
+write;
+
+set numberOfSubsets = 1;
+set compressedData = 0;
+set inputDataPresentIndicator = {1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 0};
+set inputDelayedDescriptorReplicationFactor = {2};
+set unexpandedDescriptors = {001001, 001002, 004001, 004002, 004003, 004004, 004005, 005001, 006001, 012101, 011001, 011002, 222000, 101012, 031031, 001031, 001032, 101000, 031001, 033007};
+set blockNumber = 7; set stationNumber = 145;
+set year = 2023; set month = 2; set day = 26; set hour = 6; set minute = 0;
+set latitude = 48.77; set longitude = 2.01;
+set airTemperature = 275.0; set windDirection = 60; set windSpeed = 6;
+set #1#airTemperature->percentConfidence = 85; set #1#windSpeed->percentConfidence = 45;
+set generatingApplication = 1;
+set pack = 1;
+write;

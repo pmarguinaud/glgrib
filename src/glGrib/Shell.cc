@@ -116,6 +116,29 @@ void Shell::do_goto (const std::vector<std::string> & args, Render * gwindow)
   view.setOptions (view_opts);
 }
 
+// pick LAT LON : report of the observation of the current geopoints nearest to this position
+// (on the screen)
+void Shell::do_pick (const std::vector<std::string> & args, Render * gwindow)
+{
+  if (args.size () < 3)
+    return;
+
+  auto & scene = gwindow->getScene ();
+
+  const auto * geopoints = scene.getCurrentGeoPoints ();
+
+  if (geopoints == nullptr)
+    return;
+
+  float x, y;
+  scene.getView ().getScreenCoordsFromLatLon (&x, &y, std::stof (args[1]), std::stof (args[2]));
+  int k = geopoints->pick (scene.getView (), x, y);
+  geopoints->pickAt (scene.getView (), x, y);
+
+  for (const auto & l : geopoints->report (k))
+    listStr.push_back (l);
+}
+
 void Shell::do_set (const std::vector<std::string> & args, Render * gwindow)
 {
   int argc = args.size ();
@@ -437,6 +460,7 @@ void Shell::execute (const std::vector<std::string> & args)
   glGribShellIfCommand (0, window);
   glGribShellIfCommand (0, help);
   glGribShellIfCommand (0, goto);
+  glGribShellIfCommand (0, pick);
 
 #undef glGribShellIfCommand
 

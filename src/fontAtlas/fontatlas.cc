@@ -8,11 +8,12 @@
 // renderer): 128 on the outline, brighter inside, 128 / SPREAD per pixel of
 // the atlas, 0 beyond SPREAD pixels outside.
 //
-// usage : fontatlas [--sdf SPREAD] FONT.ttf NAME [EM]
+// usage : fontatlas [--sdf SPREAD] [--all] FONT.ttf NAME [EM]
 //   EM : size of the em in the atlas, in pixels (default 48)
 //
 // The character set is set S2 of PLAN.md (5.1). Characters missing from the
-// font are skipped (glgrib draws them as a box).
+// font are skipped (glgrib draws them as a box). With --all, every character
+// of the font is taken instead (symbol fonts, such as the weather symbols).
 
 #include <ft2build.h>
 #include FT_FREETYPE_H
@@ -101,9 +102,15 @@ int main (int argc, char * argv[])
         die ("the spread must be between 2 and 32");
       argc -= 2; argv += 2;
     }
+  bool all = false;  // Every character of the font
+  if ((argc > 1) && (std::string (argv[1]) == "--all"))
+    {
+      all = true;
+      argc -= 1; argv += 1;
+    }
 
   if ((argc < 3) || (argc > 4))
-    die ("usage : fontatlas [--sdf SPREAD] FONT.ttf NAME [EM]");
+    die ("usage : fontatlas [--sdf SPREAD] [--all] FONT.ttf NAME [EM]");
 
   const std::string ttf = argv[1], name = argv[2];
   const int em = argc > 3 ? atoi (argv[3]) : 48;
@@ -127,8 +134,18 @@ int main (int argc, char * argv[])
   const float upem = face->units_per_EM;
 
   // Render the glyphs
+  std::vector<char32_t> cps;
+  if (all)
+    {
+      FT_UInt index;
+      for (FT_ULong c = FT_Get_First_Char (face, &index); index != 0; c = FT_Get_Next_Char (face, c, &index))
+        cps.push_back (static_cast<char32_t> (c));
+    }
+  else
+    cps = characterSet ();
+
   std::vector<glyph_t> glyphs;
-  for (char32_t cp : characterSet ())
+  for (char32_t cp : cps)
     {
       FT_UInt index = FT_Get_Char_Index (face, cp);
       if (index == 0)
@@ -154,6 +171,10 @@ int main (int argc, char * argv[])
   for (const auto & g : glyphs)
     if (g.cp == U'H')
       capHeight = (g.top - spread) / static_cast<float> (em);
+  // No 'H' (symbol fonts) : the top of the tallest glyph
+  if (capHeight == 0.0f)
+    for (const auto & g : glyphs)
+      capHeight = std::max (capHeight, (g.top - spread) / static_cast<float> (em));
 
   // Shelf packing, tallest glyphs first, into the smallest square (multiple of 64)
   std::vector<glyph_t *> order;

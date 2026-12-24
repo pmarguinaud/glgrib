@@ -1,0 +1,22 @@
+data:
+
+ time = 1677391200 ;
+
+ lat = 45.2 ;
+
+ lon = -5 ;
+
+ station = "62001" ;
+
+ significantWaveHeight = 3.5 ;
+
+ maximumWaveHeight = 6.1 ;
+
+ averageWavePeriod = 8.5 ;
+
+ spectralPeakWavePeriod = 11 ;
+
+ directionFromWhichDominantWavesAreComing = 280 ;
+
+ totalWaterDepth = _ ;
+}

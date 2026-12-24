@@ -144,6 +144,11 @@ void Scene::render () const
 
   render (&d.strmess);
 
+  // Reports of the observations picked
+  for (auto f : geopointslist)
+    if ((f != nullptr) && f->visible ())
+      render (f->getPickPanel ());
+
   render (&d.strdate);
 
   render (&d.strtitle);
@@ -333,6 +338,11 @@ std::string Scene::getCurrentFieldName () const
     {
       const std::vector<FieldMetadata> & meta = fld->getMeta ();
       name = meta[0].getName ();
+    }
+  else if (const GeoPoints * points = getCurrentGeoPoints ())
+    {
+      // Observations : name, units, channel and level of the values
+      name = points->getTitle ();
     }
   return name;
 }
@@ -590,7 +600,7 @@ void Scene::setGeoPointsOptions (int j, const OptionsGeoPoints & o)
     delete geopointslist[j];
 
   geopointslist[j] = new GeoPoints ();
-  geopointslist[j]->setup (o);
+  geopointslist[j]->setup (o, fieldlist);
 }
 
 void Scene::setFieldOptions (int j, const OptionsField & o)

@@ -1,0 +1,24 @@
+WMO weather symbols : wx-symbols.png, wx-symbols.txt, wx-symbols.sdf.png, wx-symbols.sdf.txt
+
+These atlases were made by src/fontAtlas/fontatlas (make wx, which takes every glyph of the
+font) from wx_symbols.ttf of MetPy :
+
+  https://github.com/Unidata/MetPy/tree/main/src/metpy/plots/fonts
+
+The font is modified from the OGC Meteorology and Oceanography Domain Working Group World
+Weather Symbols repository :
+
+  https://github.com/OGCMetOceanDWG/WorldWeatherSymbols
+  Copyright (C) 2013-2021 OGC Meteorology and Oceanography Domain Working Group
+
+and released, as these atlases, under the Creative Commons Attribution 4.0 International
+(CC BY 4.0) license : https://creativecommons.org/licenses/by/4.0
+
+Changes : the glyphs were rasterised into a texture atlas (and a signed distance field
+atlas) with their metrics ; the shapes are unchanged.
+
+The glyphs are in the private use area : U+E900 to U+E908 pressure tendency (code table 0200),
+U+E90A to U+E915 sky cover, U+E933 to U+E94E cloud types, U+E94F to U+E99D present weather
+of automatic stations (code table 4680), U+E9A2 to U+EA0C present weather (code table 4677).
+The code points of each code are those of MetPy (metpy.plots.wx_symbols, BSD-3-Clause) ;
+glgrib maps them in src/glGrib/GeoPoints.cc (weatherSymbol, tendencySymbol).

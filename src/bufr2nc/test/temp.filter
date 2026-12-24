@@ -1,0 +1,14 @@
+# A sounding with three levels (delayed replication), the temperature of the last one missing
+set dataCategory = 2;
+set numberOfSubsets = 1;
+set compressedData = 0;
+set inputDelayedDescriptorReplicationFactor = {3};
+set unexpandedDescriptors = {301090, 103000, 031001, 007004, 012101, 010009};
+set blockNumber = 7; set stationNumber = 145; set stationOrSiteName = "TRAPPES";
+set year = 2023; set month = 2; set day = 26; set hour = 0; set minute = 0;
+set latitude = 48.77; set longitude = 2.01;
+set pressure = {100000, 85000, 50000};
+set airTemperature = {281.5, 273.2, 250.0}; set #3#airTemperature = MISSING;
+set nonCoordinateGeopotentialHeight = {170, 1500, 5600};
+set pack = 1;
+write;

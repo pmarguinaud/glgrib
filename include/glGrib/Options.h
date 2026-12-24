@@ -2145,6 +2145,7 @@ public:
     BLOC (size,             Size options);
     DESC (size.variable.on, Enable variable point size);
     DESC (size.value, Point size);
+    DESC (size.km, Point diameter in km (0 : size.value is used));
  
     INCLUDE_N (palette,     Points palette);
     DESC (color, Point color);
@@ -2159,6 +2160,7 @@ public:
   struct
   {
     float value = 1.0f;
+    float km = 0.0f;
     struct
     {
        bool on = false;
@@ -2176,9 +2178,91 @@ public:
     DESC (time.rate, Number of points to add at each new frame);
     INCLUDE (points);
     DESC (path, Path);
-    DESC (lon, Longitude field name);
-    DESC (lat, Latitude field name);
+    DESC (lon, Longitude field name (default : the variable whose standard_name is longitude));
+    DESC (lat, Latitude field name (default : the variable whose standard_name is latitude));
     DESC (val, Value field name);
+    DESC (channel, Channel of a variable with a second dimension (a value of its coordinate variable));
+
+    BLOC (select,                Selection of the observations);
+    DESC (select.time.on,        Keep the observations close to a date);
+    DESC (select.time.date,      Date (YYYY/MM/DD_hh:mm:ss));
+    DESC (select.time.window,    Largest time difference with the date (seconds));
+    DESC (select.time.closest.on, For each station keep only the observations closest to the date);
+    DESC (select.level.on,       Keep the observations of one level (vertical coordinate z));
+    DESC (select.level.value,    Level (units of the vertical coordinate));
+    DESC (select.level.tolerance, Largest relative difference with the level);
+
+    BLOC (qc,                    Quality control);
+    DESC (qc.on,                 Keep only the observations of accepted quality);
+    DESC (qc.var,                Quality variable (default : the first ancillary variable of val));
+    DESC (qc.values,             Accepted values of the quality variable);
+    DESC (qc.rejected.on,        Draw the rejected observations with one colour);
+    DESC (qc.rejected.color,     Colour of the rejected observations);
+
+    BLOC (wind,                  Wind at the observations (arrows or barbs));
+    DESC (wind.on,               Draw the wind at the observations);
+    DESC (wind.direction,        Wind direction variable (degrees from north where the wind comes from));
+    DESC (wind.speed,            Wind speed variable);
+    DESC (wind.knots.on,         Speeds in knots (the speed variable in m/s times 1.943844));
+    DESC (wind.length,           Length of the arrows of the reference speed and of the barbs (pixels));
+    DESC (wind.thin,             Smallest distance between two winds drawn (pixels ; 0 : every wind));
+    INCLUDE_N (wind.vector,      Arrows and barbs (arrow.* and barb.* ; barb.on for barbs));
+
+    BLOC (height,                Observations at their height (globe only));
+    DESC (height.on,             Draw the observations at their height);
+    DESC (height.var,            Height variable (default : the vertical coordinate ; a pressure becomes a height of the standard atmosphere));
+    DESC (height.scale,          Vertical exaggeration);
+
+    BLOC (track,                 Tracks : lines joining the observations of each station);
+    DESC (track.on,              Draw the tracks);
+    DESC (track.by,              Variable naming the tracks);
+    DESC (track.order,           Variable ordering the observations of a track (the file order when equal or missing));
+    DESC (track.gap,             Largest difference of track.order between two observations joined (0 : no limit));
+    DESC (track.width,           Line width (pixels));
+    DESC (track.color,           Colour of the tracks without val);
+    DESC (track.points.on,       Draw the observations as points too);
+
+    BLOC (pick,                  Report of an observation (also with the cursor and the shell command pick));
+    DESC (pick.on,               Show the report of the observation nearest to pick.lat and pick.lon);
+    DESC (pick.lat,              Latitude of the observation to pick);
+    DESC (pick.lon,              Longitude of the observation to pick);
+    DESC (pick.distance,         Largest distance on the screen between the position given and the observation (pixels));
+    DESC (pick.color,            Colour of the mark of the observation picked);
+    INCLUDE_N (pick.font,        Font of the report);
+
+    BLOC (station,               Station plots : values around the stations and the cloud cover in a circle);
+    DESC (station.on,            Draw station plots (the winds of wind.on as barbs or arrows from the stations));
+    DESC (station.thin,          Smallest distance between two stations drawn (pixels ; half of it vertically));
+    DESC (station.radius,        Radius of the circle of the cloud cover (pixels));
+    DESC (station.width,         Width of the lines of the circle (pixels));
+    DESC (station.color,         Colour of the circle);
+    DESC (station.cloud.var,     Total cloud cover (percent ; octas when its units say so) : variable ; empty : no circle);
+    DESC (station.pressure.coded.on, Pressure written as in SYNOP plots (last three digits of tenths of hPa));
+    DESC (station.temperature.var,    Temperature (upper left ; in Celsius) : variable ; empty : not drawn);
+    DESC (station.temperature.color,  Colour of the temperature);
+    DESC (station.dewpoint.var,       Dew point (lower left ; in Celsius) : variable ; empty : not drawn);
+    DESC (station.dewpoint.color,     Colour of the dewpoint);
+    DESC (station.weather.var,        Present weather (left ; WMO code 0 20 003 ; written as in METAR reports) : variable ; empty : not drawn);
+    DESC (station.weather.color,      Colour of the weather);
+    DESC (station.weather.symbols.on, Present weather drawn as WMO symbols (font station.weather.font) ; otherwise written as in METAR reports);
+    DESC (station.pressure.var,       Pressure (upper right ; tenths of hPa ; last three digits) : variable ; empty : not drawn);
+    DESC (station.pressure.color,     Colour of the pressure);
+    DESC (station.tendency.var,       Pressure tendency (right ; tenths of hPa) : variable ; empty : not drawn);
+    DESC (station.tendency.color,     Colour of the tendency);
+    DESC (station.tendency.characteristic.var, Characteristic of the tendency (0 10 063 ; symbol right of it ; with weather.symbols.on) : variable ; empty : none);
+    DESC (station.visibility.var,     Visibility (lower right ; km) : variable ; empty : not drawn);
+    DESC (station.visibility.color,   Colour of the visibility);
+    INCLUDE_N (station.font,     Font of the values);
+    INCLUDE_N (station.weather.font, Font of the weather symbols);
+
+    BLOC (omb,                   Observation minus model : a field interpolated at the observations);
+    DESC (omb.on,                Draw the observation minus the field (val minus the field));
+    DESC (omb.field,             Rank of the field (--field[N]));
+    DESC (omb.model.on,          Draw the field at the observations instead of the difference);
+    DESC (omb.scale,             Factor applied to the field (units of the observation));
+    DESC (omb.offset,            Added to the field after omb.scale (units of the observation));
+    DESC (omb.window,            Largest time difference between an observation and the validity of the field (seconds ; 0 : no limit));
+    DESC (omb.symmetric.on,      Palette range symmetric around zero (unless palette.min and palette.max are given));
   }
   bool on = false;
   struct
@@ -2189,6 +2273,163 @@ public:
   OptionsPoints points;
   OptionPath path;
   std::string lon, lat, val;
+  int channel = -1;
+  struct
+  {
+    struct
+    {
+      bool on = false;
+      OptionDate date;
+      float window = 1800.0f;
+      struct
+      {
+        bool on = false;
+      } closest;
+    } time;
+    struct
+    {
+      bool on = false;
+      float value = 0.0f;
+      float tolerance = 0.05f;
+    } level;
+  } select;
+  struct
+  {
+    bool on = false;
+    std::string var;
+    std::vector<float> values;
+    struct
+    {
+      bool on = true;
+      OptionColor color = OptionColor (128, 128, 128);
+    } rejected;
+  } qc;
+  struct
+  {
+    bool on = false;
+    std::string direction = "windDirection";
+    std::string speed = "windSpeed";
+    struct
+    {
+      bool on = false;
+    } knots;
+    float length = 30.0f;
+    float thin = 30.0f;
+    OptionsVector vector;
+  } wind;
+  struct
+  {
+    bool on = false;
+    std::string var;
+    float scale = 50.0f;
+  } height;
+  struct
+  {
+    bool on = false;
+    std::string by = "station";
+    std::string order = "time";
+    float gap = 0.0f;
+    float width = 2.0f;
+    OptionColor color = OptionColor (255, 255, 255);
+    struct
+    {
+      bool on = false;
+    } points;
+  } track;
+  struct
+  {
+    bool on = false;
+    float lat = 0.0f;
+    float lon = 0.0f;
+    float distance = 30.0f;
+    OptionColor color = OptionColor (255, 255, 0);
+    OptionsFont font = pickFont ();
+  } pick;
+  struct
+  {
+    bool on = false;
+    int field = 0;
+    struct
+    {
+      bool on = false;
+    } model;
+    float scale = 1.0f;
+    float offset = 0.0f;
+    float window = 10800.0f;
+    struct
+    {
+      bool on = true;
+    } symmetric;
+  } omb;
+  struct
+  {
+    bool on = false;
+    float thin = 90.0f;
+    float radius = 6.0f;
+    float width = 1.5f;
+    OptionColor color = OptionColor (255, 255, 255);
+    struct
+    {
+      std::string var = "cloudCoverTotal";
+    } cloud;
+    struct
+    {
+      std::string var = "airTemperature";
+      OptionColor color = OptionColor (255, 110, 110);
+    } temperature;
+    struct
+    {
+      std::string var = "dewpointTemperature";
+      OptionColor color = OptionColor (110, 230, 110);
+    } dewpoint;
+    struct
+    {
+      std::string var = "presentWeather";
+      OptionColor color = OptionColor (255, 255, 255);
+      struct { bool on = true; } symbols;
+      OptionsFont font = weatherFont ();
+    } weather;
+    struct
+    {
+      std::string var = "pressureReducedToMeanSeaLevel";
+      OptionColor color = OptionColor (255, 255, 255);
+      struct { bool on = true; } coded;
+    } pressure;
+    struct
+    {
+      std::string var = "3HourPressureChange";
+      OptionColor color = OptionColor (255, 255, 255);
+      struct { std::string var = "characteristicOfPressureTendency"; } characteristic;
+    } tendency;
+    struct
+    {
+      std::string var = "horizontalVisibility";
+      OptionColor color = OptionColor (255, 255, 255);
+    } visibility;
+    OptionsFont font = stationFont ();
+  } station;
+private:
+  static OptionsFont stationFont ()
+  {
+    OptionsFont f ("fonts/dejavu-sans.sdf.txt", 0.018f);
+    f.color.background = OptionColor (0, 0, 0, 255);
+    f.halo.width = 0.12f;
+    return f;
+  }
+  static OptionsFont weatherFont ()
+  {
+    OptionsFont f ("fonts/wx-symbols.sdf.txt", 0.03f);
+    f.color.background = OptionColor (0, 0, 0, 255);
+    f.halo.width = 0.12f;
+    return f;
+  }
+  static OptionsFont pickFont ()
+  {
+    OptionsFont f ("fonts/dejavu-sans-mono.sdf.txt", 0.022f);
+    f.color.background = OptionColor (0, 0, 0, 170);
+    return f;
+  }
+public:
 };
 
 class OptionsCities : public OptionsBase

@@ -1,0 +1,12 @@
+# A wave report
+set dataCategory = 31;
+set numberOfSubsets = 1;
+set compressedData = 0;
+set unexpandedDescriptors = {001011, 004001, 004002, 004003, 004004, 004005, 005001, 006001, 022070, 022073, 022074, 022071, 022076};
+set shipOrMobileLandStationIdentifier = "62001";
+set year = 2023; set month = 2; set day = 26; set hour = 6; set minute = 0;
+set latitude = 45.2; set longitude = -5.0;
+set significantWaveHeight = 3.5; set maximumWaveHeight = 6.1; set averageWavePeriod = 8.5;
+set spectralPeakWavePeriod = 11.0; set directionFromWhichDominantWavesAreComing = 280;
+set pack = 1;
+write;

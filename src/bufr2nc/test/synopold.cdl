@@ -1,0 +1,46 @@
+data:
+
+ time = 1797854400 ;
+
+ lat = 48.8 ;
+
+ lon = 2.3 ;
+
+ station = "07149" ;
+
+ airTemperature = 280.9 ;
+
+ dewpointTemperature = 278.4 ;
+
+ relativeHumidity = _ ;
+
+ pressureReducedToMeanSeaLevel = _ ;
+
+ nonCoordinatePressure = _ ;
+
+ windDirection = 230 ;
+
+ windSpeed = 6 ;
+
+ maximumWindGustSpeed = _ ;
+
+ horizontalVisibility = _ ;
+
+ cloudCoverTotal = _ ;
+
+ totalSnowDepth = _ ;
+
+ presentWeather = _ ;
+
+ \3HourPressureChange = _ ;
+
+ characteristicOfPressureTendency = _ ;
+
+ seaSurfaceTemperature = _ ;
+
+ oceanographicWaterTemperature = _ ;
+
+ significantWaveHeight = _ ;
+
+ heightOfStationGroundAboveMeanSeaLevel = _ ;
+}

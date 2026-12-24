@@ -1,0 +1,15 @@
+# An ocean profile (TESAC-like) with three depths, the salinity of the last one missing; one wave report
+set dataCategory = 31;
+set numberOfSubsets = 1;
+set compressedData = 0;
+set inputDelayedDescriptorReplicationFactor = {3};
+set unexpandedDescriptors = {001011, 004001, 004002, 004003, 004004, 004005, 005001, 006001, 022063, 103000, 031001, 007062, 022043, 022062};
+set shipOrMobileLandStationIdentifier = "FNOR";
+set year = 2023; set month = 2; set day = 26; set hour = 6; set minute = 0;
+set latitude = 46.5; set longitude = -5.25;
+set totalWaterDepth = 4200;
+set depthBelowWaterSurface = {0, 50, 200};
+set oceanographicWaterTemperature = {286.15, 285.65, 284.05};
+set salinity = {35.5, 35.6, 35.7}; set #3#salinity = MISSING;
+set pack = 1;
+write;

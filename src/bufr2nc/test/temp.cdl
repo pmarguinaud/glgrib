@@ -1,0 +1,22 @@
+data:
+
+ time = 1677369600, 1677369600, 1677369600 ;
+
+ lat = 48.77, 48.77, 48.77 ;
+
+ lon = 2.01, 2.01, 2.01 ;
+
+ z = 100000, 85000, 50000 ;
+
+ station = "07145", "07145", "07145" ;
+
+ airTemperature = 281.5, 273.2, _ ;
+
+ dewpointTemperature = _, _, _ ;
+
+ windDirection = _, _, _ ;
+
+ windSpeed = _, _, _ ;
+
+ nonCoordinateGeopotentialHeight = 170, 1500, 5600 ;
+}

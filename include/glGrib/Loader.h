@@ -31,6 +31,8 @@ public:
   void load (BufferPtr<float> *, const std::vector<OptionFieldRef> &, const OptionsGeometry &, 
              float, FieldMetadata *, int = 1, int = 0, bool diff = false, const OptionsMissing & = OptionsMissing ());
   void load (BufferPtr<float> *, const OptionFieldRef &, const OptionsGeometry &, FieldMetadata *, const OptionsMissing & = OptionsMissing ());
+  // Geometry of the u component of a slot, checked against the geometry of v
+  GeometryPtr loadVectorGeometry (const std::vector<OptionFieldRef> &, const OptionsGeometry &, float);
   void setSize (size_t _size) { size = _size; }
 private:
   size_t size = 0;

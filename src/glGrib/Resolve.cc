@@ -25,13 +25,21 @@ std::string Resolve (const std::string & file)
 
   // Try user directory
 
-  struct passwd *pw = getpwuid (getuid ());
-  const char * home = pw->pw_dir;
-  std::string HOME = std::string (home);
-  std::string path = HOME + "/.glGribrc/" + file;
+  // $HOME, else the home directory of the passwd entry, if any
+  std::string path;
+  const char * home = std::getenv ("HOME");
+  if ((home == nullptr) || (home[0] == '\0'))
+    {
+      struct passwd * pw = getpwuid (getuid ());
+      home = pw != nullptr ? pw->pw_dir : nullptr;
+    }
 
-  if (stat (path.c_str (), &st) == 0)
-    return path;
+  if (home != nullptr)
+    {
+      path = std::string (home) + "/.glGribrc/" + file;
+      if (stat (path.c_str (), &st) == 0)
+        return path;
+    }
 
   const char * GLGRIB_PREFIX = std::getenv ("GLGRIB_PREFIX");
   if (GLGRIB_PREFIX != nullptr)

@@ -34,8 +34,14 @@ public:
     close ();
   }
   codes_handle * getHandleByExt (const std::string &) override;
-  const std::string & getNextExt (const std::string &) override;
-  const std::string & getPrevExt (const std::string &) override;
+  size_t size () const override
+  {
+    return index.size ();
+  }
+  const std::string & getExt (size_t rank) const override
+  {
+    return index.at (rank).ext;
+  }
   bool hasExt (const std::string & ext) const override
   {
     return std::any_of (index.cbegin (), index.cend (), 
@@ -133,30 +139,6 @@ private:
 
 }
 
-namespace
-{
-const std::string empty  = "";
-}
-
-const std::string & containerPlain::getNextExt (const std::string & ext) 
-{
-  if ((ext == empty) && (index.size () > 0))
-    return index.front ().ext;
-  for (size_t i = 0; i < index.size ()-1; i++)
-    if (index[i].ext == ext)
-      return index[i+1].ext;
-  return empty;
-}
-
-const std::string & containerPlain::getPrevExt (const std::string & ext) 
-{
-  if ((ext == empty) && (index.size () > 0))
-    return index.back ().ext;
-  for (size_t i = 1; i < index.size (); i++)
-    if (index[i].ext == ext)
-      return index[i-1].ext;
-  return empty;
-}
 
 namespace 
 {
@@ -165,10 +147,19 @@ class containerFA : public glGrib::Container
 {
 public:
   containerFA (const std::string & file) : glGrib::Container (file) {}
-  virtual ~containerFA () {}
+  virtual ~containerFA () 
+  {
+    close ();
+  }
   codes_handle * getHandleByExt (const std::string &) override;
-  const std::string & getNextExt (const std::string &) override;
-  const std::string & getPrevExt (const std::string &) override;
+  size_t size () const override
+  {
+    return names.size ();
+  }
+  const std::string & getExt (size_t rank) const override
+  {
+    return names.at (rank);
+  }
   bool hasExt (const std::string & ext) const override
   {
     return std::any_of (names.cbegin (), names.cend (), 
@@ -226,25 +217,6 @@ private:
 
 }
 
-const std::string & containerFA::getNextExt (const std::string & ext) 
-{
-  if ((ext == empty) && (names.size () > 0))
-    return names.front ();
-  for (size_t i = 1; i < names.size (); i++)
-    if (names[i-1] == ext)
-      return names[i];
-  return empty;
-}
-
-const std::string & containerFA::getPrevExt (const std::string & ext) 
-{
-  if ((ext == empty) && (names.size () > 0))
-    return names.back ();
-  for (size_t i = 1; i < names.size (); i++)
-    if (names[i] == ext)
-      return names[i-1];
-  return empty;
-}
 
 class container_cache_t : public std::map<std::string,glGrib::Container *>
 {
@@ -305,6 +277,8 @@ glGrib::Container * glGrib::Container::create (const std::string & file, bool ke
 
 void glGrib::Container::clear ()
 {
+  for (auto & c : contCache)
+    delete c.second;
   contCache.clear ();
 }
 
@@ -348,6 +322,74 @@ void containerPlain::buildIndex ()
   this->close ();
 }
 
+namespace
+{
+
+// Compare the value val0 of a selector with the value of key in h : 1 if equal, 0 if not,
+// -1 if val0 is malformed. A value in double quotes, or a key of type string, is compared
+// as a string; other values must be whole integers or numbers, by the type of the key
+int matchKey (codes_handle * h, const std::string & key, std::string val0)
+{
+  const bool quoted = (val0.length () >= 2) && (val0.front () == '"') && (val0.back () == '"');
+
+  if (quoted)
+    val0 = val0.substr (1, val0.length () - 2);
+  else if (val0 == "")
+    return -1;
+
+  int type = CODES_TYPE_UNDEFINED;
+  if (codes_get_native_type (h, key.c_str (), &type) != 0)
+    type = CODES_TYPE_UNDEFINED;
+
+  if (quoted || (type == CODES_TYPE_STRING))
+    {
+      size_t len = 0;
+      if (codes_get_length (h, key.c_str (), &len) != 0)
+        return 0;
+      std::vector<char> tmp (len + 1, '\0');
+      if (codes_get_string (h, key.c_str (), tmp.data (), &len) != 0)
+        return 0;
+      return std::string (tmp.data ()) == val0 ? 1 : 0;
+    }
+
+  size_t pos = 0;
+
+  if (type == CODES_TYPE_DOUBLE)
+    {
+      double v0 = 0.0, v1 = 0.0;
+      try
+        {
+          v0 = std::stod (val0, &pos);
+        }
+      catch (...)
+        {
+          return -1;
+        }
+      if (pos != val0.length ())
+        return -1;
+      if (codes_get_double (h, key.c_str (), &v1) != 0)
+        return 0;
+      return v0 == v1 ? 1 : 0;
+    }
+
+  long v0 = 0, v1 = 0;
+  try
+    {
+      v0 = std::stol (val0, &pos);
+    }
+  catch (...)
+    {
+      return -1;
+    }
+  if (pos != val0.length ())
+    return -1;
+  if (codes_get_long (h, key.c_str (), &v1) != 0)
+    return 0;
+  return v0 == v1 ? 1 : 0;
+}
+
+}
+
 codes_handle * containerPlain::searchHandleByExt (const std::string & ext)
 {
   int err = 0;
@@ -380,7 +422,11 @@ codes_handle * containerPlain::searchHandleByExt (const std::string & ext)
           p = m.find_first_of ('=');
 
           if (p == std::string::npos)
-            throw std::runtime_error (std::string ("Malformed GRIB selector ") + ext);
+            {
+              codes_handle_delete (h);
+              this->close ();
+              throw std::runtime_error (std::string ("Malformed GRIB selector ") + ext);
+            }
 
 	  // Key, value
 	  std::string key = m.substr (0, p), val0 = m.substr (p+1);
@@ -388,38 +434,16 @@ codes_handle * containerPlain::searchHandleByExt (const std::string & ext)
           if (! codes_is_defined (h, key.c_str ()))
             goto next;
 
-	  // Handle string & integer values
-	  bool string = (val0[0] == '"') && (val0[val0.length ()-1] == '"');
-
-	  if (string)
-            val0 = val0.substr (1, val0.length () - 2);
-
-	  if (string)
+          // Compare with the value of the message, by the type of the key
+          int match = matchKey (h, key, val0);
+          if (match < 0)
             {
-	      size_t len = 128;
-              char tmp[len];
-	      grib_get_string (h, key.c_str (), tmp, &len);
-	      std::string val1 = std::string (tmp);
-	      if (val0 != val1)
-                goto next;
-	    }
-	  else
-	    {
-	      long int v0, v1;
-
-	      try
-                {
-	          v0 = std::stoi (val0);
-	        }
-	      catch (...)
-	        {
-                  throw std::runtime_error (std::string ("Malformed GRIB selector ") + ext);
-	        }
-
-              codes_get_long (h, key.c_str (), &v1);
-	      if (v0 != v1)
-	        goto next;
-	    }
+              codes_handle_delete (h);
+              this->close ();
+              throw std::runtime_error (std::string ("Malformed GRIB selector ") + ext);
+            }
+          if (match == 0)
+            goto next;
         }
 
       // If we got here, then the GRIB message complies with the selector : keep GRIB handle and exit the loop
@@ -440,16 +464,17 @@ codes_handle * containerPlain::getHandleByExt (const std::string & ext)
 {
   codes_handle * h = nullptr;
 
-  if (index.size () > 0)
-    for (const auto & e : index)
-      if (e.ext == ext)
-        {
-          int err = 0;
-          this->open ();
-          fseek (fp, e.off, SEEK_SET);
-          h = codes_handle_new_from_file (0, fp, PRODUCT_GRIB, &err);
-          this->close ();
-	}
+  // Read the first message of the index with this extension at its offset
+  for (const auto & e : index)
+    if (e.ext == ext)
+      {
+        int err = 0;
+        this->open ();
+        fseek (fp, e.off, SEEK_SET);
+        h = codes_handle_new_from_file (0, fp, PRODUCT_GRIB, &err);
+        this->close ();
+        break;
+      }
 
   if (h == nullptr)
     h = searchHandleByExt (ext);
@@ -467,14 +492,20 @@ void containerFA::open ()
   lficomm.lfihl = nullptr;
 
   integer64 IREP, INIMES = 0, INBARP = 0, INBARI = 0;
-  logical LLNOMM = fort_TRUE, LLERFA = fort_TRUE, LLIMST = fort_FALSE;
+  // Errors are returned in IREP, they do not abort the process
+  logical LLNOMM = fort_TRUE, LLERFA = fort_FALSE, LLIMST = fort_FALSE;
   character * CLNOMF = (character*)getFile ().c_str (), * CLSTTO = (character*)"OLD";
   character_len CLNOMF_len = getFile ().length (), CLSTTO_len = 3;
   INUMER = 77;
   lfiouv_mt64_ (LFI, &IREP, &INUMER, &LLNOMM, CLNOMF, CLSTTO, &LLERFA, &LLIMST, 
       	  &INIMES, &INBARP, &INBARI, CLNOMF_len, CLSTTO_len);
   if (IREP != 0)
-    throw std::runtime_error (std::string ("Error opening file ") + getFile ());
+    {
+      // The unit is not open : do not close it
+      LFI = nullptr;
+      INUMER = 0;
+      throw std::runtime_error (std::string ("Error opening file ") + getFile ());
+    }
 
 }
 void containerFA::close ()
@@ -533,6 +564,10 @@ codes_handle * containerFA::getHandleByExt (const std::string & ext)
 {
   codes_handle * h = nullptr;
 
+  if (ext == "")
+    throw std::runtime_error (std::string ("An article is needed to read the FA file ") 
+                            + getFile () + " : " + getFile () + "%ARTICLE");
+
   character * CLNOMA = (character*)ext.c_str ();
   character_len CLNOMA_len = ext.length ();
 
@@ -543,22 +578,23 @@ codes_handle * containerFA::getHandleByExt (const std::string & ext)
 
   lfinfo_mt64_ (LFI, &IREP, &INUMER, CLNOMA, &ILONG, &IPOSEX, CLNOMA_len);
 
-  if (IREP != 0)
-    throw std::runtime_error (std::string ("File ") + getFile () + 
-		              std::string (" does not contains ") + ext);
+  // lfinfo gives ILONG = 0 for an article that does not exist
+  if ((IREP != 0) || (ILONG <= 3))
+    {
+      this->close ();
+      throw std::runtime_error (std::string ("File ") + getFile () + 
+		                std::string (" does not contain ") + ext);
+    }
 
   glGrib::Buffer<integer64> ITAB (ILONG);
 
   lfilec_mt64_ (LFI, &IREP, &INUMER, CLNOMA, &ITAB[0], &ILONG, CLNOMA_len);
 
-  if (IREP != 0)
-    throw std::runtime_error (std::string ("Reading ") + ext + 
-		    std::string (" in ") + getFile () + std::string (" failed"));
-
   this->close ();
 
   if (IREP != 0)
-    throw std::runtime_error (std::string ("Closing ") + getFile () + std::string (" failed"));
+    throw std::runtime_error (std::string ("Reading ") + ext + 
+		    std::string (" in ") + getFile () + std::string (" failed"));
 
   h = codes_handle_new_from_message_copy (0, &ITAB[3], 8 * (ILONG - 3));
 
@@ -568,4 +604,3 @@ codes_handle * containerFA::getHandleByExt (const std::string & ext)
  
   return h;
 }
-

@@ -81,13 +81,10 @@ void Batch::run (Shell * shell)
       cont1->buildIndex ();
       cont2->buildIndex ();
 
-      std::string e;
-    
-      while (1)
+      // Walk the first file by position
+      for (size_t rank = 0; rank < cont1->size (); rank++)
         {
-          e = cont1->getNextExt (e);
-          if (e == "")
-            break;
+          const std::string & e = cont1->getExt (rank);
 
           if (! cont2->hasExt (e))
             continue;
@@ -115,13 +112,10 @@ void Batch::run (Shell * shell)
       auto cont = Container::create (sopts.review.path, true);
       cont->buildIndex ();
       
-      std::string e;
-    
-      while (1)
+      // Walk the file by position
+      for (size_t rank = 0; rank < cont->size (); rank++)
         {
-          e = cont->getNextExt (e);
-          if (e == "")
-            break;
+          const std::string & e = cont->getExt (rank);
 
           auto fopts = sopts.field[0];
 

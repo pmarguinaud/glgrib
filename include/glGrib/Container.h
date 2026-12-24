@@ -19,8 +19,9 @@ public:
   virtual bool hasExt (const std::string &) const = 0;
   const std::string & getFile () const { return file; }
   virtual void buildIndex () = 0;
-  virtual const std::string & getNextExt (const std::string &) = 0;
-  virtual const std::string & getPrevExt (const std::string &) = 0;
+  // Messages of the file, by position (after buildIndex)
+  virtual size_t size () const = 0;
+  virtual const std::string & getExt (size_t) const = 0;
   class _iterator 
   {
   public:

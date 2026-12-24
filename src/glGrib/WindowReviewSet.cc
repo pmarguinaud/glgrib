@@ -19,22 +19,26 @@ WindowReviewSet::WindowReviewSet (const Options & o)
 
   cont->buildIndex ();
 
-  ext = getNextExt ();
+  if (cont->size () == 0)
+    throw std::runtime_error (std::string ("No field in ") + std::string (opts.review.path));
+
+  rank = 0;
 
   opts_.field[0].path.resize (1);
-  opts_.field[0].path[0] = opts.review.path + "%" + ext;
+  opts_.field[0].path[0] = opts.review.path + "%" + cont->getExt (rank);
 
   createWindow (opts_);
 }
 
-const std::string WindowReviewSet::getNextExt () const
+// Messages are walked by position : the walk stops at both ends of the file
+int WindowReviewSet::getNextRank () const
 {
-  return cont->getNextExt (ext);
+  return rank + 1 < static_cast<int> (cont->size ()) ? rank + 1 : -1;
 }
 
-const std::string WindowReviewSet::getPrevExt () const
+int WindowReviewSet::getPrevRank () const
 {
-  return cont->getPrevExt (ext);
+  return rank > 0 ? rank - 1 : -1;
 }
 
 void WindowReviewSet::updateWindows ()
@@ -43,23 +47,23 @@ void WindowReviewSet::updateWindows ()
   if (gwindow == nullptr)
     return;
 
-  std::string e;
+  int r = -1;
   
   if (gwindow->getNext ())
-    e = getNextExt ();
+    r = getNextRank ();
   
   if (gwindow->getPrev ())
-    e = getPrevExt ();
+    r = getPrevRank ();
   
-  if (e == "")
+  if (r < 0)
     return;
 
-  ext = e;
+  rank = r;
   
   auto fopts = getOptions ().field[0];
   
   fopts.path.resize (1);
-  fopts.path[0] = cont->getFile () + "%" + ext;
+  fopts.path[0] = cont->getFile () + "%" + cont->getExt (rank);
 
   auto cg = gwindow->getContext ();
   gwindow->getScene ().setFieldOptions (0, fopts);

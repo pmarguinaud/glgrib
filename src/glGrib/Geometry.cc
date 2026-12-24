@@ -106,23 +106,6 @@ Geometry::~Geometry ()
     delete subgrid;
 }
 
-const std::string Geometry::md5string (const unsigned char md5[]) const
-{
-  const char * const lut = "0123456789ABCDEF";
-
-  std::string str;
-  str.reserve (2 * MD5_DIGEST_LENGTH);
-
-  for (size_t i = 0; i < MD5_DIGEST_LENGTH; i++)
-    {
-      const unsigned char c = md5[i];
-      str.push_back (lut[c >> 4]);
-      str.push_back (lut[c & 15]);
-    }
-
-  return str;
-}
-
 int Geometry::locateTriangle (int it, const glm::vec3 & p) const
 {
   // A triangle is left across edge (a, b) when p and the opposite vertex c lie on different

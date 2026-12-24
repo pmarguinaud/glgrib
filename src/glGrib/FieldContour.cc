@@ -237,12 +237,12 @@ void FieldContour::setup (const Field::Privatizer, Loader * ld, const OptionsFie
 
   FieldMetadata meta1;
   BufferPtr<float> data;
-  ld->load (&data, opts.path, opts.geometry, opts.slot, &meta1, 1, 0, opts.diff.on);
+  ld->load (&data, opts.path, opts.geometry, opts.slot, &meta1, 1, 0, opts.diff.on, opts.missing);
   meta.push_back (meta1);
 
   palette = Palette (opts.palette, getNormedMinValue (), getNormedMaxValue ());
 
-  setGeometry (Geometry::load (ld, opts.path[0], opts.geometry));
+  setGeometry (Geometry::load (ld, opts.path[int (opts.slot)], opts.geometry));
 
   const auto & geometry = getGeometry ();
 

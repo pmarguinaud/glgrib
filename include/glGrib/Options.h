@@ -1779,7 +1779,7 @@ public:
     DESC (lon,               Light longitude);
     DESC (lat,               Light latitude);
     DESC (date,              Date for sunlight position);
-    DESC (night,             Fraction of light during for night);
+    DESC_R (night, 0, 1,     Fraction of light during the night);
    
     BLOC (rotate,            Control light rotation);
     DESC (rotate.on,         Make sunlight move);
@@ -1808,7 +1808,7 @@ public:
   {
     DESC (lon,            Longitude);
     DESC (lat,            Latitude);
-    DESC (fov,            Field of view);
+    DESC_R (fov, 0, 180,   Field of view (0 : keep the field of view of the view));
   }
   OptionLongitude  lon  = 0.0f;
   OptionLatitude   lat  = 0.0f;
@@ -1890,9 +1890,17 @@ public:
   DEFINE
   {
     DESC (on, Display date);
+    DESC (x,  Coordinates);
+    DESC (y,  Coordinates);
+    DESC_C (a, "C N S W E NE SE NW SW", Alignment);
+    DESC (format, Format of the date (strftime));
     INCLUDE (font);
   }
   bool on = false;
+  float x = 1.0f;
+  float y = 0.0f;
+  std::string a = "SE";
+  std::string format = "%Y/%m/%d_%H:%M:%S";
   OptionsFont font;
 };
 
@@ -1921,7 +1929,7 @@ class OptionsScene : public OptionsBase
 public:
   DEFINE
   {
-    DESC (lon_at_hour,         Set longitude at solar time);
+    DESC_R (lon_at_hour, -1, 24, Set longitude at solar time (-1 : off));
 
     BLOC (rotate_earth,        Earth rotation control);
     DESC (rotate_earth.on,     Make earth rotate);

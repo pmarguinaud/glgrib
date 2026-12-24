@@ -299,12 +299,6 @@ public:
     return d.cities.getOptions ();
   }
 
-  const OptionColor & getGridColorOptions () const;
-  const OptionsColorbar & getColorBarOptions () const;
-  const OptionsText & getTextOptions () const;
-  const OptionsDate & getDateOptions () const;
-  const OptionsLight & getLightOptions () const;
-  const OptionsTitle & getTitleOptions () const;
 
   std::string getCurrentFieldName () const;
 
@@ -339,6 +333,8 @@ private:
       String2D<0,1> strtitle;
       std::vector<String2D<0,1>> str;
       int nupdate = 0;
+      int travelling_start = 0;  // Frame at which the travelling was set
+      float travelling_fov = 0.0f;  // Field of view at the start of the travelling
       int currentFieldRank = 0;
       int currentGeoPointsRank = 0;
       glm::mat4 MVP_R, MVP_L;

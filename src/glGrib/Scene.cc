@@ -5,6 +5,9 @@
 #include "glGrib/FieldVector.h"
 
 #include <sys/time.h>
+#include <cstring>
+#include <ctime>
+#include <cmath>
 
 namespace glGrib
 {
@@ -160,17 +163,73 @@ void Scene::render () const
 
 }
 
+// Date of the scene : the current field if it is ready, else the first ready field
+
 const OptionDate * Scene::getDate ()
 {
+  auto date = [] (const Field * fld) -> const OptionDate *
+  {
+    if ((fld == nullptr) || (! fld->isReady ()))
+      return nullptr;
+    const std::vector<FieldMetadata> & meta = fld->getMeta ();
+    return meta.size () >= 1 ? &meta[0].term : nullptr;
+  };
+
+  if (const OptionDate * d = date (getCurrentField ()))
+    return d;
+
   for (auto fld : fieldlist)
-    if (fld)
-      if (fld->isReady ())
-        {
-          const std::vector<FieldMetadata> & meta = fld->getMeta ();
-	  if (meta.size () >= 1)
-            return &meta[0].term;
-        }
+    if (const OptionDate * d = date (fld))
+      return d;
+
   return nullptr;
+}
+
+namespace
+{
+
+// Date as a string, with a strftime format
+
+std::string formatDate (const OptionDate & date, const std::string & format)
+{
+  const time_t t = OptionDate::tFromDate (date);
+  struct tm tm;
+  memset (&tm, 0, sizeof (tm));
+  gmtime_r (&t, &tm);
+  char tmp[256];
+  size_t len = strftime (tmp, sizeof (tmp), format.c_str (), &tm);
+  return std::string (tmp, len);
+}
+
+// Position of the sun (NOAA solar position equations) : declination (lat) and
+// longitude where the local solar time is hour (12 : point under the sun)
+
+void sunPosition (const OptionDate & date, float hour, float * lon, float * lat)
+{
+  const time_t t = OptionDate::tFromDate (date);
+  struct tm tm;
+  memset (&tm, 0, sizeof (tm));
+  gmtime_r (&t, &tm);
+
+  const int year = tm.tm_year + 1900;
+  const bool leap = ((year % 4 == 0) && (year % 100 != 0)) || (year % 400 == 0);
+  const double ut = tm.tm_hour + tm.tm_min / 60.0 + tm.tm_sec / 3600.0;   // hours
+
+  // Fractional year
+  const double g = 2.0 * M_PI / (leap ? 366.0 : 365.0) * (tm.tm_yday + (ut - 12.0) / 24.0);
+
+  // Equation of time (minutes) and declination (radians)
+  const double eqtime = 229.18 * (0.000075 + 0.001868 * std::cos (g) - 0.032077 * std::sin (g)
+                      - 0.014615 * std::cos (2.0 * g) - 0.040849 * std::sin (2.0 * g));
+  const double decl = 0.006918 - 0.399912 * std::cos (g) + 0.070257 * std::sin (g)
+                    - 0.006758 * std::cos (2.0 * g) + 0.000907 * std::sin (2.0 * g)
+                    - 0.002697 * std::cos (3.0 * g) + 0.00148  * std::sin (3.0 * g);
+
+  // Local solar time (minutes) = 60 ut + eqtime + 4 lon
+  *lon = static_cast<float> ((60.0 * (hour - ut) - eqtime) / 4.0);
+  *lat = static_cast<float> (decl * 180.0 / M_PI);
+}
+
 }
 
 
@@ -188,29 +247,22 @@ void Scene::updateLight ()
 
   if (date != nullptr)
     {
-      const int nday[12] = {31, 28, 31, 30, 31, 30, 
-                            31, 31, 30, 31, 30, 31};
-      const float dtrop = 23.0f + 26.0f / 60.0f;  // Tropics
-      const float eday  = 31 + 28 + 20;           // 20th of March, equinox
-      float cday = date->day-1;
-      float time = (date->hour * 60.0f + date->minute) * 60.0f + date->second;
-      for (int m = 0; m < date->month-1; m++)
-        cday += nday[m];
-      d.opts.scene.light.lat = dtrop * std::sin (twopi * (cday - eday) / 365.0f);
-      d.opts.scene.light.lon = 360.0f * ((12.0f * 3600.0f - time) / (24.0f * 3600.0f));
+      float lon, lat;
+      sunPosition (*date, 12.0f, &lon, &lat);
+      d.opts.scene.light.lat = lat;
+      d.opts.scene.light.lon = lon;
     }
 }
 
 namespace
 {
 
+// x modulo y, in [0, y[
+
 float ffmod (float x, float y)
 {
-  while (x < 0)
-    x += y;
-  while (x > y)
-    x -= y;
-  return x;
+  x = std::fmod (x, y);
+  return x < 0.0f ? x + y : x;
 }
 
 }
@@ -221,10 +273,15 @@ void Scene::updateView ()
 
   if (d.opts.scene.rotate_earth.on)
     o.lon += d.opts.scene.rotate_earth.rate;
+  bool resize = false;
+
   if (d.opts.scene.travelling.on)
     {
       float frames = d.opts.scene.travelling.frames;
-      float a = static_cast<float> (d.nupdate) / frames;
+      float a = static_cast<float> (d.nupdate - d.travelling_start) / frames;
+      // Positions without fov keep the field of view of the start
+      if (d.nupdate == d.travelling_start)
+        d.travelling_fov = o.fov;
       if (a <= 1)
         {
           float lon1 = d.opts.scene.travelling.pos1.lon;
@@ -241,13 +298,18 @@ void Scene::updateView ()
 
           float fov1 = d.opts.scene.travelling.pos1.fov;
           float fov2 = d.opts.scene.travelling.pos2.fov;
+          if (fov1 <= 0.0f)
+            fov1 = d.travelling_fov;
+          if (fov2 <= 0.0f)
+            fov2 = d.travelling_fov;
           float dfov = fov2 - fov1;
 
           o.lon = lon1 + dlon * a;
           o.lat = lat1 + dlat * a;
           o.fov = fov1 + dfov * a;
 
-	  reSize ();
+          // Objects are resized once the view is at its new position
+          resize = true;
         }
     }
   else if ((d.opts.scene.lon_at_hour >= 0.0f) && 
@@ -256,24 +318,23 @@ void Scene::updateView ()
       const OptionDate * date = getDate ();
       if (date != nullptr)
         {
-          float hh = d.opts.scene.lon_at_hour - (date->hour + date->minute / 60.0f);
-	  if (hh > 24.0f) 
-            hh -= 24.0f;
-	  else if (hh < 0.0f)
-            hh += 24.0f;
-	  float lon = 360.0f * (hh / 24.0f);
-	  if (lon < 0.0f)
-            lon += 360.0f;
-	  else if (lon > 360.0f)
-            lon -= 360.0f;
-          o.lon = lon;
+          float lon, lat;
+          sunPosition (*date, d.opts.scene.lon_at_hour, &lon, &lat);
+          o.lon = ffmod (lon, 360.0f);
         }
     }
 
   d.view.setOptions (o);
 
-  d.ticks.reSize (d.view);
-  d.mapscale.reSize (d.view);
+  if (resize)
+    {
+      reSize ();
+    }
+  else
+    {
+      d.ticks.reSize (d.view);
+      d.mapscale.reSize (d.view);
+    }
 }
 
 void Scene::updateInterpolation ()
@@ -292,10 +353,14 @@ void Scene::updateInterpolation ()
       if (slot > slotmax)
         slot = slotmax;
 
+      // Create a field again only when its slot changes
       for (size_t j = 0; j < fieldlist.size (); j++)
         {
-          d.opts.field[j].slot = slot;
-          setFieldOptions (j, d.opts.field[j]);
+          if ((fieldlist[j] != nullptr) && (d.opts.field[j].slot == slot))
+            continue;
+          OptionsField opts = d.opts.field[j];
+          opts.slot = slot;
+          setFieldOptions (j, opts);
 	}
     }
 }
@@ -305,24 +370,14 @@ void Scene::updateDate ()
 {
   if (d.opts.scene.date.on)
     {
-      const OptionDate * date = nullptr;
-
-      Field * fld = getCurrentField ();
-      if (fld != nullptr)
-        {
-          const std::vector<FieldMetadata> & meta = fld->getMeta ();
-          date = &meta[0].term;
-	}
-      else
-        {
-          date = getDate ();
-	}
+      const OptionDate * date = getDate ();
 
       if (date != nullptr)
         {
-          if (strdate != date->asString ())
+          std::string str = formatDate (*date, d.opts.scene.date.format);
+          if (strdate != str)
             {
-              strdate = date->asString ();
+              strdate = str;
               d.strdate.update (strdate);
             }
 	}
@@ -358,6 +413,7 @@ void Scene::updateTitle ()
         title = fname;
       if (strtitle != title)
         {
+          strtitle = title;
           glGrib::clear (d.strtitle);
           FontPtr font = getGlGribFontPtr (d.opts.scene.title.font);
           d.strtitle.setup (font, title, d.opts.scene.title.x, 
@@ -415,14 +471,15 @@ void Scene::updateFields ()
 void Scene::update ()
 {
 
-  updateColorbar ();
+  // Fields first : the view, the light, the date and the colour bar follow them
+  updateInterpolation ();
   updateView ();
   updateLight ();
-  updateInterpolation ();
   updateDate ();
   updateTitle ();
   updateGeoPoints ();
   updateFields ();
+  updateColorbar ();
   updateArrowKey ();
 
   d.nupdate++;
@@ -608,7 +665,14 @@ void Scene::setFieldOptions (int j, const OptionsField & o)
   if (fieldlist[j] != nullptr)
     delete fieldlist[j];
 
+  // Keep the options given (shell, keys) : the interpolation starts from them
+  if (&d.opts.field[j] != &o)
+    d.opts.field[j] = o;
+
   fieldlist[j] = Field::create (o, &ld);
+
+  if (fieldlist[j] != nullptr)
+    fieldlist[j]->reSize (d.view);
 
   if (d.opts.scene.center.on)
     centerOnCurrentField ();
@@ -695,8 +759,9 @@ void Scene::setDateOptions (const OptionsDate & o)
   if (d.opts.scene.date.on)
     {
       FontPtr font = getGlGribFontPtr (d.opts.scene.date.font);
-      d.strdate.setup (font, std::string (20, ' '), 1.0f, 0.0f, 
-                       d.opts.scene.date.font.bitmap.scale, StringTypes::SE);
+      d.strdate.setup (font, std::string (std::max (static_cast<size_t> (20), formatDate (OptionDate (2000, 12, 31, 23, 59, 59), d.opts.scene.date.format).size ()), ' '),
+                       d.opts.scene.date.x, d.opts.scene.date.y,
+                       d.opts.scene.date.font.bitmap.scale, StringTypes::str2align (d.opts.scene.date.a));
       d.strdate.setSide (Object2D::RIGHT);
       d.strdate.setForegroundColor (d.opts.scene.date.font.color.foreground);
       d.strdate.setBackgroundColor (d.opts.scene.date.font.color.background);
@@ -709,9 +774,6 @@ void Scene::setTitleOptions (const OptionsTitle & o)
   strtitle = "";
   d.opts.scene.title = o;
   glGrib::clear (d.strtitle);
-  if (d.opts.scene.title.on)
-    {
-    }
 }
 
 void Scene::setLightOptions (const OptionsLight & o)
@@ -721,6 +783,17 @@ void Scene::setLightOptions (const OptionsLight & o)
 
 void Scene::setSceneOptions (const OptionsScene & o)
 {
+  // A new travelling starts at the current frame
+  auto samePos = [] (const OptionsPosition & p, const OptionsPosition & q)
+  {
+    return (p.lon == q.lon) && (p.lat == q.lat) && (p.fov == q.fov);
+  };
+  const OptionsTravelling & t = d.opts.scene.travelling;
+  if ((o.travelling.on != t.on) || (o.travelling.frames != t.frames) 
+   || (! samePos (o.travelling.pos1, t.pos1)) || (! samePos (o.travelling.pos2, t.pos2)))
+    d.travelling_start = d.nupdate;
+
+  d.opts.scene.light.rotate = o.light.rotate;
   d.opts.scene.rotate_earth = o.rotate_earth;
   d.opts.scene.lon_at_hour  = o.lon_at_hour;
   d.opts.scene.travelling   = o.travelling;

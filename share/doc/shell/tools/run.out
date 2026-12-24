@@ -1,0 +1,198 @@
+Work directory: /home/marguina/glgrib/tmp-study/shell/runs/glgrib-shell.XXXXXX
+
+=== Build the Python and Perl bindings in the work directory
+Python glGrib.glfw built
+Perl glGrib::glfw built
+
+=== H1: commands with missing or malformed arguments
+--- sleep
+glGrib> sleep
+share/doc/shell/tools/run.sh : ligne 31 : 14180 Erreur de segmentation  env -u DISPLAY timeout ${TMO:-60} $TOP/bin/glgrib --render.backend egl --render.offscreen.on "$@"
+exit status 139 (segmentation fault)
+--- sleep abc
+glGrib> sleep abc
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  stoi
+share/doc/shell/tools/run.sh : ligne 31 : 14201 Abandon                 env -u DISPLAY timeout ${TMO:-60} $TOP/bin/glgrib --render.backend egl --render.offscreen.on "$@"
+exit status 134 (abort)
+--- goto abc
+glGrib> goto abc
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  stoi
+share/doc/shell/tools/run.sh : ligne 31 : 14222 Abandon                 env -u DISPLAY timeout ${TMO:-60} $TOP/bin/glgrib --render.backend egl --render.offscreen.on "$@"
+exit status 134 (abort)
+--- pick abc def
+glGrib> pick abc def
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  stof
+share/doc/shell/tools/run.sh : ligne 31 : 14243 Abandon                 env -u DISPLAY timeout ${TMO:-60} $TOP/bin/glgrib --render.backend egl --render.offscreen.on "$@"
+exit status 134 (abort)
+--- script that does not exist
+terminate called after throwing an instance of 'std::runtime_error'
+  what():  Cannot open :/nonexistent.in
+share/doc/shell/tools/run.sh : ligne 31 : 14263 Abandon                 env -u DISPLAY timeout ${TMO:-60} $TOP/bin/glgrib --render.backend egl --render.offscreen.on "$@"
+exit status 134 (abort)
+
+=== H2: goto
+--- goto 99999999 (t49 has fewer points), timeout 10 s
+glGrib> goto 99999999
+exit status 124 (killed by timeout: hang)
+--- goto max on a field with missing values
+glGrib> goto max
+glGrib> get --view.lat --view.lon
+--view.lat 75.299995 --view.lon 260 
+exit status 0
+ecCodes: maximum without missing values; value at 75.3N 100W
+  max 3.1853325858e+02 at 29.200 59.500
+     75.300 -100.000 MISSING
+
+=== H3: Python bindings, offscreen: commands outside start/stop
+--- set before start
+exit status 139 (segmentation fault)
+--- get before start
+exit status 139 (segmentation fault)
+--- set after stop
+exit status 139 (segmentation fault)
+--- stop twice
+exit status 139 (segmentation fault)
+--- start twice
+terminate called after throwing an instance of 'std::runtime_error'
+  what():  Backend egl already started
+exit status 134 (abort)
+--- sleep without argument
+exit status 139 (segmentation fault)
+--- unknown option in start
+Failed to parse options : Unknown option --foo
+started anyway, window: ['0']
+exit status 0
+
+=== H4: Python bindings, GLFW: after the window is closed
+before Escape: get --grid.on -> ['--grid.on'] , window -> ['0']
+after Escape: get --coast.on -> ['0']
+after a new start: window -> ['0']
+exit status 0
+--- GLFW, stop then start again
+window -> ['0']
+after restart: window -> ['0']
+exit status 0
+--- GLFW, context cannot be created in the render thread
+Error: 65543 | GLX: Failed to create context: BadMatch (invalid parameter attributes)
+exit status 134 (abort)
+
+=== H5: memory kept by each start/stop (Python, offscreen, t1798 field)
+start/stop cycles 3 RSS 186 MiB
+start/stop cycles 6 RSS 250 MiB
+start/stop cycles 9 RSS 314 MiB
+exit status 0
+
+=== H6: glgrib does not exit when its last window is closed (stdin left open)
+--- GLFW: close command
+glGrib> close
+exit status 124 (killed by timeout: hang)
+--- EGL: close command
+glGrib> close
+exit status 124 (killed by timeout: hang)
+--- GLFW: offscreen window, closed after its 2 frames
+exit status 124 (killed by timeout: hang)
+--- GLFW: Escape in the window
+windows left on the display after Escape: 0
+exit status 124 (killed by timeout: hang)
+
+=== H7: synchronous mode (EGL), snapshot without Scene::update
+glGrib> set --colorbar.on --scene.title.on
+glGrib> snapshot
+glGrib> set --field[0].path /home/marguina/glgrib/study/share/glgrib/testdata/t850.grb
+glGrib> snapshot
+exit status 0
+pixels that differ, shell snapshot vs command line (same options): 209
+of which in the title band (rows 0-15): 209
+
+=== H8: snapshot ignores --render.offscreen.format
+glGrib> snapshot
+exit status 0
+files written: snapshot_0000.png
+
+=== H9: interactive mode, clone is done later by the main thread
+glGrib> clone
+glGrib> window 1
+glGrib> set --grid.on
+glGrib> window
+Window list:
+ > 0
+glGrib> sleep 1
+glGrib> window
+Window list:
+ > 0
+   1
+exit status 0
+--- window 5 (no such window), then window
+glGrib> window 5
+glGrib> window
+Window list:
+ > 0
+exit status 0
+--- bindings, offscreen: clone does nothing
+window after clone -> ['0']
+exit status 0
+
+=== H11: set --field[0].path keeps the preferences of the previous field
+glGrib> get --field[0].palette.name --field[0].palette.min --field[0].palette.max
+--field[0].palette.name topo --field[0].palette.min 0 --field[0].palette.max 8000 
+glGrib> set --field[0].path /home/marguina/glgrib/study/share/glgrib/testdata/t850.grb
+glGrib> get --field[0].palette.name --field[0].palette.min --field[0].palette.max
+--field[0].palette.name topo --field[0].palette.min 0 --field[0].palette.max 8000 
+exit status 0
+--- t850.grb given on the command line
+glGrib> get --field[0].palette.name --field[0].palette.min --field[0].palette.max
+--field[0].palette.name default --field[0].palette.min 233.3405 --field[0].palette.max 304.6042 
+exit status 0
+
+=== H12: the tests of runtest.pl do not use the shell
+Running test shell...
+bin/glgrib --landscape.on --landscape.grid.path share/glgrib/testdata/t1198c2.2/Z.grb --field[0].path share/glgrib/testdata/t1198c2.2/N.grb --field[0].scale 1.03 --render.offscreen.on --render.offscreen.format TEST_%N.png
+Running test shell_batch...
+bin/glgrib share/glgrib/testdata/glgrib.in
+images kept by runtest.pl: test.run/shell
+PNG files written by shell_batch: 0
+
+=== H13: silent errors, undocumented commands
+glGrib> foo bar
+glGrib> help
+glGrib> list /nonexistent
+exit status 0
+--- script with errors
+Failed to parse options : Unknown option --foo
+Cannot load field : Could not open /nonexistent.grb for reading
+exit status 0
+--- script without --shell.on
+exit status 0
+files written: nosh_0000.png
+--- shell commands in the man page
+lines naming snapshot, goto or resolve: 0
+--- --shell.script in --help-long
+lines: 0
+
+=== H14: completion and history
+typed 'set --grid.colo\t\n'        -> set --grid.color
+typed 'help --grid.colo\t\t\n'     -> help --grid.colo
+typed 'json --grid.colo\t\t\n'     -> json --grid.colo | []
+typed ' get --grid.colo\t\t\n'     -> get --grid.colo
+typed 'sna\t\n'                    -> snapshot_000
+history file in the current directory: .glGribHistory, 24 lines
+
+=== H15: commands available in each front end
+shell (Shell::execute): close snapshot sleep clone clear get json list resolve set window help goto pick 
+Python glGrib.glfw:     start set sleep stop get window snapshot clone help json 
+Perl glGrib::glfw:      start snapshot get set stop json window list resolve clone
+Python json () returns a str ; get () returns a list
+exit status 0
+
+=== H16: paths and packaging
+tk.sh: -Mblib=../perl/glfw, directory exists: no
+Perl tests: GLGRIB_PREFIX=$Bin/../.. contains share/glgrib: no
+glGribField.py: ../../share/glgrib/testdata exists: no
+glGribTk PREREQ_PM         => {'glGrib::gflw' => '0.01', 'Tk' => '804.035', 'Image::Magick' => '6.9.11', 'DBI.pm' => '1.643', 'JSON' => '4.03', 'DBD::SQLite' => 1.66}, 
+files referring to src/perl5/egl.pl: 0
+
+=== H17: Tk GUI, panels of the main window
+38 panels: field[0] field[1] field[2] field[3] field[4] field[5] field[6] field[7] field[8] field[9] geopoints[0] geopoints[1] geopoints[2] geopoints[3] geopoints[4] geopoints[5] geopoints[6] geopoints[7] geopoints[8] geopoints[9] coast cities border rivers render landscape grid ticks scene view colorbar mapscale arrowkey departements shell land review diff

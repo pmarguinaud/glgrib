@@ -37,7 +37,12 @@ public:
   }
   void stop () override
   {
+    Window::destroyRoot ();
     glfwTerminate ();
+  }
+  void makeRootCurrent () override
+  {
+    Window::makeRootCurrent ();
   }
   Render * createRender (const Options & opts) override
   {

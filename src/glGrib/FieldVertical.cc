@@ -141,7 +141,6 @@ void FieldVertical::render (const View & view, const OptionsLight & light) const
   view.setMVP (program);
   palette.set (program);
   program->set ("Nx", Nx);
-  program->set ("Nz", Nz);
 
   program->set ("valmin", meta[0].valmin);
   program->set ("valmax", meta[0].valmax);

@@ -5,9 +5,28 @@
 #include "glGrib/FieldVector.h"
 
 #include <sys/time.h>
+#include <typeinfo>
+#include <cxxabi.h>
+#include <cstdlib>
 
 namespace glGrib
 {
+
+namespace
+{
+
+// Name of the class of an object, for the messages of glCheck
+template <typename T>
+const std::string className (const T * obj)
+{
+  int status = 0;
+  char * str = abi::__cxa_demangle (typeid (*obj).name (), nullptr, nullptr, &status);
+  std::string name = (status == 0) && str ? str : typeid (*obj).name ();
+  free (str);
+  return name;
+}
+
+}
 
 void Scene::clear ()
 {
@@ -83,6 +102,8 @@ void Scene::render (const Object3D * obj) const
     }
   d.view.setPass (0);
   d.view.disableClipping ();
+  if (glDebugOn ())
+    glCheck (className (obj));
 }
 
 void Scene::render (const Object2D * obj) const
@@ -92,6 +113,8 @@ void Scene::render (const Object2D * obj) const
   if (! obj->isReady ())
     return;
   obj->render (obj->getSide () == Object2D::LEFT ? d.MVP_L : d.MVP_R);
+  if (glDebugOn ())
+    glCheck (className (obj));
 }
 
 void Scene::render () const

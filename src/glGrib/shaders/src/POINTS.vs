@@ -11,7 +11,6 @@ uniform mat4 MVP;
 #include "scale.h"
 
 uniform float length10 = 0.01;
-uniform float valmin;
 uniform float valmax;
 uniform float pointSiz;
 uniform float pointKm = 0.0f;   // > 0 : diameter of the points in km (instead of pointSiz)

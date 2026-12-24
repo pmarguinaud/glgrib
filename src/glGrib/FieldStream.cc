@@ -782,10 +782,8 @@ void FieldStream::render (const View & view, const OptionsLight & light) const
 
   palette.set (program);
 
-  std::vector<float> valmin = getMinValue ();
   std::vector<float> valmax = getMaxValue ();
 
-  program->set ("valmin", valmin[0]);
   program->set ("valmax", valmax[0]);
   program->set ("normmax", valmax[0]);
   program->set ("accelt", opts.stream.motion.timeaccel);

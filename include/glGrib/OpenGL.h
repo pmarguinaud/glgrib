@@ -29,6 +29,8 @@ typedef struct
 } OpenGLVersion;
 
 const OpenGLVersion getOpenGLVersion (float);
+// Throw if the current context has a version lower than opts.opengl.version
+void glCheckVersion (const OptionsRender &);
 
 template <typename T>
 class OpenGLBuffer
@@ -50,6 +52,8 @@ public:
     explicit Mapping (OpenGLBuffer * b) : buffer (b) 
     {
       ptr = (T *)glMapNamedBuffer (buffer->id (), GL_READ_WRITE);
+      if ((ptr == nullptr) && (buffer->size () > 0))
+        throw std::runtime_error ("Cannot map OpenGL buffer");
     }
     ~Mapping ()
     {
@@ -113,16 +117,9 @@ public:
   {
     glGenBuffers (1, &id_);
     
-if (0) {
-    // Need to bind the buffer to activate it
-    glBindBuffer (GL_ARRAY_BUFFER, id_);
-    glBindBuffer (GL_ARRAY_BUFFER, 0);
-    glNamedBufferData (id_, size, data, GL_STATIC_DRAW); 
-}else{
     glBindBuffer (GL_ARRAY_BUFFER, id_);
     glBufferData (GL_ARRAY_BUFFER, sizeof (T) * size, data, GL_STATIC_DRAW);
     glBindBuffer (GL_ARRAY_BUFFER, 0);
-}
 
     allocated_ = true;
     size_ = size;
@@ -197,10 +194,11 @@ public:
   ~OpenGLTexture ();
   GLuint id () { return id_; }
   bool allocated () { return allocated_; }
-  void bind (GLuint target)
+  // Bind to texture unit 0 (the only unit glgrib uses)
+  void bind (GLuint unit)
   {
-    if (target != 0)
-      throw std::runtime_error ("Unexpected texture target");
+    if (unit != 0)
+      throw std::runtime_error ("Unexpected texture unit");
     glActiveTexture (GL_TEXTURE0); 
     glBindTexture (GL_TEXTURE_2D, id_);
   }
@@ -333,6 +331,10 @@ void glStop ();
 void drawElements (GLenum, const std::vector<unsigned int> &);
 void drawElementsInstanced (GLenum, const std::vector<unsigned int> &, GLsizei, GLuint baseInstance = 0);
 void glSetupDebug (const OptionsRender & opts);
+// With render.debug.on, throw if glGetError reports an error; where : the object drawn
+void glCheck (const std::string & where);
+// True with render.debug.on
+bool glDebugOn ();
 
 template <typename T> GLenum getOpenGLType ();
 template <> GLenum getOpenGLType<unsigned char > ();

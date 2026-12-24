@@ -9,6 +9,7 @@
 #include <stdexcept>
 
 #include <string.h>
+#include <stdio.h>
 
 namespace glGrib
 {
@@ -22,10 +23,10 @@ int idcount = 0;
 
 Batch::Batch (const Options & o) : Render::Render (o)
 {
-  setup (o, EGL_NO_CONTEXT);
+  setup (o);
 }
 
-void Batch::setup (const Options & o, EGLContext c)
+void Batch::setup (const Options & o)
 {
   opts = o.render;
 
@@ -41,19 +42,40 @@ void Batch::setup (const Options & o, EGLContext c)
     EGL_NONE
   };
 
-  context = eglCreateContext (egl->display, egl->config, c, ctxAttr); 
-  context || preEGLError ();
+  // All contexts share their objects with the root context, so that the caches
+  // of programs, geometries and fonts are right in every context
+  if (egl->root == EGL_NO_CONTEXT)
+    {
+      egl->root = eglCreateContext (egl->display, egl->config, EGL_NO_CONTEXT, ctxAttr);
+      if (egl->root == EGL_NO_CONTEXT)
+        {
+          // preEGLError prints the EGL error and exits
+          fprintf (stderr, "Cannot create an OpenGL %d.%d context\n", version.major, version.minor);
+          preEGLError ();
+        }
+    }
+
+  context = eglCreateContext (egl->display, egl->config, egl->root, ctxAttr); 
+
+  if (context == EGL_NO_CONTEXT)
+    {
+      // preEGLError prints the EGL error and exits
+      fprintf (stderr, "Cannot create an OpenGL %d.%d context\n", version.major, version.minor);
+      preEGLError ();
+    }
 
   auto cg = getContext ();
 
   // Needs a current context, as in Window::create
   glSetupDebug (o.render);
+  glCheckVersion (o.render);
+
+  // Before the textures of the scene are created (pixel alignment)
+  glInit ();
 
   scene.setup (o);
 
   reSize (opts.width, opts.height);
-
-  glInit ();
 
   id_ = idcount++;
 
@@ -68,6 +90,8 @@ Batch::ContextGuard Batch::getContext ()
 
 void Batch::run (Shell * shell)
 {
+  auto cg = getContext ();
+
   const auto & opts = getOptions ();
 
   const auto & sopts = scene.getOptions ();
@@ -166,7 +190,7 @@ class Render * Batch::clone (bool deep)
   Batch * batch = new Batch ();
 
   batch->egl = egl;
-  batch->setup (opts, context);
+  batch->setup (opts);
 
   if (deep)
     batch->scene = scene;
@@ -176,8 +200,17 @@ class Render * Batch::clone (bool deep)
 
 Batch::~Batch ()
 {
-// Destroy the scene *before* the EGL context/display is destroyed
-  clear ();
+  // The context current before, if not this one, is current again afterwards
+  EGLContext current = eglGetCurrentContext ();
+
+  // Destroy the scene *before* the EGL context/display is destroyed, in its context
+  destroyScene ();
+
+  if ((current != EGL_NO_CONTEXT) && (current != context))
+    eglMakeCurrent (egl->display, EGL_NO_SURFACE, EGL_NO_SURFACE, current) || preEGLError ();
+  else
+    eglMakeCurrent (egl->display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT) || preEGLError ();
+
   eglDestroyContext (egl->display, context) || preEGLError ();
 }
 

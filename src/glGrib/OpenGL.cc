@@ -8,6 +8,7 @@
 #include <iostream>
 #include <stdlib.h>
 #include <map>
+#include <cmath>
 
 namespace glGrib
 {
@@ -23,6 +24,9 @@ void glInit ()
   glEnable (GL_CULL_FACE);
   glDepthFunc (GL_LESS); 
   glEnable (GL_MULTISAMPLE);
+  // Rows of images are packed (eg 3 * width bytes for RGB), not aligned on 4 bytes
+  glPixelStorei (GL_UNPACK_ALIGNMENT, 1);
+  glPixelStorei (GL_PACK_ALIGNMENT, 1);
 }
 
 void OpenGLTexture::init
@@ -59,16 +63,23 @@ const OpenGLVersion getOpenGLVersion (float V)
 {
   OpenGLVersion version;
 
-  version.major = static_cast<int> (V);
-
-  int v = 1000.0f * (V - static_cast<float> (version.major));
-
-  while (v && (v % 10 == 0))
-    v /= 10;
-
-  version.minor = static_cast<int> (v);  
+  // V is a float : 4.6 is 4.5999999, and the minor version has one digit
+  version.major = static_cast<int> (std::lround (10.0f * V)) / 10;
+  version.minor = static_cast<int> (std::lround (10.0f * V)) % 10;
 
   return version;
+}
+
+void glCheckVersion (const OptionsRender & opts)
+{
+  auto version = getOpenGLVersion (opts.opengl.version);
+  GLint major = 0, minor = 0;
+  glGetIntegerv (GL_MAJOR_VERSION, &major);
+  glGetIntegerv (GL_MINOR_VERSION, &minor);
+  if ((major < version.major) || ((major == version.major) && (minor < version.minor)))
+    throw std::runtime_error ("OpenGL " + std::to_string (version.major) + "." + std::to_string (version.minor)
+                            + " was asked for, the context has version " 
+                            + std::to_string (major) + "." + std::to_string (minor));
 }
 
 
@@ -112,6 +123,22 @@ const char * debugSeverity (unsigned int severity)
 }
 #undef GLMESS
 
+// Errors are checked by glCheck with render.debug.on only
+bool checkErrors = false;
+
+#define GLMESS(x) case GL_##x: return #x
+const char * errorName (GLenum err)
+{
+  switch (err)
+    {
+      GLMESS (INVALID_ENUM); GLMESS (INVALID_VALUE); GLMESS (INVALID_OPERATION);
+      GLMESS (STACK_OVERFLOW); GLMESS (STACK_UNDERFLOW); GLMESS (OUT_OF_MEMORY);
+      GLMESS (INVALID_FRAMEBUFFER_OPERATION);
+    }
+  return "UNKNOWN";
+}
+#undef GLMESS
+
 }
 
 void APIENTRY debugCallback 
@@ -121,8 +148,25 @@ void APIENTRY debugCallback
   // ignore non-significant error/warning codes
   if (id == 131169 || id == 131185 || id == 131218 || id == 131204)
     return;
-  printf ("%-20s | %-20s | %-30s | %10d | %s\n", debugSource (source),
-          debugSeverity (severity), debugType (type), id, message);
+  // No GL call is allowed here : the program is the last one Program::use was called for
+  fprintf (stderr, "%-20s | %-20s | %-30s | %10d | %-20s | %s\n", debugSource (source),
+           debugSeverity (severity), debugType (type), id, Program::getCurrentName ().c_str (), message);
+}
+
+void glCheck (const std::string & where)
+{
+  if (! checkErrors)
+    return;
+  std::string mess;
+  for (GLenum err = glGetError (); err != GL_NO_ERROR; err = glGetError ())
+    mess += std::string (mess.empty () ? "" : ", ") + errorName (err);
+  if (! mess.empty ())
+    throw std::runtime_error ("OpenGL error " + mess + " in " + where);
+}
+
+bool glDebugOn ()
+{
+  return checkErrors;
 }
 
 void glSetupDebug (const OptionsRender & opts)
@@ -135,20 +179,25 @@ void glSetupDebug (const OptionsRender & opts)
      pp (GL_RENDERER);
      pp (GL_VERSION); 
      pp (GL_SHADING_LANGUAGE_VERSION);
-     pp (GL_EXTENSIONS);
 #undef pp
+     // GL_EXTENSIONS is not a valid name for glGetString in a core profile
+     GLint n = 0;
+     glGetIntegerv (GL_NUM_EXTENSIONS, &n);
+     std::string ext;
+     for (GLint i = 0; i < n; i++)
+       ext += std::string (i == 0 ? "" : " ") + reinterpret_cast<const char *> (glGetStringi (GL_EXTENSIONS, i));
+     printf ("%-40s : %s\n", "GL_EXTENSIONS", ext.c_str ());
+     // Before the messages of the debug output, on stderr
+     fflush (stdout);
    }   
   if (opts.debug.on)
    {   
-     GLint flags; 
-     glGetIntegerv (GL_CONTEXT_FLAGS, &flags);
-     if (flags & GL_CONTEXT_FLAG_DEBUG_BIT)
-       {
-         glEnable (GL_DEBUG_OUTPUT);
-         glEnable (GL_DEBUG_OUTPUT_SYNCHRONOUS); 
-         glDebugMessageCallback (debugCallback, nullptr);
-         glDebugMessageControl (GL_DONT_CARE, GL_DONT_CARE, GL_DONT_CARE, 0, nullptr, GL_TRUE);
-       }
+     // Mesa enables the debug output even without the debug flag of the context
+     glEnable (GL_DEBUG_OUTPUT);
+     glEnable (GL_DEBUG_OUTPUT_SYNCHRONOUS); 
+     glDebugMessageCallback (debugCallback, nullptr);
+     glDebugMessageControl (GL_DONT_CARE, GL_DONT_CARE, GL_DONT_CARE, 0, nullptr, GL_TRUE);
+     checkErrors = true;
    }   
 
 }
@@ -207,6 +256,10 @@ void drawElementsInstanced (GLenum mode, const std::vector<unsigned int> & ind, 
 
 void glStop ()
 {
+  // The objects of the caches are deleted in the root context, with which every
+  // context shares its objects
+  if (getBackend () != nullptr)
+    getBackend ()->makeRootCurrent ();
   for (auto & b : indexBuffers)
     glDeleteBuffers (1, &b.second);
   indexBuffers.clear ();

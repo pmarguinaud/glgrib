@@ -139,7 +139,6 @@ void Points::render (const View & view, const OptionsLight &, const int offset, 
 
   program->set ("scale0", d.opts.scale);
   program->set ("length10", length10);
-  program->set ("valmin", d.min);
   program->set ("valmax", d.max);
   program->set ("ratio", view.getRatio ());
 

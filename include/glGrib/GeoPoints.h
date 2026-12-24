@@ -12,6 +12,34 @@
 namespace glGrib
 {
 
+// Wind at the observations : arrows or barbs (program VECTOR), thinned on the screen
+class GeoWinds
+{
+public:
+  GeoWinds () : VAID (this) { }
+  void setup (const OptionsGeoPoints &, const std::vector<float> &, const std::vector<float> &,
+              const std::vector<float> &, const std::vector<float> &);
+  void render (const View &, const OptionsLight &) const;
+  void setupVertexAttributes () const;
+  bool isReady () const { return ready; }
+  float getMaxSpeed () const { return nmax; }
+private:
+  OptionsGeoPoints opts;
+  bool ready = false;
+  // Every wind : position (degrees), speed, direction (where the wind goes, degrees from east)
+  std::vector<float> lon, lat, n, d;
+  float nmax = 0.0f;
+  // Winds drawn : lon, lat (radians) ; speed, direction packed as by FieldVector ; computed
+  // again when the view changes
+  void thin (const View &) const;
+  mutable glm::mat4 thinMVP = glm::mat4 (0.0f);
+  mutable int thinWidth = -1, thinHeight = -1;
+  mutable int nkept = 0;
+  mutable OpenGLBufferPtr<float> buffer_ll, buffer_n, buffer_d;
+  mutable OpenGLVertexArray<GeoWinds> VAID;
+  friend class OpenGLVertexArray<GeoWinds>;
+};
+
 class GeoPoints : public Points
 {
 public:
@@ -20,7 +48,7 @@ public:
   void update ();
   const OptionsGeoPoints & getOptions () const { return opts; }
   float getScale () const override { return opts.points.scale; }
-  bool useColorBar () const { return true; }
+  bool useColorBar () const { return points; }
   // Name, units, channel and level of the values
   const std::string & getTitle () const { return title; }
   GeoPoints * clone () const
@@ -34,6 +62,8 @@ private:
   int time = 0;
   std::string title;
   std::shared_ptr<Points> rejectedPoints;  // qc : rejected observations, one colour
+  bool points = true;                      // val given : coloured points
+  GeoWinds winds;
 };
 
 

@@ -9,6 +9,7 @@
 #include <vector>
 #include <limits>
 #include <map>
+#include <set>
 #include <cmath>
 #include <cstring>
 #include <ctime>
@@ -265,8 +266,9 @@ void GeoPoints::setup (const OptionsGeoPoints & o)
 
   netCDF::NcFile nc (opts.path, netCDF::NcFile::read);
 
-  if (opts.val == "")
+  if ((opts.val == "") && (! opts.wind.on))
     throw std::runtime_error (std::string ("Missing field value"));
+  points = opts.val != "";
 
   // Coordinates : given, or found from their CF attributes
   std::string lonName = opts.lon, latName = opts.lat;
@@ -279,13 +281,30 @@ void GeoPoints::setup (const OptionsGeoPoints & o)
 
   std::string channel;
   std::vector<float> lon = readNC (nc, lonName),
-                     lat = readNC (nc, latName),
-                     val = readNC (nc, opts.val, opts.channel, &channel);
+                     lat = readNC (nc, latName);
+  const size_t n = lon.size ();
+  std::vector<float> val = points ? readNC (nc, opts.val, opts.channel, &channel) : std::vector<float> (n, NaN);
 
-  if ((lon.size () != lat.size ()) || (lon.size () != val.size ()))
+  if ((lat.size () != n) || (val.size () != n))
     throw std::runtime_error (std::string ("Size mismatch"));
 
-  const size_t n = val.size ();
+  // Wind : direction and speed
+  std::vector<float> wdir, wspeed;
+  if (opts.wind.on)
+    {
+      wdir = readNC (nc, opts.wind.direction);
+      wspeed = readNC (nc, opts.wind.speed);
+      if ((wdir.size () != n) || (wspeed.size () != n))
+        throw std::runtime_error ("Size mismatch: " + opts.wind.direction + ", " + opts.wind.speed);
+      if (opts.wind.knots.on)
+        for (auto & x : wspeed)
+          x = x * 1.943844f;
+    }
+
+  // Observations with something to draw
+  std::vector<bool> present (n);
+  for (size_t i = 0; i < n; i++)
+    present[i] = (val[i] == val[i]) || (opts.wind.on && (wdir[i] == wdir[i]) && (wspeed[i] == wspeed[i]));
 
   // Selected observations
   std::vector<bool> keep (n, true);
@@ -326,7 +345,7 @@ void GeoPoints::setup (const OptionsGeoPoints & o)
           auto station = readStrings (nc, "station");
           std::map<std::string,double> best;
           for (size_t i = 0; i < n; i++)
-            if (keep[i] && (val[i] == val[i]))
+            if (keep[i] && present[i])
               {
                 auto it = best.find (station[i]);
                 const double dt = std::abs (t[i] - t0);
@@ -349,7 +368,7 @@ void GeoPoints::setup (const OptionsGeoPoints & o)
       std::string qcName = opts.qc.var;
       if (qcName == "")
         {
-          std::string anc = textAttribute (getVariable (nc, opts.val), "ancillary_variables");
+          std::string anc = points ? textAttribute (getVariable (nc, opts.val), "ancillary_variables") : "";
           qcName = anc.substr (0, anc.find (' '));
         }
       if (qcName == "")
@@ -374,10 +393,16 @@ void GeoPoints::setup (const OptionsGeoPoints & o)
           nrej += val[i] == val[i];
         }
       if ((! keep[i]) || rejected[i])
-        val[i] = NaN;
+        {
+          val[i] = NaN;
+          // Rejected winds are not drawn
+          if (opts.wind.on)
+            wspeed[i] = NaN;
+        }
     }
 
   // Name of the values : long name, units, channel, level
+  if (points)
   {
     netCDF::NcVar var = getVariable (nc, opts.val);
     std::string name = textAttribute (var, "long_name");
@@ -414,13 +439,234 @@ void GeoPoints::setup (const OptionsGeoPoints & o)
     {
       rejectedPoints = nullptr;
     }
+
+  if (opts.wind.on)
+    {
+      winds.setup (opts, lon, lat, wdir, wspeed);
+      if (! points)
+        {
+          char tmp[64];
+          snprintf (tmp, sizeof (tmp), " (%s)", opts.wind.knots.on ? "kt" : "m/s");
+          title = "wind" + std::string (tmp);
+          if (opts.select.level.on)
+            {
+              snprintf (tmp, sizeof (tmp), ", z = %g", opts.select.level.value);
+              title += tmp;
+            }
+        }
+    }
+}
+
+// Winds
+
+void GeoWinds::setup (const OptionsGeoPoints & o, const std::vector<float> & lon_, const std::vector<float> & lat_,
+                      const std::vector<float> & dir, const std::vector<float> & speed)
+{
+  opts = o;
+  lon.clear (); lat.clear (); n.clear (); d.clear ();
+  nmax = 0.0f;
+  for (size_t i = 0; i < lon_.size (); i++)
+    if (std::isfinite (lon_[i]) && std::isfinite (lat_[i]) && std::isfinite (dir[i]) && std::isfinite (speed[i]))
+      {
+        lon.push_back (lon_[i]);
+        lat.push_back (lat_[i]);
+        n.push_back (speed[i]);
+        // Meteorological direction (where the wind comes from, clockwise from north) : the
+        // direction where the wind goes, counterclockwise from east
+        float a = 270.0f - dir[i];
+        a = a - 360.0f * std::floor (a / 360.0f);
+        d.push_back (a);
+        nmax = std::max (nmax, speed[i]);
+      }
+  nkept = 0;
+  thinWidth = -1;
+  ready = true;
+}
+
+// Thinning : one wind per cell of thin x thin pixels, the first in the file
+void GeoWinds::thin (const View & view) const
+{
+  const float thin = opts.wind.thin;
+  const int width = view.getWidth (), height = view.getHeight ();
+  std::vector<float> ll, pn, pd;
+  std::set<std::pair<int,int>> used;
+
+  // Packed as FieldVector packs (see unpack.h) : 1 + 254 (x - min) / (max - min), over 255
+  const float nmax_ = std::max (nmax, 1.0e-6f);
+  auto pack = [] (float x, float max) { return (1.0f + 254.0f * x / max) / 255.0f; };
+
+  for (size_t i = 0; i < n.size (); i++)
+    {
+      glm::vec3 xyz = lonlat2xyz (deg2rad * lon[i], deg2rad * lat[i]);
+      if (! view.isOnVisibleSide (xyz))
+        continue;
+      float x, y;
+      view.getScreenCoordsFromXYZ (&x, &y, xyz);
+      if ((x < 0) || (y < 0) || (x > width) || (y > height))
+        continue;
+      if (thin > 0.0f)
+        {
+          std::pair<int,int> cell (static_cast<int> (std::floor (x / thin)), static_cast<int> (std::floor (y / thin)));
+          if (! used.insert (cell).second)
+            continue;
+        }
+      ll.push_back (deg2rad * lon[i]);
+      ll.push_back (deg2rad * lat[i]);
+      pn.push_back (pack (n[i], nmax_));
+      pd.push_back (pack (d[i], 360.0f));
+    }
+
+  nkept = pn.size ();
+  if (nkept == 0)
+    {
+      ll.assign (2, 0.0f);
+      pn.assign (1, 0.0f);
+      pd.assign (1, 0.0f);
+    }
+  buffer_ll = OpenGLBufferPtr<float> (ll);
+  buffer_n = OpenGLBufferPtr<float> (pn);
+  buffer_d = OpenGLBufferPtr<float> (pd);
+  VAID.clear ();
+}
+
+void GeoWinds::setupVertexAttributes () const
+{
+  Program * program = Program::load ("VECTOR");
+
+  // Position of each wind (no geometry : geometry_type is geometry_none)
+  buffer_ll->bind (GL_ARRAY_BUFFER);
+  auto pattr = program->getAttributeLocation ("vertexLonLat");
+  glEnableVertexAttribArray (pattr);
+  glVertexAttribPointer (pattr, 2, GL_FLOAT, GL_FALSE, 0, nullptr);
+  glVertexAttribDivisor (pattr, 1);
+
+  buffer_n->bind (GL_ARRAY_BUFFER);
+  auto nattr = program->getAttributeLocation ("vertexVal_n");
+  glEnableVertexAttribArray (nattr);
+  glVertexAttribPointer (nattr, 1, GL_FLOAT, GL_FALSE, 0, nullptr);
+  glVertexAttribDivisor (nattr, 1);
+
+  buffer_d->bind (GL_ARRAY_BUFFER);
+  auto dattr = program->getAttributeLocation ("vertexVal_d");
+  glEnableVertexAttribArray (dattr);
+  glVertexAttribPointer (dattr, 1, GL_FLOAT, GL_FALSE, 0, nullptr);
+  glVertexAttribDivisor (dattr, 1);
+
+  auto kattr = program->getAttributeLocation ("vertexIndex");
+  glDisableVertexAttribArray (kattr);
+  glVertexAttribI1ui (kattr, 0);
+
+  auto hattr = program->getAttributeLocation ("vertexHeight");
+  glDisableVertexAttribArray (hattr);
+  glVertexAttrib1f (hattr, 0.0f);
+}
+
+void GeoWinds::render (const View & view, const OptionsLight & light) const
+{
+  if (! ready)
+    return;
+
+  if ((view.getMVP () != thinMVP) || (view.getWidth () != thinWidth) || (view.getHeight () != thinHeight))
+    {
+      thin (view);
+      thinMVP = view.getMVP ();
+      thinWidth = view.getWidth ();
+      thinHeight = view.getHeight ();
+    }
+
+  if (nkept == 0)
+    return;
+
+  const auto & vec = opts.wind.vector;
+
+  Program * program = Program::load ("VECTOR");
+  program->use ();
+
+  view.setMVP (program);
+  program->set (light);
+
+  program->set ("geometry_type", 0);
+  program->set ("Nmax", 255.0f);
+  program->set ("scale0", opts.points.scale);
+  program->set ("valmin_n", 0.0f);
+  program->set ("valmax_n", std::max (nmax, 1.0e-6f));
+  program->set ("valmin_d", 0.0f);
+  program->set ("valmax_d", 360.0f);
+  program->set ("height_scale", 0.0f);
+
+  // Length on the sphere of wind.length pixels at the centre of the view
+  const float vscale = view.pixelToDistAtNadir (opts.wind.length);
+
+  int numPoints = 0;
+  GLenum mode = GL_LINE_STRIP;
+
+  if (vec.barb.on)
+    {
+      const auto & barb = vec.barb;
+      program->set ("arrow_fixed", true);
+      program->set ("arrow_min", 0.0f);
+      program->set ("color0", barb.color);
+      program->set ("vscale", vscale);
+      program->set ("barbxleng", barb.length * std::cos (barb.angle * deg2rad));
+      program->set ("barbyleng", barb.length * std::sin (barb.angle * deg2rad));
+      program->set ("barbdleng", barb.dleng);
+      program->set ("circthres", barb.circle.level);
+      float step = std::max (barb.step, 1.0e-3f);
+      float pstep = std::max (barb.pennant.step, step);
+      int npmax = std::min (20, 1 + static_cast<int> (nmax / pstep));
+      int nbmax = std::min (20, 1 + static_cast<int> (pstep / step));
+      program->set ("barb_step", step);
+      program->set ("barb_pstep", pstep);
+      program->set ("barb_npmax", npmax);
+      program->set ("barb_nbmax", nbmax);
+      program->set ("arrow_kind", 3);
+      numPoints = 2 * std::max (16, 1 + 3 * npmax + nbmax);
+      mode = GL_LINES;
+    }
+  else
+    {
+      const auto & arrow = vec.arrow;
+      program->set ("color0", arrow.color);
+      program->set ("vscale", vscale);
+      program->set ("arrow_fixed", arrow.fixed.on);
+      program->set ("arrow_min", arrow.min);
+      program->set ("arrow_ref", arrow.ref > 0.0f ? arrow.ref : nmax);
+      program->set ("head", arrow.head_size);
+      program->set ("head_min", view.pixelToDistAtNadir (arrow.head_min));
+      // Arrow shapes of FieldVector : points, and triangles when filled
+      static const std::vector<std::pair<int,std::vector<unsigned int>>> arrows =
+      {
+        {5, {}},
+        {8, {2, 1, 6, 2, 3, 4}},
+        {8, {0, 2, 1}},
+      };
+      int kind = std::min (int (arrows.size () - 1), std::max (arrow.kind, 0));
+      program->set ("arrow_kind", kind);
+      numPoints = arrows[kind].first;
+      if (arrow.fill.on && (! arrows[kind].second.empty ()))
+        {
+          VAID.bind ();
+          drawElementsInstanced (GL_TRIANGLES, arrows[kind].second, nkept);
+          VAID.unbind ();
+          view.delMVP (program);
+          return;
+        }
+    }
+
+  VAID.bind ();
+  glDrawArraysInstanced (mode, 0, numPoints, nkept);
+  VAID.unbind ();
+
+  view.delMVP (program);
 }
 
 void GeoPoints::render (const View & view, const OptionsLight & light) const
 {
   if (rejectedPoints)
     rejectedPoints->render (view, light);
-  if (opts.time.on)
+  if (! points)
+    ;
+  else if (opts.time.on)
     {
       Points::render (view, light, 0, opts.time.rate * time);
     }
@@ -428,6 +674,8 @@ void GeoPoints::render (const View & view, const OptionsLight & light) const
     {
       Points::render (view, light);
     }
+  if (winds.isReady ())
+    winds.render (view, light);
 }
 
 void GeoPoints::update ()

@@ -183,3 +183,52 @@
     --render.width 1200 --geopoints[0].val salinity 
     --geopoints[0].select.level.value 0 
 ```
+## Observations: wind barbs in knots (surface) -- obswindbarbs
+![](samples/obswindbarbs/TEST_0000.png)
+
+```
+    --geopoints[0].on --geopoints[0].path 
+    share/glgrib/testdata/geopoints/obs-surface.nc 
+    --geopoints[0].select.time.on --geopoints[0].select.time.date 
+    2023/02/26_06:00:00 --geopoints[0].select.time.closest.on 
+    --geopoints[0].wind.on --geopoints[0].wind.knots.on 
+    --geopoints[0].wind.vector.barb.on 
+    --geopoints[0].wind.vector.barb.step 10 
+    --geopoints[0].wind.vector.barb.pennant.step 50 
+    --geopoints[0].wind.vector.barb.circle.level 2.5 
+    --geopoints[0].wind.vector.barb.color yellow --coast.on 
+    --scene.title.on --view.lon 6 --view.lat 52 --view.fov 6 
+    --render.width 1200 
+```
+## Observations: wind arrows and temperature at 250 hPa -- obswindarrows
+![](samples/obswindarrows/TEST_0000.png)
+
+```
+    --geopoints[0].on --geopoints[0].path 
+    share/glgrib/testdata/geopoints/obs-temp.nc --geopoints[0].val 
+    airTemperature --geopoints[0].points.palette.name cold_hot 
+    --geopoints[0].points.size.value 1.2 --geopoints[0].select.level.on 
+    --geopoints[0].select.level.value 25000 
+    --geopoints[0].select.level.tolerance 0.01 --geopoints[0].wind.on 
+    --geopoints[0].wind.length 40 --geopoints[0].wind.thin 0 --colorbar.on 
+    --coast.on --scene.title.on --view.lon 10 --view.lat 50 --view.fov 8 
+    --render.width 1200 
+```
+## Observations: temperature and wind barbs, thinned (lat/lon) -- obswindlatlon
+![](samples/obswindlatlon/TEST_0000.png)
+
+```
+    --geopoints[0].on --geopoints[0].path 
+    share/glgrib/testdata/geopoints/obs-surface.nc 
+    --geopoints[0].select.time.on --geopoints[0].select.time.date 
+    2023/02/26_06:00:00 --geopoints[0].select.time.closest.on 
+    --geopoints[0].val airTemperature --geopoints[0].points.palette.name 
+    cold_hot --geopoints[0].points.size.value 0.5 --geopoints[0].wind.on 
+    --geopoints[0].wind.knots.on --geopoints[0].wind.vector.barb.on 
+    --geopoints[0].wind.vector.barb.step 10 
+    --geopoints[0].wind.vector.barb.pennant.step 50 
+    --geopoints[0].wind.vector.barb.circle.level 2.5 
+    --geopoints[0].wind.length 25 --geopoints[0].wind.thin 40 --coast.on 
+    --scene.title.on --colorbar.on --view.lon 8 --view.lat 52 --view.fov 9 
+    --view.projection LATLON --render.width 1200 
+```

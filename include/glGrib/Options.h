@@ -2198,6 +2198,15 @@ public:
     DESC (qc.values,             Accepted values of the quality variable);
     DESC (qc.rejected.on,        Draw the rejected observations with one colour);
     DESC (qc.rejected.color,     Colour of the rejected observations);
+
+    BLOC (wind,                  Wind at the observations (arrows or barbs));
+    DESC (wind.on,               Draw the wind at the observations);
+    DESC (wind.direction,        Wind direction variable (degrees from north where the wind comes from));
+    DESC (wind.speed,            Wind speed variable);
+    DESC (wind.knots.on,         Speeds in knots (the speed variable in m/s times 1.943844));
+    DESC (wind.length,           Length of the arrows of the reference speed and of the barbs (pixels));
+    DESC (wind.thin,             Smallest distance between two winds drawn (pixels ; 0 : every wind));
+    INCLUDE_N (wind.vector,      Arrows and barbs (arrow.* and barb.* ; barb.on for barbs));
   }
   bool on = false;
   struct
@@ -2239,6 +2248,19 @@ public:
       OptionColor color = OptionColor (128, 128, 128);
     } rejected;
   } qc;
+  struct
+  {
+    bool on = false;
+    std::string direction = "windDirection";
+    std::string speed = "windSpeed";
+    struct
+    {
+      bool on = false;
+    } knots;
+    float length = 30.0f;
+    float thin = 30.0f;
+    OptionsVector vector;
+  } wind;
 };
 
 class OptionsCities : public OptionsBase

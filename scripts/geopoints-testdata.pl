@@ -73,10 +73,41 @@ sub temperature
   return $t;
 }
 
+# Wind (direction where it comes from, degrees ; speed, m/s) from its components
+sub wind
+{
+  my ($u, $v) = @_;
+  my $ff = sqrt ($u * $u + $v * $v);
+  my $dd = atan2 (- $u, - $v) * 180.0 / 3.14159265358979;
+  $dd += 360.0 if ($dd < 0.0);
+  return ($dd, $ff);
+}
+
+# Surface wind : a cyclone centred at 55N 5E, in a westerly flow
+sub surfaceWind
+{
+  my ($lon, $lat) = @_;
+  my $dx = ($lon - 5.0) * cos ($lat * 3.14159265358979 / 180.0);
+  my $dy = $lat - 55.0;
+  my $r = sqrt ($dx * $dx + $dy * $dy) + 1.0e-6;
+  my $s = 22.0 * ($r / 6.0) * exp (1.0 - $r / 6.0);
+  return &wind (6.0 - $s * $dy / $r, $s * $dx / $r);
+}
+
+# Wind aloft : a jet stream at 47N, strongest at 250 hPa
+sub upperWind
+{
+  my ($lon, $lat, $p) = @_;
+  my $l = log ($p / 25000.0);
+  my $u = 5.0 + 55.0 * exp (- (($lat - 47.0) / 6.0) ** 2) * exp (- 2.0 * $l * $l);
+  my $v = 12.0 * sin ($lon / 8.0) * exp (- $l * $l);
+  return &wind ($u, $v);
+}
+
 # Surface stations : three reports (05:00, 06:00, 06:30), some missing ; flag 0 (good),
 # 1 (doubtful), 2 (wrong : the value is off by 12 K)
 {
-  my (@time, @lat, @lon, @station, @t, @flag);
+  my (@time, @lat, @lon, @station, @t, @flag, @dd, @ff);
   my $id = 0;
   for (my $lat = 36.0; $lat <= 64.0; $lat += 1.25)
     {
@@ -98,6 +129,9 @@ sub temperature
               push (@station, "\"$name\"");
               push (@t, $v);
               push (@flag, $f);
+              my ($d, $s) = &surfaceWind ($x, $y);
+              push (@dd, $d);
+              push (@ff, $s);
             }
         }
     }
@@ -108,6 +142,8 @@ sub temperature
   my $stations = &list (\@station, sub { $_[0] });
   my $ts = &list (\@t);
   my $flags = &list (\@flag, sub { $_[0] });
+  my $dds = &list (\@dd);
+  my $ffs = &list (\@ff);
   &ncgen (<< "CDL", "$dir/obs-surface.nc");
 netcdf obs {
 dimensions:
@@ -136,6 +172,18 @@ variables:
 		airTemperature_flag:units = "1" ;
 		airTemperature_flag:comment = "synthetic quality flag: 0 good, 1 doubtful, 2 wrong" ;
 		airTemperature_flag:_FillValue = 9.96921e+36f ;
+	float windDirection(obs) ;
+		windDirection:long_name = "windDirection" ;
+		windDirection:standard_name = "wind_from_direction" ;
+		windDirection:units = "degree" ;
+		windDirection:coordinates = "time lat lon" ;
+		windDirection:_FillValue = 9.96921e+36f ;
+	float windSpeed(obs) ;
+		windSpeed:long_name = "windSpeed" ;
+		windSpeed:standard_name = "wind_speed" ;
+		windSpeed:units = "m s-1" ;
+		windSpeed:coordinates = "time lat lon" ;
+		windSpeed:_FillValue = 9.96921e+36f ;
 
 // global attributes:
 		:Conventions = "CF-1.8" ;
@@ -154,13 +202,17 @@ $stations ;
 $ts ;
  airTemperature_flag =
 $flags ;
+ windDirection =
+$dds ;
+ windSpeed =
+$ffs ;
 }
 CDL
 }
 
 # Soundings : ten pressure levels
 {
-  my (@time, @lat, @lon, @station, @z, @t);
+  my (@time, @lat, @lon, @station, @z, @t, @dd, @ff);
   my @p = (100000, 92500, 85000, 70000, 50000, 40000, 30000, 25000, 20000, 10000);
   my $id = 0;
   for (my $lat = 37.0; $lat <= 63.0; $lat += 4.0)
@@ -178,6 +230,9 @@ CDL
               push (@station, "\"$name\"");
               push (@z, $p);
               push (@t, &temperature ($x, $y, $p));
+              my ($d, $s) = &upperWind ($x, $y, $p);
+              push (@dd, $d);
+              push (@ff, $s);
             }
         }
     }
@@ -188,6 +243,8 @@ CDL
   my $stations = &list (\@station, sub { $_[0] });
   my $zs = &list (\@z, sub { $_[0] });
   my $ts = &list (\@t);
+  my $dds = &list (\@dd);
+  my $ffs = &list (\@ff);
   &ncgen (<< "CDL", "$dir/obs-temp.nc");
 netcdf obs {
 dimensions:
@@ -216,6 +273,18 @@ variables:
 		airTemperature:units = "K" ;
 		airTemperature:coordinates = "time lat lon z" ;
 		airTemperature:_FillValue = 9.96921e+36f ;
+	float windDirection(obs) ;
+		windDirection:long_name = "windDirection" ;
+		windDirection:standard_name = "wind_from_direction" ;
+		windDirection:units = "degree" ;
+		windDirection:coordinates = "time lat lon z" ;
+		windDirection:_FillValue = 9.96921e+36f ;
+	float windSpeed(obs) ;
+		windSpeed:long_name = "windSpeed" ;
+		windSpeed:standard_name = "wind_speed" ;
+		windSpeed:units = "m s-1" ;
+		windSpeed:coordinates = "time lat lon z" ;
+		windSpeed:_FillValue = 9.96921e+36f ;
 
 // global attributes:
 		:Conventions = "CF-1.8" ;
@@ -234,6 +303,10 @@ $zs ;
 $stations ;
  airTemperature =
 $ts ;
+ windDirection =
+$dds ;
+ windSpeed =
+$ffs ;
 }
 CDL
 }

@@ -70,8 +70,11 @@ public:
   virtual Field * clone () const  = 0;
   void setPaletteOptions (const OptionsPalette & o)
   {
-    palette = glGrib::Palette (o, getNormedMinValue (), getNormedMaxValue ());
+    palette = glGrib::Palette (o, getPaletteMinValue (), getPaletteMaxValue ());
   }
+  // Range of the palette built by setup
+  virtual float getPaletteMinValue () const { return getNormedMinValue (); }
+  virtual float getPaletteMaxValue () const { return getNormedMaxValue (); }
 
   const std::vector<BufferPtr<float>> & getValues () const
   {
@@ -129,7 +132,7 @@ public:
     return opts; 
   }
   void addSeen (const std::set<std::string> & s) { opts.seen.insert (s.begin (), s.end ()); }
-  void setScale (float s) { opts.scale = s; hilo.setScale (s); }
+  virtual void setScale (float s) { opts.scale = s; hilo.setScale (s); }
   float getScale () const override { return opts.scale; }
   const Palette & getPalette () const
   {

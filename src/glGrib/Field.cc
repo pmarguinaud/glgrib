@@ -17,12 +17,17 @@
 #include <iostream>
 #include <string>
 #include <algorithm>
+#include <limits>
 
 namespace
 {
 
+// Number of rings of neighbours of jglo0 (up to radius) without a value greater (lo = false)
+// or smaller (lo = true) than the value of jglo0; on a plateau, an equal value at a point of
+// smaller index counts as greater (smaller), so that one point of the plateau only can be a
+// high (low). Missing points are crossed but not compared.
 int hiloCount (glGrib::const_GeometryPtr geometry, glGrib::BufferPtr<float> data,
-                int jglo0, int radius, bool lo)
+               int jglo0, int radius, bool lo, float valmis)
 {
   std::vector<int> neigh;
   std::set<int> seen;
@@ -35,7 +40,9 @@ int hiloCount (glGrib::const_GeometryPtr geometry, glGrib::BufferPtr<float> data
   // s2 : values being inserted
   s1->insert (jglo0);
 
-  for (int j = 1; j < radius; j++)
+  const float v0 = data[jglo0];
+
+  for (int j = 1; j <= radius; j++)
     {
 
       s2->clear ();
@@ -49,14 +56,12 @@ int hiloCount (glGrib::const_GeometryPtr geometry, glGrib::BufferPtr<float> data
               int jglo2 = neigh[i];
               if (seen.find (jglo2) != seen.end ())
                 continue;
-              if (lo)
+              const float v2 = data[jglo2];
+              if (v2 != valmis)
                 {
-                  if (data[jglo2] < data[jglo0])
+                  if ((v2 == v0) && (jglo2 < jglo0))
                     return j-1;
-                }
-              else
-                {
-                  if (data[jglo2] > data[jglo0])
+                  if (lo ? (v2 < v0) : (v2 > v0))
                     return j-1;
                 }
               s2->insert (jglo2);
@@ -92,37 +97,42 @@ void glGrib::Field::setupHilo (glGrib::BufferPtr<float> data)
 
   hilo_t lhilo;
 
-  std::vector<int> neigh;
-
   const auto & geometry = getGeometry ();
   const int np = geometry->getNumberOfPoints ();
 
   const float radius = deg2rad * opts.hilo.radius;
+  const float valmis = meta.size () > 0 ? meta[0].valmis : std::numeric_limits<float>::quiet_NaN ();
+
+  // Label of each point (0, 'H', 'L'): the labels are then pushed in the order of the grid,
+  // whatever the order of the threads (collisions hide the later of two labels)
+  std::vector<char> label (np, 0);
 
 #pragma omp parallel for
   for (int jglo = 0; jglo < np; jglo++)
     {
+      if (data[jglo] == valmis)
+        continue;
+
       float mesh = geometry->getLocalMeshSize (jglo);
 
-      int r = static_cast<int> (radius / mesh);
-      int chi = hiloCount (geometry, data, jglo, r, false);
-      int clo = hiloCount (geometry, data, jglo, r, true);
-
+      int r = std::max (1, static_cast<int> (radius / mesh));
+      int chi = hiloCount (geometry, data, jglo, r, false, valmis);
       bool lhi = chi >= r;
-      bool llo = clo >= r;
+      bool llo = lhi ? false : hiloCount (geometry, data, jglo, r, true, valmis) >= r;
 
       if (lhi || llo)
-        {
-          float lon, lat;
-          geometry->index2latlon (jglo, &lat, &lon);
-	  float x, y, z;
-          lonlat2xyz (lon, lat, &x, &y, &z);
-#pragma omp critical
-          {
-            lhilo.push (lhi ? "H" : "L", x, y, z);
-          }
-        }
+        label[jglo] = lhi ? 'H' : 'L';
     }
+
+  for (int jglo = 0; jglo < np; jglo++)
+    if (label[jglo])
+      {
+        float lon, lat;
+        geometry->index2latlon (jglo, &lat, &lon);
+        float x, y, z;
+        lonlat2xyz (lon, lat, &x, &y, &z);
+        lhilo.push (std::string (1, label[jglo]), x, y, z);
+      }
 
   glGrib::FontPtr font = getGlGribFontPtr (opts.hilo.font);
 

@@ -10,6 +10,8 @@ Tested on :
 * VGA compatible controller: Intel Corporation HD Graphics 530 (rev 06) 
 * VGA compatible controller: Advanced Micro Devices, Inc. [AMD/ATI] Wani [Radeon R5/R6/R7 Graphics] (rev c8) 
 * 3D controller: NVIDIA Corporation GV100GL [Tesla V100S PCIe 32GB] (rev a1) 
+* 3D controller: NVIDIA A100-SXM4-40GB (ECMWF Atos HPC GPU nodes, EGL backend without display, NVIDIA driver 595.91.07, OpenGL 4.3)
+* 3D controller: NVIDIA Corporation GH100 [GH200 120GB / 480GB] (rev a1) (ECMWF Atos HPC aarch64 GPU nodes, EGL backend without display, NVIDIA driver 615.71.09, OpenGL 4.3)
 
   
 
@@ -134,13 +136,11 @@ Tested on :
     --view.fov 67.2 
 ```
 # [Shell ...](SHELL.md)
-## Test interactive shell -- shell
-![](samples/shell/TEST_0000.png)
+## Read commands from a file -- shell_batch
+![](samples/shell_batch/TEST_0000.png)
 
 ```
-    --landscape.on --landscape.grid.path 
-    share/glgrib/testdata/t1198c2.2/Z.grb --field[0].path 
-    share/glgrib/testdata/t1198c2.2/N.grb --field[0].scale 1.03 --shell.on 
+    --shell.on --shell.script scripts/tests/shell_batch.in 
 ```
 # [Vector ...](VECTOR.md)
 ## Wind Australia -- windaustralia3

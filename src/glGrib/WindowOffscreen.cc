@@ -28,7 +28,7 @@ void WindowOffscreen::run (class Shell * shell)
   for (int i = 0; i < frames; i++)
     {
       update ();
-      framebuffer (opts.offscreen.format);
+      framebuffer (opts.offscreen.format, i);
     }
   close ();
 }

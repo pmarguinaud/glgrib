@@ -462,8 +462,9 @@ for my $name (@name)
           {
             my $off = grep { m/^--render.offscreen.on$/o } @$argl;
             push (@$argl, '--render.offscreen.on') unless ($off);
-            push (@$argl, '--render.offscreen.format', 'TEST_%N.png');
-            for (<TEST*.png>)
+            # %N is the frame number of each run : the frames of several runs are renamed after each run
+            push (@$argl, '--render.offscreen.format', (scalar (@argl) > 1) ? 'RUN_%N.png' : 'TEST_%N.png');
+            for (<TEST*.png>, <RUN_*.png>)
               {
                 unlink ($_);
               }
@@ -471,6 +472,8 @@ for my $name (@name)
           }
       }
     
+    my $nimg = 0;
+
     for my $argl (@argl)
       {
         
@@ -482,6 +485,14 @@ for my $name (@name)
      
         system (@cmd)
           and die;
+
+        if ($auto && (scalar (@argl) > 1))
+          {
+            for my $png (sort <RUN_*.png>)
+              {
+                rename ($png, sprintf ('TEST_%4.4d.png', $nimg++));
+              }
+          }
       }
     
 

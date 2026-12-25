@@ -82,6 +82,7 @@ void Batch::run (Shell * shell)
       cont2->buildIndex ();
 
       std::string e;
+      int frame = 0;
     
       while (1)
         {
@@ -105,7 +106,7 @@ void Batch::run (Shell * shell)
 
           scene.update ();
 
-          framebuffer (opts.offscreen.format);
+          framebuffer (opts.offscreen.format, frame++);
         }  
 
 
@@ -116,6 +117,7 @@ void Batch::run (Shell * shell)
       cont->buildIndex ();
       
       std::string e;
+      int frame = 0;
     
       while (1)
         {
@@ -132,7 +134,7 @@ void Batch::run (Shell * shell)
 
           scene.update ();
 
-          framebuffer (opts.offscreen.format);
+          framebuffer (opts.offscreen.format, frame++);
         }  
 
     }
@@ -141,7 +143,7 @@ void Batch::run (Shell * shell)
       for (int i = 0; i < opts.offscreen.frames; i++)
         {
           scene.update ();
-          framebuffer (opts.offscreen.format);
+          framebuffer (opts.offscreen.format, i);
         }
     }
 

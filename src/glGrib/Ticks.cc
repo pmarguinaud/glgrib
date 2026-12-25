@@ -339,6 +339,24 @@ void Ticks::createStr
 }
 
 
+glm::vec2 Ticks::labelOffset (StringTypes::align_t a) const
+{
+  // Kind 1 : the label sits inside the triangle
+  if ((! opts.lines.on) || (opts.lines.kind != 0))
+    return glm::vec2 (0.0f, 0.0f);
+
+  const float l = opts.lines.length;
+
+  switch (a)
+    {
+      case StringTypes::N: return glm::vec2 (0.0f, -l);
+      case StringTypes::S: return glm::vec2 (0.0f, +l);
+      case StringTypes::E: return glm::vec2 (-l, 0.0f);
+      case StringTypes::W: return glm::vec2 (+l, 0.0f);
+      default: return glm::vec2 (0.0f, 0.0f);
+    }
+}
+
 void Ticks::reSize (const View & view)
 {
   if ((! opts.labels.on) && (! opts.lines.on) && (! opts.frame.on))
@@ -376,7 +394,16 @@ void Ticks::reSize (const View & view)
 
       FontPtr font = getGlGribFontPtr (opts.labels.font); 
 
-      labels.setup (font, S, X, Y, opts.labels.font.bitmap.scale, align, A);
+      // Labels beyond the tick marks
+      std::vector<float> XL (X), YL (Y);
+      for (size_t i = 0; i < S.size (); i++)
+        {
+          glm::vec2 d = labelOffset (align[i]);
+          XL[i] += d.x;
+          YL[i] += d.y;
+        }
+
+      labels.setup (font, S, XL, YL, opts.labels.font.bitmap.scale, align, A);
       labels.setForegroundColor (opts.labels.font.color.foreground);
       labels.setBackgroundColor (opts.labels.font.color.background);
       labels.setHalo (opts.labels.font.halo.width);

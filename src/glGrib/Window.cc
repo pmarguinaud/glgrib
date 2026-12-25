@@ -274,7 +274,7 @@ const std::vector<Window::KeyBinding> & Window::getKeyBindings ()
     KEY (CONTROL, C      , false, "Clone current window"                                 , duplicate ()),
     KEY (CONTROL, P      , false, "Try next projection"                                  , nextProjection ()),
     KEY (SHIFT,   P      , false, "Try next transformation"                              , toggleTransformType ()),
-    KEY (CONTROL, S      , false, "Save the options of current field as preferences (glGrib.db)", saveCurrentPalette ()),
+    KEY (CONTROL, S      , false, "Save the palette of current field (~/.glGribrc/glGrib.db)" , saveCurrentPalette ()),
     KEY (ALT,     S      , false, "Resample current field"                               , resampleCurrentField ()),
     KEY (NONE,    V      , false, "Hide/show vector arrows"                              , toggleShowVector ()),
     KEY (CONTROL, V      , false, "Hide/show vector norm"                                , toggleShowNorm ()),

@@ -1673,10 +1673,15 @@ public:
     DESC (on,       Run in offline mode);
     DESC_R (frames, 0, 1e9, Number of frames to issue in offline mode);
     DESC (format,   PNG format output);
+    DESC (metadata.on, Write the author and the time in the PNG files);
   }
   bool on  = false;
   int  frames  = 1;
   std::string format = "snapshot_%N.png";
+  struct
+  {
+    bool on = true;
+  } metadata;
 };
 
 class OptionsRender : public OptionsBase

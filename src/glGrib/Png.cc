@@ -5,6 +5,7 @@
 
 #include <iostream>
 #include <exception>
+#include <vector>
 
 #include "glGrib/Png.h"
 
@@ -241,7 +242,8 @@ void ReadPng (const std::string & filename, int * pwidth, int * pheight,
 }
 
 void WritePng (const std::string & filename, int width, int height, 
-               const BufferPtr<unsigned char> & pixels, const std::string & options) 
+               const BufferPtr<unsigned char> & pixels, const std::string & options,
+               bool metadata) 
 {
   auto fail = [&filename] (const std::string & mess)
   {
@@ -250,27 +252,29 @@ void WritePng (const std::string & filename, int width, int height,
 
   const size_t format_nchannels = 3;
   size_t nvals = format_nchannels * width * height;
-  const int NTEXT = 4, NUSER = 0, NCREATOR = 1, NOPTIONS = 2, NTIME = 3;
-  png_text text[NTEXT];
-  const std::string user = getUserName () + std::string ("@") + getHostName (),
-	            time = getTime ();
+  // Creator and Options always; Author and Time unless metadata is off
+  const std::string user = metadata ? getUserName () + std::string ("@") + getHostName () : "",
+	            time = metadata ? getTime () : "";
+  std::vector<std::pair<const char *, const std::string *>> keys;
+  const std::string creator = "glgrib";
 
-  text[NUSER].key = (png_charp)"Author";
-  text[NUSER].text = (png_charp)user.c_str ();
-  text[NUSER].compression = PNG_TEXT_COMPRESSION_NONE;
+  if (metadata)
+    keys.push_back (std::make_pair ("Author", &user));
+  keys.push_back (std::make_pair ("Creator", &creator));
+  keys.push_back (std::make_pair ("Options", &options));
+  if (metadata)
+    keys.push_back (std::make_pair ("Time", &time));
 
-  text[NCREATOR].key = (png_charp)"Creator";
-  text[NCREATOR].text = (png_charp)"glgrib";
-  text[NCREATOR].compression = PNG_TEXT_COMPRESSION_NONE;
+  const int NTEXT = keys.size ();
+  png_text text[4];
 
-  text[NOPTIONS].key = (png_charp)"Options";
-  text[NOPTIONS].text = (png_charp)options.c_str ();
-  text[NOPTIONS].compression = PNG_TEXT_COMPRESSION_NONE;
-
-  text[NTIME].key = (png_charp)"Time";
-  text[NTIME].text = (png_charp)time.c_str ();
-  text[NTIME].compression = PNG_TEXT_COMPRESSION_NONE;
-
+  for (int i = 0; i < NTEXT; i++)
+    {
+      text[i] = png_text ();
+      text[i].key = (png_charp)keys[i].first;
+      text[i].text = (png_charp)keys[i].second->c_str ();
+      text[i].compression = PNG_TEXT_COMPRESSION_NONE;
+    }
 
   Buffer<png_byte> png_bytes (nvals);
   Buffer<png_bytep> png_rows (height);

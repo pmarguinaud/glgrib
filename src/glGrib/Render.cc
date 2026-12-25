@@ -128,7 +128,7 @@ void Render::snapshot (const std::string & format)
 
   const std::string options = getOptionsString (getScene ().getOptions ());
   
-  WritePng (filename, opts.width, opts.height, rgb, options);
+  WritePng (filename, opts.width, opts.height, rgb, options, opts.offscreen.metadata.on);
 }
 
 void Render::deleteOffscreen ()

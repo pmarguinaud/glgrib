@@ -7,11 +7,13 @@ date: 2026-12-25
 # Summary
 
 This branch fixes the problems of `WINDOWS.pdf` that need no decision, with proposals WP1 to WP11.
-The decisions WP12 to WP17 are left for the maintainer, and the parts of W3, W6, W8, W9 and W14
-that depend on them are left as they were. Two parts belong to other topics: the `Ctrl-TAB` light
+The decisions WP12 to WP17 were then taken by the maintainer (X3 for WP12, X1 for WP16, WP13,
+WP14, WP15, WP17); they are implemented in the last section, "Decisions X3, WP13, WP14, WP15,
+WP17", except X1, done on fields-fixes. Two parts belong to other topics: the `Ctrl-TAB` light
 rotation (animation) and the missing value of identical fields in diff mode (loading).
 
-`tools/check.sh` checks each fix (45 cases, all passing). It starts two Xvfb screens of its own
+`tools/check.sh` checks each fix (72 cases, all passing; `NEW_ONLY=1` runs the 27 cases of the
+decisions only). It starts two Xvfb screens of its own
 (displays `:357` and `:358`, 1600×1000 and 2560×1080), drives the GLFW windows with `xdotool`, and
 reads the state back from the `Options` chunk of `D` snapshots, as `tools/run.sh` does.
 
@@ -19,18 +21,18 @@ reads the state back from the `Options` chunk of `D` snapshots, as `tools/run.sh
 |---|------------------------|------------------|------------------------|
 | W1 | OpenGL calls without a context: crash after `T`, arrows lost after `Alt-S` and `Ctrl-L` | fixed | each callback takes the context of its window (WP1); nested guards restore the previous context |
 | W2 | diff navigation sends back to the first field; hang at start | fixed | `Container::getNextCommonExt`, used by `WindowDiffSet` and `Batch` (WP2) |
-| W3 | dead bindings; `Ctrl-TAB` does nothing | help fixed; key choice left (WP12); `Ctrl-TAB` fixed in animation-fixes | the dead lines are commented out and a duplicate key is detected; the light keys wait for WP12 |
+| W3 | dead bindings; `Ctrl-TAB` does nothing | fixed (X3); `Ctrl-TAB` fixed in animation-fixes | a duplicate key is detected; light on `Alt`-arrows, `render.fixlandscape` removed (X3) |
 | W4 | `Page Up`/`Down` rebuild the field from the command line | fixed | the current options of the field, with the new slot (WP3) |
 | W5 | no common lock on the main thread; GLFW called from the shell thread | fixed | the shell lock is held for each pass but the swap; `set --render.*` applied on the main thread (WP10) |
-| W6 | diff windows: size, master by address, identical fields black, only window 0 steers | size and master fixed; black fields left for loading-fixes (L5); steering left (WP13) | height from the screen height, command-line size kept, last master wins (WP6) |
+| W6 | diff windows: size, master by address, identical fields black, only window 0 steers | fixed; black fields left for loading-fixes (L5) | height from the screen height, command-line size kept, last master wins (WP6); the window with the last input steers (WP13) |
 | W7 | uncaught exceptions; GLFW errors abort | fixed | `main` catches and returns 1 (`fatal.on` included); GLFW errors printed; window creation throws (WP5) |
-| W8 | offscreen review and diff with GLFW | ids and window pointers fixed; the rest left (WP14) | first hidden window is `#0`; review and diff sets keep pointers (WP9) |
-| W9 | scroll: sticky keys lost, horizontal scroll zooms, direction | fixed but the direction (WP15) | no sticky-key switch, modifiers from the key callback, `1.05^yoffset` (WP7) |
+| W8 | offscreen review and diff with GLFW | fixed | first hidden window is `#0`; review and diff sets keep pointers (WP9); one offscreen loop for EGL and GLFW (WP14) |
+| W9 | scroll: sticky keys lost, horizontal scroll zooms, direction | fixed | no sticky-key switch, modifiers from the key callback, `1.05^yoffset` (WP7); scroll up zooms in (WP15) |
 | W10 | keys do not bound the view | fixed | fov ×/÷ 1.05 in [0.01, 170], distance ≥ 0.1, scale ≥ 0.01 (WP8) |
-| W11 | `Ctrl-S` saves all options to the first base found | left (WP16) | only the help says what the key does today |
+| W11 | `Ctrl-S` saves all options to the first base found | decision X1, done on fields-fixes | the help says that the key saves the palette into `~/.glGribrc/glGrib.db` (6bbdfab6); the code is on fields-fixes |
 | W12 | help wrong, incomplete, dots, US names; auto-repeat | fixed | help from the key table, local key names, `glgrib --help-keys`; toggles ignore auto-repeat (WP4, WP11) |
 | W13 | clone: 0 frames/s, no debug, on top of its original; scene outlives its context | fixed | `clone` sets `t0`, calls `glSetupDebug`, opens 30 pixels away; `~Window` clears the scene in its context (WP9) |
-| W14 | continuous rendering, master view set at every frame, `S` after the swap | left (WP17, WP13) | |
+| W14 | continuous rendering, master view set at every frame, `S` after the swap | fixed but `S` | swap interval 1, render on demand (WP17); view copied when it changes (WP13); `S` left |
 
 # Changes
 
@@ -117,8 +119,8 @@ The sticky-key switch is removed: a short `Escape` after a scroll closes the win
 callback records the modifiers held (a modifier key pressed is added, since GLFW passes the state
 before the event), and the scroll uses them, so either `Ctrl` key selects the Schmidt zoom. A
 horizontal scroll (`yoffset` 0) does nothing; the factor is `1.05^yoffset` for the field of view
-and `1.01^yoffset` for the stretch, so a touchpad zooms smoothly. Scroll up still widens the
-field of view (WP15).
+and `1.01^yoffset` for the stretch, so a touchpad zooms smoothly. Scroll up still widened the
+field of view; decision WP15 inverted it (below).
 
 ## Bounds (W10, WP8)
 
@@ -131,15 +133,18 @@ least, `Ctrl-G` the field scale at 0.01 at least.
 ## Key table and help (W3, W12, WP4, WP11)
 
 The 82 macro lines of `Window::onkey` become a static table, `Window::getKeyBindings ()`, of
-`{mods, key, name, repeat, description, action, fixlandscape}`, the action being a
+`{mods, key, name, repeat, description, action, fixlandscape}` (the last field went with X3), the action being a
 `std::function<void (Window &)>`. Dispatch and help read the same table. A key bound twice
 throws at the first use of the table (a message and status 1 through `main`).
 
 - The 8 dead lines (`Ctrl`-arrows for the light, and for the landscape with
   `render.fixlandscape.on`) are commented out, with a reference to WP12; the light has no key until
   that decision, as before. The `Alt`-arrows of `render.fixlandscape.on` stay, with descriptions.
-- `6` and `=` say "Move camera away/closer". `Ctrl-S` says what it does today: "Save the options of
-  current field as preferences (glGrib.db)" (what it should do is WP16).
+  Decision X3 then gave the `Alt`-arrows to the light and removed `render.fixlandscape` (below).
+- `6` and `=` say "Move camera away/closer". `Ctrl-S` first said what it did then ("Save the
+  options of current field as preferences (glGrib.db)"); since decision X1 (6bbdfab6) it says
+  "Save the palette of current field (~/.glGribrc/glGrib.db)", the behaviour being changed on
+  fields-fixes.
 - Toggles, snapshots, clone, full screen and shell ignore `GLFW_REPEAT`: holding `D` writes one
   snapshot. Moves, zoom, scale and `Page Up`/`Down` still repeat.
 - The help keeps the spaces, names the keys `Ctrl-Up`, `Page up`..., adds the key of the current
@@ -184,13 +189,178 @@ navigation, review without path) concern cases the tests do not have.
 
 **Reference images.** None updated.
 
+# Decisions X3, WP13, WP14, WP15, WP17
+
+The maintainer's decisions of 2026-12-25 (`share/doc/decisions`), one commit each.
+
+| Decision | Problem | Change | Commit |
+|---|---|------------------|---|
+| X3 (WP12) | W3 | camera on `Ctrl`-arrows, light on `Alt`-arrows, `render.fixlandscape` removed | 57e1d218 |
+| WP15 | W9 | scroll up zooms in (**visible change**) | 1905cff9 |
+| WP13 | W6, W14 | in diff mode the window with the last input steers; view copied once, when it changes | c29e6986 |
+| WP14 | W8 | one offscreen loop for EGL and GLFW | 955988be |
+| WP17 (a) | W14 | `glfwSwapInterval (1)` | a9449ee2 |
+| WP17 (b) | W14 | render on demand: dirty flag, `glfwWaitEventsTimeout (0.1)` when nothing moves | 115fd179 |
+
+## X3: keys of the light
+
+`Ctrl`-arrows keep rotating the camera. The four light functions (`rotateLightNorth`...) are bound
+again, to `Alt`-arrows: 5° per step, auto-repeat on, as the commented-out lines had. `Alt` was
+free once the landscape keys went: the hidden option `render.fixlandscape.on`, its four `KEYFIX`
+bindings (and the macro), the `fixlandscape` field of `KeyBinding` and `Window::fixLandscape` are
+removed. The landscape position is still set by `--landscape.lonlat.position.*`, on the command
+line or with the shell `set`. `--render.fixlandscape.on` is now an unknown option. The key help
+and `glgrib --help-keys` list `Alt-Up` "Move light northward" ... and no landscape key. The light
+can still be put above a point with `Ctrl`+click.
+
+## WP15: scroll direction (visible change)
+
+**Scroll up now zooms in** (narrower field of view), as in QGIS and web maps; scroll down zooms
+out. The factor is unchanged (`1.05^-yoffset`). `Ctrl`+scroll (Schmidt zoom) follows: a larger
+stretch shrinks the area at the view centre (checked by rendering stretch 1 and 2), so the
+stretch is now multiplied by `1.01^-yoffset`. The help says "Zoom (scroll up : zoom in, narrower
+field of view)" and "Schmidt zoom (view.zoom) at the view center (scroll up : zoom in)". Users
+used to the old direction will notice: this belongs in the change log.
+
+## WP13: which diff window steers
+
+`Scene` keeps a view version, a number taken from a global counter each time the view changes:
+`setViewOptions` (keys, mouse, shell `set --view`, `goto`), `centerOnCurrentField`, and
+`updateView` when the earth rotation, the travelling or `lon_at_hour` actually move the view.
+The projection keys (`Ctrl-P`, `Shift-P`), which changed the `View` directly, now go through
+`setViewOptions`, and so does the shell `goto` (which also rebuilds what depends on the view).
+
+`WindowDiffSet::handleMasterWindow` takes the window whose view version is the highest and above
+the last copy, and copies its view to the other window, once; the copy itself raises the
+version of the target, so the set then records the highest version as copied, and nothing goes
+back. Three `Up` in window 1 move window 0, then `Up` in window 0 moves window 1, then `Right` in
+window 1 moves window 0. `Ctrl-L` plays no part in diff mode any more (`WindowDiffSet` no longer
+makes window 0 master). The generic master window (`Ctrl-L`, for clones) is copied when its view
+changes or when it becomes master, no longer at every pass: the per-frame `setViewOptions` of W14
+(and the `reSize` of arrows, ticks and map scale it caused) is gone.
+
+## WP14: offscreen review and diff with GLFW
+
+The review, diff and frames loops of `Batch::run` move to `Render::renderOffscreen`, in the core
+library; `Batch::run` and `WindowOffscreen::run` both call it (the caller holds the context).
+`WindowSet::create` builds the interactive review and diff sets only when `render.offscreen.on`
+is off, so an offscreen GLFW run is a plain set with one hidden window, as with EGL. The review
+of `arpege.123.fa` now writes 29 images with GLFW (2 before), and the diff of
+`ICMSHFCST+0001/0002` 13, the same fields as EGL in the same order. The pixels differ by the
+renderer only (Mesa llvmpipe in Xvfb for GLFW, the GPU for EGL): a plain field differs by the
+same amount.
+
+## WP17: swap interval and render on demand
+
+**(a)** `createGFLWwindow` calls `glfwSwapInterval (1)` once the context is current: at most one
+frame per screen refresh. Xvfb ignores the interval (a 50×50 window still draws 7000 frames/s), so
+the check intercepts the call (`LD_PRELOAD`).
+
+**(b)** Each `Render` has a dirty flag (initially set) and `needsFrame () = dirty ||
+scene.isAnimated ()`. `Window::run` draws and swaps only when `needsFrame ()`, clearing the flag
+before drawing; it always polls the events. After a pass, if no window needs a frame,
+`WindowSet::run` releases the shell lock and waits in `glfwWaitEventsTimeout (0.1)`. During that
+wait the GLFW callbacks take the shell lock themselves (`EventGuard`), so that the W5 rule (window
+code under the shell lock) still holds while the shell thread may run its commands; after each
+command, the shell wakes the main thread with `glfwPostEmptyEvent`. The lock order stays shell
+lock, then context.
+
+`Scene::isAnimated` is true with:
+
+- earth rotation, light rotation, travelling, interpolation (`scene.rotate_earth.on`,
+  `scene.light.rotate.on`, `scene.travelling.on`, `scene.interpolation.on`);
+- a visible `PARTICLE` field, a visible `STREAM` field with `stream.motion.on`, a visible scalar
+  field with `scalar.mask.on` (the mask uncovers the field frame after frame);
+- geopoints with `time.on`.
+
+ Travelling and interpolation
+count as animations for as long as they are on, even after their last frame (simple and safe;
+they could stop drawing at their end).
+
+Setters of the dirty flag:
+
+| Setter | Where |
+|-----|-----|
+| key callback (all keys, modifiers included) | `keyCallback`, `Window.cc` |
+| mouse button callback (click: centre, light, triangle) | `mouseButtonCallback` |
+| scroll callback (zoom, Schmidt zoom) | `scrollCallback` |
+| cursor callback (`T`: position and value in the title and the message) | `cursorPositionCallback` |
+| resize (framebuffer size callback; full screen, shell `set --render.width`) | `reSizeCallback` |
+| exposure, restore after iconify (new refresh callback) | `refreshCallback` |
+| options stored by the shell thread, applied on the main thread | `Window::run` |
+| every shell command, for all windows (`set`, `goto`, `window`, `clone`, `close`, `snapshot`...) | `Shell::execute` |
+| field navigation (`Page Up`/`Down`) | `WindowSet::updateWindows`, `WindowReviewSet::updateWindows`, `WindowDiffSet::updateWindows` (both windows) |
+| view copied to another window | `WindowSet::copyView` (master and diff sets) |
+| `clear` (shell) | `WindowSet::runShell` |
+| new window, clone | initial value of the flag |
+
+The key actions (toggles, field selection, scale, projection, light, wireframe, palette save,
+shell start...) all come through the key callback, and the mouse actions through the mouse
+callbacks, so no action needs a flag of its own. Nothing changes a scene without one of these
+(fields are loaded on the main thread or by the shell). A missed setter would leave the old image
+on the screen until the next event: the timeout of 0.1 s only bounds the wait, it does not draw.
+
+`--render.statistics.on` now also prints the number of frames (`Window #0 rendered 0.57
+frames/sec (3 frames)`). An idle 300×300 window draws 3 frames in 5 s and uses no CPU time (it
+used about 4 cores with llvmpipe before, W14); an earth rotation draws 118 frames in 5 s.
+
+Offscreen rendering is unaffected: `Batch` and `WindowOffscreen` have their own `run`, which
+calls `renderOffscreen` and closes, and the wait is skipped when the set is empty.
+
+## Checks of the decisions
+
+| Decision | Cases |
+|--|----------|
+| X3 | `--help-keys`: 4 `Alt`-arrows "Move light", 4 `Ctrl`-arrows "Rotate camera", no landscape key; `--render.fixlandscape.on` unknown; `Alt-Up Alt-Up Alt-Left` then `D`: light at 10° N 5° W, view unchanged; `Ctrl-Up`: pitch 1, light unchanged |
+| WP15 | scroll up: fov 20/1.05; scroll down twice: 20×1.05; help says "scroll up : zoom in" twice |
+| WP13 | diff on 2560×1080: 3 `Up` in window 1, window 0 at 15° N; `Up` in window 0, window 1 at 20° N; `Right` in window 1, window 0 at 5° E; idle diff windows draw few frames |
+| WP14 | GLFW and EGL offscreen review (29) and diff (13): same number of images, same field in each |
+| WP17 | `glfwSwapInterval (1)` called; idle window: at most 10 frames in 5 s, no CPU time over 2 s; redrawn after a key, a shell command (`set --view.lat`) and a resize (400×200, globe in the middle); more frames than idle with earth rotation, light rotation and stream motion |
+
+The check "N I Z / N Z, Page Up : orography", seen failing once by timing, now waits for each
+snapshot file before the next key instead of sleeping a fixed time.
+
+All 72 cases pass.
+
+## Rendering of the decisions
+
+All 207 tests rendered again with the branch (EGL), compared with the render of master
+(`merge-render/options-fixes`): no test failed, no warning. Of the 625 frames, 538 are identical,
+10 differ by 1 to 22 pixels (within 3 %), and 77 differ beyond 3 %, all in tests known to vary from
+run to run (`streammotion`, `citylight`, `particle_stream`, `mpihalo`, `palette_values`,
+`palette_values_grad`, `ptypefixed`) except `glob025verticaltke`, `joachim` and
+`verticaltkelevel`, which differ by one pixel each. No image changes, as expected: the tests are
+offscreen EGL runs, whose loop (`renderOffscreen`) is the old `Batch::run` moved, and the other
+decisions concern the interactive windows. **Reference images**: none updated.
+
+## What to test by hand
+
+On a real display (the checks run in Xvfb, which has no vertical sync and a software renderer):
+
+- **Rotation**: arrows, `Ctrl`-arrows (camera), `Shift`-arrows (roll), click to centre; the
+  window follows at once, without delay or extra frames.
+- **Zoom**: `W`/`Q`, `6`/`=`; **scroll up zooms in**, scroll down zooms out; `Ctrl`+scroll
+  (Schmidt zoom) in the same direction; a touchpad.
+- **Light**: `L`, then `Alt`-arrows move it, `Ctrl`+click puts it above a point. Check that the
+  desktop does not take `Alt`-arrows (some window managers do).
+- **Animations**: `TAB` (earth rotation), `--scene.light.rotate.on`, travelling, interpolation,
+  particles, stream motion: smooth, at the screen rate (swap interval 1); stopping `TAB` stops
+  the drawing (CPU and GPU idle, e.g. with `top` or `nvidia-smi`/`intel_gpu_top`).
+- **Idle**: a still window uses no CPU; covering and uncovering it, iconifying and restoring it
+  redraw it.
+- **Shell**: `U`, then `set --view.lat 30`, `set --field[0].palette.name ...`, `goto max`,
+  `snapshot`, `clone`, `close`: each shows at once in the idle window.
+- **Resize**: drag the border, `Ctrl-F` (full screen), shell `set --render.width 500`.
+- **Diff mode**: move in either window, the other follows; `Page Up`/`Down` in either window
+  changes both; close one, the other goes on.
+- **Cursor**: `T`, then move the mouse: the title and the message follow.
+
 # What is left
 
-- Decisions: WP12 (`Ctrl`-arrows: camera, light or landscape), WP13 (which diff window steers),
-  WP14 (offscreen review and diff with GLFW render the first field only), WP15 (scroll
-  direction), WP16 (`Ctrl-S`), WP17 (render on demand, `glfwSwapInterval`).
+- Decisions: none; X1 (`Ctrl-S`, WP16) is implemented on fields-fixes.
 - Other topics: `Ctrl-TAB` (animation-fixes, A6); black images of identical fields in diff mode
   (loading-fixes, L5).
 - Not done: `glStop` still deletes shared buffers after the last context is gone (W13, not in
   WP9); `S` still reads the back buffer after the swap and `framebuffer` still creates its objects
-  for each image (W14, with WP17).
+  for each image (W14, not part of WP17).
+- The interactive changes of the decisions need a test by hand on a real display (list above).

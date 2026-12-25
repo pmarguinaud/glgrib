@@ -3,6 +3,7 @@
 # Run from the top of the source tree after the build : share/doc/windows/tools/check.sh
 # GLFW cases run in two Xvfb screens started here (displays $XD1 and $XD2, default :357 and :358,
 # 1600x1000 and 2560x1080), driven by xdotool; batch cases use EGL.
+# NEW_ONLY=1 : only the checks of the decisions X3, WP13, WP14, WP15, WP17
 # Exit status : number of failures
 
 set -u
@@ -111,6 +112,22 @@ opts ()
   perl $T/pngopts.pl "$@"
 }
 
+# waitfile FILE : wait for FILE, 20 s at most
+waitfile ()
+{
+  for i in $(seq 1 40)
+  do
+    [ -f $1 ] && break
+    sleep 0.5
+  done
+}
+
+# frames LOG : frames drawn by window #N (default 0), from --render.statistics.on
+frames ()
+{
+  grep -o "Window #${2:-0} rendered .* (\([0-9]*\) frames)" $1 | grep -o '([0-9]*' | tr -d '('
+}
+
 white ()
 {
   convert $1 -fx 'r>0.95&&g>0.95&&b>0.95' -format '%[fx:mean*w*h]' info:
@@ -121,6 +138,9 @@ WIND="--field[0].type VECTOR --field[0].path $D/aro2.5/S090WIND.U.PHYS.grb $D/ar
 D2=$D/t1198c2.2
 cat $D2/Z.grb $D2/N.grb > zn.grb ; \cp -f $D2/N.grb n.grb
 cat $D2/N.grb $D2/I.grb $D2/Z.grb > niz.grb ; cat $D2/N.grb $D2/Z.grb > nz.grb
+
+if [ "${NEW_ONLY:-}" == "" ]
+then
 
 echo "## W1 : OpenGL calls without a current context"
 glfw w1a.log --field[0].path $D2/Z.grb --colorbar.on
@@ -155,7 +175,11 @@ quit $w ; quit $w1 ; status w2a.log > /dev/null
 mkdir -p w2c ; cd w2c ; rm -f *.png
 glfw w2c.log --diff.on --diff.path ../niz.grb ../nz.grb --render.width 300 --render.height 300
 w=$(win "Window #0") ; sleep 3
-keys $w d Prior d ; sleep 1
+# Each key after the previous snapshot is written (the field is loaded during the pass that
+# follows Page Up), not after a fixed delay
+keys $w d ; waitfile snapshot_0000.png ; sleep 1
+keys $w Prior ; sleep 2
+keys $w d ; waitfile snapshot_0001.png ; sleep 1
 quit $w ; w1=$(win "Window #1") ; quit $w1 ; status w2c.log > /dev/null
 check "N I Z / N Z, start : cloud cover" "parameterNumber=\\\"1\\\"" \
       "$(opts snapshot_0000.png 'field.0..path' | grep -o 'parameterNumber=[^,]*' | head -1)"
@@ -292,6 +316,150 @@ TMO=60 glfw w13b.log --field[0].path $D/z500.grb --render.offscreen.on --render.
 status w13b.log > /dev/null
 check "hidden window : Window #0" 1 "$(grep -c 'Window #0 rendered' w13b.log)"
 cd $W
+
+fi
+
+echo "## X3 : light on Alt-arrows, no render.fixlandscape"
+$G --help-keys > keys2.txt 2>&1
+check "--help-keys : Alt-arrows move the light" 4 "$(grep -c -E '^Alt-(Up|Down|Left|Right) .*Move light' keys2.txt)"
+check "--help-keys : Ctrl-arrows rotate the camera" 4 "$(grep -c -E '^Ctrl-(Up|Down|Left|Right) .*Rotate camera' keys2.txt)"
+check "--help-keys : no landscape key" 0 "$(grep -c -E '(Move|Stretch|Shrink) landscape' keys2.txt)"
+egl --render.offscreen.on --render.fixlandscape.on > x3.log 2>&1
+check "--render.fixlandscape.on : unknown option" 1 "$(grep -c 'Unknown option --render.fixlandscape.on' x3.log)"
+mkdir -p x3 ; cd x3 ; rm -f *.png
+glfw x3.log --field[0].path $D/z500.grb --scene.light.on --render.width 300 --render.height 300
+w=$(win "Window #0") ; sleep 2
+keys $w alt+Up alt+Up alt+Left d ; waitfile snapshot_0000.png
+keys $w ctrl+Up d ; waitfile snapshot_0001.png
+quit $w ; status x3.log > /dev/null
+check "Alt-Up Alt-Up Alt-Left : light at 10N 5W, view unchanged" \
+      '--scene.light.on --scene.light.lon "-5" --scene.light.lat "10"' "$(opts snapshot_0000.png 'light|view')"
+check "Ctrl-Up : camera pitch 1, light unchanged" \
+      '--scene.light.on --scene.light.lon "-5" --scene.light.lat "10" --view.pitch "1"' "$(opts snapshot_0001.png 'light|view')"
+cd $W
+
+echo "## WP15 : scroll up zooms in"
+mkdir -p wp15 ; cd wp15 ; rm -f *.png
+glfw wp15.log --field[0].path $D/z500.grb --render.width 300 --render.height 300
+w=$(win "Window #0") ; sleep 2
+xdotool windowfocus $w ; xdotool mousemove --window $w 150 150 click 4 ; sleep 1 ; keys $w d ; waitfile snapshot_0000.png
+xdotool click 5 ; sleep 0.5 ; xdotool click 5 ; sleep 1 ; keys $w d ; waitfile snapshot_0001.png
+quit $w ; status wp15.log > /dev/null
+check "scroll up : field of view 20/1.05" '--view.fov "19.04762"' "$(opts snapshot_0000.png fov)"
+check "scroll down twice : 20*1.05" '--view.fov "21"' "$(opts snapshot_0001.png fov)"
+check "help : scroll up zooms in" 2 "$(grep -c -E '^(Ctrl-)?Scroll .*scroll up : zoom in' $W/keys2.txt)"
+cd $W
+
+echo "## WP13 : diff mode, the window with the last input steers"
+mkdir -p wp13 ; cd wp13 ; rm -f *.png
+DISPLAY=$XD2 glfw wp13.log --diff.on --diff.path $D/diff/ICMSHFCST+0001 $D/diff/ICMSHFCST+0002 --render.width 300 --render.height 300 --render.statistics.on
+w0=$(DISPLAY=$XD2 win "Window #0") ; w1=$(DISPLAY=$XD2 win "Window #1") ; sleep 3
+# Idle diff windows : no copy of the view, no frame at each pass
+sleep 4
+DISPLAY=$XD2 keys $w1 Up Up Up ; sleep 1
+DISPLAY=$XD2 keys $w0 d ; waitfile snapshot_0000.png
+DISPLAY=$XD2 keys $w0 Up ; sleep 1
+DISPLAY=$XD2 keys $w1 d ; waitfile snapshot_0001.png
+DISPLAY=$XD2 keys $w1 Right ; sleep 1
+DISPLAY=$XD2 keys $w0 d ; waitfile snapshot_0002.png
+DISPLAY=$XD2 quit $w0 ; DISPLAY=$XD2 quit $w1 ; status wp13.log > /dev/null
+check "3 Up in window #1 (no Ctrl-L) : window #0 follows" '--view.lat "15"' "$(opts snapshot_0000.png 'view.lat')"
+check "then Up in window #0 : window #1 follows" '--view.lat "20"' "$(opts snapshot_0001.png 'view.lat')"
+check "then Right in window #1 : window #0 follows" '--view.lon "5" --view.lat "20"' "$(opts snapshot_0002.png 'view.lon|view.lat')"
+n0=$(frames wp13.log 0) ; n1=$(frames wp13.log 1)
+check "diff windows idle 4 s, 7 keys : few frames (#0 $n0, #1 $n1 < 60)" yes "$([ "$n0" != "" ] && [ $n0 -lt 60 ] && [ $n1 -lt 60 ] && echo yes)"
+cd $W
+
+echo "## WP14 : offscreen review and diff, GLFW as EGL"
+for m in review diff
+do
+  case $m in
+    review) args="--review.on --review.path $D/arpege.123.fa" ;;
+    diff)   args="--diff.on --diff.path $D/diff/ICMSHFCST+0001 $D/diff/ICMSHFCST+0002" ;;
+  esac
+  mkdir -p wp14-$m-egl wp14-$m-glfw
+  (cd wp14-$m-egl ; rm -f *.png ; egl --render.offscreen.on --render.width 200 --render.height 200 $args > log 2>&1)
+  (cd wp14-$m-glfw ; rm -f *.png ; timeout 300 $G --render.backend glfw --render.offscreen.on --render.width 200 --render.height 200 $args > log 2>&1)
+  ne=$(ls wp14-$m-egl/*.png | wc -l) ; ng=$(ls wp14-$m-glfw/*.png 2> /dev/null | wc -l)
+  check "offscreen $m : GLFW writes as many images as EGL ($ne)" $ne $ng
+  bad=0
+  for f in wp14-$m-egl/*.png
+  do
+    b=$(basename $f)
+    [ "$(opts $f 'field.0..path')" == "$(opts wp14-$m-glfw/$b 'field.0..path' 2> /dev/null)" ] || bad=$((bad+1))
+  done
+  check "offscreen $m : same field in each image" 0 $bad
+done
+
+echo "## WP17 : swap interval, render on demand"
+cat > swap.c << 'CEOF'
+#include <stdio.h>
+#include <dlfcn.h>
+void glfwSwapInterval (int interval)
+{
+  /* libglfw is loaded by the glfw plugin, not in the global scope */
+  void * h = dlopen ("libglfw.so.3", RTLD_LAZY | RTLD_NOLOAD);
+  void (* f) (int) = (void (*) (int)) dlsym (h ? h : RTLD_NEXT, "glfwSwapInterval");
+  fprintf (stderr, "glfwSwapInterval (%d)\n", interval);
+  f (interval);
+}
+CEOF
+gcc -shared -fPIC -o swap.so swap.c -ldl
+LD_PRELOAD=$W/swap.so glfw wp17a.log --field[0].path $D/z500.grb --render.width 300 --render.height 300
+w=$(win "Window #0") ; sleep 2 ; quit $w ; status wp17a.log > /dev/null
+check "glfwSwapInterval (1) called" 1 "$(grep -c 'glfwSwapInterval (1)' wp17a.log)"
+
+# Idle : a few frames at start, then none
+glfw wp17b.log --field[0].path $D/z500.grb --render.width 300 --render.height 300 --render.statistics.on
+w=$(win "Window #0") ; sleep 2
+pid=$(xdotool getwindowpid $w)
+c0=$(awk '{print $14+$15}' /proc/$pid/stat) ; sleep 2 ; c1=$(awk '{print $14+$15}' /proc/$pid/stat)
+sleep 1 ; quit $w ; status wp17b.log > /dev/null
+idle=$(frames wp17b.log)
+check "idle window, 5 s : at most 10 frames ($idle)" yes "$([ "$idle" != "" ] && [ $idle -le 10 ] && echo yes)"
+check "idle window : CPU time over 2 s below 0.2 s ($((c1-c0)) ticks)" yes "$([ $((c1-c0)) -lt 20 ] && echo yes)"
+
+# A key : redrawn
+glfw wp17c.log --field[0].path $D/z500.grb --render.width 300 --render.height 300 --render.statistics.on
+w=$(win "Window #0") ; sleep 3
+import -window $w wp17c-0.png
+keys $w Up ; sleep 1
+import -window $w wp17c-1.png
+quit $w ; status wp17c.log > /dev/null
+check "a key : window redrawn" yes "$([ "$(compare -metric AE wp17c-0.png wp17c-1.png null: 2>&1)" != "0" ] && echo yes)"
+
+# A shell command : redrawn
+printf 'sleep 3\nset --view.lat 40\nsleep 3\n' > wp17d.txt
+glfw wp17d.log --field[0].path $D/z500.grb --render.width 300 --render.height 300 --shell.on --shell.script wp17d.txt
+w=$(win "Window #0") ; sleep 1.5
+import -window $w wp17d-0.png ; sleep 3
+import -window $w wp17d-1.png
+status wp17d.log > /dev/null
+check "a shell command : window redrawn" yes "$([ "$(compare -metric AE wp17d-0.png wp17d-1.png null: 2>&1)" != "0" ] && echo yes)"
+
+# A resize : redrawn at the new size
+glfw wp17e.log --field[0].path $D/z500.grb --render.width 300 --render.height 300 --render.statistics.on
+w=$(win "Window #0") ; sleep 3
+xdotool windowsize $w 400 200 ; sleep 2
+import -window $w wp17e.png
+quit $w ; status wp17e.log > /dev/null
+# Drawn again : the globe, 200 pixels high, in the middle (nothing in the 80 columns on the left)
+lit=$(convert wp17e.png -fx 'r>0.5' -format '%[fx:round(mean*w*h)]' info:)
+left=$(convert wp17e.png -crop 80x200+0+0 -fx 'r>0.5' -format '%[fx:round(mean*w*h)]' info:)
+check "a resize : 400x200, globe drawn again in the middle" "400x200 yes 0" \
+      "$(identify -format '%wx%h' wp17e.png) $([ $lit -gt 5000 ] && echo yes) $left"
+check "a resize : frames drawn after it ($(frames wp17e.log) > $idle)" yes "$([ $(frames wp17e.log) -gt $idle ] && echo yes)"
+
+# Animations : continuous
+Z500="--field[0].path $D/z500.grb"
+for a in "--scene.rotate_earth.on $Z500" "--scene.light.on --scene.light.rotate.on $Z500" \
+         "--field[0].type STREAM --field[0].stream.motion.on --field[0].path $D/aro2.5/S090WIND.U.PHYS.grb $D/aro2.5/S090WIND.V.PHYS.grb"
+do
+  glfw wp17f.log --render.width 300 --render.height 300 --render.statistics.on $a
+  w=$(win "Window #0") ; sleep 5 ; quit $w ; status wp17f.log > /dev/null
+  n=$(frames wp17f.log)
+  check "animation $(echo $a | cut -d' ' -f1-3) : more frames than idle ($n > $((idle+10)))" yes "$([ "$n" != "" ] && [ $n -gt $((idle+10)) ] && echo yes)"
+done
 
 echo
 echo "$((count-fail)) ok, $fail failed"

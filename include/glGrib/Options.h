@@ -1303,7 +1303,7 @@ public:
     DESC (path,                List of GRIB files);                    
     DESC (scale,               Scales to be applied to fields);        
     DESC (no_value_pointer.on, Do not keep field values in memory);    
-    DESC (diff.on,             Show field difference);
+    DESC (diff.on,             Show the difference path[slot] - path[slot+1] : first path minus second (u and v pairs for vector types));
 
     BLOC (hilo,                High & low values);
     DESC (hilo.on,             Display low & high);
@@ -2593,7 +2593,7 @@ public:
     INCLUDE (land);
     DESC (review.on, Enable review mode);
     DESC (review.path, File to review);
-    DESC (diff.on, Enable difference mode);
+    DESC (diff.on, Enable difference mode : first file of diff.path minus second);
     DESC (diff.path, Files to show in diff mode);
   }
   struct

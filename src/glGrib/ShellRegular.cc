@@ -193,10 +193,7 @@ std::vector<std::string> ShellRegular::tokenize (const std::string & _line)
     }
   catch (const std::runtime_error & e)
     {
-      std::cout << "Malformed command " << _line << std::endl;
-      std::cout << e.what () << std::endl;
-      args.clear ();
-      return args;
+      throw std::runtime_error ("Malformed command " + _line + ": " + e.what ());
     }
 
 
@@ -222,13 +219,14 @@ void ShellRegular::start (WindowSet * ws)
     thread = std::thread ([this] () { this->run (); });
 }
 
-void ShellRegular::executeLine (const std::string & line)
+bool ShellRegular::executeLine (const std::string & line)
 {
-  const auto args = tokenize (line);
+  bool ok = true;
 
   lock ();
   try
     {
+      const auto args = tokenize (line);
       // Closed and cloned windows
       if (synchronous)
         getWindowSet ()->runShell (this, false);
@@ -238,8 +236,20 @@ void ShellRegular::executeLine (const std::string & line)
   catch (const std::exception & e)
     {
       std::cerr << "Error: " << e.what () << std::endl;
+      ok = false;
     }
   unlock ();
+
+  return ok;
+}
+
+bool ShellRegular::failed (bool ok, bool counts)
+{
+  // Errors typed at a terminal do not change the exit status
+  if (ok || (! counts))
+    return false;
+  setExitFailure ();
+  return getOptions ().errexit.on;
 }
 
 bool ShellRegular::windowsGone ()
@@ -331,9 +341,18 @@ void ShellRegular::runInt ()
           history_truncate_file (history.c_str (), maxHistory);
         }
  
-      executeLine (line);
+      const bool stop = failed (executeLine (line), ! tty);
       
       free (line);
+
+      // --shell.errexit.on : the first error ends the session
+      if (stop)
+        {
+          lock ();
+          getWindowSet ()->close ();
+          unlock ();
+          break;
+        }
     }
 }
 
@@ -346,15 +365,18 @@ void ShellRegular::runOff ()
   if (! fp)
     throw std::runtime_error ("Cannot open script " + opts.script);
 
+  // A failed command : the script goes on, unless --shell.errexit.on
+  bool stop = false;
   std::string line; 
   while (std::getline (fp, line)) 
     {
       if (windowsGone ())
         break;
-      executeLine (line);
+      if ((stop = failed (executeLine (line), true)))
+        break;
     }
 
-  if (opts.prompt.on)
+  if (opts.prompt.on && (! stop))
     {
       runInt ();
     }

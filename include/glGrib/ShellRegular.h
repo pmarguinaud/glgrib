@@ -61,8 +61,10 @@ private:
   static ShellRegular * shellregular;
 
   std::vector<std::string> tokenize (const std::string &);
-  // Run a line; errors are printed
-  void executeLine (const std::string &);
+  // Run a line; errors are printed; false on error
+  bool executeLine (const std::string &);
+  // Exit status after a command (counts : script, pipe); true if the shell must stop (errexit)
+  bool failed (bool ok, bool counts);
   // nullptr at the end of the input, or when the windows are gone
   char * readLine ();
   bool windowsGone ();

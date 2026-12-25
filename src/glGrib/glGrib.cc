@@ -61,7 +61,8 @@ int main (int argc, const char * argv[])
 
   glGrib::glStop ();
 
-  return 0;
+  // 1 after a failed command of a script, or a field that cannot be loaded
+  return glGrib::getExitStatus ();
 }
 
 

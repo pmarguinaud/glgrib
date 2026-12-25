@@ -15,6 +15,7 @@
 #include <fstream>
 
 #include <cstring>
+#include <atomic>
 #include <unistd.h>
 #include <sys/stat.h>
 
@@ -59,6 +60,21 @@ float toFloat (const std::string & str)
   return v;
 }
 
+}
+
+namespace
+{
+std::atomic<bool> exitFailure (false);
+}
+
+void setExitFailure ()
+{
+  exitFailure = true;
+}
+
+int getExitStatus ()
+{
+  return exitFailure ? 1 : 0;
 }
 
 const std::vector<Shell::command_t> & Shell::getCommands ()

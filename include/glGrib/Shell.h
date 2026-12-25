@@ -14,6 +14,11 @@ namespace glGrib
 
 class Render;
 
+// Exit status of glgrib : 1 after a failed command of a script or of the commands
+// read from a pipe, or after a field that cannot be loaded; 0 otherwise
+void setExitFailure ();
+int getExitStatus ();
+
 class Shell
 {
 public:

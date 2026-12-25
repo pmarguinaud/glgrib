@@ -1905,6 +1905,7 @@ public:
     DESC (x,  Coordinates);
     DESC (y,  Coordinates);
     DESC_C (a, "C N S W E NE SE NW SW", Alignment);
+    DESC_C (side, "LEFT RIGHT", Side of the window x refers to : RIGHT for x from 1 - width / height to 1 or LEFT for x from 0 to width / height);
     DESC (format, Format of the date (strftime));
     INCLUDE (font);
   }
@@ -1912,6 +1913,7 @@ public:
   float x = 1.0f;
   float y = 0.0f;
   std::string a = "SE";
+  std::string side = "RIGHT";
   std::string format = "%Y/%m/%d_%H:%M:%S";
   OptionsFont font;
 };
@@ -1925,6 +1927,7 @@ public:
     DESC (x,  Coordinates);
     DESC (y,  Coordinates);
     DESC_C (a, "C N S W E NE SE NW SW", Alignment);
+    DESC_C (side, "LEFT RIGHT", Side of the window x refers to : RIGHT for x from 1 - width / height to 1 or LEFT for x from 0 to width / height);
     INCLUDE (font);
     DESC (text, Title);
   }
@@ -1932,6 +1935,7 @@ public:
   float x = 0.;
   float y = 0.99;  // Margin above the capitals
   std::string a = "NW";
+  std::string side = "LEFT";
   std::string text = "";
   OptionsFont font = OptionsFont (0.035f);  // Clear of the colour bar labels
 };

@@ -458,6 +458,7 @@ void Scene::updateTitle ()
           d.strtitle.setup (font, title, d.opts.scene.title.x, 
                               d.opts.scene.title.y, d.opts.scene.title.font.bitmap.scale, 
                               StringTypes::str2align (d.opts.scene.title.a));
+          d.strtitle.setSide (d.opts.scene.title.side == "RIGHT" ? Object2D::RIGHT : Object2D::LEFT);
           d.strtitle.setForegroundColor (d.opts.scene.title.font.color.foreground);
           d.strtitle.setBackgroundColor (d.opts.scene.title.font.color.background);
           d.strtitle.setHalo (d.opts.scene.title.font.halo.width);
@@ -915,7 +916,7 @@ void Scene::setDateOptions (const OptionsDate & o)
       d.strdate.setup (font, std::string (std::max (static_cast<size_t> (20), formatDate (OptionDate (2000, 12, 31, 23, 59, 59), d.opts.scene.date.format).size ()), ' '),
                        d.opts.scene.date.x, d.opts.scene.date.y,
                        d.opts.scene.date.font.bitmap.scale, StringTypes::str2align (d.opts.scene.date.a));
-      d.strdate.setSide (Object2D::RIGHT);
+      d.strdate.setSide (d.opts.scene.date.side == "LEFT" ? Object2D::LEFT : Object2D::RIGHT);
       d.strdate.setForegroundColor (d.opts.scene.date.font.color.foreground);
       d.strdate.setBackgroundColor (d.opts.scene.date.font.color.background);
       d.strdate.setHalo (d.opts.scene.date.font.halo.width);

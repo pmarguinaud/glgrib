@@ -6,7 +6,7 @@ use strict;
 
 use Tk::NoteBook;
 
-our @TYPE = qw (scalar vector contour stream isofill);
+our @TYPE = qw (scalar vector contour stream isofill particle vertical);
 
 sub populate 
 {

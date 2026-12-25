@@ -1874,7 +1874,7 @@ public:
     DESC (y0,            Lower ordinate);
     DESC (x1,            Right abscissa);
     DESC (y1,            Upper ordinate);
-    DESC_C (align, "C N S W E NE SE NW SW", Image alignment);
+    DESC_C (align, "C N S W E NE SE NW SW", Alignment of the picture inside the box x0..y1 (aspect ratio kept); empty : stretched);
   }  
   bool on = false;
   OptionPath path;

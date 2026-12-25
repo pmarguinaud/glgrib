@@ -57,7 +57,10 @@ public:
 
   Object2D::side_t getSide () const override { return Object2D::LEFT; }
 private:
+  // Corners of the picture : the box x0..y1, or the picture inside it if aligned
+  void box (float *, float *, float *, float *) const;
   OptionsImage opts;
+  int width = 0, height = 0;
   OpenGLTexturePtr texture;
   OpenGLVertexArray<Image> VAID;
 };

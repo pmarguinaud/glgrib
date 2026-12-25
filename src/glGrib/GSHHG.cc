@@ -72,8 +72,6 @@ void GSHHG::read (const OptionsLines & opts,
 {
   std::string path = Resolve (opts.path);
 
-  const LonLatSelection box (opts);
-
   const float microdeg2rad = pi / (1000000. * 180.);
 
   std::ifstream fh (path, std::ios::in | std::ifstream::binary);
@@ -120,14 +118,7 @@ void GSHHG::read (const OptionsLines & opts,
   fh.clear ();
   fh.seekg (0, std::ios::beg);
 
-  auto restart = [ind] 
-  { 
-    int n = ind->size (); 
-    if ((n > 0) && ((*ind)[n-1] != OpenGL::restart))
-      ind->push_back (OpenGL::restart);
-  };
-
-  int ip = lonlat->size () / 2;
+  LonLatStrips strips (opts, lonlat, ind);
 
   std::vector<unsigned char> buf;
 
@@ -147,26 +138,10 @@ void GSHHG::read (const OptionsLines & opts,
         {
           const int32_t x = be32 (&buf[8*i+0]), y = be32 (&buf[8*i+4]);
 
-          bool add = (! box.isOn ()) || box.contains (x / 1000000.0f, y / 1000000.0f);
-
-          if (add)
-            {
-              float lon = microdeg2rad * x;
-              float lat = microdeg2rad * y;
-
-              lonlat->push_back (lon);
-              lonlat->push_back (lat);
-              ind->push_back (ip);
-              ip++;
-            }
-          else
-            {
-              restart ();
-            }
-
+          strips.add (x / 1000000.0, y / 1000000.0, microdeg2rad * x, microdeg2rad * y);
         }
 
-      restart ();
+      strips.restart ();
     }   
 
 }

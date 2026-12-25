@@ -19,8 +19,6 @@ void ShapeLib::read
   (const OptionsLines & opts, std::vector<float> * lonlat,
    std::vector<unsigned int> * ind, const std::string & selector, bool lines)
 {
-  const LonLatSelection box (opts);
-
   std::string path = Resolve (opts.path);
   if (path.length () > 4)
     path = path.substr (0, path.length () - 4);
@@ -77,18 +75,12 @@ void ShapeLib::read
       throw std::runtime_error (std::string ("Shapefile ") + opts.path + " : " + e.what ());
     }
 
-  auto restart = [ind] 
-  { 
-    int n = ind->size (); 
-    if ((n > 0) && ((*ind)[n-1] != OpenGL::restart))
-      ind->push_back (OpenGL::restart);
-  };
-
   // Seams of the polygons drawn as lines : points at the South Pole, segments along 180 degrees
   auto onPole = [] (double lat) { return lat <= -90.0 + 1e-6; };
   auto onDateLine = [] (double lon) { return std::abs (std::abs (lon) - 180.0) < 1e-5; };
 
-  int ip = lonlat->size () / 2;
+  LonLatStrips strips (opts, lonlat, ind);
+
   for (size_t k = 0; k < list.size (); k++)
     {
       int i = list[k];
@@ -105,44 +97,30 @@ void ShapeLib::read
         }
       
       // Each record starts a new strip
-      restart ();
+      strips.restart ();
 
       for (int j = 0, ipart = 0; j < shape->nVertices; j++)
         {
           if ((ipart < shape->nParts) && (shape->panPartStart[ipart] == j))
             {
               ipart++;
-              restart ();
+              strips.restart ();
             }
 
           const double lon = shape->padfX[j], lat = shape->padfY[j];
 
-          bool add = (! box.isOn ()) || box.contains (lon, lat);
-
-          if (lines && add)
+          // A point at the South Pole is dropped, a segment along 180 degrees is not drawn
+          if (lines && onPole (lat))
             {
-              if (onPole (lat))
-                add = false;
-              else if ((j > 0) && onDateLine (lon) && onDateLine (shape->padfX[j-1]))
-                restart ();
+              strips.restart ();
+              continue;
             }
+          if (lines && (j > 0) && onDateLine (lon) && onDateLine (shape->padfX[j-1]))
+            strips.restart ();
 
-          if (add)
-            {
-              lonlat->push_back (lon * deg2rad);
-              lonlat->push_back (lat * deg2rad);
-              ind->push_back (ip);
-
-              ip++;
-            }
-          else
-            {
-              restart ();
-            }
-
+          strips.add (lon, lat, lon * deg2rad, lat * deg2rad);
         }
     
-
       SHPDestroyObject (shape);
 
     }

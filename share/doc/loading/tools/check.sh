@@ -176,9 +176,12 @@ check "diff of two grids : message" "0 Cannot load field : The two fields of the
       "$(glgrib --field[0].path $D/t850.grb $D/glob01/lfpw_0_3_1_sfc_0_prmsl+0102.grib2 --field[0].diff.on)"
 check "interpolation of two grids : message" "0 Cannot load field : Slots 0 and 1 have different grids :," \
       "$(glgrib --field[0].path $D/t850.grb $D/glob01/lfpw_0_3_1_sfc_0_prmsl+0102.grib2 --field[0].slot 0.5)"
-check "diff.on rejected for vector fields" "0 Cannot load field : diff.on is not supported by vector fields" \
+# diff.on for vector fields : no longer rejected (decisions LP14 and FP10 : the difference of vectors
+# comes from fields-fixes)
+check "diff.on on a vector field is not rejected" "0 " \
       "$(glgrib --field[0].path $D/interp/01.grb $D/interp/01.grb $D/interp/36.grb $D/interp/36.grb \
                 --field[0].type VECTOR --field[0].diff.on)"
+check "  1 frame written" 1 "$(images)"
 # missing.on for contour and vector fields : the points close to the value are left out
 for type in CONTOUR VECTOR
 do
@@ -188,6 +191,90 @@ do
          --field[0].missing.on --field[0].missing.value 290 --field[0].missing.epsilon 10 > /dev/null
   check "missing.on changes the $type image" yes \
         "$(compare -metric AE $W/a.png $W/run/TEST_0000.png null: 2>&1 | awk '{print ($1 > 1000) ? "yes" : "no"}')"
+done
+
+echo "## LP12 : unique selectors"
+# Extensions of the messages of a file, one per line
+exts ()
+{
+  $P iterate "$1" 2>&1 | awk '/^  [0-9]+ / {print $2}'
+}
+distinct ()
+{
+  local e=$(exts "$1")
+  echo "$(echo "$e" | sort -u | wc -l) $(echo "$e" | grep -c 'rank=')"
+}
+# Minimum of message k of file f, by ecCodes, then loaded by glgrib with its extension
+minimum ()
+{
+  local f=$1 k=$2
+  echo "$(grib_get -F '%g' -w count=$k -p min "$f") $($P meta "$f%$(exts "$f" | sed -n ${k}p)" 2>&1 | awk '/^  min / {print $2}')"
+}
+check "joachim_surf.grib : 25 distinct selectors, no rank" "25 0" "$(distinct $D/joachim_surf.grib)"
+check "wgust_ens.grib : 153 distinct selectors (number), no rank" "153 0" "$(distinct $D/wgust_ens.grib)"
+grib_set -s dataDate=20100305 $D/t850.grb $W/k1.grb
+cat $D/t850.grb $W/k1.grb > $W/date.grb
+check "messages differing by dataDate : 2 selectors, no rank" "2 0" "$(distinct $W/date.grb)"
+grib_set -s dataTime=0 $D/t850.grb $W/k1.grb
+cat $D/t850.grb $W/k1.grb > $W/time.grb
+check "messages differing by dataTime : 2 selectors, no rank" "2 0" "$(distinct $W/time.grb)"
+grib_set -s stepRange=48 $D/t850.grb $W/k1.grb
+cat $D/t850.grb $W/k1.grb > $W/step.grb
+check "messages differing by stepRange : 2 selectors, no rank" "2 0" "$(distinct $W/step.grb)"
+P2=$D/glob01/lfpw_0_3_1_sfc_0_prmsl+0102.grib2
+grib_set -s typeOfLevel=surface $P2 $W/k1.grb
+cat $P2 $W/k1.grb > $W/level.grb
+check "messages differing by typeOfLevel (GRIB2) : 2 selectors, no rank" "2 0" "$(distinct $W/level.grb)"
+check "  the second selector has typeOfLevel=\"surface\"" 1 "$(exts $W/level.grb | sed -n 2p | grep -c 'typeOfLevel="surface"')"
+grib_set -d 300 $D/t850.grb $W/k1.grb
+cat $D/t850.grb $W/k1.grb $D/t850.grb > $W/dup.grb
+check "true duplicates : 3 selectors, each with its rank" "3 3" "$(distinct $W/dup.grb)"
+check "  ranks 1, 2, 3" "rank=1 rank=2 rank=3" "$(exts $W/dup.grb | grep -o 'rank=[0-9]*' | xargs)"
+check "the selector of message 2 of dup.grb loads it" "300 300" "$(minimum $W/dup.grb 2)"
+check "the selector of message 3 of dup.grb loads it" "233.34 233.34" "$(minimum $W/dup.grb 3)"
+check "the selector of message 3 of wgust_ens.grib (number=\"3\") loads it" \
+      "$(grib_get -F '%g' -w count=3 -p min $D/wgust_ens.grib) $(grib_get -F '%g' -w count=3 -p min $D/wgust_ens.grib)" \
+      "$(minimum $D/wgust_ens.grib 3)"
+check "the selector of message 26 of wgust_ens.grib loads it" \
+      "$(grib_get -F '%g' -w count=26 -p min $D/wgust_ens.grib) $(grib_get -F '%g' -w count=26 -p min $D/wgust_ens.grib)" \
+      "$(minimum $D/wgust_ens.grib 26)"
+check "stepRange=\"18\" selects the 6th message of joachim_surf.grib" "term 2011-12-16 06:00" \
+      "$(term "$D/joachim_surf.grib%indicatorOfParameter=\"msl\",stepRange=\"18\"")"
+check "rank=2 alone selects the 2nd message" "300" "$($P meta "$W/dup.grb%rank=2" 2>&1 | awk '/^  min / {print $2}')"
+check "rank=4 : no match" "exception: No match" "$($P meta "$W/dup.grb%rank=4" 2>&1 | grep -o 'exception: No match')"
+check "rank=x : malformed" "exception: Malformed GRIB selector" "$($P meta "$W/dup.grb%rank=x" 2>&1 | grep -o 'exception: Malformed GRIB selector')"
+# The review shows the three messages, the second one different
+glgrib --review.on --review.path $W/dup.grb > /dev/null
+check "review of dup.grb : 3 images" "3" "$(images)"
+check "  images 1 and 3 equal, 1 and 2 different" "0 yes" \
+      "$(compare -metric AE $W/run/TEST_0000.png $W/run/TEST_0002.png null: 2>&1) $(compare -metric AE $W/run/TEST_0000.png $W/run/TEST_0001.png null: 2>&1 | awk '{print ($1 > 1000) ? "yes" : "no"}')"
+
+echo "## LP13 (a) : names of GRIB fields"
+name ()
+{
+  $P meta "$1" 2>&1 | sed -n "s/^  name '\([^']*\)'.*/\1/p"
+}
+check "GRIB1 t850.grb is named t"        "t"     "$(name $D/t850.grb)"
+check "GRIB2 mean sea level pressure is named prmsl" "prmsl" "$(name $P2)"
+check "GRIB2 2 m temperature is named 2t" "2t"   "$(name $D/geopoints/model-t2m.grib2)"
+check "FA field keeps its name"          "SFX.FRAC_SEA" "$(name $D/fa/PGD.t479.fa%SFX.FRAC_SEA)"
+grib_set -s parameterNumber=250 $P2 $W/unknown.grb
+check "unknown parameter : the numbers"  "  0/  3/250" "$(name $W/unknown.grb)"
+# The title is the short name : same image as the title given as text
+for f in t850.grb:t glob01/lfpw_0_3_1_sfc_0_prmsl+0102.grib2:prmsl
+do
+  glgrib --field[0].path $D/${f%%:*} --scene.title.on > /dev/null
+  \cp -f $W/run/TEST_0000.png $W/a.png 2> /dev/null
+  glgrib --field[0].path $D/${f%%:*} --scene.title.on --scene.title.text ${f##*:} > /dev/null
+  check "title of ${f%%:*} is '${f##*:}'" 0 "$(compare -metric AE $W/a.png $W/run/TEST_0000.png null: 2>&1)"
+done
+# O-B legends keep "model" : the images of obsomb, obsomb500 and obsombmodel are those of the references
+for t in obsomb obsomb500 obsombmodel
+do
+  args=$(perl -ne "print \$1 if (m/\\b$t\\s*=>\\s*'([^']*)'/)" $G/scripts/runtest.pl | sed -e "s:share/glgrib/:$G/share/glgrib/:g")
+  eval glgrib $args > /dev/null
+  check "$t : legend with \"model\" (image of the reference, 3 % fuzz)" 0 \
+        "$(compare -fuzz 3% -metric AE $G/share/doc/glgrib/samples/$t/TEST_0000.png $W/run/TEST_0000.png null: 2>&1)"
 done
 
 echo "## L11 : file type (glgrib FILE)"

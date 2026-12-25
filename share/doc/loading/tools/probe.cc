@@ -68,7 +68,8 @@ void showMeta (const std::string & file)
   std::cout << file.substr (file.find_last_of ('/') + 1) << std::endl
             << "  name '" << meta.getName () << "' CLNOMA '" << meta.CLNOMA << "' shortName '" << meta.shortName << "'"
             << " d/c/n " << meta.discipline << "/" << meta.parameterCategory << "/" << meta.parameterNumber << std::endl
-            << "  base " << date (meta.base) << " term " << date (meta.term) << std::endl;
+            << "  base " << date (meta.base) << " term " << date (meta.term) << std::endl
+            << "  min " << meta.valmin << " max " << meta.valmax << std::endl;
   glGrib::HandlePtr ghp = ld.handleFromFile (file);
   codes_handle * h = ghp->getCodesHandle ();
   long vd = 0, vt = 0;

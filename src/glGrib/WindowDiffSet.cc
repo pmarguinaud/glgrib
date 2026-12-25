@@ -2,6 +2,7 @@
 #include "glGrib/Backend.h"
 
 #include <iostream>
+#include <algorithm>
 
 
 namespace glGrib
@@ -106,7 +107,7 @@ int WindowDiffSet::getNextRank () const
 
 int WindowDiffSet::getPrevRank () const
 {
-  for (int r = rank - 1; r >= 0; r--)
+  for (int r = std::min (rank, static_cast<int> (cont1->size ())) - 1; r >= 0; r--)
     if (cont2->hasExt (cont1->getExt (r)))
       return r;
   return -1;
@@ -120,6 +121,13 @@ void WindowDiffSet::updateWindows ()
     return;
 
   int r = -1;
+
+  // The indexes of files changed on disk are built again : the walk keeps its rank
+  if (gwindow1->getNext () || gwindow2->getNext () || gwindow1->getPrev () || gwindow2->getPrev ())
+    {
+      cont1 = Container::create (cont1->getFile (), true);
+      cont2 = Container::create (cont2->getFile (), true);
+    }
   
   if (gwindow1->getNext () || gwindow2->getNext ())
     r = getNextRank ();

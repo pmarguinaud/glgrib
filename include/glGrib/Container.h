@@ -7,13 +7,28 @@
 namespace glGrib
 {
 
+// Size, modification time and inode of a file, to tell that it changed on disk
+class FileStamp
+{
+public:
+  FileStamp () {}
+  explicit FileStamp (const std::string &);
+  bool operator== (const FileStamp &) const;
+  bool operator!= (const FileStamp & other) const { return ! (*this == other); }
+private:
+  bool ok = false;
+  long long size = 0, sec = 0, nsec = 0, ino = 0, dev = 0;
+};
+
 class Container
 {
 public:
+  // With keep, the container of the file is shared; if the file changed on disk since
+  // it was read (FileStamp), its index is dropped (and built again if it was complete)
   static Container * create (const std::string &, bool = false);
   static void remove (Container *);
   static void clear ();
-  explicit Container (const std::string & _file) : file (_file) {}
+  explicit Container (const std::string & _file) : file (_file), stamp (_file) {}
   virtual ~Container () {}
   virtual codes_handle * getHandleByExt (const std::string &) = 0;
   virtual bool hasExt (const std::string &) const = 0;
@@ -76,7 +91,10 @@ public:
   virtual iterator begin () = 0;
   virtual iterator end () = 0;
 private:
+  // Forget the messages of the file
+  virtual void reset () = 0;
   std::string file;
+  FileStamp stamp;
 };
 
 

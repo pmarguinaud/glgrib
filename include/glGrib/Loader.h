@@ -10,6 +10,7 @@
 #include "glGrib/Handle.h"
 #include "glGrib/Geometry.h"
 #include "glGrib/Options.h"
+#include "glGrib/Container.h"
 
 namespace glGrib
 {
@@ -56,7 +57,9 @@ private:
   class entry_t
   {
   public:
-    std::string file;
+    // Field reference, its file and the stamp of the file when the handle was read
+    std::string file, path;
+    FileStamp stamp;
     HandlePtr ghp;
   };
 

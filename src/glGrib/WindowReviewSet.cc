@@ -1,6 +1,7 @@
 #include "glGrib/WindowReviewSet.h"
 
 #include <iostream>
+#include <algorithm>
 
 namespace glGrib
 {
@@ -38,7 +39,7 @@ int WindowReviewSet::getNextRank () const
 
 int WindowReviewSet::getPrevRank () const
 {
-  return rank > 0 ? rank - 1 : -1;
+  return std::min (rank, static_cast<int> (cont->size ())) - 1;
 }
 
 void WindowReviewSet::updateWindows ()
@@ -48,6 +49,10 @@ void WindowReviewSet::updateWindows ()
     return;
 
   int r = -1;
+
+  // The index of a file changed on disk is built again : the walk keeps its rank
+  if (gwindow->getNext () || gwindow->getPrev ())
+    cont = Container::create (cont->getFile (), true);
   
   if (gwindow->getNext ())
     r = getNextRank ();

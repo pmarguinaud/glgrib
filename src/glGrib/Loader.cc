@@ -20,9 +20,16 @@ namespace glGrib
 
 HandlePtr Loader::handleFromFile (const std::string & f)
 {
+  std::string file, ext;
+
+  splitFieldRef (f, &file, &ext);
+
+  // One stat of the file at each lookup : the handles of a file changed on disk are dropped
+  const FileStamp stamp (file);
+
   // Search cache
   for (cache_t::iterator it = cache.begin (); it != cache.end (); it++)
-    if (it->file == f)
+    if ((it->file == f) && (it->stamp == stamp))
       {
         entry_t e = *it;
         cache.erase (it);
@@ -30,11 +37,9 @@ HandlePtr Loader::handleFromFile (const std::string & f)
 	return e.ghp;
       }
 
+  cache.remove_if ([&file, &stamp] (const entry_t & e) { return (e.path == file) && (e.stamp != stamp); });
+
   codes_handle * h = nullptr;
-
-  std::string file, ext;
-
-  splitFieldRef (f, &file, &ext);
 
   // The container of the review and diff modes is shared : its index gives the
   // offset of their messages
@@ -58,6 +63,8 @@ HandlePtr Loader::handleFromFile (const std::string & f)
     {
       entry_t e;
       e.file = f;
+      e.path = file;
+      e.stamp = stamp;
       e.ghp = ghp;
       cache.push_front (e);
       // Reduce cache size

@@ -5,6 +5,7 @@
 #include <stdexcept>
 #include <iostream>
 #include <map>
+#include <sys/stat.h>
 
 
 extern "C"
@@ -74,6 +75,15 @@ public:
   }
   void buildIndex () override;
 private:
+  void reset () override
+  {
+    const bool rebuild = complete;
+    index.clear ();
+    offset = 0;
+    complete = false;
+    if (rebuild)
+      buildIndex ();
+  }
   codes_handle * searchHandleByExt (const std::string &);
   codes_handle * indexNext ();
   codes_handle * readAt (long);
@@ -200,6 +210,13 @@ public:
   }
   void buildIndex () override;
 private:
+  void reset () override
+  {
+    const bool rebuild = names.size () != 0;
+    names.clear ();
+    if (rebuild)
+      buildIndex ();
+  }
   class _iteratorFA : public _iterator
   {
   public:
@@ -259,18 +276,68 @@ public:
 namespace
 {
 container_cache_t contCache;
+// Containers replaced in the cache because their file changed type : the windows of
+// review and diff may still use them
+std::vector<glGrib::Container *> contRetired;
+}
+
+glGrib::FileStamp::FileStamp (const std::string & file)
+{
+  struct stat st;
+  if (stat (file.c_str (), &st) != 0)
+    return;
+  ok = true;
+  size = st.st_size;
+  sec = st.st_mtim.tv_sec;
+  nsec = st.st_mtim.tv_nsec;
+  ino = st.st_ino;
+  dev = st.st_dev;
+}
+
+bool glGrib::FileStamp::operator== (const FileStamp & other) const
+{
+  if (ok != other.ok)
+    return false;
+  if (! ok)
+    return true;
+  return (size == other.size) && (sec == other.sec) && (nsec == other.nsec) 
+      && (ino == other.ino) && (dev == other.dev);
 }
 
 
 void glGrib::Container::remove (glGrib::Container * cont)
 {
-  if (contCache.get (cont->getFile ()) == nullptr)
+  // Containers of the cache, current or retired, are kept
+  if ((contCache.get (cont->getFile ()) != cont) 
+   && (std::find (contRetired.begin (), contRetired.end (), cont) == contRetired.end ()))
     delete cont;
 }
 
 glGrib::Container * glGrib::Container::create (const std::string & file, bool keep)
 {
   glGrib::Container * cont = keep ? contCache.get (file) : nullptr;
+
+  // The file changed on disk : one stat at each lookup, nothing read if it did not
+  if (cont != nullptr)
+    {
+      const FileStamp stamp (file);
+      if (stamp != cont->stamp)
+        {
+          lfi_grok_t type = lfi_grok (file.c_str (), file.length ());
+          const bool fa = (type == LFI_NETW) || (type == LFI_PURE) || (type == LFI_ALTM);
+          if (fa == (dynamic_cast<containerFA *> (cont) != nullptr))
+            {
+              cont->stamp = stamp;
+              cont->reset ();
+            }
+          else
+            {
+              contRetired.push_back (cont);
+              contCache.erase (file);
+              cont = nullptr;
+            }
+        }
+    }
 
   if (cont == nullptr)
     {
@@ -302,6 +369,9 @@ void glGrib::Container::clear ()
   for (auto & c : contCache)
     delete c.second;
   contCache.clear ();
+  for (auto c : contRetired)
+    delete c;
+  contRetired.clear ();
 }
 
 // Read the message at the current position of fp and add it to the index; the caller

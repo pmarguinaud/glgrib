@@ -5,6 +5,7 @@
 // Usage : probe ticks    OPTIONS... : tick positions vs exact positions
 //         probe mapscale OPTIONS... : mapscale length vs local scale
 //         probe grid     OPTIONS... : latitudes of grid lines and of grid labels
+//         probe labels   OPTIONS... : tick labels of each side
 //
 // The tick positions are computed by Ticks::createStr (the code of glgrib);
 // the exact positions by sampling each side of the window every 1/20 pixel.
@@ -63,6 +64,7 @@
 #define private public
 #include "glGrib/Ticks.h"
 #include "glGrib/View.h"
+#include "glGrib/Mapscale.h"
 #undef private
 #include "glGrib/Options.h"
 
@@ -235,14 +237,44 @@ int probeTicks (const glGrib::Options & opts)
   return 0;
 }
 
+// Labels of the ticks, side by side, between brackets
+int probeLabels (const glGrib::Options & opts)
+{
+  glGrib::View view;
+  view.setup (opts.view);
+  view.setViewport (opts.render.width, opts.render.height);
+
+  glGrib::Ticks ticks;
+  ticks.opts = opts.ticks;
+  ticks.vopts = view.getOptions ();
+  ticks.width = view.getWidth ();
+  ticks.height = view.getHeight ();
+
+  struct side_t { const glGrib::OptionsTicksSide * o; glGrib::StringTypes::align_t a; };
+  std::vector<side_t> sides = {{&opts.ticks.N, glGrib::StringTypes::N}, {&opts.ticks.S, glGrib::StringTypes::S},
+                               {&opts.ticks.W, glGrib::StringTypes::W}, {&opts.ticks.E, glGrib::StringTypes::E}};
+  for (const auto & s : sides)
+    {
+      std::vector<std::string> S;
+      std::vector<float> X, Y, A;
+      std::vector<glGrib::StringTypes::align_t> align;
+      ticks.createStr (*s.o, s.a, view, S, X, Y, A, align);
+      std::cout << "  side " << sideName (s.a) << " :";
+      for (const auto & l : S)
+        std::cout << " [" << l << "]";
+      std::cout << std::endl;
+    }
+  return 0;
+}
+
 int probeMapscale (const glGrib::Options & opts)
 {
   glGrib::View view;
   view.setup (opts.view);
   view.setViewport (opts.render.width, opts.render.height);
   const double a = 6371.229;
-  // What Mapscale::reSize uses : distance of a quarter of the window height above the centre
-  float code = a * view.fracToDistAtNadir (0.25f) / 0.25f;
+  // What Mapscale::reSize uses
+  float code = a * glGrib::Mapscale::distPerHeight (view);
   // Local scale at the centre : one pixel
   float local = a * view.pixelToDistAtNadir (1.0f) * view.getHeight ();
   // Local scale at the mapscale (bottom left of the window)
@@ -283,7 +315,7 @@ int probeGrid (const glGrib::Options & opts)
   std::set<int> lines, labels;
   for (int ilat = 1; ilat <= r - 1; ilat++)
     lines.insert (static_cast<int> (std::lround (10.0 * (180.0 * ilat / r - 90.0))));
-  for (int i = 1; i < r - 1; i++)
+  for (int i = 1; i < r; i++)
     labels.insert (static_cast<int> (std::lround (10.0 * (90.0 - i * 180.0 / r))));
   std::cout << "  resolution " << r << " : parallels at";
   for (int l : lines) std::cout << " " << l / 10.0;
@@ -301,7 +333,7 @@ int main (int argc, const char * argv[])
 {
   if (argc < 2)
     {
-      std::cerr << "Usage : probe ticks|mapscale|grid OPTIONS..." << std::endl;
+      std::cerr << "Usage : probe ticks|mapscale|grid|labels OPTIONS..." << std::endl;
       return 1;
     }
   std::string what = argv[1];
@@ -315,6 +347,8 @@ int main (int argc, const char * argv[])
     return probeTicks (opts);
   if (what == "mapscale")
     return probeMapscale (opts);
+  if (what == "labels")
+    return probeLabels (opts);
   if (what == "grid")
     return probeGrid (opts);
   std::cerr << "Unknown case " << what << std::endl;

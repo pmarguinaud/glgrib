@@ -215,3 +215,13 @@
     --view.fov 10.3 --view.projection POLAR_NORTH --grid.on --grid.color 
     black --grid.resolution 18 
 ```
+## Reference arrow (arrowkey) -- arrowkey
+![](samples/arrowkey/TEST_0000.png)
+
+```
+    --field[0].type VECTOR --field[0].path 
+    share/glgrib/testdata/aro2.5/S090WIND.U.PHYS.grb 
+    share/glgrib/testdata/aro2.5/S090WIND.V.PHYS.grb --field[0].scale 1.00 
+    --field[0].vector.arrow.color green --view.lat 46.2 --view.lon 2.0 
+    --view.fov 5 --coast.on --arrowkey.on --arrowkey.units m/s 
+```

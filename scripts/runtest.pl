@@ -422,6 +422,8 @@ Running the tests : [TESTING.md](TESTING.md).
  'CLOUD'        , "Clouds, 3 layers, and orography contours: four fields            " ,  t1198_4f            => '--landscape.on --landscape.grid.path share/glgrib/testdata/t1198c2.2/Z.grb --field[0].path share/glgrib/testdata/t1198c2.2/SURFNEBUL.BASSE.grb --field[1].path share/glgrib/testdata/t1198c2.2/SURFNEBUL.MOYENN.grb --field[2].path share/glgrib/testdata/t1198c2.2/SURFNEBUL.HAUTE.grb --field[0].scale 1.03 --field[1].scale 1.04 --field[2].scale 1.05 --field[0].palette.name cloud --field[1].palette.name cloud --field[2].palette.name cloud --field[3].path share/glgrib/testdata/t1198c2.2/Z.grb --field[3].type CONTOUR --field[3].scale 1.06 --field[3].palette.colors black',
  'MISC'         , "Offscreen file names with the field name and the date            " ,  offscreen_format    => '--field[0].path share/glgrib/testdata/t1198c2.2/N.grb --field[0].scale 1.03 --landscape.on --render.offscreen.on --render.offscreen.format TEST_%N_%F_%D.png',
  'MISC'         , "A missing file with fatal.on stops glgrib (expected failure)     " ,  fatal_missing       => '--field[0].path share/glgrib/testdata/nonexist.grb --field[0].fatal.on',
+ 'MISC'         , "Review: one frame per field of a file                            " ,  review              => '--review.on --review.path share/glgrib/testdata/uv200.grib --field[0].scale 1.01 --landscape.on',
+ 'VECTOR'       , "Reference arrow (arrowkey)                                       " ,  arrowkey            => '--field[0].type VECTOR --field[0].path share/glgrib/testdata/aro2.5/S090WIND.U.PHYS.grb share/glgrib/testdata/aro2.5/S090WIND.V.PHYS.grb --field[0].scale 1.00 --field[0].vector.arrow.color green --view.lat 46.2 --view.lon 2.0 --view.fov 5 --coast.on --arrowkey.on --arrowkey.units m/s',
 );
 
 # What a test must do, besides exiting with status 0, loading its fields and writing images
@@ -429,6 +431,7 @@ Running the tests : [TESTING.md](TESTING.md).
 (
   debug            => { output => qr/GL_RENDERER/o },
   fatal_missing    => { fail => 1 },
+  review           => { images => qr/^TEST_000[01]\.png$/o },
   offscreen_format => { images => qr/^TEST_0000_SURFNEBUL\.TOTALE_2019:01:03_12:00:00\.png$/o },
 );
 

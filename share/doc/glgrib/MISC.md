@@ -162,3 +162,10 @@
     1.03 --landscape.on --render.offscreen.on --render.offscreen.format 
     TEST_%N_%F_%D.png 
 ```
+## Review: one frame per field of a file -- review
+![](samples/review/TEST.gif)
+
+```
+    --review.on --review.path share/glgrib/testdata/uv200.grib 
+    --field[0].scale 1.01 --landscape.on 
+```

@@ -133,6 +133,13 @@ for t in polar_south rotate_earth t1198_4f offscreen_format
 check "rotate_earth : 2 different frames"  "2 yes"  "$(frames test.run/rotate_earth) $([ "$(ae test.run/rotate_earth/TEST_0000.png test.run/rotate_earth/TEST_0001.png)" -gt 1000 ] && echo yes)"
 check "offscreen_format : %F and %D in the name, colons removed"  TEST_0000_SURFNEBUL.TOTALE_20190103_120000.png  "$(ls test.run/offscreen_format)"
 check "offscreen_format : a name without the date fails"  "1 1"  "$(rt offscreen_format GLGRIB_BIN=$T/wrap.sh GLGRIB_REAL=$E GLGRIB_EXTRA=--render.offscreen.format\ TEST_%N_%F.png) $(grep -c 'unexpected image names TEST_0000_SURFNEBUL.TOTALE.png' $W/offscreen_format.log)"
+check "review : passes, 2 different frames"  "0 2 yes"  "$(rt review) $(frames test.run/review) $([ "$(ae test.run/review/TEST_0000.png test.run/review/TEST_0001.png)" -gt 1000 ] && echo yes)"
+check "arrowkey : passes"  0  "$(rt arrowkey)"
+mv test.run/arrowkey $W/arrowkey1
+rt arrowkey GLGRIB_BIN=$T/wrap.sh GLGRIB_REAL=$E GLGRIB_EXTRA=--arrowkey.off > /dev/null
+check "arrowkey : the reference arrow is drawn"  yes  "$([ "$(ae $W/arrowkey1/TEST_0000.png test.run/arrowkey/TEST_0000.png)" -gt 100 ] && echo yes)"
+# The GLFW window on an X display (Xvfb started if needed), default :357
+check "GLFW window and offscreen backend (scripts/tests/window.sh)"  0  "$(bash $G/scripts/tests/window.sh ${WINDOW_DISPLAY:-:357} $W/window > $W/window.log 2>&1; echo $?)"
 check "Perl and Python bindings"  0  "$(bash $G/scripts/tests/bindings.sh $W/bindings > $W/bindings.log 2>&1; echo $?)"
 
 echo "## T12 : merge tools"

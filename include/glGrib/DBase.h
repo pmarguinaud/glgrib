@@ -10,6 +10,8 @@
 namespace glGrib
 {
 
+class SQLite;
+
 // Reader of the attribute table (.dbf) of a shapefile; integers of the
 // header are little-endian whatever the host
 class DBase
@@ -98,8 +100,8 @@ public:
     friend class DBase;
   };
 
-  // Write path.db from path.dbf, unless path.db exists and overwrite is false
-  void convert2sqlite (const std::string &, bool overwrite = false);
+  // Read path.dbf into table dbase of db (an in-memory database, nothing is written to disk)
+  void toSQLite (const std::string &, SQLite &);
 
   bool open (const std::string &);
 

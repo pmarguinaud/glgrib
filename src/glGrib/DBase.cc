@@ -1,10 +1,6 @@
 #include "glGrib/DBase.h"
 #include "glGrib/SQLite.h"
 
-#include <sys/types.h>
-#include <sys/stat.h>
-#include <unistd.h>
-
 #include <iostream>
 #include <fstream>
 
@@ -100,28 +96,19 @@ bool DBase::read (record_t * record)
   return true;
 }
 
-void DBase::convert2sqlite (const std::string & path, bool overwrite)
+void DBase::toSQLite (const std::string & path, SQLite & db)
 {
-  std::string db_path = path + ".db";
-
-  struct stat sta;
-  if (stat (db_path.c_str (), &sta) == 0)
-    {
-      if (! overwrite)
-        return;
-      if (unlink (db_path.c_str ()) != 0)
-        throw std::runtime_error ("Cannot remove " + db_path);
-    }
-
   if (! open (path))
     throw std::runtime_error ("Cannot open " + path + ".dbf");
 
   if (fields.size () == 0)
-    throw std::runtime_error ("No field in " + path + ".dbf");
+    {
+      close ();
+      throw std::runtime_error ("No field in " + path + ".dbf");
+    }
 
   try
     {
-      SQLite db (db_path, true);
       std::string sql;
       record_t record;
 
@@ -168,7 +155,6 @@ void DBase::convert2sqlite (const std::string & path, bool overwrite)
   catch (...)
     {
       close ();
-      unlink (db_path.c_str ());
       throw;
     }
 

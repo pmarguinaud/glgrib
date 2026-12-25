@@ -39,6 +39,11 @@ int main (int argc, char * argv[])
           opts.path = std::string (argv[2]) + ".shp";
           glGrib::ShapeLib::read (opts, &lonlat, &ind, "", true);
         }
+      else if (mode == "shpsel")
+        {
+          // Shapefile drawn as lines, with a selector (argv[3])
+          glGrib::ShapeLib::read (opts, &lonlat, &ind, argv[3], true);
+        }
       else
         {
           opts.latmin = std::atof (argv[4]); opts.latmax = std::atof (argv[5]);

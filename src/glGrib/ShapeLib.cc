@@ -49,14 +49,15 @@ void ShapeLib::read
 
   try
     {
-      DBase d;
-      d.convert2sqlite (path);
-
       if (selector != "")
         {
+          // No cache: the attributes are read into a temporary in-memory table
+          SQLite db (":memory:", true);
+          DBase d;
+          d.toSQLite (path, db);
+
           std::string sql = "SELECT rowid FROM dbase WHERE " + selector + ";";
      
-          SQLite db (path + ".db");
           SQLite::stmt st = db.prepare (sql);
      
           int k;

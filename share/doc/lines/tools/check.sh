@@ -11,14 +11,15 @@ T=$G/share/doc/lines/tools
 C=$G/share/glgrib/coastlines
 W=${TMPDIR:-/tmp}/glgrib-lines-check.$$
 mkdir -p $W
+touch $W/start
 
 export GLGRIB_PREFIX=$G
 export MESA_SHADER_CACHE_DISABLE=true
 
 g++ -fopenmp -std=c++11 -O1 -I$HOME/glgrib/usr/include -I$G/include $T/checkprobe.cc -o $W/probe \
     -L$G/lib -lglGrib -lshp -Wl,-rpath,$G/lib
-g++ -std=c++11 -O1 -I$G/include $G/src/glGrib/glGribDBase2SQLite.cc -o $W/dbase2sqlite \
-    -L$G/lib -lglGrib -Wl,-rpath,$G/lib
+g++ -std=c++11 -O1 -I$G/include $T/dbf2db.cc -o $W/dbf2db \
+    -L$G/lib -lglGrib -lsqlite3 -Wl,-rpath,$G/lib
 
 fail=0
 
@@ -89,7 +90,7 @@ mkdir -p $W/db
 cp $C/departements/departements-20180101.dbf $C/shp/GSHHS_c_L1.dbf $C/naturalearth/ne_10m_land.dbf $W/db/
 for f in departements-20180101 GSHHS_c_L1 ne_10m_land
 do
-  $W/dbase2sqlite $W/db/$f
+  $W/dbf2db $W/db/$f $W/db/$f.db
 done
 check "fields not shifted : first record of GSHHS_c_L1"       "0-E|1.0|WVS|-1.0|0.0" \
       "$(sqlite3 $W/db/GSHHS_c_L1.db 'SELECT id, level, source, parent_id, sibling_id FROM dbase LIMIT 1;')"
@@ -100,7 +101,8 @@ check "NUL padding removed (ne_10m_land)"                     4   "$(sqlite3 $W/
 # Mark the first record deleted
 hl=$(od -An -tu2 -j8 -N2 $W/db/departements-20180101.dbf | tr -d ' ')
 printf '*' | dd of=$W/db/departements-20180101.dbf bs=1 seek=$hl conv=notrunc 2> /dev/null
-$W/dbase2sqlite $W/db/departements-20180101
+\rm -f $W/db/departements-20180101.db
+$W/dbf2db $W/db/departements-20180101 $W/db/departements-20180101.db
 check "deleted record left out"                               101 "$(sqlite3 $W/db/departements-20180101.db 'SELECT count (*) FROM dbase;')"
 check "rowid = shape number + 1 after a deleted record"       Aude "$(sqlite3 $W/db/departements-20180101.db 'SELECT nom FROM dbase WHERE rowid = 2;')"
 
@@ -162,12 +164,41 @@ check "shell sees the visibility of the drawn lines"          "--coast.lines.vis
 check "Polygon renamed LineStrips"                            "no yes" "$([ -f $G/include/glGrib/Polygon.h ] && echo yes || echo no) $([ -f $G/include/glGrib/LineStrips.h ] && echo yes)"
 check "dead code removed (SHPPartTypeName, maxsize)"          0   "$(cat $G/src/glGrib/ShapeLib.cc $G/src/glGrib/Cities.cc | grep -c 'SHPPartTypeName\|maxsize')"
 check "no doubled restart (GSHHG, full file)"                 0   "$(probe gshhg $H 1 -90 90 0 0 doubled-restarts)"
-(cd $W && ./dbase2sqlite > out.txt 2>&1)
-check "glGribDBase2SQLite without argument : usage"           "1 yes" "$? $(grep -q Usage $W/out.txt && echo yes)"
-(cd $W && ./dbase2sqlite missing > out.txt 2>&1)
-check "glGribDBase2SQLite without .dbf : error, no .db left"  "1 no" "$? $([ -f $W/missing.db ] && echo yes || echo no)"
-check "glGribDBase2SQLite overwrites the .db"                 102 "$(cp $C/departements/departements-20180101.dbf $W/db/ && $W/dbase2sqlite $W/db/departements-20180101 && sqlite3 $W/db/departements-20180101.db 'SELECT count (*) FROM dbase;')"
 check "help of latmin says what it does"                      yes "$($G/bin/glgrib --pod 2>/dev/null | grep -A6 -- '--coast.lines.latmin' | grep -q 'north of' && echo yes)"
+
+echo "## NP10 : no attribute cache, in-memory table with a selector"
+check "glGribDBase2SQLite removed"                            "no 0" \
+      "$([ -f $G/src/glGrib/glGribDBase2SQLite.cc ] && echo yes || echo no) $(cd $G && git grep -c -i dbase2sqlite -- src include CMakeLists.txt BUILD.md packaging | wc -l)"
+check "no .db file of a shapefile in git"                     0 "$(cd $G && git ls-files 'share/glgrib/coastlines/*.db' | wc -l)"
+# A copy of the départements without .db, in a read-only directory
+mkdir -p $W/ro/coastlines/departements
+for e in shp shx dbf
+do
+  cp $C/departements/departements-20180101.$e $W/ro/coastlines/departements/
+done
+chmod a-w $W/ro/coastlines/departements
+glgrib dep_ro --departements.on --departements.lines.path $W/ro/coastlines/departements/departements-20180101.shp \
+       --departements.lines.selector "code_insee = '29' or code_insee = '22'" --view.lat 48.2 --view.lon -3.5 --view.fov 3
+glgrib dep_sel --departements.on --departements.lines.selector "code_insee = '29' or code_insee = '22'" \
+       --view.lat 48.2 --view.lon -3.5 --view.fov 3
+glgrib dep_all --departements.on --view.lat 48.2 --view.lon -3.5 --view.fov 3
+check "selector works in a read-only directory without .db"   "0 0" "$(status dep_ro) $(pixels dep_ro dep_sel)"
+check "the selector selects (fewer lines than without it)"    yes "$([ "$(pixels dep_sel dep_all)" -gt 1000 ] && echo yes)"
+check "nothing written next to the shapefile"                 0 "$(ls $W/ro/coastlines/departements | grep -c '\.db$')"
+check "no .db written anywhere during the checks"            0 "$(find -L $C $W $HOME/.glGribrc -newer $W/start -not -path "$W/db/*" -name '*.db' 2> /dev/null | wc -l)"
+check "numbers are REAL in the selector : surf_km2 > 5000"    yes "$(cd $W && $G/bin/glgrib --render.backend egl --render.offscreen.on --render.offscreen.format sel_%N.png \
+       --departements.on --departements.lines.selector 'surf_km2 > 5000' > sel.txt 2>&1; ! grep -q Error sel.txt && echo yes)"
+chmod u+w $W/ro/coastlines/departements
+# Time and memory of the largest .dbf (GSHHS_h_L1, 144,749 records)
+/usr/bin/time -f "%e %M" -o $W/time.txt $W/probe shp $C/shp/GSHHS_h_L1.shp 1 -90 90 0 0 points > /dev/null
+/usr/bin/time -f "%e %M" -o $W/time_sel.txt $W/probe shpsel $C/shp/GSHHS_h_L1.shp "level = 1" points > $W/sel_points.txt
+read t0 m0 < $W/time.txt
+read t1 m1 < $W/time_sel.txt
+echo "       GSHHS_h_L1 : without selector $t0 s $m0 kB, with selector $t1 s $m1 kB"
+check "selector level = 1 on GSHHS_h_L1 : every record"       "$(probe shp $C/shp/GSHHS_h_L1.shp 1 -90 90 0 0 points)" \
+      "$(awk '{ for (i = 1; i < NF; i++) if ($i == "points") print $(i+1) }' $W/sel_points.txt)"
+check "selector on GSHHS_h_L1 : under 2 s and 40 MB more"     yes \
+      "$(awk -v t0=$t0 -v t1=$t1 -v m0=$m0 -v m1=$m1 'BEGIN { if ((t1 - t0 < 2) && (m1 - m0 < 40000)) print "yes" }')"
 
 rm -rf $W
 

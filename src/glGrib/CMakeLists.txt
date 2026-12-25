@@ -96,12 +96,6 @@ foreach (name glfw egl)
   glgrib_add_manpage (glgrib-${name} glgrib glgrib-${name})
 endforeach ()
 
-if (GLGRIB_WITH_TOOLS)
-  # Converts DBase files to SQLite; not installed
-  add_executable (glGribDBase2SQLite glGribDBase2SQLite.cc)
-  target_link_libraries (glGribDBase2SQLite PRIVATE glGrib PkgConfig::SHAPELIB ${GLGRIB_SQLITE3})
-endif ()
-
 # Shaders: expand.pl inlines the #include directives of shaders/src/*.{vs,fs,gs}
 # into <build>/share/glgrib/shaders
 

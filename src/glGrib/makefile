@@ -61,14 +61,11 @@ $(TOP)/lib/glgrib/backends/egl.so: $(OBJECTS_egl) $(TOP)/lib/libglGrib.so.0
 $(TOP)/bin/glgrib: glGrib.cc $(TOP)/lib/libglGrib.so.0
 	g++ $(CXXFLAGS) -o $(TOP)/bin/glgrib glGrib.cc $(LDFLAGS) -I$(TOP)/include
 
-$(TOP)/bin/glGribDBase2SQLite.x: glGribDBase2SQLite.cc $(TOP)/lib/libglGrib.so
-	g++ $(CXXFLAGS) -o $(O)/glGribDBase2SQLite.x glGribDBase2SQLite.cc $(LDFLAGS)
-
 $(O)/%.o: %.cc
 	@mkdir -p $(O)
 	g++ $(CXXFLAGS) -o $@ -c $< -I$(TOP)/include
 
 clean: 
-	\rm -rf $(O) $(TOP)/lib/libglGrib.so* $(TOP)/lib/glgrib $(TOP)/bin/glgrib $(TOP)/bin/glgrib-glfw $(TOP)/bin/glgrib-egl $(TOP)/bin/glGribDBase2SQLite.x
+	\rm -rf $(O) $(TOP)/lib/libglGrib.so* $(TOP)/lib/glgrib $(TOP)/bin/glgrib $(TOP)/bin/glgrib-glfw $(TOP)/bin/glgrib-egl
 
 .PHONY: all make_binaries make_shaders clean

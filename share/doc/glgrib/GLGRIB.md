@@ -14,6 +14,7 @@ Tested on :
 * 3D controller: NVIDIA Corporation GH100 [GH200 120GB / 480GB] (rev a1) (ECMWF Atos HPC aarch64 GPU nodes, EGL backend without display, NVIDIA driver 615.71.09, OpenGL 4.3)
 
   
+Running the tests : [TESTING.md](TESTING.md).
 
 ![](./perltk/tk1.png)
 ![](./perltk/tk2.png)

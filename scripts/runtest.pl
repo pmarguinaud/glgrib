@@ -8,13 +8,31 @@ use FileHandle;
 use FindBin qw ($Bin);
 use File::Spec;
 use File::Basename qw (basename);
+use File::Copy qw (copy);
 use Cwd qw (getcwd);
 
 
 my (%test, @test, %check);
 
+# Check mode (CHECK=1) : frames that differ from the baseline, and tests without baseline
+my (@differ, @nobase);
+
 sub help
 {
+  print << 'HELP';
+Usage: NAME=<test>|all [AUTO=1] [COMP=1] [CHECK=1 [BASE=<dir>]] [SAVE=<dir>] perl scripts/runtest.pl
+  AUTO=1     offscreen, the frames are written in test.run/<test>/TEST_*.png
+  COMP=1     mean absolute error against share/doc/glgrib/samples, in test.run/test.log
+  CHECK=1    check mode : AUTO=1 with --render.antialiasing.off (reproducible frames)
+  BASE=<dir> with CHECK=1 : compare each frame exactly (names, sizes, AE 0) with
+             <dir>/<test>/TEST_*.png, a baseline rendered with CHECK=1; exit status 1
+             if a frame differs
+  SAVE=<dir> copy the frames to <dir>/<test>/ (CHECK=1 SAVE=<dir> makes a baseline)
+  GLGRIB_BIN glgrib to run (default bin/glgrib); NOMOVIE=1 no TEST.gif; GDB=1 under gdb
+  HELP=1     this list; README=1 regenerate README.md and share/doc/glgrib/*.md
+See share/doc/glgrib/TESTING.md. The tests :
+
+HELP
   my @t = @test;
   while (my ($kind, $desc, $name, $opts) = splice (@t, 0, 4))
     {
@@ -61,6 +79,7 @@ $gpus
      }
 
   $fh->print ("
+Running the tests : [$doc/TESTING.md]($doc/TESTING.md).
 
 ![]($doc/perltk/tk1.png)
 ![]($doc/perltk/tk2.png)
@@ -68,6 +87,7 @@ $gpus
   ");
 
   $fg->print ("
+Running the tests : [TESTING.md](TESTING.md).
 
 ![](./perltk/tk1.png)
 ![](./perltk/tk2.png)
@@ -459,12 +479,77 @@ sub runCommand
   return ($?, $out);
 }
 
+# Run a command, return its output and standard error
+sub readCommand
+{
+  my @cmd = @_;
+  my $pid = open (my $fh, '-|') // die ("Cannot fork: $!");
+  unless ($pid)
+    {
+      open (STDERR, '>&STDOUT');
+      exec (@cmd) or die ("Cannot exec $cmd[0]: $!");
+    }
+  local $/ = undef;
+  my $out = <$fh> // '';
+  close ($fh);
+  chomp ($out);
+  return $out;
+}
+
+# Compare the frames of a test exactly (same names, same sizes, AE 0) with those of the
+# baseline BASE/<name>/TEST_*.png; die with the list of the frames that differ
+sub checkFrames
+{
+  my ($name, $dir, $base, @img) = @_;
+
+  unless (-d "$base/$name")
+    {
+      print "Test $name: no baseline in $base\n";
+      push (@nobase, $name);
+      return;
+    }
+
+  my %ref = map { (&basename ($_) => 1) } glob ("$base/$name/TEST_*.png");
+  my %new = map { ($_ => 1) } @img;
+
+  my @bad;
+  for my $png (sort keys (%{ { %ref, %new } }))
+    {
+      my ($ref, $new) = ("$base/$name/$png", "$dir/$png");
+      unless ($new{$png})
+        {
+          push (@bad, "$png: missing (in the baseline only)");
+          next;
+        }
+      unless ($ref{$png})
+        {
+          push (@bad, "$png: new (not in the baseline)");
+          next;
+        }
+      my ($sr, $sn) = map { &readCommand ('identify', '-format', '%wx%h', $_) } ($ref, $new);
+      if ($sr ne $sn)
+        {
+          push (@bad, "$png: size $sn, baseline $sr");
+          next;
+        }
+      my $ae = &readCommand ('compare', '-metric', 'AE', $ref, $new, 'null:');
+      push (@bad, "$png: AE $ae") unless ($ae eq '0');
+    }
+
+  return unless (@bad);
+
+  push (@differ, map { "$name/$_" } @bad);
+  die (join ('', map { "Test $name differs from the baseline: $_\n" } @bad));
+}
+
 # Run one test in its own directory, test.run/<name>; die if it fails
 sub runTest
 {
   my ($name, $top) = @_;
 
-  my $auto = $ENV{AUTO};
+  # CHECK=1 : offscreen, multisampling off, frames compared exactly with those of BASE
+  my $chk  = $ENV{CHECK};
+  my $auto = $ENV{AUTO} || $chk;
   my $comp = $ENV{COMP};
 
   (my $test = $test{$name}) or die ("Unknown test `$name'\n");
@@ -492,6 +577,8 @@ sub runTest
           # Without a script, the shell would wait for commands
           my $script = grep { m/^--shell.script$/o } @$argl;
           @$argl = grep { $_ ne '--shell.on' } @$argl unless ($script);
+          # Multisampling is not reproducible (Intel driver) : off in check mode, last option wins
+          push (@$argl, '--render.antialiasing.off') if ($chk);
         }
     }
 
@@ -594,6 +681,20 @@ sub runTest
         or die ("Test $name: convert failed\n");
     }
 
+  if ($ENV{SAVE})
+    {
+      my $save = 'File::Spec'->rel2abs ("$ENV{SAVE}/$name", $top);
+      &rmtree ($save);
+      &mkpath ($save);
+      for my $png (@img)
+        {
+          &copy ("$dir/$png", "$save/$png") or die ("Cannot copy $dir/$png to $save: $!");
+        }
+    }
+
+  &checkFrames ($name, $dir, 'File::Spec'->rel2abs ($ENV{BASE}, $top), @img)
+    if ($chk && $ENV{BASE});
+
   return unless ($comp);
 
   # Mean absolute error against the reference, written to test.run/test.log
@@ -640,6 +741,12 @@ for my $name (@name)
     unlink ("$top/test.run/$name/share", "$top/test.run/$name/scripts");
     print STDERR $@;
     push (@failed, $name);
+  }
+
+if ($ENV{CHECK} && $ENV{BASE})
+  {
+    print STDERR "Tests without baseline: @nobase\n" if (@nobase);
+    print STDERR map { "Differs from the baseline: $_\n" } @differ;
   }
 
 if (@failed)

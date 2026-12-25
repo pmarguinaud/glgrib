@@ -1,0 +1,214 @@
+#!/bin/bash
+# Check the fixes of FIXES.md with the glgrib of this source tree.
+# Run from the top of the source tree after the build : share/doc/landscape/tools/check.sh
+# Exit status : number of failures
+
+set -u
+. share/doc/landscape/tools/common.sh
+
+fail=0
+
+check ()
+{
+  local what=$1 expected=$2 got=$3
+  if [ "$got" == "$expected" ]
+  then
+    echo "ok     $what"
+  else
+    echo "FAILED $what : expected '$expected', got '$got'"
+    fail=$((fail+1))
+  fi
+}
+
+# run NAME options... : one frame into $W/NAME.png, output in $W/NAME/out.txt; prints the exit status
+run ()
+{
+  local n=$1; shift
+  rm -rf $W/$n && mkdir -p $W/$n
+  (cd $W/$n && $G/bin/glgrib --render.backend egl --render.offscreen.on --render.offscreen.format TEST_%N.png "$@" \
+     > out.txt 2>&1)
+  local s=$?
+  [ -f $W/$n/TEST_0000.png ] && cp $W/$n/TEST_0000.png $W/$n.png
+  echo $s
+}
+
+# ndiff A B : number of pixels that differ
+ndiff ()
+{
+  python3 -c "
+import sys
+import numpy as np
+from PIL import Image
+a = np.asarray (Image.open (sys.argv[1]).convert ('RGB')).astype (int)
+b = np.asarray (Image.open (sys.argv[2]).convert ('RGB')).astype (int)
+print ((np.abs (a - b).max (axis = 2) > 0).sum ())
+" $W/$1.png $W/$2.png
+}
+
+# yesno CONDITION (python expression on n)
+yesno ()
+{
+  python3 -c "import sys; n = float (sys.argv[1]); print ('yes' if ($2) else 'no')" "$1"
+}
+
+message ()
+{
+  grep -q "Cannot load landscape : $2" $W/$1/out.txt && echo message || echo "no message"
+}
+
+makeImages
+
+Z=$D/t479/Z.grb
+R="--landscape.on --landscape.geometry.height.on --landscape.geometry.height.scale 0.2 --landscape.geometry.height.path $Z"
+
+echo "## G2 : flat.on"
+run norelief --landscape.on --landscape.grid.path $Z > /dev/null
+run flat_on  $R --landscape.flat.on > /dev/null
+run flat_off $R --landscape.flat.off > /dev/null
+run relief   $R > /dev/null
+check "flat.on draws no relief"                 0   "$(ndiff flat_on norelief)"
+check "flat.off draws the relief"               yes "$(yesno $(ndiff flat_off norelief) 'n > 100000')"
+check "default (flat.off) draws the relief"     0   "$(ndiff relief flat_off)"
+
+echo "## G3 : no relief in plane projections"
+for p in LATLON MERCATOR POLAR_NORTH
+do
+  V="--view.projection $p --view.lat 30 --view.lon 85 --view.fov 6"
+  run relief_$p $R $V > /dev/null
+  run norelief_$p --landscape.on --landscape.grid.path $Z $V > /dev/null
+  check "$p : relief changes nothing"           0   "$(ndiff relief_$p norelief_$p)"
+done
+
+echo "## G4 : poles covered"
+for lat in 89 88.5
+do
+  run pole_$lat --landscape.on --landscape.color red --view.projection LATLON --view.lat $lat --view.lon 0 \
+      --view.fov 2 --view.clip.dlat 0.1 > /dev/null
+done
+top=$(python3 -c "
+import sys
+import numpy as np
+from PIL import Image
+def top (f):
+  a = np.asarray (Image.open (f).convert ('RGB')).astype (int)
+  return np.nonzero (a[:, 400, :].sum (axis = 1) > 0)[0].min ()
+y0, y1 = top (sys.argv[1]), top (sys.argv[2])
+print ('%.2f' % (89 + (400 - y0) / ((y0 - y1) / 0.5)))
+" $W/pole_89.png $W/pole_88.5.png)
+check "LATLON : landscape up to the clip (89.9 N)"  89.90 "$top"
+for v in "--view.lat 90" "--view.lat -90" "--view.lat 90 --view.projection POLAR_NORTH" "--view.lat -90 --view.projection POLAR_SOUTH"
+do
+  run polexyz --landscape.on --landscape.color red $v --view.fov 0.5 > /dev/null
+  black=$(python3 -c "
+import sys
+import numpy as np
+from PIL import Image
+a = np.asarray (Image.open (sys.argv[1]).convert ('RGB')).astype (int)
+print ((a[300:500, 300:500].sum (axis = 2) == 0).sum ())
+" $W/polexyz.png)
+  check "pole, $v : no black pixel"             0   "$black"
+done
+
+echo "## G5 : texture edges"
+run small --landscape.on --landscape.path $W/small4x2.png --landscape.lonlat.position.lon1 0 \
+    --landscape.lonlat.position.lon2 40 --landscape.lonlat.position.lat1 0 --landscape.lonlat.position.lat2 20 \
+    --view.lon 20 --view.lat 10 --view.fov 8 --view.projection LATLON > /dev/null
+edges=$(python3 -c "
+import sys
+import numpy as np
+from PIL import Image
+a = np.asarray (Image.open (sys.argv[1]).convert ('RGB')).astype (int)
+print (a[500, 2].tolist (), a[500, 797].tolist ())
+" $W/small.png)
+check "left edge red, right edge blue"          "[255, 0, 0] [0, 0, 255]" "$edges"
+
+echo "## G6 : mipmaps"
+run alias1 --landscape.on > /dev/null
+run alias4 --landscape.on --render.width 3200 --render.height 3200 > /dev/null
+rms=$(python3 -c "
+import sys
+import numpy as np
+from PIL import Image
+w = sys.argv[1]
+def ld (n): return np.asarray (Image.open (w + '/' + n + '.png').convert ('RGB')).astype (float)
+ref = ld ('alias4').reshape (800, 4, 800, 4, 3).mean (axis = (1, 3))
+m = ref.sum (axis = 2) > 30
+a = ld ('alias1')
+print ('%.2f' % np.sqrt (((a - ref) ** 2)[m].mean ()))
+" $W)
+check "RMS against a 4x4 supersampled render < 2.5 (master 4.92)" yes "$(yesno $rms 'n < 2.5')"
+# The world image rolled by 180 degrees and placed on 0..360E : its edge (where s jumps from 1 to 0)
+# crosses Africa and Europe; the picture must be that of the image placed on -180..180E
+python3 -c "
+import sys
+import numpy as np
+from PIL import Image
+Image.MAX_IMAGE_PIXELS = None
+a = np.asarray (Image.open (sys.argv[1]).convert ('RGB'))
+Image.fromarray (np.roll (a, a.shape[1] // 2, axis = 1)).save (sys.argv[2])
+" $L/Whole_world_-_land_and_oceans_08000.png $W/rolled.png
+run seam --landscape.on --landscape.path $W/rolled.png --landscape.lonlat.position.lon1 0 \
+    --landscape.lonlat.position.lon2 360 --view.lon 0 --view.lat 10 > /dev/null
+run noseam --landscape.on --view.lon 0 --view.lat 10 > /dev/null
+seam=$(python3 -c "
+import sys
+import numpy as np
+from PIL import Image
+a = np.asarray (Image.open (sys.argv[1]).convert ('RGB')).astype (int)
+b = np.asarray (Image.open (sys.argv[2]).convert ('RGB')).astype (int)
+print (np.abs (a - b).max ())
+" $W/seam.png $W/noseam.png)
+check "image edge across Africa : same picture (max difference <= 4)" yes "$(yesno $seam 'n <= 4')"
+
+echo "## G7 : cost of the image"
+makeProbe
+rss=$($W/probe load $L/Whole_world_-_land_and_oceans_08000.png | sed -n 's/.*peak RSS of decoding *\([0-9]*\) MB.*/\1/p')
+check "decoding of the default image : peak RSS < 120 MB (master 214)" yes "$(yesno $rss 'n < 120')"
+cat > $W/reload.in << 'EOF'
+set --landscape.on
+set --landscape.scale 0.99
+set --landscape.wireframe.on
+set --landscape.lonlat.position.lon1 -179
+close
+EOF
+n=$(cd $W && strace -f -e trace=openat -o $W/strace.txt $G/bin/glgrib $W/reload.in > /dev/null 2>&1; \
+    grep -c "Whole_world_-_land_and_oceans_08000.png" $W/strace.txt)
+check "shell : 4 set --landscape..., image read once" 1 "$n"
+
+echo "## G8 : checks"
+check "height.on without height.path : exit 0" 0 "$(run nopath --landscape.on --landscape.geometry.height.on)"
+check "height.on without height.path : message" message "$(message nopath 'Landscape relief needs')"
+check "height.path without grid.path : relief"  0 "$(run nogrid $R --landscape.grid.path $Z > /dev/null; ndiff nogrid relief)"
+check "path shorter than .png : exit 0" 0 "$(run short --landscape.on --landscape.path x)"
+check "path shorter than .png : message" message "$(message short 'Unknown image format')"
+cp $L/white.png $W/WHITE.PNG
+run upper --landscape.on --landscape.path $W/WHITE.PNG > /dev/null
+run lower --landscape.on --landscape.path $L/white.png > /dev/null
+check "WHITE.PNG read like white.png" 0 "$(ndiff upper lower)"
+check "JPEG : exit 0" 0 "$(run jpeg --landscape.on --landscape.path $L/Whole_world_-_land_and_oceans_24000.jpg)"
+check "JPEG : message" message "$(message jpeg 'Unknown image format')"
+check "WEBMERCATOR, bad file name : exit 0" 0 "$(run wmname --landscape.on --landscape.projection WEBMERCATOR)"
+check "WEBMERCATOR, bad file name : message" message "$(message wmname 'Web Mercator image name')"
+check "lon1 = lon2 : message" message "$(run lon --landscape.on --landscape.lonlat.position.lon1 10 \
+                                         --landscape.lonlat.position.lon2 10 > /dev/null; message lon 'Landscape position')"
+check "lat1 = lat2 : message" message "$(run lat --landscape.on --landscape.lonlat.position.lat1 10 \
+                                         --landscape.lonlat.position.lat2 10 > /dev/null; message lat 'Landscape position')"
+grib_set -s bitsPerValue=0 -d 100 $Z $W/const.grb
+run const --landscape.on --landscape.geometry.height.on --landscape.geometry.height.path $W/const.grb > /dev/null
+check "constant height field : no relief, no NaN" 0 "$(ndiff const norelief)"
+check "missing grid file : exit 0" 0 "$(run nofile --landscape.on --landscape.grid.path $W/none.grb)"
+check "missing grid file : message" message "$(message nofile '')"
+
+echo "## G11 : code"
+check "header Landscape.h"                     yes "$([ -f include/glGrib/Landscape.h ] && [ ! -f include/glGrib/LandScape.h ] && echo yes)"
+check "LANDSCAPE.fs : no IX, IY, PI, getColorLATLON" 0 \
+      "$(grep -c -E 'int IX =|int IY =|\bPI\b|getColorLATLON' src/glGrib/shaders/src/LANDSCAPE.fs)"
+check "help of path"                           1   "$($G/bin/glgrib --help-long --landscape 2>&1 | grep -A1 'landscape.path ' | grep -c 'PNG or BMP')"
+run resolve --landscape.on --landscape.grid.path testdata/t479/Z.grb --landscape.geometry.height.on \
+    --landscape.geometry.height.scale 0.2 --landscape.geometry.height.path testdata/t479/Z.grb > /dev/null
+check "grid.path and height.path resolved like path" 0 "$(ndiff resolve relief)"
+
+echo
+echo "$fail failure(s)"
+rm -rf $W
+exit $fail

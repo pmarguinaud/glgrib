@@ -30,7 +30,9 @@
 // Checks of FIXES.md that need the inside of the scene
 // Usage : check N MODE -- glgrib options ; see tools/check.sh
 // MODE : strings (title and date strings after N frames),
-//        shellfield (field[0] changed as the shell does after N/2 frames, then N frames)
+//        shellfield (field[0] changed as the shell does after N/2 frames, then N frames),
+//        timeline (length of the timeline : the frames of --render.offscreen.frames 0),
+//        snapshot (N snapshots S_%N.png taken by hand, as the key S does, without frame number)
 
 int main (int argc, const char * argv[])
 {
@@ -62,6 +64,13 @@ int main (int argc, const char * argv[])
         }
       scene.update ();
     }
+
+  if (mode == "timeline")
+    std::cout << "timeline " << scene.getTimelineFrames () << std::endl;
+
+  if (mode == "snapshot")
+    for (int i = 0; i < n; i++)
+      batch.framebuffer ("S_%N.png");
 
   if (mode == "strings")
     std::cout << "title '" << scene.strtitle << "' date '" << scene.strdate << "'" << std::endl;

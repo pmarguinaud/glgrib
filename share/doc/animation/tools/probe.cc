@@ -3,7 +3,8 @@
 // date of the fields, and the title.
 // Usage : probe N [MODE] -- glgrib options ; see tools/run.sh
 // MODE : frames (default), togglelight (Ctrl-TAB of Window), lightpos (Ctrl-arrows
-// and Ctrl-click of Window), shelltravel (--scene.travelling given by the shell after N frames)
+// and Ctrl-click of Window), shelltravel (--scene.travelling given by the shell after N frames),
+// realtime (updates of a window, 0.1 s apart, for --scene.fps)
 
 #include <sstream>
 #include <fstream>
@@ -21,6 +22,7 @@
 #include <vector>
 #include <cmath>
 #include <thread>
+#include <chrono>
 #include <mutex>
 #include <atomic>
 #include <type_traits>
@@ -121,7 +123,16 @@ int main (int argc, const char * argv[])
           scene.setSceneOptions (o);
           std::cout << "shell: --scene.travelling.on --scene.travelling.frames 4 ... (0,0,30) -> (90,45,10)" << std::endl;
         }
-      scene.update ();
+      if (mode == "realtime")
+        {
+          if (i > 0)
+            std::this_thread::sleep_for (std::chrono::milliseconds (100));
+          scene.update (true);
+        }
+      else
+        {
+          scene.update ();
+        }
       line (scene, i);
     }
 

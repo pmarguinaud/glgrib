@@ -92,6 +92,25 @@ check "40 frames, slot constant after frame 1 : time with interpolation < 1.5 x 
 check "options set by the shell kept by the interpolation" "slot 1 palette cold_hot" \
       "$(chk 6 shellfield -- $I --field[0].user_pref.off --scene.interpolation.on --scene.interpolation.frames 2)"
 
+# Shell script in a window (GLFW on Xvfb) : the palette is changed at slot 0, the slot changes
+# at every frame (200 frames at 20 per second), snapshot 2 s later
+mkdir -p $W/pal
+cat > $W/pal/pal.cmd << 'EOF'
+set --field[0].palette.name cold_hot
+sleep 2
+get --field[0].slot
+get --field[0].palette.name
+snapshot
+close
+EOF
+out=$(cd $W/pal && timeout 60 xvfb-run -a $G/bin/glgrib-glfw --render.width 300 --render.height 300 $I \
+        --field[0].user_pref.off --scene.interpolation.on --scene.interpolation.frames 200 --scene.fps 20 \
+        --scene.center.on --shell.on --shell.script pal.cmd 2> /dev/null)
+check "palette set by the shell kept across slot changes (slot 0 < s < 1, cold_hot)" "yes cold_hot" \
+      "$(echo "$out" | awk '$1 == "--field[0].slot" { s = ($2 > 0) && ($2 < 1) ? "yes" : "no" } $1 == "--field[0].palette.name" { p = $2 } END { print s, p }')"
+check "snapshot in colours (mean saturation > 0.1 ; grey palette : 0)" 1 \
+      "$(convert $W/pal/snapshot_0000.png -colorspace HSL -channel G -separate -format '%[fx:mean > 0.1]' info: 2>&1)"
+
 echo "## A6 : Ctrl-TAB"
 check "toggleRotateLight starts the light rotation (after the first image, AP11)" "1 -1.000" \
       "$(probe 2 togglelight -- --scene.light.on | awk '/scene has/ { r = $NF } $2 == 1 { l = $8 } END { print r, l }')"

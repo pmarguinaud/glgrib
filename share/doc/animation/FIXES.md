@@ -8,8 +8,9 @@ date: 2026-12-25
 
 This branch fixes the problems of `ANIMATION.md` that need no decision (proposals AP2 to AP8),
 then implements the decisions AP9 to AP14, AP16 and DP18 (decorations) taken by the maintainer on
-2026-12-25 (last section). AP15 (keys of the light) is still open. A2 is fixed in the branch of the
-loading study, which owns the slot checks.
+2026-12-25 (section "Decisions"). AP15 (keys of the light) was decided as X3 and is implemented on
+windows-fixes. A2 is fixed in the branch of the loading study, which owns the slot checks. The last
+section keeps a palette changed from the shell across the slot changes of an interpolation.
 
 | # | Problem | Status | How |
 |---|---------------------------------|------|---------------------------------|
@@ -26,7 +27,7 @@ loading study, which owns the slot checks.
 | A11 | palette range during an interpolation | decided (AP12) | range of all the time steps, read at setup |
 | A12 | offscreen file numbers | decided (AP14) | `%N` = frame number off screen |
 | A13 | partial lighting | decided (AP13) | fields and geopoints lit, not the overlays; `light.off`; `--scene.light.twilight` |
-| A14 | keys of the light (Ctrl + arrows) | decision (AP15) | |
+| A14 | keys of the light (Ctrl + arrows) | decided (AP15 = X3), windows-fixes | light on `Alt`-arrows, camera on `Ctrl`-arrows |
 | A15 | title built at every frame | fixed | `strtitle` assigned |
 | A16 | three rules for the date; fixed position and format | fixed | one rule; `--scene.date.x`, `.y`, `.a`, `.format` |
 | A17 | undefined getters, `lightCol`, duplicate lighting code, unchecked options | fixed | removed; `light.h`; ranges and help |
@@ -79,7 +80,7 @@ The interpolated wind now has the arrows of the non-interpolated one (1 pixel di
 `setSceneOptions` copies `light.rotate`, so `Window::toggleRotateLight` (Ctrl-TAB) starts and
 stops the rotation of the light, and the options written by `D` include it. The probe: "scene has
 rotate.on = 1", the light longitude goes 0, −1, −2. The Ctrl-arrows part of W3 is the key choice of
-A14 and is left.
+A14, decided as X3 and done on windows-fixes (light on `Alt`-arrows).
 
 ## Travelling (A7, A8)
 
@@ -176,13 +177,14 @@ No reference image of the existing tests is changed. The three new tests `lightd
 
 # Left
 
-- Decision AP15 (A14, keys of the light) is still open. The decisions AP9 to AP14, AP16 and DP18 are
-  implemented (next section).
-- A2: fixed in loading-fixes (L1). On this branch the crash remains (the clamp of each field's slot
-  is part of L1).
-- A shell change of a palette (`setFieldPaletteOptions`) is not stored in `d.opts.field[j]`, so an
-  interpolation still loses it when the slot changes; the field options given with
-  `--field[i]...` from the shell are kept.
+Nothing is left on this branch:
+
+- A2 (interpolation of fields of different lengths): fixed in loading-fixes (L1), which clamps the
+  slot of each field; on this branch alone the crash remains until both branches are merged.
+- A14 / AP15 (keys of the light): decided as X3 and implemented on windows-fixes (light on
+  `Alt`-arrows, `Ctrl+Shift`-arrows where `Alt` is taken; camera on `Ctrl`-arrows).
+- The decisions AP9 to AP14, AP16 and DP18 are implemented (section "Decisions").
+- The palette changed from the shell is kept by the interpolation (last section).
 
 # Decisions AP9–AP14, AP16, DP18
 
@@ -352,3 +354,27 @@ without `twilight`. A first render showed two unexpected changes, both fixed bef
 
 `travelling`, `interpolation`, `citylight` (`TEST.gif`), `offscreen` (36 images and `TEST.gif`) and
 `tharmonic1`. `MISC.md` has the new options of `travelling`, `interpolation` and `offscreen`.
+
+# Palette changed from the shell, kept by the interpolation
+
+`set --field[i].palette...` goes to `Scene::setFieldPaletteOptions`, which changed the palette of
+the field object only. An interpolation creates the field again from `d.opts.field[i]` whenever
+its slot changes (at every frame while the slot moves between two files), so the palette went back
+to the one of the command line at the next frame. `setFieldPaletteOptions` now stores the palette in
+`d.opts.field[i]`, as `setFieldOptions` does for the other field options given from the shell; any
+later creation of the field (slot change, `--field[i]` from the shell) starts from it.
+
+Check (`tools/check.sh`, 2 checks, 78 in all, all pass): a glgrib window (GLFW) on Xvfb runs the shell
+script `set --field[0].palette.name cold_hot`, `sleep 2`, `get`, `snapshot`, with 2 files,
+`interpolation.frames 200` and `--scene.fps 20`: 2 s later the slot is 0.26 (it has changed at
+every frame since the `set`), `get` gives `cold_hot` and the snapshot is in colours (mean HSL
+saturation 0.58). Before the fix `get` gave `default` and the snapshot was grey (saturation 0).
+
+The 210 tests were rendered (`merge-render/animation-left`) and compared with
+`merge-render/animation-decisions`: no test fails, 191 tests have identical images and the 19 others
+differ only by the known noise (citylight 1 to 4 pixels, contourlabels, isofill_level,
+obstrackaircraft, palette_values, palette_values_grad, particle_stream, precipeurope, precipfixed,
+ptypefixed 42, `ssmigeopoints*`, `stream_*` (0 with `-fuzz 3%`), verticaltkelevel, mpihalo (random
+processor sets), streammotion). No reference image changes: no test sets a palette from the
+shell during an interpolation.
+

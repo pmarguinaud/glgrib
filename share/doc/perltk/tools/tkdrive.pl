@@ -92,7 +92,7 @@ sub next_
   unless ($s)
     {
       &logMsg ('end of steps');
-      $mw->quit () if ($scenario =~ m/^(panels|values|lists|field|leak|pickers)$/o);
+      $mw->quit () if ($scenario =~ m/^(panels|values|lists|field|leak|pickers|format)$/o);
       return;
     }
   my ($name, $code, $delay) = @$s;
@@ -100,6 +100,12 @@ sub next_
   &logMsg ("--- step $nstep $name");
   my $t0 = time ();
   eval { $code->() };
+  # exit called by the GUI (Quit) : Tk's exit is a die, let it go
+  if ($@ =~ m/^_TK_EXIT_\((\d+)\)/o)
+    {
+      &logMsg ("exit $1");
+      die ($@);
+    }
   &logMsg ("STEP ERROR $name: $@") if ($@);
   &logMsg (sprintf ("step %s: %.2f s", $name, time () - $t0));
   $mw->after ($delay, \&next_);
@@ -112,6 +118,71 @@ sub click
   my ($x, $y) = ($w->rootx () + int ($w->width () / 2), $w->rooty () + int ($w->height () / 2));
   &logMsg ("click at $x,$y on " . ($w->can ('cget') ? (eval { $w->cget ('-text') } // ref ($w)) : ref ($w)));
   system ("xdotool mousemove $x $y click 1");
+}
+
+# State of the tabs of a Field panel, and the choices of its type
+sub tabs
+{
+  my ($p) = @_;
+  my $n = $p->{glGrib}{notebook} or return &logMsg ('tabs: no notebook, class ' . ref ($p));
+  &logMsg ('tabs: ' . join (' ', map { "$_=" . $n->pagecget ($_, '-state') } ('general', @Tk::glGribField::TYPE)));
+  my $w = &widget ('--field[0].type');
+  &logMsg ('types: ' . join (' ', map { $_->cget ('-value') } grep { $_->isa ('Tk::Radiobutton') } $w->children ()));
+}
+
+# All the toplevel windows
+sub toplevels
+{
+  my @w = &Tk::MainWindow::Existing ();
+  my @top;
+  while (my $w = shift (@w))
+    {
+      push (@top, $w) if ($w->isa ('Tk::Toplevel'));
+      push (@w, $w->children ());
+    }
+  return @top;
+}
+
+# A dialog waits in a nested event loop : find it from a timer, log its text, save the screen, press a button
+sub answer
+{
+  my ($button, $shot) = @_;
+  $mw->after (2500, sub
+    {
+      my ($d) = grep { $_->isa ('Tk::Dialog') && $_->ismapped () } &toplevels ();
+      unless ($d)
+        {
+          &logMsg ('no dialog');
+          return;
+        }
+      (my $text = $d->Subwidget ('message')->cget ('-text')) =~ s/\n+/ /go;
+      &logMsg ("DIALOG: $text [" . join (' ', map { $_->cget ('-text') } grep { $_->isa ('Tk::Button') } &descendants ($d)) . "] -> $button");
+      if ($shot)
+        {
+          $d->update ();
+          system ("import -window root $out/$shot.screen.png");
+        }
+      $d->Subwidget ("B_$button")->invoke ();
+    });
+}
+
+sub descendants
+{
+  my @w = @_;
+  my @d;
+  while (my $w = shift (@w))
+    {
+      push (@d, $w);
+      push (@w, $w->children ());
+    }
+  return @d;
+}
+
+# Escape in the glgrib window : closes it
+sub escape
+{
+  system ('xdotool search --name "Window #[0-9]+" windowactivate --sync key Escape 2>&1');
+  system ('xdotool search --name "Window #[0-9]+" key --window %1 Escape 2>&1');
 }
 
 sub findButton
@@ -266,20 +337,23 @@ elsif ($scenario eq 'errors')
     &step ('bad float', sub
       {
         $p = &panel ('view');
+        &answer ('OK', 'e00_dialog');
         &widget ('--view.fov')->set ('abc');
         $p->Apply ();
         &logMsg ('get --view.fov: ', &get ('--view.fov'), ' widget: ', ${ &widget ('--view.fov')->getVariable () });
-      });
+      }, 3000);
     &step ('bad float shot', sub { &shot ('e01_badfloat'); $p->destroy (); });
-    &step ('bad colour', sub
+    &step ('bad float and a good change in the same Apply', sub
       {
         $p = &panel ('grid');
+        &answer ('OK');
         &widget ('--grid.on')->set (1);
-        &widget ('--grid.color')->set ('red');
+        &widget ('--grid.resolution')->set ('x');
         $p->Apply ();
-        &logMsg ('get: ', &get ('--grid.on'), ' ', &get ('--grid.color'));
+        &logMsg ('get: ', &get ('--grid.on'), ' ', &get ('--grid.resolution'), ' widgets: ', &widget ('--grid.on')->getValue (), ' ',
+                 ${ &widget ('--grid.resolution')->getVariable () });
         $p->destroy ();
-      });
+      }, 3000);
     &step ('missing file', sub
       {
         $p = &panel ('field[1]');
@@ -291,26 +365,47 @@ elsif ($scenario eq 'errors')
     &step ('palette not in the database', sub
       {
         $p = &panel ('field[0]');
+        &answer ('OK');
         &widget ('--field[0].palette.name')->set ('nopalette');
         $p->Apply ();
-        &logMsg ('get: ', &get ('--field[0].palette.name'));
+        &logMsg ('get: ', &get ('--field[0].palette.name'), ' widget: ', ${ &widget ('--field[0].palette.name')->getVariable () });
         $p->destroy ();
-      });
-    &step ('Escape in the glgrib window', sub
-      {
-        system ('xdotool search --name "Window #0" windowactivate --sync key Escape 2>&1');
-        system ('xdotool search --name "Window #0" key --window %1 Escape 2>&1');
       }, 3000);
-    &step ('after Escape: open a panel', sub
+    &step ('wrong option in the Text window', sub
       {
         $p = &panel ('grid');
-      });
-    &step ('after Escape: Apply', sub
+        &answer ('OK');
+        $p->Text_ ();
+        my ($t) = grep { $_->isa ('Tk::glGribTextOptions') } &toplevels ();
+        $t->{text}->Contents ("--grid.on --grid.nosuch 1\n");
+        $t->Apply ();
+        &logMsg ('get: ', &get ('--grid.on'));
+        $t->destroy ();
+        $p->destroy ();
+      }, 3000);
+    &step ('Escape in the glgrib window', \&escape, 3000);
+    &step ('after Escape: open a panel, Restart', sub
       {
+        &answer ('Restart', 'e03_closed');
+        $mw->createPanel ('grid');
+        &logMsg ('windows after Restart: ', join (' ', eval { 'glGrib::glfw'->window () }));
+      }, 4000);
+    &step ('after Restart: grid on', sub
+      {
+        $p = &panel ('grid');
+        &widget ('--grid.on')->set (1);
+        $p->Apply ();
+        &logMsg ('get: ', &get ('--grid.on'));
+      }, 2000);
+    &step ('after Restart shot', sub { &shot ('e04_restart'); });
+    &step ('Escape again', \&escape, 3000);
+    &step ('after Escape: Apply, Quit', sub
+      {
+        &answer ('Quit');
         &widget ('--grid.on')->set (0);
         $p->Apply ();
-      });
-    &step ('after Escape shot', sub { &shot ('e03_after_escape'); });
+        &logMsg ('still running after Quit');
+      }, 3000);
     &step ('quit', sub { $mw->quit (); });
   }
 elsif ($scenario eq 'lists')
@@ -364,8 +459,31 @@ elsif ($scenario eq 'field')
         &logMsg ('get: ', &get ('--field[0].type'), ' | ', &get ('--field[0].contour.levels'));
       }, 3000);
     &step ('contour shot', sub { $p->{glGrib}{notebook}->raise ('contour'); $p->update (); &shot ('f02_contour'); });
-    &step ('type PARTICLE', sub { &widget ('--field[0].type')->set ('PARTICLE'); });
+    &step ('type PARTICLE', sub { &widget ('--field[0].type')->set ('PARTICLE'); &tabs ($p); });
     &step ('particle shot', sub { &shot ('f03_particle'); });
+    &step ('type VERTICAL', sub { &widget ('--field[0].type')->set ('VERTICAL'); &tabs ($p); });
+  }
+elsif ($scenario eq 'format')
+  {
+    # An option type unknown to the GUI (FORMAT of palette-fixes) : a string entry
+    my $p;
+    &step ('colorbar panel', sub
+      {
+        $p = &panel ('colorbar');
+        my $w = &widget ('--colorbar.format');
+        &logMsg ('colorbar.format widget: ' . ($w ? ref ($w) : 'none'));
+        &widget ('--colorbar.on')->set (1);
+        $w->set ('%.1f') if ($w);
+        $p->Apply ();
+        &logMsg ('get: ', &get ('--colorbar.on'), ' ', &get ('--colorbar.format'));
+      }, 2000);
+    &step ('colorbar shot', sub
+      {
+        # The format is at the bottom of the panel
+        $_->yview (moveto => 1) for (grep { $_->can ('yview') } &descendants ($p));
+        $p->update ();
+        &shot ('t01_format');
+      });
   }
 elsif ($scenario eq 'leak')
   {
@@ -440,6 +558,17 @@ elsif ($scenario eq 'pickers')
         &logMsg ('get: ', &get ('--grid.color'), ' ', &get ('--grid.labels.font.color.background'));
       }, 2000);
     &step ('colour shot', sub { &shot ('k04_after'); });
+    &step ('colour picker: alpha', sub
+      {
+        my $g = &panel ('grid');
+        $answer->('Tk::glGribColorPicker', 'k05_alpha', sub { $_[0]{a} = 128; $_[0]{done}++; });
+        &widget ('--grid.color')->chooseRGB (0);
+        &logMsg ('colour widget with alpha 128: ', ${ &widget ('--grid.color')->{variable} });
+        $g->Apply ();
+        &logMsg ('get: ', &get ('--grid.color'));
+        &widget ('--grid.color')->set ('#00FF00FF');
+        &logMsg ('button of #00FF00FF: ', &widget ('--grid.color')->{button}->cget ('-background'));
+      }, 2000);
   }
 elsif ($scenario eq 'clicks')
   {

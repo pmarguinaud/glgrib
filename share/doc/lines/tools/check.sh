@@ -200,6 +200,19 @@ check "selector level = 1 on GSHHS_h_L1 : every record"       "$(probe shp $C/sh
 check "selector on GSHHS_h_L1 : under 2 s and 40 MB more"     yes \
       "$(awk -v t0=$t0 -v t1=$t1 -v m0=$m0 -v m1=$m1 'BEGIN { if ((t1 - t0 < 2) && (m1 - m0 < 40000)) print "yes" }')"
 
+echo "## NP13 : far side of the globe hidden"
+nonblack () { convert $W/run-$1/TEST_0000.png -threshold 0 -format '%[fx:round(mean*w*h)]' info:; }
+F="--coast.lines.lonmin -60 --coast.lines.lonmax 60 --coast.lines.latmin -90 --coast.lines.latmax 90"
+glgrib far_persp --coast.on $F --border.on ${F//coast/border} --view.lon 180
+glgrib far_ortho --coast.on $F --view.lon 180 --view.transformation ORTHOGRAPHIC
+glgrib far_latlon --coast.on $F --view.projection LATLON
+glgrib near_persp --coast.on $F --view.lon 0
+check "globe centred on 180 : Europe and Africa hidden"       0   "$(nonblack far_persp)"
+check "same, orthographic camera"                             0   "$(nonblack far_ortho)"
+check "plane projection unchanged : Europe and Africa drawn"  yes "$([ "$(nonblack far_latlon)" -gt 1000 ] && echo yes)"
+check "globe centred on 0 : Europe and Africa drawn"          yes "$([ "$(nonblack near_persp)" -gt 1000 ] && echo yes)"
+check "no option lines.far"                                   0   "$($G/bin/glgrib --pod 2>/dev/null | grep -c 'lines\.far')"
+
 rm -rf $W
 
 echo

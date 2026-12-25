@@ -51,7 +51,19 @@ void Lines::render (const View & view, const OptionsLight & light) const
   program->set ("color0", opts.color);
   program->set ("scale", opts.scale);
 
+  // Globe : the far hemisphere is hidden as the sphere would hide it
+  const bool far = ! view.isPlane ();
+  program->set ("far_hide", far);
+  if (far)
+    {
+      program->set ("far_plane", view.getFarSidePlane ());
+      glEnable (GL_CLIP_DISTANCE0);
+    }
+
   LineStrips::render (view, light);
+
+  if (far)
+    glDisable (GL_CLIP_DISTANCE0);
 
   view.delMVP (program);
 

@@ -11,6 +11,8 @@
 //   scale   S OPT...             : getScale and scale of the contour labels after setScale (S)
 //   pref    OPT...               : type and palette of the field created (preferences of glGrib.db)
 //   save    OPT...               : Field::saveOptions, as Ctrl-S (Window::saveCurrentPalette) does
+//   vdiff   TYPE U1 V1 U2 V2     : norm and direction of a vector field with diff.on, against
+//                                  the difference computed here at a few points
 
 #include <iostream>
 #include <iomanip>
@@ -257,6 +259,38 @@ void save (glGrib::Loader * ld, const std::vector<std::string> & a)
   delete f;
 }
 
+void vdiff (glGrib::Loader * ld, const std::string & type, const std::vector<std::string> & files)
+{
+  auto * f = glGrib::Field::create (parse ({"--type", type, "--user_pref.off", "--diff.on",
+                                            "--path", files[0], files[1], files[2], files[3]}), ld);
+  glGrib::OptionsGeometry og;
+  std::vector<glGrib::BufferPtr<float>> w (4);
+  std::vector<glGrib::FieldMetadata> m (4);
+  for (int k = 0; k < 4; k++)
+    ld->load (&w[k], glGrib::OptionFieldRef (files[k]), og, &m[k]);
+  const int n = f->getGeometry ()->getNumberOfPoints ();
+  double enorm = 0, edir = 0, nmax = 0;
+  int np = 0;
+  for (int k = 1; k <= 7; k++)
+    {
+      int i = static_cast<int> ((static_cast<long> (n) * k) / 8);
+      double du = double (w[0][i]) - double (w[2][i]), dv = double (w[1][i]) - double (w[3][i]);
+      double N = std::sqrt (du * du + dv * dv);
+      double D = 180.0 / M_PI * std::atan2 (dv, du);
+      double gN = f->values[0][i], gD = f->values[1][i];
+      double dd = std::abs (std::remainder (gD - D, 360.0));
+      std::cout << "  point " << i << " : expected norm " << N << " direction " << D
+                << ", field " << gN << " " << gD << std::endl;
+      enorm = std::max (enorm, std::abs (gN - N));
+      edir = std::max (edir, N > 0.1 ? dd : 0.0);
+      nmax = std::max (nmax, N);
+      np++;
+    }
+  std::cout << type << " points=" << np << " max norm error=" << (enorm < 1e-3 ? "<1e-3" : std::to_string (enorm))
+            << " max direction error=" << (edir < 1e-2 ? "<1e-2" : std::to_string (edir)) << std::endl;
+  delete f;
+}
+
 int main (int argc, const char * argv[])
 {
   std::string which = argc > 1 ? argv[1] : "";
@@ -296,6 +330,8 @@ int main (int argc, const char * argv[])
         pref (&ld, std::vector<std::string> (argv + 2, argv + argc));
       else if (which == "save")
         save (&ld, std::vector<std::string> (argv + 2, argv + argc));
+      else if (which == "vdiff")
+        vdiff (&ld, argv[2], std::vector<std::string> (argv + 3, argv + argc));
       else if (which == "value")
         value (&ld, argv[2], std::vector<std::string> (argv + 3, argv + argc));
       else

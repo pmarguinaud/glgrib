@@ -129,7 +129,7 @@ out=$(cd $W && HOME=$H1 $P save --path $T0 --palette.name viridis --palette.min 
 check "Ctrl-S creates ~/.glGribrc/glGrib.db from the installed one" "Created $H1/.glGribrc/glGrib.db from $DB" \
   "$(echo "$out" | sed -n 1p)"
 check "Ctrl-S prints what and where" \
-  "Saved the palette of GRIB2 0/0/0 into $H1/.glGribrc/glGrib.db : --palette.name \"viridis\" --palette.min \"250\" --palette.max \"300\"" \
+  "Saved the palette of GRIB2 0/0/0 and paramId 130 into $H1/.glGribrc/glGrib.db : --palette.name \"viridis\" --palette.min \"250\" --palette.max \"300\"" \
   "$(echo "$out" | sed -n 2p)"
 check "Ctrl-S stores the palette only" '--palette.name "viridis" --palette.min "250" --palette.max "300"' \
   "$(sqlite3 $H1/.glGribrc/glGrib.db 'SELECT options FROM GRIB2OPTIONS WHERE discipline = 0 AND parameterCategory = 0 AND parameterNumber = 0;')"
@@ -167,6 +167,111 @@ check "installed glGrib.db : no CLNOMA = diff, no prmsl entry" 0 \
   "$(sqlite3 $DB "SELECT COUNT(*) FROM CLNOMA2OPTIONS WHERE CLNOMA IN ('diff', 'MSLPRESSURE');")$(sqlite3 $DB 'SELECT COUNT(*) FROM GRIB2OPTIONS WHERE discipline = 0 AND parameterCategory = 3 AND parameterNumber = 1;' | sed 's/^0$//')"
 check "prmsl with the installed glGrib.db : SCALAR, default palette" "type=SCALAR palette=default" \
   "$(cd $W && HOME=$H1 $P pref --path $PR | cut -d' ' -f1-2)"
+
+echo "## FP10 : geometry.frame, hilo, diff for every type; warnings"
+A="$NP --field[0].geometry.frame.width 5 --view.lon 2 --view.lat 46.7 --view.fov 6"
+AT=$D/aro2.5/SURFTEMPERATURE.grb
+AUV="$D/aro2.5/S090WIND.U.PHYS.grb $D/aro2.5/S090WIND.V.PHYS.grb"
+for t in SCALAR CONTOUR ISOFILL VECTOR STREAM PARTICLE VERTICAL
+do
+  case $t in
+    VECTOR|STREAM|PARTICLE) F="--field[0].path $AUV" ;;
+    VERTICAL) F="--field[0].path $AT $AT --field[0].vertical.lon 0 4 --field[0].vertical.lat 45 48 --field[0].vertical.height.constant.on --field[0].vertical.height.constant.levels 0 0.02" ;;
+    *) F="--field[0].path $AT" ;;
+  esac
+  render frame_on_$t --field[0].type $t $F $A --field[0].geometry.frame.on
+  render frame_off_$t --field[0].type $t $F $A
+  check "geometry.frame drawn by $t" differ "$(ndiff frame_on_$t frame_off_$t)"
+done
+for t in ISOFILL VECTOR STREAM PARTICLE
+do
+  case $t in
+    ISOFILL) F="--field[0].path $TT" ;;
+    *) F="--field[0].path $UV" ;;
+  esac
+  render hilo_on_$t --field[0].type $t $F $NP --field[0].hilo.on
+  render hilo_off_$t --field[0].type $t $F $NP
+  check "hilo labels drawn by $t" differ "$(ndiff hilo_on_$t hilo_off_$t)"
+done
+G1=$D/glob01
+for t in VECTOR STREAM PARTICLE
+do
+  check "$t diff : norm and direction of (u1 - u2, v1 - v2) at 7 points" \
+    "$t points=7 max norm error=<1e-3 max direction error=<1e-2" \
+    "$($P vdiff $t $G1/pl_700_u.grib2 $G1/pl_700_v.grib2 $G1/pl_925_u.grib2 $G1/pl_925_v.grib2 2>&1 | tail -1)"
+done
+for t in ISOFILL STREAM PARTICLE
+do
+  case $t in
+    ISOFILL) F="--path $TT" ;;
+    *) F="--path $UV" ;;
+  esac
+  check "geometry.height.on on $t : warning, field created" \
+    "Warning: geometry.height.on is not supported by $t fields; ignored|type=$t" \
+    "$($P pref --user_pref.off --type $t $F --geometry.height.on 2>&1 | cut -d' ' -f1-9 | tr '\n' '|' | sed 's/ palette=.*//')"
+done
+for t in VECTOR STREAM PARTICLE CONTOUR ISOFILL VERTICAL
+do
+  case $t in
+    VECTOR|STREAM|PARTICLE) F="--path $UV" ;;
+    VERTICAL) F="--path $AT $AT --vertical.lon 0 4 --vertical.lat 45 48 --vertical.height.constant.on --vertical.height.constant.levels 0 0.02" ;;
+    *) F="--path $TT" ;;
+  esac
+  check "mpiview.on on $t : warning" "Warning: mpiview.on is not supported by $t fields; ignored" \
+    "$($P pref --user_pref.off --type $t $F --mpiview.on 2>&1 | grep Warning)"
+done
+check "no warning for SCALAR with geometry.height.on and mpiview.on" 0 \
+  "$($P pref --user_pref.off --path $TT --geometry.height.on --mpiview.on 2>&1 | grep -c Warning)"
+
+echo "## FP12 : sign of a difference in the help, difference in the title"
+check "help of --field[].diff.on gives the sign" 1 \
+  "$($G/bin/glgrib --help-long --field[0].diff 2>&1 | grep -c 'path\[slot\] - path\[slot+1\] : first path minus second')"
+TD="--field[0].diff.on --field[0].path $D/interp/01.grb $D/interp/36.grb --field[0].scale 1.01 --view.lon 2 --view.lat 46.7 --view.fov 5 $NP --scene.title.on"
+render title_auto $TD
+render title_text $TD --scene.title.text "  0/  0/  0 (difference)"
+render title_nodiff --field[0].path $D/interp/01.grb --field[0].scale 1.01 --view.lon 2 --view.lat 46.7 --view.fov 5 $NP --scene.title.on
+render title_nodiff_text --field[0].path $D/interp/01.grb --field[0].scale 1.01 --view.lon 2 --view.lat 46.7 --view.fov 5 $NP --scene.title.on --scene.title.text "  0/  0/  0"
+check "title of a difference : NAME (difference)" same "$(ndiff title_auto title_text)"
+check "title of a field : NAME" same "$(ndiff title_nodiff title_nodiff_text)"
+
+echo "## LP13 (b) : preferences keyed by paramId (table PARAMID2OPTIONS)"
+H3=$W/home3 H4=$W/home4 H5=$W/home5
+mkdir -p $H3 $H4/.glGribrc $H5/.glGribrc
+check "installed glGrib.db : 8 paramId entries, palette options only" "8|0" \
+  "$(sqlite3 $DB 'SELECT COUNT(*) FROM PARAMID2OPTIONS;')|$(sqlite3 $DB 'SELECT options FROM PARAMID2OPTIONS;' | tr ' ' '\n' | grep '^--' | grep -vc '^--palette\.')"
+check "GRIB1 t850 (paramId 130) : palette of GRIB2 0/0/0" "type=SCALAR palette=cold_hot_temp min=253.15 max=313.15" \
+  "$(cd $W && HOME=$H3 $P pref --path $D/t850.grib | cut -d' ' -f1-4)"
+check "GRIB1 2 m temperature (paramId 167) : same palette" "palette=cold_hot_temp" \
+  "$(cd $W && HOME=$H3 $P pref --path $D/2m_temperature.grib | cut -d' ' -f2)"
+check "GRIB1 z500 (paramId 129, no entry) : default palette" "palette=default" \
+  "$(cd $W && HOME=$H3 $P pref --path $D/z500.grb | cut -d' ' -f2)"
+check "colours given : the preference is not applied (no name nor range of the preference)" "palette=default min=3.40282e+38 colors=2" \
+  "$(cd $W && HOME=$H3 $P pref --path $D/t850.grib --palette.colors blue red | awk '{ print $2, $3, $5 }')"
+# Order of the lookups : GRIB2 before paramId
+\cp -f $DB $H4/.glGribrc/glGrib.db
+sqlite3 $H4/.glGribrc/glGrib.db "UPDATE GRIB2OPTIONS SET options = '--palette.name magma' WHERE discipline = 0 AND parameterCategory = 0 AND parameterNumber = 0; UPDATE PARAMID2OPTIONS SET options = '--palette.name viridis' WHERE paramId = 130;"
+check "GRIB2 temperature : GRIB2 entry before paramId entry" "palette=magma" \
+  "$(cd $W && HOME=$H4 $P pref --path $T0 | cut -d' ' -f2)"
+check "GRIB1 temperature : paramId entry" "palette=viridis" \
+  "$(cd $W && HOME=$H4 $P pref --path $D/t850.grib | cut -d' ' -f2)"
+# Ctrl-S
+out=$(cd $W && HOME=$H3 $P save --path $D/z500.grb --palette.name viridis --palette.min 5000 --palette.max 6000 2>&1 | tail -1)
+check "Ctrl-S on a GRIB1 field : stored under its paramId" \
+  "Saved the palette of paramId 129 into $H3/.glGribrc/glGrib.db : --palette.name \"viridis\" --palette.min \"5000\" --palette.max \"6000\"" "$out"
+check "Ctrl-S on a GRIB1 field : PARAMID2OPTIONS entry" '--palette.name "viridis" --palette.min "5000" --palette.max "6000"' \
+  "$(sqlite3 $H3/.glGribrc/glGrib.db 'SELECT options FROM PARAMID2OPTIONS WHERE paramId = 129;')"
+check "Ctrl-S on a GRIB1 field : palette applied back" "palette=viridis min=5000 max=6000" \
+  "$(cd $W && HOME=$H3 $P pref --path $D/z500.grb | cut -d' ' -f2-4)"
+check "Ctrl-S on a field with a CLNOMA : no paramId entry" "0" \
+  "$(cd $W && HOME=$H3 $P save --path $TT --palette.name magma > /dev/null 2>&1; sqlite3 $H3/.glGribrc/glGrib.db 'SELECT COUNT(*) FROM PARAMID2OPTIONS WHERE options LIKE "%magma%";')"
+check "Ctrl-S leaves the installed glGrib.db unchanged" "$sum0" "$(md5sum < $DB)"
+# User database of an older glgrib (no table PARAMID2OPTIONS)
+git -C $G show 85bfe10e:share/glgrib/glGrib.db > $H5/.glGribrc/glGrib.db
+check "user database without PARAMID2OPTIONS : GRIB1 field, default palette, no error" "type=SCALAR palette=default" \
+  "$(cd $W && HOME=$H5 $P pref --path $D/t850.grib 2>&1 | cut -d' ' -f1-2)"
+(cd $W && HOME=$H5 $P save --path $D/t850.grib --palette.name magma > /dev/null 2>&1)
+check "user database without PARAMID2OPTIONS : Ctrl-S creates the table" '--palette.name "magma"' \
+  "$(sqlite3 $H5/.glGribrc/glGrib.db 'SELECT options FROM PARAMID2OPTIONS WHERE paramId = 130;' 2>&1)"
 
 echo
 echo "$fail failure(s)"

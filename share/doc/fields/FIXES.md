@@ -9,16 +9,17 @@ date: 2026-12-25
 This branch fixes the problems of `FIELDS.pdf` that need no decision and that belong to this topic:
 F5, F6, F8, F9, F10, and the code items of F11 that are not owned by another study (proposals
 FP4 to FP8, FP9 in part). The problems shared with other studies are left to their owners, and
-the decisions F2 and F12 are left to the maintainer. F7 was fixed after the decision X1
-(`share/doc/decisions/DECISIONS.md`): see "Decision X1".
+the decisions F2 and F12 were left to the maintainer. F7 was fixed after the decision X1
+(`share/doc/decisions/DECISIONS.md`): see "Decision X1"; F2 and F12 after the decisions FP10 and
+FP12, with the preferences keyed by `paramId` (LP13 b): see "Decisions FP10, FP12, LP13 (b)".
 
-`tools/check.sh` checks each fix (17 cases, and 15 for X1, all passing). It uses `tools/probe.cc`, with a new
-case `scale`, and a few images.
+`tools/check.sh` checks each fix (17 cases, 15 for X1, and 41 for FP10, FP12 and LP13 b, all
+passing). It uses `tools/probe.cc`, with new cases `scale` and `vdiff`, and a few images.
 
 | # | Status | How |
 |---|------------|---------------------------------------------|
 | F1 | fixed in loading-fixes | `missing` passed to the CONTOUR and vector loads (L9) |
-| F2 | left: decision | options supported by some types only (FP10) |
+| F2 | fixed (decision FP10) | `geometry.frame` for every type, `hilo` for ISOFILL and the vector types, `diff` for the vector types; warnings for `geometry.height` and `mpiview` |
 | F3 | left for loading-fixes | slot checks (L1) |
 | F4 | left for loading-fixes | missing value of diff and interpolation (L5) |
 | F5 | fixed | missing points skipped, ties broken by index, at least one ring, one ring more |
@@ -28,7 +29,8 @@ case `scale`, and a few images.
 | F9 | fixed | VERTICAL uses `visible.on` and `opts.scale` |
 | F10 | fixed | virtual palette range; 0 .. max speed for STREAM and PARTICLE |
 | F11 | fixed in part | ISOFILL derives from `Field`; CONTOUR protects a constant height; `setScale` rescales the contour labels. Left: `fatal.on` (windows W7), "vector components" message (loading L9), interpolation rebuilds (animation A4) |
-| F12 | left: decision | sign and title of a difference (FP12) |
+| F12 | fixed (decision FP12) | sign kept and documented in the help; "NAME (difference)" in the title |
+| LP13 (b) | done | preferences also keyed by `paramId` (table `PARAMID2OPTIONS`), lookup and `Ctrl-S` |
 
 # Changes
 
@@ -146,6 +148,123 @@ back, that an old user database (the `glGrib.db` of master, plus an entry with `
 `--vector` options) gives its palettes only, and that a difference renders the same image with and
 without `user_pref`.
 
+# Decisions FP10, FP12, LP13 (b)
+
+Decided (`share/doc/decisions/ANSWERS.md`): FP10, implement `geometry.frame` for every type,
+`hilo` for ISOFILL and the vector types, `diff` for the vector types (this replaces the rejection
+of LP14), and warn for the rest; FP12, keep the sign, document it, "difference" in the title;
+LP13 (b), preferences also keyed by `paramId`.
+
+## FP10: shared options
+
+- **`geometry.frame`.** `Field::renderFrame` now checks `geometry.frame.on` and that the geometry
+  has a frame, and every type calls it at the end of its `render`: CONTOUR, ISOFILL, STREAM,
+  PARTICLE and VERTICAL were added to SCALAR and VECTOR. VERTICAL draws the frame of the grid of
+  its fields (also on plane projections, where the section itself is not drawn).
+- **`hilo`.** ISOFILL calls `setupHilo` on its values, as SCALAR does; VECTOR, STREAM and PARTICLE
+  on the norm (after `uv2nd`, so with the map factor of stretched grids, and with the missing
+  points of the norm). The labels are drawn after the field.
+- **`diff` for the vector types.** VECTOR, STREAM and PARTICLE pass `diff.on` to the two loads of
+  the components: `Loader::load` with `mult = 2` reads `path[2 slot + base] − path[2 (slot + 1) + base]`,
+  that is u and v of the pair `slot` minus those of the pair `slot + 1`. The norm and the direction
+  are then those of the difference vector; STREAM draws the lines of the difference, PARTICLE moves
+  its particles with it. No rejection of `diff.on` for vectors was left on this branch (it was on
+  `loading-fixes` only, removed by 9e86a1ac). `tools/probe.cc vdiff` compares the norm and the
+  direction with the difference computed from the four files at 7 points (700 and 925 hPa winds
+  of `glob01`): equal to 10^−3^ m/s and 10^−2^ degree for the three types.
+- **Warnings.** `Field::create` holds a list of (option, types) and prints, for a field whose
+  option is on and whose type is in the list,
+  `Warning: geometry.height.on is not supported by ISOFILL fields; ignored`; the field is
+  created. The list: `geometry.height.on` for ISOFILL, STREAM, PARTICLE; `mpiview.on` for every
+  type but SCALAR; and, for VERTICAL, `hilo.on` and `diff.on` (the last two "no" cells of the
+  matrix that the decision does not implement; VERTICAL has its own heights, so
+  `geometry.height` is not in its list).
+
+![`geometry.frame.on` (width 5) on the Lambert grid of `aro2.5`, for every type (PARTICLE is
+black in its first frame; the section of VERTICAL, along 45 N .. 48 N, is too thin to see at this
+scale). Before, only SCALAR and VECTOR drew it.](fig/fp10_frame.png)
+
+![`hilo.on` for ISOFILL (t224 temperature), VECTOR, STREAM and PARTICLE (t224 wind, norm). Before,
+none of them drew labels.](fig/fp10_hilo.png)
+
+![`diff.on` with VECTOR: wind at 700 hPa, at 925 hPa, and their difference (norm in colour,
+arrows of the difference). Before, `diff` was ignored and the image was the 700 hPa
+wind.](fig/fp10_diff.png)
+
+## FP12: sign and title of a difference
+
+- The sign stays `path[slot] − path[slot+1]`. The help says so:
+  `--field[0].diff.on`: "Show the difference path[slot] - path[slot+1] : first path minus second
+  (u and v pairs for vector types)"; `--diff.on`: "Enable difference mode : first file of
+  diff.path minus second".
+- **Title.** When `scene.title.on` shows the name of the field (no `scene.title.text`),
+  `Scene::updateTitle` appends " (difference)" for a field with `diff.on`: `t (difference)`,
+  `SURFTEMPERATURE (difference)`. This short form was chosen because the title is one line in a
+  corner and the order of the terms is in the help; the file names were not added (long paths).
+  The name used in the file names of the snapshots (`%F`) is not changed.
+
+![Title of `scalar_diff` with `scene.title.on`: the field has no CLNOMA nor shortName on this
+branch, hence the GRIB2 numbers.](fig/fp12_title.png)
+
+## LP13 (b): preferences keyed by `paramId`
+
+- `FieldMetadata` gets `paramId`, read with ecCodes for GRIB1 and GRIB2 (0 when unknown).
+- **Lookup.** `getUserPref` reads `CLNOMA2OPTIONS`, then `GRIB2OPTIONS`, then the new table
+  `PARAMID2OPTIONS (paramId INTEGER PRIMARY KEY, OPTIONS VARCHAR (500))`. A user database made
+  by an older glgrib has no such table: the third lookup is then skipped (checked in
+  `sqlite_master`).
+- **`Ctrl-S`.** `saveOptions` writes as before the CLNOMA entry (if the field has a CLNOMA) and the
+  GRIB2 entry (if it has a GRIB2 parameter), and now the `paramId` entry when the field has a
+  `paramId` and no CLNOMA. A GRIB2 field writes both its GRIB2 and its `paramId` entries: the GRIB2
+  entry is read first, so writing only the `paramId` one would not bring the palette back. The
+  table is created if the user database has none. Message:
+  `Saved the palette of paramId 129 into ~/.glGribrc/glGrib.db : ...`, or
+  `GRIB2 0/0/0 and paramId 130` for a GRIB2 field.
+- **Colours or values given: no preference.** A first full render showed that `contour5`,
+  `contour9`, `shading`, `tempcontour` and `z500t850` changed: they show GRIB1 temperatures
+  (paramId 130 and 167) with `--palette.colors` and/or `--palette.values` but no `--palette.name`,
+  and the per-option rule of X1 (options given win, the others come from the preference) gave
+  them the name `cold_hot_temp` and the range 253.15 .. 313.15 of the new entries over their own
+  colours. This is not the intended preference. `getUserPref` now returns without applying the
+  preference when the field was given `--palette.colors` or `--palette.values` (a colour table
+  of the user's own). Other palette options given (`name`, `min`, `max`...) still win option by
+  option over the preference, as with X1: a first try that skipped the preference for any
+  `--palette.*` option changed 22 other tests (`isofilltemp`, `interpolation`, the `vertical*`
+  tests...), which give a palette name and take the range from the CLNOMA or GRIB2 preference.
+- **Installed database.** `share/glgrib/glGrib.db` gets the table, filled from `GRIB2OPTIONS` by
+  `tools/paramid.sh`: for each GRIB2 entry it writes a GRIB2 message from the sample of ecCodes
+  with `grib_set` (discipline, category, number) on six usual levels (surface, 850 hPa, 2 m and
+  10 m above the ground, hybrid level 1, entire atmosphere) and reads its `paramId` with
+  `grib_get` (ecCodes 2.34.1); every `paramId` found gets the options of the entry. The GRIB2
+  lookup of glgrib ignores the level, so a GRIB2 entry gives several `paramId`. Discipline 192,
+  category 128 is the ECMWF local encoding of the GRIB1 table 128, whose `paramId` is the number
+  (ecCodes still maps 192/128/4, 5, 6 so); ecCodes 2.34 no longer maps 192/128/235 (skt, now
+  WMO 0/0/17), so the script adds this rule. The 8 entries (palette options only, X1) are in
+  the table below.
+
+| GRIB2 entry | `paramId` | Palette |
+|---|---|---|
+| 0/0/0 | 130 t, 167 2t | `cold_hot_temp` 253.15 .. 313.15 |
+| 0/3/5 | 156 gh, 228002 orog | `topo` 0 .. 8000 |
+| 0/6/1 | 228164 tcc | `cloud` 0 .. 100 |
+| 0/19/11 | 260155 tke | `brg` |
+| 2/3/18 | 260360 sot | `cold_hot_temp` 253.15 .. 313.15 |
+| 192/128/235 | 235 skt | `cold_hot_temp` 253.15 .. 313.15 |
+
+- `db/paramid.sql` is the SQL applied, `db/paramid.diff` the difference of the `sqlite3 .dump`
+  of the whole database before and after (the table and its 8 rows only).
+- **Tests.** No test image changes: the GRIB1 tests that show a field of these `paramId`
+  (temperatures 130 and 167: `contour5`, `contour9`, `shading`, `tempcontour`, `z500t850`) all
+  give their palette; the other GRIB1 tests show parameters without an entry (`sst` 34, `z` 129,
+  `msl` 151, `tp` 228, `u`/`v`, `vo`, `10fg6`). A GRIB1 temperature shown without a palette, such as
+  `glgrib share/glgrib/testdata/t850.grib`, now gets `cold_hot_temp` 253.15 .. 313.15, as the
+  same field in GRIB2 does.
+- Note for the merge with `palette-fixes`: the decision P4 removes the built-in palettes
+  `cold_hot_temp` and `cloud`, used by 6 of the 8 new entries as by the GRIB2 entries.
+
+![`t850.grib` (GRIB1, paramId 130) without a palette: before (default palette) and after
+(preference `cold_hot_temp` 253.15 .. 313.15 of the GRIB2 temperature).](fig/lp13_t850.png)
+
 # Checks
 
 `share/doc/fields/tools/check.sh`, run from the top of the tree after the build:
@@ -190,6 +309,50 @@ ok     diff rendered with and without user_pref : same image
 ok     installed glGrib.db : no option other than --palette.*
 ok     installed glGrib.db : no CLNOMA = diff, no prmsl entry
 ok     prmsl with the installed glGrib.db : SCALAR, default palette
+## FP10 : geometry.frame, hilo, diff for every type; warnings
+ok     geometry.frame drawn by SCALAR
+ok     geometry.frame drawn by CONTOUR
+ok     geometry.frame drawn by ISOFILL
+ok     geometry.frame drawn by VECTOR
+ok     geometry.frame drawn by STREAM
+ok     geometry.frame drawn by PARTICLE
+ok     geometry.frame drawn by VERTICAL
+ok     hilo labels drawn by ISOFILL
+ok     hilo labels drawn by VECTOR
+ok     hilo labels drawn by STREAM
+ok     hilo labels drawn by PARTICLE
+ok     VECTOR diff : norm and direction of (u1 - u2, v1 - v2) at 7 points
+ok     STREAM diff : norm and direction of (u1 - u2, v1 - v2) at 7 points
+ok     PARTICLE diff : norm and direction of (u1 - u2, v1 - v2) at 7 points
+ok     geometry.height.on on ISOFILL : warning, field created
+ok     geometry.height.on on STREAM : warning, field created
+ok     geometry.height.on on PARTICLE : warning, field created
+ok     mpiview.on on VECTOR : warning
+ok     mpiview.on on STREAM : warning
+ok     mpiview.on on PARTICLE : warning
+ok     mpiview.on on CONTOUR : warning
+ok     mpiview.on on ISOFILL : warning
+ok     mpiview.on on VERTICAL : warning
+ok     no warning for SCALAR with geometry.height.on and mpiview.on
+## FP12 : sign of a difference in the help, difference in the title
+ok     help of --field[].diff.on gives the sign
+ok     title of a difference : NAME (difference)
+ok     title of a field : NAME
+## LP13 (b) : preferences keyed by paramId (table PARAMID2OPTIONS)
+ok     installed glGrib.db : 8 paramId entries, palette options only
+ok     GRIB1 t850 (paramId 130) : palette of GRIB2 0/0/0
+ok     GRIB1 2 m temperature (paramId 167) : same palette
+ok     GRIB1 z500 (paramId 129, no entry) : default palette
+ok     colours given : the preference is not applied (no name nor range of the preference)
+ok     GRIB2 temperature : GRIB2 entry before paramId entry
+ok     GRIB1 temperature : paramId entry
+ok     Ctrl-S on a GRIB1 field : stored under its paramId
+ok     Ctrl-S on a GRIB1 field : PARAMID2OPTIONS entry
+ok     Ctrl-S on a GRIB1 field : palette applied back
+ok     Ctrl-S on a field with a CLNOMA : no paramId entry
+ok     Ctrl-S leaves the installed glGrib.db unchanged
+ok     user database without PARAMID2OPTIONS : GRIB1 field, default palette, no error
+ok     user database without PARAMID2OPTIONS : Ctrl-S creates the table
 
 0 failure(s)
 ```
@@ -221,15 +384,33 @@ and `contourlabels`, `glob025verticaltke`, `obskmglobe`, `verticaltkelevel`, `is
 that the cleaning removed (16 tests give `user_pref.off`, the pressure tests give their type), so
 no reference image changes for X1.
 
+## Render after the decisions FP10, FP12, LP13 (b)
+
+The 207 tests were rendered again with the three commits (`merge-render/fields-decisions`) and
+compared with the render of X1 (`merge-render/fields-x1`): no test failed, the warnings printed
+are the same, 184 tests have identical frames, and the 23 others differ by run-to-run noise only
+(`citylight`, `mpihalo`, `palette_values*`, `particle_stream`, `ptypefixed`, `ssmigeopoint*`,
+`stream_*`, `streammotion`, and `contourlabels`, `glob025verticaltke`, `isofill_level`,
+`joachim`, `obskmglobe`, `obstrackaircraft`, `obstrackbuoy`, `precipeurope`, `precipfixed`,
+`verticaltkelevel` by 1 to 10 pixels). No test combines `geometry.frame`, `hilo` or `diff` with
+the types that now support them, nor `scene.title` with `diff`; the GRIB1 tests that show a
+temperature give their colours (see LP13 above). No reference image changes.
+
 # Reference images
 
-One reference image updated: `share/doc/glgrib/samples/hilo/TEST_0000.png` (none for X1).
+One reference image updated: `share/doc/glgrib/samples/hilo/TEST_0000.png` (none for X1, nor for
+FP10, FP12 and LP13 b).
 
 # What is left
 
-- **Decisions:** F2 (options supported by some types only: implement or warn, FP10), F12 (sign
-  and title of a difference, FP12). F7 is done (decision X1); the help of `Ctrl-S` is changed on
-  `windows-fixes`.
+- **Decisions:** none left for this topic. F7 is done (decision X1; the help of `Ctrl-S` is
+  changed on `windows-fixes`), F2 and F12 (decisions FP10, FP12), and the `paramId` preferences
+  (LP13 b).
+- `geometry.height` on ISOFILL, STREAM and PARTICLE and `mpiview` on the types other than SCALAR
+  print a warning; implementing them needs shader changes (FP10: later).
+- The `glGrib.db` of a user made before this branch has no `PARAMID2OPTIONS` table, and, as it is
+  found before the installed one, gives no `paramId` preferences until the first `Ctrl-S` on a
+  field with a `paramId` (which creates the table, empty but for that entry).
 - **Other topics:** F1 (loading-fixes, L9), F3 (loading, L1), F4 (loading, L5), and in F11 the
   `fatal.on` abort (windows, W7), the "vector components" message (loading, L9) and the
   interpolation rebuilds (animation, A4).

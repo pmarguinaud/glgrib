@@ -322,14 +322,16 @@ void Landscape::setup (Loader * ld, const OptionsLandscape & o, const image_t & 
       auto height = d.heightbuffer->map ();
 
       // GP11 : height.scale is an exaggeration factor of physical heights;
-      // radius = 1 + factor * h / a, h in metres (geopotential / g), sea level at 0
+      // radius = 1 + factor * h / a, h in metres (geopotential / g), sea level at 0;
+      // other units : h = value - minimum (Q9)
       warnHeightUnits (meta);
       const float tometre = heightToMetre (meta);
       const float scale = d.opts.geometry.height.scale * tometre / 6371229.0f;
+      const float base = heightBase (meta);
 
 #pragma omp parallel for
       for (int jglo = 0; jglo < size; jglo++)
-        height[jglo] = data[jglo] == meta.valmis ? 0.0f : scale * data[jglo];
+        height[jglo] = data[jglo] == meta.valmis ? 0.0f : scale * (data[jglo] - base);
 
     }
 

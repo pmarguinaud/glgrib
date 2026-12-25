@@ -222,8 +222,8 @@ check "uniform.on with #00000000 is uniform"    yes "$(yesno $(ndiff ga_black ga
 
 echo "## GP11 : height.scale is an exaggeration factor of heights in metres"
 # Constant height fields : 0 m (sea level) and a / 1000 m
-grib_set -d 0 $Z $W/Z0.grb
-grib_set -d 6371.229 $Z $W/Zk.grb
+grib_set -s paramId=3008 -d 0 $Z $W/Z0.grb
+grib_set -s paramId=3008 -d 6371.229 $Z $W/Zk.grb
 # radius NAME : radius in pixels of the non-black disc (half its width)
 radius ()
 {
@@ -419,7 +419,7 @@ check "RGBA : BMP without alpha opaque"                 0 "$(ndiff f_rgb_bmp_rgb
 check "RGBA : PNG with alpha, as AUTO"                  0 "$(ndiff f_rgba_png_rgba f_rgba_png)"
 check "default format AUTO"                             1 "$($G/bin/glgrib --help-long --landscape 2>&1 | grep 'landscape.format ' | grep -c 'AUTO')"
 
-echo "## Q10 : height fields neither in metres nor geopotential : warning, taken as metres"
+echo "## Q10, Q9 : height fields neither in metres nor geopotential : warning, scaled from their minimum"
 # The orography of the tests (units unknown) with the units of a temperature, a height and a geopotential
 grib_set -s paramId=130 $Z $W/ZK.grb
 grib_set -s paramId=3008 $Z $W/Zm.grb
@@ -427,7 +427,7 @@ grib_set -s paramId=129 $Z $W/Zz.grb
 # nwarn NAME : number of height unit warnings in the output of NAME
 nwarn ()
 {
-  grep -c '^Warning: height field .* taken as metres' $W/$1/out.txt
+  grep -c '^Warning: height field .* scaled from its minimum$' $W/$1/out.txt
 }
 H="--landscape.on --landscape.grid.path $Z --landscape.geometry.height.on --landscape.geometry.height.path"
 run q_land_K $H $W/ZK.grb > /dev/null
@@ -435,11 +435,10 @@ run q_land_u $H $Z > /dev/null
 run q_land_m $H $W/Zm.grb > /dev/null
 run q_land_z $H $W/Zz.grb > /dev/null
 check "landscape, units K : one warning"                1 "$(nwarn q_land_K)"
-check "warning names the field and its units"           1 "$(grep -c "^Warning: height field SFX.ZS in units 'K', taken as metres" $W/q_land_K/out.txt)"
+check "warning names the field and its units"           1 "$(grep -c "^Warning: height field SFX.ZS in units 'K', scaled from its minimum$" $W/q_land_K/out.txt)"
 check "landscape, units unknown : one warning"          1 "$(nwarn q_land_u)"
 check "landscape, units m : no warning"                 0 "$(nwarn q_land_m)"
 check "landscape, geopotential : no warning"            0 "$(nwarn q_land_z)"
-check "units K still taken as metres (same image as m)" 0 "$(ndiff q_land_K q_land_m)"
 run q_field_K --field[0].path $W/ZK.grb --field[0].geometry.height.on > /dev/null
 run q_field_m --field[0].path $W/Zm.grb --field[0].geometry.height.on > /dev/null
 run q_field_z --field[0].path $W/Zz.grb --field[0].geometry.height.on > /dev/null
@@ -457,7 +456,49 @@ run q_cont_z $C $W/Zz.grb > /dev/null
 check "contour, units K : one warning"                  1 "$(nwarn q_cont_K)"
 check "contour, units m : no warning"                   0 "$(nwarn q_cont_m)"
 check "contour, geopotential : no warning"              0 "$(nwarn q_cont_z)"
-check "contour, units K taken as metres (same as m)"    0 "$(ndiff q_cont_K q_cont_m)"
+
+echo "## Q9 : heights neither in metres nor geopotential scaled from their minimum"
+# Zs.grb : the orography minus its minimum (-109.5 m), in m : its lowest point is at sea level
+# (missing values, the sea of this field, kept)
+grib_get_data -m MISS -F %.4f $W/Zm.grb | awk 'NR > 1 { v[NR-1] = ($3 == "MISS") ? 9999 : $3 + 109.5 }
+  END { printf "set bitmapPresent = 1;\nset missingValue = 9999;\nset values = {";
+        for (i = 1; i < NR; i++) printf "%s%.4f", (i > 1 ? "," : ""), v[i]; print "};\nwrite;" }' > $W/shift.rules
+grib_filter -o $W/Zs.grb $W/shift.rules $W/Zm.grb
+# A constant field of 300 K and of 300 m
+grib_set -d 300 $W/ZK.grb $W/ZK300.grb
+grib_set -d 300 $W/Zm.grb $W/Zm300.grb
+check "Z - min in m : minimum 0"                        "0 6099.83" "$(grib_get -p minimum,maximum $W/Zs.grb)"
+run q_land_s $H $W/Zs.grb > /dev/null
+run q_land_K300 $H $W/ZK300.grb > /dev/null
+run q_land_m300 $H $W/Zm300.grb > /dev/null
+run q_land_0 --landscape.on --landscape.grid.path $Z > /dev/null
+# (Zs.grb is Z + 109.5 rounded to 0.1 mm and packed again : a pixel may differ)
+check "landscape, units K : lowest point at radius 1 (as Z - min in m, <= 5 pixels)" yes "$(yesno $(ndiff q_land_K q_land_s) 'n <= 5')"
+check "landscape, units unknown : same"                 yes "$(yesno $(ndiff q_land_u q_land_s) 'n <= 5')"
+check "landscape, constant 300 K : on the sphere (as no relief)" 0 "$(ndiff q_land_K300 q_land_0)"
+check "landscape, constant 300 m : above the sphere"    yes "$(yesno $(ndiff q_land_m300 q_land_0) 'n > 10000')"
+check "landscape, units m : sea level at radius 1 (Z and Z - min differ)" yes "$(yesno $(ndiff q_land_m q_land_s) 'n > 1000')"
+check "landscape, geopotential : sea level at radius 1 (Z / g and Z - min differ)" yes "$(yesno $(ndiff q_land_z q_land_s) 'n > 1000')"
+F="--field[0].path $W/Zm.grb --field[0].geometry.height.on --field[0].geometry.height.path"
+run q_hpath_s $F $W/Zs.grb > /dev/null
+run q_hpath_K2 $F $W/ZK.grb > /dev/null
+run q_hpath_m2 $F $W/Zm.grb > /dev/null
+check "field, height.path in K : same as Z - min in m"  0 "$(ndiff q_hpath_K2 q_hpath_s)"
+check "field, height.path in m : sea level kept (differs)" yes "$(yesno $(ndiff q_hpath_m2 q_hpath_s) 'n > 1000')"
+# (same palette for both : user_pref.off, the K field would get the palette of temperatures)
+O="--field[0].user_pref.off --field[0].palette.name topo --field[0].geometry.height.on --field[0].path"
+run q_own_K $O $W/ZK.grb > /dev/null
+run q_own_s $O $W/Zs.grb > /dev/null
+check "field as its own height in K : same as Z - min in m (<= 5 pixels)" yes "$(yesno $(ndiff q_own_K q_own_s) 'n <= 5')"
+V="--field[0].type VECTOR --field[0].path $D/wind+temp/t0224/S105WIND.U.PHYS.grb $D/wind+temp/t0224/S105WIND.V.PHYS.grb --field[0].geometry.height.on --field[0].geometry.height.scale 42600"
+run q_vec $V > /dev/null
+check "vector field as its own height (m s**-1) : one warning" 1 "$(nwarn q_vec)"
+C2="--field[0].type contour --field[0].path $W/Zm.grb --field[0].geometry.height.on --field[0].geometry.height.path"
+run q_cont_s $C2 $W/Zs.grb > /dev/null
+run q_cont_K2 $C2 $W/ZK.grb > /dev/null
+run q_cont_m2 $C2 $W/Zm.grb > /dev/null
+check "contour, height.path in K : same as Z - min in m" 0 "$(ndiff q_cont_K2 q_cont_s)"
+check "contour, height.path in m : sea level kept (differs)" yes "$(yesno $(ndiff q_cont_m2 q_cont_s) 'n > 100')"
 
 echo
 echo "$fail failure(s)"

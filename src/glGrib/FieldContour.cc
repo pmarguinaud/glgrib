@@ -304,7 +304,7 @@ void FieldContour::setup (const Field::Privatizer, Loader * ld, const OptionsFie
           const BufferPtr<float> & h = *H;
           V = (h[jgloA] == meta_height.valmis) || (h[jgloB] == meta_height.valmis) 
             ? 0.0f 
-           : ((1 - a) * h[jgloA] + a * h[jgloB]) * heightToMetre (meta_height);
+           : ((1 - a) * h[jgloA] + a * h[jgloB] - heightBase (meta_height)) * heightToMetre (meta_height);
         }
       
       iso->push (X, Y, Z, V);

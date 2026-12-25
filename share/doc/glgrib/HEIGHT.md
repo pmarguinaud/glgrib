@@ -32,7 +32,7 @@
 ```
     --field[0].path 
     share/glgrib/testdata/wind+temp/t0224/S105TEMPERATURE.grb 
-    --field[0].geometry.height.on --field[0].geometry.height.scale 4000 
+    --field[0].geometry.height.on --field[0].geometry.height.scale 13640 
     --view.fov 24 
 ```
 ## Orography with height, lit (normals from the relief) -- reliefshading

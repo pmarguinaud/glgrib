@@ -54,14 +54,27 @@ inline float heightToMetre (const FieldMetadata & meta)
   return 1.0f;
 }
 
-// Q10 : a height field neither in metres nor geopotential is taken as metres, with a warning;
-// called once per height field loaded
+// A height above sea level : metres (m, gpm) or geopotential
+inline bool isHeightAboveSeaLevel (const FieldMetadata & meta)
+{
+  return (meta.units == "m") || (meta.units == "gpm") || (heightToMetre (meta) != 1.0f);
+}
+
+// Q9 : value of a height field drawn at radius 1 : sea level (0) for a height in metres
+// or geopotential, the minimum of the field otherwise (heights scaled from their minimum)
+inline float heightBase (const FieldMetadata & meta)
+{
+  return isHeightAboveSeaLevel (meta) ? 0.0f : meta.valmin;
+}
+
+// Q10 : a height field neither in metres nor geopotential is taken as metres above its
+// minimum (Q9), with a warning; called once per height field loaded
 inline void warnHeightUnits (const FieldMetadata & meta)
 {
-  if ((meta.units == "m") || (meta.units == "gpm") || (heightToMetre (meta) != 1.0f))
+  if (isHeightAboveSeaLevel (meta))
     return;
   std::cerr << "Warning: height field " << meta.getName () << " in units '" << meta.units 
-            << "', taken as metres" << std::endl;
+            << "', scaled from its minimum" << std::endl;
 }
 
 }

@@ -715,7 +715,7 @@ public:
     BLOC (height,             Height parameters);
     DESC (height.on,          Enable height);
     DESC (height.path,        Height field path);
-    DESC (height.scale,       Exaggeration factor of heights in metres (radius = 1 + scale * h / a));
+    DESC (height.scale,       Exaggeration factor of heights in metres (radius = 1 + scale * h / a; other units : h = value - minimum));
 
     BLOC (frame,              Domain frame);
     DESC (frame.on,           Draw frame around domain);

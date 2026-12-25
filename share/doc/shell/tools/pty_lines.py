@@ -33,4 +33,5 @@ for line in lines:
   print ('%s -> %s' % (repr (line), clean (read (2))))
 os.write (fd, b'\x04')
 read (2)
-os.waitpid (pid, 0)
+_, st = os.waitpid (pid, 0)
+print ('status', os.waitstatus_to_exitcode (st))

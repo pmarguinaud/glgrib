@@ -8,10 +8,11 @@ date: 2026-12-25
 
 This branch fixes the problems of `SHELL.pdf` that need no decision, with proposals HP1 to HP6,
 HP8, HP10, HP11, HP12 and HP13. H10 (HP7) was fixed by `windows-fixes` (W5); H12 (HP9) belongs to
-`tests-fixes` (T5, T11). The decisions HD1 to HD4 are left: exit status of scripts (H13, HD3),
-names and API of the bindings (H15, HD2), Tk GUI (H17, HD1), command queue (HD4).
+`tests-fixes` (T5, T11). The decisions HD3 (exit status of scripts, H13) and HD4 (command queue, H9, H10) are implemented
+afterwards (section *Decisions HD3 and HD4*); HD1 (Tk GUI, H17) and HD2 (names and API of the
+bindings, H15) are deferred.
 
-`tools/check.sh` checks each fix (76 cases, all passing). It drives `glgrib` through pipes and a
+`tools/check.sh` checks each fix (76 cases, all passing; 97 with the checks of HD3 and HD4). It drives `glgrib` through pipes and a
 pseudo-terminal (`tools/pty_lines.py`), GLFW on a private Xvfb display, and the Python and Perl
 modules built from the tree.
 
@@ -26,11 +27,11 @@ modules built from the tree.
 | H6 | no exit when the last window closes | fixed | readline callback interface and `poll`, 100 ms |
 | H7 | synchronous `snapshot` without `Scene::update` | fixed | `update` before rendering |
 | H8 | `snapshot` ignores `--render.offscreen.format` | fixed | used by default; `snapshot [FORMAT]` |
-| H9 | `clone`, `close`, `clear` done later; `window N` accepts any id | fixed | the shell waits for the main thread, or runs `runShell` when synchronous; unknown id: error |
-| H10 | main thread outside the shell lock | fixed in `windows-fixes` (W5) | here only `ShellInterpreter::stop` no longer returns with the lock held |
+| H9 | `clone`, `close`, `clear` done later; `window N` accepts any id | fixed | the main thread runs the commands (HD4), or `runShell` when synchronous; unknown id: error |
+| H10 | main thread outside the shell lock | fixed (HD4) | the shell thread no longer touches the windows; `windows-fixes` (W5) also fixed it |
 | H11 | `set --field[i].path` keeps the old preferences | fixed | options not given by the user reset before the new field is created |
 | H12 | no test of the shell | left for `tests-fixes` (T5, T11) | `tools/check.sh` covers H1 to H9 meanwhile |
-| H13 | silent errors, undocumented commands | fixed but the exit status (HD3) | errors printed; `help` lists the commands; `list` errors; `--shell.script` shown, implies `--shell.on`; man page and `share/doc/glgrib/SCRIPTING.md` |
+| H13 | silent errors, undocumented commands | fixed, exit status by HD3 | errors printed; `help` lists the commands; `list` errors; `--shell.script` shown, implies `--shell.on`; man page and `share/doc/glgrib/SCRIPTING.md` |
 | H14 | completion, history | fixed | commands, `help`, `json`, leading blanks, `+diff`, `+base`; `~/.glGribHistory`, 1,000 lines, terminal only |
 | H15 | bindings API | left (HD2) | |
 | H16 | paths and packaging | fixed | `tk.sh`, Perl test prefix, Python paths, `PREREQ_PM`, README; `egl.pl` removed |
@@ -61,7 +62,7 @@ field and `pick` without geopoints are errors instead of doing nothing.
 exist is detected in `ShellRegular::start`, before the shell thread starts, so that the exception
 reaches `main`; `main` catches it once `windows-fixes` (W7) is merged (status 1); on this branch alone
 it still aborts, with the message `Cannot open script FILE`. The exit status after a failed command
-is decision HD3: unchanged (0).
+is that of decision HD3 (status 1, see below).
 
 `help` without argument lists the commands; `help COMMAND` gives one syntax; `help PREFIX` the
 options as before; an argument that is neither is an error. `--shell.script` is shown by
@@ -136,9 +137,9 @@ window (it skips existing files), `%D` the date, `%F` the field.
 - in synchronous mode (EGL, bindings offscreen), calls `WindowSet::runShell (this, false)`, so
   the window is cloned or closed before the next command; `clone` now works in the bindings
   offscreen (`window ()` returns `['0', '1']`);
-- in interactive mode, releases the shell lock and the context and waits until the main thread
-  has done two passes of `runShell` (`WindowSet::waitPasses`, a counter and a condition variable;
-  it returns when the main loop ends).
+- in interactive mode, released the shell lock and the context and waited until the main thread
+  had done two passes of `runShell` (`WindowSet::waitPasses`); this wait is replaced by the
+  command queue of HD4, where the main thread runs the command and its `runShell` itself.
 
 With GLFW, `clone`, `window 1`, `set --grid.on` now acts on the new window, and `window` lists both
 windows at once, as with EGL.
@@ -213,10 +214,115 @@ frames, 530 are identical. The 95 others belong to 21 tests, all of the known ru
 
 No reference image was updated.
 
+# Decisions HD3 and HD4
+
+## HD3: errors in scripts, exit status
+
+| Case | Before | After |
+|---|---|---|
+| failed command in `--shell.script` | next command, status 0 | next command, **status 1** |
+| failed command read from a pipe (`glgrib --shell.on < FILE`) | next command, status 0 | next command, **status 1** |
+| failed command typed at a terminal | next command, status 0 | unchanged (status 0) |
+| `--shell.errexit.on`, script or pipe | | stops at the first failed command, windows closed, no `--shell.prompt.on`, status 1 |
+| line that cannot be split (`"abc`) | `Malformed command` on stdout, ignored | `Error: Malformed command ...`, a failed command |
+| `Cannot load field` (offscreen, window, shell) | status 0 | the rest is drawn, **status 1** at the end |
+
+The status is a flag of `libglGrib` (`setExitFailure`, `getExitStatus` in `Shell.h`) set by
+`ShellRegular` and by `Field::create`; `main` returns it. A terminal is left out because a typo
+at the prompt is not a failure of the session (choice made here: the decision speaks of scripts
+and of the batch shell). The bindings are unchanged: their errors are exceptions (HD2 deferred);
+a field that cannot be loaded there only sets the flag, which nothing reads. On this branch alone,
+an exception that reaches `main` (missing script, GLFW error) still aborts: that is `windows-fixes`
+W7. `set` with a wrong option still prints `Failed to parse options` without being an error, as
+before (an error there would also change the bindings, HD2).
+
+## HD4: the main thread runs the commands
+
+The thread of the shell (prompt, script, bindings with a window) no longer touches the windows.
+`Shell::execute` checks the command (name, number of arguments), queues it with a
+`std::promise`, and waits for its future; the main thread (the render thread of the bindings)
+calls `Shell::runQueue` in `WindowSet::run`, between two frames, runs each queued command with
+the context of its window, does `runShell` without rendering after `clone`, `close` and `clear`,
+and sets the result list or the exception of the command. The shell thread then prints the output
+(`process_*`) or the error, so that `get`, `json`, `list`, `help`, `window` and the bindings
+return what the command produced.
+
+- `sleep` runs in the shell thread, without window nor context: the windows keep rendering.
+- When the main loop ends (Escape, last window closed), `Shell::closeQueue` answers the commands
+  still queued with nothing, and the later commands return nothing at once (`[]` for the bindings,
+  as before). The shell thread learns that the windows are gone from the queue (`queueClosed`), no
+  longer from the window set.
+- The end of the input, `--shell.errexit.on` and `stop` of the bindings ask the main thread to
+  close the windows (`Shell::requestClose`); synchronous shells close them at once.
+- `Window::renderFrame` no longer takes the shell lock, and the shell thread never makes an OpenGL
+  context current: no context switches between threads, no race on the window set (H10).
+  `WindowSet::waitPasses` (HP6) is removed.
+- Synchronous mode (EGL, bindings offscreen): nothing renders between commands; the commands run at
+  once in the shell, as before.
+- `Backend::postEmptyEvent` (GLFW: `glfwPostEmptyEvent`) is called when a command or a close
+  request is queued; the backend ABI is 2.
+
+### Merge with `windows-fixes`
+
+`windows-fixes` renders on demand (W5, `glfwWaitEventsTimeout`) and puts a lock around the main
+loop (WP17). When merging:
+
+- keep `shell->runQueue ()` in the loop of `WindowSet::run`, before the windows render, and
+  `shell->closeQueue ()` after the loop;
+- the wake-up is already here: `Shell::execute` and `requestClose` call
+  `getBackend ()->postEmptyEvent ()` under the queue lock, so a waiting `glfwWaitEventsTimeout`
+  returns at once; a command must also mark the windows as needing a frame (call the
+  render-on-demand flag of W5 after `runCommand`, e.g. in `Shell::runQueue`);
+- the main-loop lock of WP17 is no longer needed for the shell, which takes no lock in the frames:
+  keep it only if another thread still needs it, and never hold it while waiting for a future;
+- uncaught exceptions in `main` (W7) can return `getExitStatus ()` or 1.
+
+## Checks
+
+`tools/check.sh` gains 20 cases (HD3: 12; HD4: 8), and the H1 and H2 cases now expect status 1
+after a failed command from a pipe. HD3: script with a failing command (goes on, status 1),
+`--shell.errexit.on` (stops, status 1, no prompt), script without failure (0), pipe with and
+without errexit, malformed line, errors typed in a pseudo-terminal (status 0), field that cannot
+be loaded with EGL (status 1, image identical to the same options without the field), GLFW
+offscreen (status 1, image written) and GLFW window (status 1), `--help-long`. HD4: GLFW at a
+pseudo-terminal (`get`, `clone`, `window`, `set`, `json`, `close`), GLFW script (`close` and `clear`
+done before the next command, `get`, `json`, `help`, `list`, `sleep`), 200 `set`/`get` pairs from a
+pipe and from a script with GLFW and with EGL (all 200 values in order), Python GLFW (200 pairs,
+`clone`, `json`, error raised, `stop`), Perl GLFW (100 pairs, `croak`, `stop`), and the code (no
+`waitPasses`, no shell lock in the frames, `glfwPostEmptyEvent`). The existing cases of the
+bindings (H3, H4, H5, H9, H16, Python and Perl, EGL and GLFW) pass unchanged.
+With them, `check.sh` has 97 cases, all passing.
+
+## Rendering
+
+All 207 tests were rendered again (`merge-render/shell-decisions`) and compared with
+`merge-render/options-fixes`: no test failed; 540 of the 625 frames are identical, the 85 others
+belong to 21 tests of the known noise (`streammotion`, `mpihalo`, `citylight`, `particle_stream`,
+`ptypefixed`, `palette_values*`, `ssmigeopoint*`, `stream_*`, and 1 pixel in `isofill_level`,
+`obskmglobe`, `obsombmodel`, `obstrackaircraft`, `obstrackbuoy`, `precipfixed`,
+`verticaltkelevel`). No image changes: the tests run without the shell and render with EGL. No
+reference image was updated.
+
+## What to test by hand
+
+With a window (`glgrib --render.backend glfw --field[0].path FILE --shell.on`, in a terminal):
+
+- commands: `set --grid.on` shows the grid at the next frame; `get`, `json`, `help`, `list`,
+  `window` print at once; an error prints `Error: ...` and the prompt comes back;
+- `clone`: a second window opens, `window` lists both, `window 1` then `set` changes only it;
+  `close` closes it, `window` lists one; `clear` empties the window;
+- `sleep 3`: the window keeps rendering and can be rotated with the mouse meanwhile;
+- resize and rotate the window while a command runs (`set --field[0].path` of a large file);
+- leave: Ctrl-D, Escape in the window, closing the last window with the mouse or `close`: glgrib
+  exits at once with status 0; Ctrl-C: glgrib ends and the terminal is usable (not checked by
+  `check.sh`);
+- `--shell.script FILE --shell.prompt.on`: the script, then the prompt;
+- Python and Perl with a window (`src/python3/glfw/glGribWindow.py`, `src/glGribTk/tk.sh`):
+  commands, Escape then `start` again, `stop`.
+
 # What is left
 
-- Decisions: HD1 (Tk GUI, H17), HD2 (binding names and API, H15), HD3 (exit status of scripts,
-  H13), HD4 (command queue; HP6 is implemented here and would be replaced).
+- Decisions: HD1 (Tk GUI, H17) and HD2 (binding names and API, H15), deferred by the maintainer.
 - Other topics: `goto max` on missing values (`fields-fixes`, F8); uncaught exceptions in `main`
   and GLFW errors (`windows-fixes`, W7: missing script, GLFW context failure); main-thread
   locking (`windows-fixes`, W5); tests of the shell and the bindings in `runtest.pl` and `ctest`

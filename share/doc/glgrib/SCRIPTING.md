@@ -13,7 +13,12 @@ and Perl programs.
 | `glgrib FILE` | the same, when `FILE` is neither a GRIB nor an FA file |
 
 Words are separated by blanks, quotes group words, `#` starts a comment. A command that fails
-prints `Error: COMMAND: message`, and the next command runs. The prompt completes command names
+prints `Error: COMMAND: message`, and the next command runs; in a script, or for commands read
+from a pipe, glgrib then exits with status 1 (an error typed at a terminal does not change the
+status). `--shell.errexit.on` stops a script or a pipe at the first failed command (status 1). A
+field that cannot be loaded (`Cannot load field`) also gives status 1, the rest being drawn.
+The commands run in the thread that renders the windows, between two frames: a command
+that returns (`clone`, `close`, ...) is done. The prompt completes command names
 (first word) and option names (after `set`, `get`, `json` and `help`), and keeps a history of
 1,000 lines in `~/.glGribHistory` when it reads a terminal. glgrib exits when its last window
 closes, or at the end of the input (Ctrl-D).

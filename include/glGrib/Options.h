@@ -1827,13 +1827,18 @@ class OptionsTravelling : public OptionsBase
 public:
   DEFINE
   {
-    DESC (on,             Enable travelling); 
+    DESC (on,             Enable travelling on the great circle from pos1 to pos2 (overrides lon_at_hour and rotate_earth)); 
     DESC_R (frames, 1, 1e9, Number of frames);
+    DESC (ease.on,        Start and stop slowly (smoothstep));
     INCLUDE (pos1);
     INCLUDE (pos2);
   }
   bool   on     = false;
   int    frames = 100;
+  struct
+  {
+    bool on = false;
+  } ease;
   OptionsPosition pos1;
   OptionsPosition pos2;
 };
@@ -1942,6 +1947,8 @@ public:
     DESC (rotate_earth.on,     Make earth rotate);
     DESC (rotate_earth.rate,   Rate of rotation : angle/frame);
 
+    DESC_R (fps, 0, 1000,      In a window : frames of the animations per second (0 : one per frame displayed));
+
     INCLUDE_N (light,          Light options);
     INCLUDE_N (travelling,     Travelling options);
     INCLUDE_N (interpolation,  Interpolation options);
@@ -1961,6 +1968,7 @@ public:
     float rate = 1.0f;
   } rotate_earth;
   float   lon_at_hour = -1.0f;
+  float   fps = 0.0f;
   OptionsLight light;  
   OptionsTravelling travelling;
   OptionsInterpolation interpolation;

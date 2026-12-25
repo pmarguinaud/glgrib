@@ -783,7 +783,7 @@ void Window::renderFrame (Shell * shell)
   {
     auto cg = getContext ();
 
-    scene.update ();
+    scene.update (true);
 
     scene.render (); 
 

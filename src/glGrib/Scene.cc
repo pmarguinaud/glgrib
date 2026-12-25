@@ -243,11 +243,33 @@ void sunPosition (const OptionDate & date, float hour, float * lon, float * lat)
 
 }
 
+namespace
+{
+
+// x modulo y, in [0, y[
+
+float ffmod (float x, float y)
+{
+  x = std::fmod (x, y);
+  return x < 0.0f ? x + y : x;
+}
+
+// Longitude in [-180, 180[
+
+float wrapLon (float lon)
+{
+  lon = ffmod (lon + 180.0f, 360.0f) - 180.0f;
+  return lon >= 180.0f ? lon - 360.0f : lon;
+}
+
+}
 
 void Scene::updateLight ()
 {
+  // Westward, as the sun over the earth; from the second image
   if (d.opts.scene.light.rotate.on)
-    d.opts.scene.light.lon -= d.opts.scene.light.rotate.rate;
+    d.opts.scene.light.lon = wrapLon (d.opts.scene.light.lon 
+                           - d.opts.scene.light.rotate.rate * static_cast<float> (d.dstep));
 
   const OptionDate * date = nullptr;
 
@@ -261,63 +283,66 @@ void Scene::updateLight ()
       float lon, lat;
       sunPosition (*date, 12.0f, &lon, &lat);
       d.opts.scene.light.lat = lat;
-      d.opts.scene.light.lon = lon;
+      d.opts.scene.light.lon = wrapLon (lon);
     }
-}
-
-namespace
-{
-
-// x modulo y, in [0, y[
-
-float ffmod (float x, float y)
-{
-  x = std::fmod (x, y);
-  return x < 0.0f ? x + y : x;
-}
-
 }
 
 void Scene::updateView ()
 {
   OptionsView o = d.view.getOptions ();
 
+  // Eastward, as the earth turns : the longitude at the centre decreases; from the second image
   if (d.opts.scene.rotate_earth.on)
-    o.lon += d.opts.scene.rotate_earth.rate;
+    o.lon = wrapLon (o.lon - d.opts.scene.rotate_earth.rate * static_cast<float> (d.dstep));
   bool resize = false;
+
+  // A travelling set (command line or shell) starts at this update
+  if (d.travelling_reset)
+    {
+      d.travelling_start = d.tstep;
+      d.travelling_fov = o.fov;   // Positions without fov keep the field of view of the start
+      d.travelling_reset = false;
+    }
 
   if (d.opts.scene.travelling.on)
     {
       float frames = d.opts.scene.travelling.frames;
-      float a = static_cast<float> (d.nupdate - d.travelling_start) / frames;
-      // Positions without fov keep the field of view of the start
-      if (d.nupdate == d.travelling_start)
-        d.travelling_fov = o.fov;
+      float a = static_cast<float> (d.tstep - d.travelling_start) / frames;
       if (a <= 1)
         {
-          float lon1 = d.opts.scene.travelling.pos1.lon;
-          float lon2 = d.opts.scene.travelling.pos2.lon;
-          float dlon21 = ffmod (lon2 - lon1, 360);
-          float dlon12 = ffmod (lon1 - lon2, 360);
+          if (d.opts.scene.travelling.ease.on)
+            a = a * a * (3.0f - 2.0f * a);
 
-	  // Choose shortest path
-	  float dlon = dlon21 > dlon12 ? -dlon12 : dlon21;
+          const auto & pos1 = d.opts.scene.travelling.pos1;
+          const auto & pos2 = d.opts.scene.travelling.pos2;
 
-          float lat1 = d.opts.scene.travelling.pos1.lat;
-          float lat2 = d.opts.scene.travelling.pos2.lat;
-          float dlat = lat2 - lat1;
+          // Great circle from pos1 to pos2 (slerp)
+          glm::vec3 p1 = lonlat2xyz (deg2rad * pos1.lon, deg2rad * pos1.lat);
+          glm::vec3 p2 = lonlat2xyz (deg2rad * pos2.lon, deg2rad * pos2.lat);
+          float c = std::max (-1.0f, std::min (1.0f, glm::dot (p1, p2)));
+          float omega = std::acos (c);
 
-          float fov1 = d.opts.scene.travelling.pos1.fov;
-          float fov2 = d.opts.scene.travelling.pos2.fov;
-          if (fov1 <= 0.0f)
-            fov1 = d.travelling_fov;
-          if (fov2 <= 0.0f)
-            fov2 = d.travelling_fov;
-          float dfov = fov2 - fov1;
+          if (std::sin (omega) > 1.0e-4f)
+            {
+              glm::vec3 p = (std::sin ((1.0f - a) * omega) * p1 + std::sin (a * omega) * p2) / std::sin (omega);
+              glm::vec2 lonlat = xyz2lonlat (glm::normalize (p));
+              o.lon = wrapLon (rad2deg * lonlat.x);
+              o.lat = rad2deg * lonlat.y;
+            }
+          else
+            {
+              // Same or antipodal positions : longitude (shortest way) and latitude interpolated
+              float dlon21 = ffmod (pos2.lon - pos1.lon, 360);
+              float dlon12 = ffmod (pos1.lon - pos2.lon, 360);
+              float dlon = dlon21 > dlon12 ? -dlon12 : dlon21;
+              o.lon = wrapLon (pos1.lon + dlon * a);
+              o.lat = pos1.lat + (pos2.lat - pos1.lat) * a;
+            }
 
-          o.lon = lon1 + dlon * a;
-          o.lat = lat1 + dlat * a;
-          o.fov = fov1 + dfov * a;
+          // Geometric zoom : the same ratio at each step
+          float fov1 = pos1.fov <= 0.0f ? d.travelling_fov : pos1.fov;
+          float fov2 = pos2.fov <= 0.0f ? d.travelling_fov : pos2.fov;
+          o.fov = fov1 * std::pow (fov2 / fov1, a);
 
           // Objects are resized once the view is at its new position
           resize = true;
@@ -331,7 +356,7 @@ void Scene::updateView ()
         {
           float lon, lat;
           sunPosition (*date, d.opts.scene.lon_at_hour, &lon, &lat);
-          o.lon = ffmod (lon, 360.0f);
+          o.lon = wrapLon (lon);
         }
     }
 
@@ -360,7 +385,7 @@ void Scene::updateInterpolation ()
 
       slotmax--;
 
-      float slot = static_cast<float> (d.nupdate) / static_cast<float> (d.opts.scene.interpolation.frames);
+      float slot = static_cast<float> (d.tstep / static_cast<double> (d.opts.scene.interpolation.frames));
       if (slot > slotmax)
         slot = slotmax;
 
@@ -501,8 +526,32 @@ int Scene::getTimelineFrames () const
   return frames;
 }
 
-void Scene::update ()
+namespace
 {
+
+double getClock ()
+{
+  struct timeval tv;
+  gettimeofday (&tv, nullptr);
+  return static_cast<double> (tv.tv_sec) + 1.0e-6 * static_cast<double> (tv.tv_usec);
+}
+
+}
+
+// realtime : in a window, where --scene.fps gives the time base
+
+void Scene::update (bool realtime)
+{
+  // Time of the animations, in frames : one per update, or fps per second in a window
+  const double clock = getClock ();
+  if (d.nupdate == 0)
+    d.dstep = 0.0;
+  else if (realtime && (d.opts.scene.fps > 0.0f))
+    d.dstep = (clock - d.tclock) * d.opts.scene.fps;
+  else
+    d.dstep = 1.0;
+  d.tclock = clock;
+  d.tstep += d.dstep;
 
   // Fields first : the view, the light, the date and the colour bar follow them
   updateInterpolation ();
@@ -823,11 +872,13 @@ void Scene::setSceneOptions (const OptionsScene & o)
   };
   const OptionsTravelling & t = d.opts.scene.travelling;
   if ((o.travelling.on != t.on) || (o.travelling.frames != t.frames) 
+   || (o.travelling.ease.on != t.ease.on)
    || (! samePos (o.travelling.pos1, t.pos1)) || (! samePos (o.travelling.pos2, t.pos2)))
-    d.travelling_start = d.nupdate;
+    d.travelling_reset = true;
 
   d.opts.scene.light.rotate = o.light.rotate;
   d.opts.scene.rotate_earth = o.rotate_earth;
+  d.opts.scene.fps          = o.fps;
   d.opts.scene.lon_at_hour  = o.lon_at_hour;
   d.opts.scene.travelling   = o.travelling;
 

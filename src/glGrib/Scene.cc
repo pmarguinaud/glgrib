@@ -218,6 +218,7 @@ float ffmod (float x, float y)
 void Scene::updateView ()
 {
   OptionsView o = d.view.getOptions ();
+  const float lon0 = o.lon, lat0 = o.lat, fov0 = o.fov;
 
   if (d.opts.scene.rotate_earth.on)
     o.lon += d.opts.scene.rotate_earth.rate;
@@ -271,6 +272,9 @@ void Scene::updateView ()
     }
 
   d.view.setOptions (o);
+
+  if ((float (o.lon) != lon0) || (float (o.lat) != lat0) || (float (o.fov) != fov0))
+    setViewChanged ();
 
   d.ticks.reSize (d.view);
   d.mapscale.reSize (d.view);
@@ -522,6 +526,7 @@ void Scene::centerOnCurrentField ()
           d.view.setOptions (view_opts);
           d.view.resetMeridian ();
         }
+      setViewChanged ();
     }
 }
 
@@ -582,9 +587,47 @@ const Options Scene::getOptions () const
   return o;
 }
 
+bool Scene::isAnimated () const
+{
+  const auto & s = d.opts.scene;
+
+  if (s.rotate_earth.on || s.light.rotate.on || s.travelling.on || s.interpolation.on)
+    return true;
+
+  for (auto f : fieldlist)
+    {
+      if ((f == nullptr) || (! f->visible ()))
+        continue;
+      const auto & o = f->getOptions ();
+      switch (f->getKind ())
+        {
+          case Field::PARTICLE:
+            return true;
+          case Field::STREAM:
+            if (o.stream.motion.on)
+              return true;
+            break;
+          case Field::SCALAR:
+            // The mask uncovers the field frame after frame
+            if (o.scalar.mask.on)
+              return true;
+            break;
+          default:
+            break;
+        }
+    }
+
+  for (auto p : geopointslist)
+    if ((p != nullptr) && p->getOptions ().time.on)
+      return true;
+
+  return false;
+}
+
 void Scene::setViewOptions (const OptionsView & o)
 {
   d.view.setup (o);
+  setViewChanged ();
   reSize ();
 }
 

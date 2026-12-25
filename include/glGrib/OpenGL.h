@@ -328,6 +328,12 @@ void glInit ();
 void glStart (const OptionsRender &);
 void glStop ();
 
+// The contexts of the windows (GLFW) and offscreen renders (EGL) share their objects; the shared
+// objects (programs, fonts, geometries, index buffers) are deleted with the last context.
+// glContextDestroyed is called with the context current, before it is destroyed (W13)
+void glContextCreated ();
+void glContextDestroyed ();
+
 // Draw a small constant list of indices (instanced or not); the indices are kept
 // in an element buffer (client-side index arrays are not allowed in a core profile)
 void drawElements (GLenum, const std::vector<unsigned int> &);

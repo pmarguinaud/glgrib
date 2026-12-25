@@ -823,7 +823,8 @@ Features : raster, contour, vector, colorbar, mapscale, coastlines, borders. Lat
 gaussian grid. GLFW backend for interactive display, EGL backend for batch processing without
 X11 display. Backends are plugins, loaded at run time (--render.backend auto, glfw or egl);
 glgrib --backends lists those installed. glgrib-glfw and glgrib-egl are glgrib with --render.backend
-glfw and egl.
+glfw and egl. glgrib --help-keys lists the keys and mouse actions of the windows (Alt-H in a
+window).
 
 Options are given as --name value; boolean options as --name.on or --name.off. Options taking
 a list take every value up to the next option. --name-{ ... }- prefixes name. to the options

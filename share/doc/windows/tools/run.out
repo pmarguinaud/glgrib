@@ -1,0 +1,107 @@
+==== W1 : OpenGL calls without a current context
+-- W1a : colour bar, T, then the mouse moves
+share/doc/windows/tools/run.sh : ligne 43 :  1960 Erreur de segmentation  timeout ${TMO:-60} $G --render.backend glfw "$@" > $log 2>&1
+exit status : 139 (139 : segmentation fault)
+-- W1b : vector field, Alt-S (resample), then Ctrl-L (master)
+w1b-0 : 1716 white pixels
+w1b-1 : 8 white pixels
+w1b-2 : 8 white pixels
+==== W2 : diff mode, a field of the first file missing from the second
+-- W2a : first field of file 1 (orography) not in file 2
+exit status : 124 (124 : killed by timeout, no window opened)
+batch (EGL) : snapshot_0000.png
+-- W2b : file 1 = N I Z, file 2 = N Z : Page Up, then a snapshot (D)
+snapshot_0000.png : parameterCategory=\"6\",parameterNumber=\"1\"
+snapshot_0001.png : parameterCategory=\"6\",parameterNumber=\"1\"
+==== W3 : key bindings that do nothing
+Ctrl-TAB, D  : --scene.light.on
+Ctrl-Up, D   : --scene.light.on --view.pitch "1"
+TAB, D       : --scene.rotate_earth.on --scene.light.on --view.lon "25" --view.pitch "1"
+-- keys.pl : bindings tested after an identical one
+| `Ctrl-UP` | (none) (only with `fixlandscape.on`) | `fixLandscape (+1, 0, 0, 0)` | **no** | 284 **dead: line 229 wins** |
+| `Ctrl-DOWN` | (none) (only with `fixlandscape.on`) | `fixLandscape (-1, 0, 0, 0)` | **no** | 285 **dead: line 230 wins** |
+| `Ctrl-LEFT` | (none) (only with `fixlandscape.on`) | `fixLandscape ( 0, -1, 0, 0)` | **no** | 286 **dead: line 231 wins** |
+| `Ctrl-RIGHT` | (none) (only with `fixlandscape.on`) | `fixLandscape ( 0, +1, 0, 0)` | **no** | 287 **dead: line 232 wins** |
+| `Ctrl-UP` | Move light northwards (only with `fixlandscape.off`) | `rotateLightNorth ()` | **no** | 295 **dead: line 229 wins** |
+| `Ctrl-DOWN` | Move light southwards (only with `fixlandscape.off`) | `rotateLightSouth ()` | **no** | 296 **dead: line 230 wins** |
+| `Ctrl-LEFT` | Move light westwards (only with `fixlandscape.off`) | `rotateLightWest ()` | **no** | 297 **dead: line 231 wins** |
+| `Ctrl-RIGHT` | Move light eastwards (only with `fixlandscape.off`) | `rotateLightEast ()` | **no** | 298 **dead: line 232 wins** |
+82 bindings, 63 without the OpenGL context, 8 dead
+==== W4 : Page Up rebuilds the field from the command-line options
+G G G, D     : --field[0].scale "1.03"
+Page Up, D   : --field[0].slot "1"
+==== W6 : diff mode windows (screen 2560x1080)
+Window #0 Window 2097159   Position: 0,0 (screen: 0)   Geometry: 1280x1280 
+Window #1 Window 2097165   Position: 1280,0 (screen: 0)   Geometry: 1280x1280 
+Up x3 in window #1, D in #1 :  (empty : view.lat 0)
+Up x3 in window #0, D in #1 : --view.lat "15"
+-- identical fields in diff mode (batch, FA pair of the test data)
+F_0000.png PROFTEMPERATURE   max=1
+F_0001.png PROFRESERV.EAU    max=1
+F_0002.png PROFRESERV.GLACE  max=1
+F_0003.png SURFRESERV.NEIGE  max=1
+F_0004.png SURFALBEDO NEIGE  max=1
+F_0005.png SURFDENSIT.NEIGE  max=1
+F_0006.png SURFALBEDO HISTO  max=0
+F_0007.png SURFTEMPERATURE   max=1
+F_0008.png SURFRESERV.EAU    max=1
+F_0009.png SURFRESERV.INTER  max=1
+F_0010.png SURFRESERV.GLACE  max=1
+F_0011.png SURFZ0.FOIS.G     max=0
+F_0012.png SURFALBEDO        max=0
+==== W7 : errors
+EGL diff, one path : status 134
+terminate called after throwing an instance of 'std::runtime_error'
+  what():  Option --diff.path requires two arguments
+EGL review, missing file : status 134
+terminate called after throwing an instance of 'std::runtime_error'
+  what():  Could not open nonexistent.fa for reading
+EGL --review.on without path : status 0 ; e1.log
+e2.log
+snapshot_0000.png
+w7b.log
+w7b.log.status
+w7.log
+w7.log.status
+share/doc/windows/tools/run.sh : ligne 43 :  9252 Abandon                 timeout ${TMO:-60} $G --render.backend glfw "$@" > $log 2>&1
+GLFW --review.on without path : status 134
+terminate called after throwing an instance of 'std::runtime_error'
+  what():  Option --review.path is required
+share/doc/windows/tools/run.sh : ligne 43 :  9295 Abandon                 timeout ${TMO:-60} $G --render.backend glfw "$@" > $log 2>&1
+GLFW OpenGL 4.9 : status 134
+Error: 65543 | GLX: Failed to create context: BadMatch (invalid parameter attributes)
+==== W8 : offscreen review, GLFW (hidden window) versus EGL
+GLFW window : 
+GLFW : 2 images
+EGL  : 29 images
+==== W9 : scroll, then a short Escape
+short Escape, no scroll : 0
+short Escape after a scroll : still running
+long Escape : 0
+start :  ; horizontal scroll : --view.fov "19.04762" ; scroll up : 
+==== W10 : view values not bounded
+snapshot_0000.png : --view.fov "2"
+snapshot_0001.png : --view.fov "0"
+snapshot_0002.png : --view.fov "-2"
+==== W11 : Ctrl-S
+before : 0|6|1|--palette.name cloud --palette.min 0.0 --palette.max 100.0
+after G, Ctrl-S : 0|6|1|--scale "1.01" --palette.name "cloud" --palette.min "0" --palette.max "100"
+read-only base, G, Ctrl-S : 0|6|1|--scale "1.01" --palette.name "cloud" --palette.min "0" --palette.max "100" ; messages : 0
+==== W12 : help (Alt-H)
+74 lines ; Escape : 0 ; mouse : 0
+6..................................................................Increase.size.of.current.field
+EQUAL..............................................................Decrease.size.of.current.field
+CONTROL-UP...................................................................Rotate.camera.upward
+G..................................................................Increase.size.of.current.field
+CONTROL-G..........................................................Decrease.size.of.current.field
+CONTROL-UP..................................................................Move.light.northwards
+CONTROL-S....................................................................Save.current.palette
+==== W13 : clone (Ctrl-C), statistics
+  Position: 0,0 (screen: 0)
+  Position: 0,0 (screen: 0)
+Window #1 rendered 0.000000 frames/sec
+Window #0 rendered 16.346168 frames/sec
+==== W14 : idle window
+CPU of glgrib, static scene :  387%
+Window #0 rendered 18.638706 frames/sec
+==== done

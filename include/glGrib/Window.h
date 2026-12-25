@@ -15,6 +15,10 @@
 #include "glGrib/Options.h"
 
 #include <string>
+#include <algorithm>
+#include <vector>
+#include <functional>
+#include <thread>
 
 namespace glGrib
 {
@@ -27,6 +31,10 @@ public:
 
   static void getScreenSize (int *, int *);
 
+  // Bounds of the view and field scale changed by keys and scroll
+  static constexpr float fovFactor = 1.05f, fovMin = 0.01f, fovMax = 170.0f;
+  static constexpr float distanceMin = 0.1f, scaleMin = 0.01f;
+
   Window ();
   explicit Window (const Options &);
   virtual void setHints ();
@@ -34,6 +42,8 @@ public:
   void renderFrame (glGrib::Shell *);
   void run (class Shell * = nullptr) override;
   ContextGuard getContext () override;
+  void waitEvents (class Shell *, double) override;
+  void wake () override;
 
   void toggleCursorposDisplay ();
   void toggleFlat ()
@@ -63,14 +73,15 @@ public:
   }
   void widenFov          () 
   { 
+    // Same factor and bounds as the scroll wheel
     OptionsView o = scene.getViewOptions ();
-    o.fov += 1.; 
+    o.fov = std::min (float (o.fov) * fovFactor, fovMax);
     scene.setViewOptions (o);
   }
   void shrinkFov          () 
   { 
     OptionsView o = scene.getViewOptions ();
-    o.fov -= 1.; 
+    o.fov = std::max (float (o.fov) / fovFactor, fovMin);
     scene.setViewOptions (o);
   }
   void increaseRadius     () 
@@ -82,7 +93,7 @@ public:
   void decreaseRadius     () 
   { 
     OptionsView o = scene.getViewOptions ();
-    o.distance -= 0.1; 
+    o.distance = std::max (float (o.distance) - 0.1f, distanceMin); 
     scene.setViewOptions (o);
   }
   void rollLeft           () 
@@ -149,7 +160,22 @@ public:
 
   void scroll (double, double);
   void onclick (int, int, int);
-  virtual void onkey (int, int, int, int, bool = false);
+  virtual void onkey (int, int, int, int);
+
+  struct KeyBinding
+  {
+    int mods;                                   // GLFW_MOD_* 
+    int key;                                    // GLFW_KEY_*
+    const char * name;                          // GLFW_KEY_ name
+    bool repeat;                                // also on auto-repeat
+    const char * desc;
+    std::function<void (Window &)> action;
+  };
+  static const std::vector<KeyBinding> & getKeyBindings ();
+  static const std::string getKeyName (int, const char *);
+  // Help of keys, mouse and scroll; local key names need GLFW to be started
+  static const std::string getHelp (bool = false);
+  void showOnlyField (int);
   void displayCursorPosition (double, double);
   int getLatLonFromCursor (float *, float *);
   void centerViewAtCursorPos ();
@@ -187,19 +213,31 @@ public:
   void toggleFullScreen ();
   void setFullScreen ();
   void showHelp ();
-
-  void fixLandscape (float, float, float, float);
+  // S : the next frame is drawn and written to a file before the swap
+  void requestSnapshot ()
+  {
+    snapshotPending = true;
+    setDirty ();
+  }
 
   void moveTo (int, int);
   void zoom (double, double);
   void zoomSchmidt (double, double);
 
+protected:
+  // Free the scene in the context of the window, then the window
+  void destroy ();
+
 private:
   bool cursorpos = false;
+  int modifiers = 0; // Modifier keys held (GLFW_MOD_*)
+  std::thread::id mainThread;     // The thread that created the window
+  OptionsRender pending;          // Set by the shell thread, applied by run
+  bool pendingOptions = false;
+  bool snapshotPending = false;   // S : snapshot of the next frame, before the swap (W14)
 
   GLFWwindow * window = nullptr;
 
-  void showHelpItem (const char *, const char *, const char *, const char *);
   void createGFLWwindow (GLFWwindow * = nullptr);
   double t0;
   std::string title = "";

@@ -18,7 +18,8 @@ namespace glGrib
 namespace
 {
 class cache_t : public std::map <std::string,GeometryPtr> {};
-cache_t cache;
+// Never destroyed at exit, where no context is current : cleared with the last context (glContextDestroyed)
+cache_t & cache = * new cache_t ();
 }
 
 void Geometry::clearCache ()

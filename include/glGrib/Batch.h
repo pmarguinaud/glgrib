@@ -67,6 +67,8 @@ private:
   eglDisplay * egl = nullptr;
   void setup (const Options &, EGLContext);
   EGLContext context = nullptr;
+  // Free the scene in the context, then the context
+  void destroy ();
 
 };
 

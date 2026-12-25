@@ -13,6 +13,10 @@
 #include <iostream>
 #include <stdexcept>
 #include <mutex>
+#include <thread>
+#include <vector>
+#include <functional>
+#include <cctype>
 
 #define GLFW_EXPOSE_NATIVE_X11
 #include <GLFW/glfw3native.h>
@@ -31,11 +35,36 @@ double currentTime ()
   return static_cast<double> (tv.tv_sec) + static_cast<double> (tv.tv_usec) / 1e6;
 }
 
+// The shell whose lock the callbacks take while Window::waitEvents waits : the main thread 
+// does not hold it then, so that the shell thread can run its commands (WP17)
+Shell * waitShell = nullptr;
+
+class EventGuard
+{
+public:
+  EventGuard () : shell (waitShell)
+  {
+    if (shell != nullptr)
+      shell->lock ();
+  }
+  ~EventGuard ()
+  {
+    if (shell != nullptr)
+      shell->unlock ();
+  }
+private:
+  Shell * shell;
+};
+
 
 
 void cursorPositionCallback (GLFWwindow * window, double xpos, double ypos)
 {
   Window * gwindow = (Window *)glfwGetWindowUserPointer (window);
+  EventGuard eg;
+  // No context is current during glfwPollEvents : take the one of this window
+  auto cg = gwindow->getContext ();
+  gwindow->setDirty ();
   gwindow->displayCursorPosition (xpos, ypos);
 }
 
@@ -43,6 +72,10 @@ void cursorPositionCallback (GLFWwindow * window, double xpos, double ypos)
 void mouseButtonCallback (GLFWwindow * window, int button, int action, int mods)
 {
   Window * gwindow = (Window *)glfwGetWindowUserPointer (window);
+  EventGuard eg;
+  // No context is current during glfwPollEvents : take the one of this window
+  auto cg = gwindow->getContext ();
+  gwindow->setDirty ();
   gwindow->onclick (button, action, mods);
 }
 
@@ -50,6 +83,10 @@ void mouseButtonCallback (GLFWwindow * window, int button, int action, int mods)
 void scrollCallback (GLFWwindow * window, double xoffset, double yoffset)
 {
   Window * gwindow = (Window *)glfwGetWindowUserPointer (window);
+  EventGuard eg;
+  // No context is current during glfwPollEvents : take the one of this window
+  auto cg = gwindow->getContext ();
+  gwindow->setDirty ();
   gwindow->scroll (xoffset, yoffset);
 }
 
@@ -57,13 +94,30 @@ void scrollCallback (GLFWwindow * window, double xoffset, double yoffset)
 void reSizeCallback (GLFWwindow * window, int width, int height)
 {
   Window * gwindow = (Window *)glfwGetWindowUserPointer (window);
+  EventGuard eg;
+  // No context is current during glfwPollEvents : take the one of this window
+  auto cg = gwindow->getContext ();
+  gwindow->setDirty ();
   gwindow->reSize (width, height);
+}
+
+
+// The window must be drawn again (exposed, restored...)
+void refreshCallback (GLFWwindow * window)
+{
+  Window * gwindow = (Window *)glfwGetWindowUserPointer (window);
+  EventGuard eg;
+  gwindow->setDirty ();
 }
 
 
 void keyCallback (GLFWwindow * window, int key, int scancode, int action, int mods)
 {
   Window * gwindow = (Window *)glfwGetWindowUserPointer (window);
+  EventGuard eg;
+  // No context is current during glfwPollEvents : take the one of this window
+  auto cg = gwindow->getContext ();
+  gwindow->setDirty ();
   gwindow->onkey (key, scancode, action, mods);
 }
 
@@ -73,14 +127,19 @@ public:
   virtual void lock () override
   {   
     mutex.lock ();
+    // Guards may be nested : the context current before this guard is restored when it ends
+    previous.push_back (glfwGetCurrentContext ());
   }   
   virtual void unlock () override
   {   
-    glfwMakeContextCurrent (nullptr); 
+    GLFWwindow * window = previous.back ();
+    previous.pop_back ();
+    glfwMakeContextCurrent (window); 
     mutex.unlock ();
   }   
 private:
   std::recursive_mutex mutex;
+  std::vector<GLFWwindow *> previous;
 };
 
 GLFWContext glfwcontext;
@@ -98,34 +157,6 @@ Window::ContextGuard Window::getContext ()
   Window::ContextGuard cg (ctx);
   glfwMakeContextCurrent (window); 
   return cg;
-}
-
-void Window::showHelpItem (const char * mm, const char * k, const char * desc, const char * action)
-{
-  char key[32];
-
-  key[0] = '\0';
-  if (strcmp (mm, "NONE") != 0)
-    {
-      strcpy (key, mm);
-      strcat (key, "-");
-    }
-  strcat (key, k);
-
-  int line_len = 32 + strlen (desc) + strlen (action) + 64;
-  char line[line_len+1];
-
-  snprintf (line, line_len, "%-32s %64s", key, strlen (desc) ? desc : action);
-
-  for (int i = 0; i < line_len; i++)
-    {
-      if (line[i] == '\0')
-        break;
-      if (line[i] == ' ')
-        line[i] = '.';
-    }
-  printf ("%s\n", line);
-
 }
 
 void Window::getScreenSize (int * width, int * height)
@@ -169,148 +200,216 @@ void Window::toggleFullScreen ()
   setFullScreen ();
 }
 
-void Window::onkey (int key, int scancode, int action, int mods, bool help)
+namespace
 {
 
-  enum
+enum
+{
+  NONE    = 0,
+  SHIFT   = GLFW_MOD_SHIFT,
+  CONTROL = GLFW_MOD_CONTROL,
+  ALT     = GLFW_MOD_ALT
+};
+
+}
+
+// Key bindings : help and dispatch read this table; repeat : the action also runs on auto-repeat
+// (moves), not only on press (toggles, clone, snapshots...)
+const std::vector<Window::KeyBinding> & Window::getKeyBindings ()
+{
+#define KEY(mm, k, repeat, desc, action) \
+  { mm, GLFW_KEY_##k, #k, repeat, desc, [] (Window & w) { w.action; } }
+
+  static const std::vector<KeyBinding> bindings = 
   {
-    NONE    = 0,
-    SHIFT   = GLFW_MOD_SHIFT,
-    CONTROL = GLFW_MOD_CONTROL,
-    ALT     = GLFW_MOD_ALT
+    KEY (CONTROL, F      , false, "Toggle full screen mode"                              , toggleFullScreen ()),
+    KEY (NONE,    PAGE_UP, true , "One field forward"                                    , next = true),
+    KEY (NONE,    PAGE_DOWN, true, "One field backward"                                  , prev = true),
+    KEY (NONE,    T      , false, "Hide/show location & field value at cursor position"  , toggleCursorposDisplay ()),
+    KEY (NONE,    TAB    , false, "Enable/disable earth rotation"                        , toggleRotate ()),
+    KEY (CONTROL, TAB    , false, "Enable/disable light rotation"                        , toggleRotateLight ()),
+    KEY (NONE,    Y      , false, "Display landscape or current field as wireframe"      , toggleWireframe ()),
+    KEY (NONE,    D      , false, "Use a framebuffer and generate a snapshot"            , framebuffer ()),
+    KEY (NONE,    W      , true , "Increase field of view"                               , widenFov ()),
+    KEY (NONE,    S      , false, "Write a snapshot (PNG format)"                        , requestSnapshot ()),
+    KEY (NONE,    Q      , true , "Decrease field of view"                               , shrinkFov ()),
+    KEY (NONE,    P      , false, "Make earth flat/show orography"                       , toggleFlat ()),
+    KEY (NONE,    6      , true , "Move camera away"                                     , increaseRadius ()),
+    KEY (NONE,    EQUAL  , true , "Move camera closer"                                   , decreaseRadius ()),
+    KEY (NONE,    SPACE  , false, "Reset view"                                           , resetView ()),
+
+    KEY (SHIFT,   LEFT   , true , "Roll camera leftward"                                 , rollLeft ()),
+    KEY (SHIFT,   RIGHT  , true , "Roll camera rightward"                                , rollRight ()),
+
+    KEY (CONTROL, UP     , true , "Rotate camera upward"                                 , rotateUp ()),
+    KEY (CONTROL, DOWN   , true , "Rotate camera downward"                               , rotateDown ()),
+    KEY (CONTROL, LEFT   , true , "Rotate camera leftward"                               , rotateLeft ()),
+    KEY (CONTROL, RIGHT  , true , "Rotate camera rightward"                              , rotateRight ()),
+
+    KEY (NONE,    UP     , true , "Move northward"                                       , rotateNorth ()),
+    KEY (NONE,    DOWN   , true , "Move southward"                                       , rotateSouth ()),
+    KEY (NONE,    LEFT   , true , "Move westward"                                        , rotateWest ()),
+    KEY (NONE,    RIGHT  , true , "Move eastward"                                        , rotateEast ()),
+
+    KEY (NONE,    F1     , false, "Select field #1"                                      , selectField (0)),
+    KEY (NONE,    F2     , false, "Select field #2"                                      , selectField (1)),
+    KEY (NONE,    F3     , false, "Select field #3"                                      , selectField (2)),
+    KEY (NONE,    F4     , false, "Select field #4"                                      , selectField (3)),
+    KEY (NONE,    F5     , false, "Select field #5"                                      , selectField (4)),
+    KEY (NONE,    F6     , false, "Select field #6"                                      , selectField (5)),
+    KEY (NONE,    F7     , false, "Select field #7"                                      , selectField (6)),
+    KEY (NONE,    F8     , false, "Select field #8"                                      , selectField (7)),
+    KEY (NONE,    F9     , false, "Select field #9"                                      , selectField (8)),
+    KEY (NONE,    F10    , false, "Select field #10"                                     , selectField (9)),
+
+    KEY (CONTROL, F1     , false, "Show only field #1"                                   , showOnlyField (0)),
+    KEY (CONTROL, F2     , false, "Show only field #2"                                   , showOnlyField (1)),
+    KEY (CONTROL, F3     , false, "Show only field #3"                                   , showOnlyField (2)),
+    KEY (CONTROL, F4     , false, "Show only field #4"                                   , showOnlyField (3)),
+    KEY (CONTROL, F5     , false, "Show only field #5"                                   , showOnlyField (4)),
+    KEY (CONTROL, F6     , false, "Show only field #6"                                   , showOnlyField (5)),
+    KEY (CONTROL, F7     , false, "Show only field #7"                                   , showOnlyField (6)),
+    KEY (CONTROL, F8     , false, "Show only field #8"                                   , showOnlyField (7)),
+    KEY (CONTROL, F9     , false, "Show only field #9"                                   , showOnlyField (8)),
+    KEY (CONTROL, F10    , false, "Show only field #10"                                  , showOnlyField (9)),
+
+    KEY (SHIFT,   F1     , false, "Select geopoints #1"                                  , selectGeoPoints (0)),
+    KEY (SHIFT,   F2     , false, "Select geopoints #2"                                  , selectGeoPoints (1)),
+    KEY (SHIFT,   F3     , false, "Select geopoints #3"                                  , selectGeoPoints (2)),
+    KEY (SHIFT,   F4     , false, "Select geopoints #4"                                  , selectGeoPoints (3)),
+    KEY (SHIFT,   F5     , false, "Select geopoints #5"                                  , selectGeoPoints (4)),
+    KEY (SHIFT,   F6     , false, "Select geopoints #6"                                  , selectGeoPoints (5)),
+    KEY (SHIFT,   F7     , false, "Select geopoints #7"                                  , selectGeoPoints (6)),
+    KEY (SHIFT,   F8     , false, "Select geopoints #8"                                  , selectGeoPoints (7)),
+    KEY (SHIFT,   F9     , false, "Select geopoints #9"                                  , selectGeoPoints (8)),
+    KEY (SHIFT,   F10    , false, "Select geopoints #10"                                 , selectGeoPoints (9)),
+
+    KEY (CONTROL, H      , false, "Show all fields"                                      , showAllFields ()),
+    KEY (ALT,     H      , false, "Show help"                                            , showHelp ()),
+
+    KEY (NONE,    H      , false, "Show/hide selected field"                             , toggleHideField ()),
+    KEY (NONE,    G      , true , "Increase size of current field"                       , scaleFieldUp ()),
+    KEY (CONTROL, G      , true , "Decrease size of current field"                       , scaleFieldDown ()),
+    KEY (NONE,    L      , false, "Turn on/off the light"                                , toggleLight ()),
+    KEY (CONTROL, L      , false, "Make current window master window"                    , toggleMaster ()),
+
+    // Ctrl-arrows rotate the camera, Alt-arrows move the light (decision X3)
+    KEY (ALT,     UP     , true , "Move light northward"                                 , rotateLightNorth ()),
+    KEY (ALT,     DOWN   , true , "Move light southward"                                 , rotateLightSouth ()),
+    KEY (ALT,     LEFT   , true , "Move light westward"                                  , rotateLightWest ()),
+    KEY (ALT,     RIGHT  , true , "Move light eastward"                                  , rotateLightEast ()),
+
+    KEY (CONTROL, C      , false, "Clone current window"                                 , duplicate ()),
+    KEY (CONTROL, P      , false, "Try next projection"                                  , nextProjection ()),
+    KEY (SHIFT,   P      , false, "Try next transformation"                              , toggleTransformType ()),
+    KEY (CONTROL, S      , false, "Save the palette of current field (~/.glGribrc/glGrib.db)" , saveCurrentPalette ()),
+    KEY (ALT,     S      , false, "Resample current field"                               , resampleCurrentField ()),
+    KEY (NONE,    V      , false, "Hide/show vector arrows"                              , toggleShowVector ()),
+    KEY (CONTROL, V      , false, "Hide/show vector norm"                                , toggleShowNorm ()),
+    KEY (NONE,    U      , false, "Start shell"                                          , startShell ()),
   };
 
-#define glGribWindowIfKey(mm, k, desc, action, ctx) \
-do {                                                \
-if (help)                                           \
-  {                                                 \
-    showHelpItem (#mm, #k, #desc, #action);         \
-  }                                                 \
-else if ((key == GLFW_KEY_##k) && (mm == mods))     \
-  {                                                 \
-    if (ctx)                                        \
-      {                                             \
-        auto cg = getContext ();                    \
-        action;                                     \
-      }                                             \
-    else                                            \
-      {                                             \
-        action;                                     \
-      }                                             \
-    return;                                         \
-  }                                                 \
-} while (0)
+#undef KEY
 
-  if ((action == GLFW_PRESS || action == GLFW_REPEAT) || help)
+  // A key bound twice would never reach its second action
+  static bool checked = false;
+  if (! checked)
     {
-
-//    std::cout << glfwGetKeyName (key, scancode) << std::endl;
-//    std::cout << glfwGetKeyName (key, glfwGetKeyScancode (key)) << std::endl;
-
-      glGribWindowIfKey (CONTROL, F           ,  Toggle full screen mode, toggleFullScreen (),             0);
-      glGribWindowIfKey (NONE,    PAGE_UP     ,  One field forward,  next = true,                          0);
-      glGribWindowIfKey (NONE,    PAGE_DOWN   ,  One field backward, prev = true,                          0);
-      glGribWindowIfKey (NONE,    T     ,  Hide/show location & field value at cursor position  , toggleCursorposDisplay  (), 1);
-      glGribWindowIfKey (NONE,    TAB   ,  Enable/disable earth rotation                        , toggleRotate            (), 0);
-      glGribWindowIfKey (CONTROL, TAB   ,  Enable/disable light rotation                        , toggleRotateLight       (), 0);
-      glGribWindowIfKey (NONE,    Y     ,  Display landscape or current field as wireframe      , toggleWireframe         (), 0);
-      glGribWindowIfKey (NONE,    D     ,  Use a framebuffer and generate a snapshot            , framebuffer             (), 1);
-      glGribWindowIfKey (NONE,    W     ,  Increase field of view                               , widenFov                (), 1);
-      glGribWindowIfKey (NONE,    S     ,  Write a snapshot (PNG format)                        , snapshot                (), 1); 
-      glGribWindowIfKey (NONE,    Q     ,  Decrease field of view                               , shrinkFov               (), 1);
-      glGribWindowIfKey (NONE,    P     ,  Make earth flat/show orography                       , toggleFlat              (), 1);
-      glGribWindowIfKey (NONE,    6     ,  Increase size of current field                       , increaseRadius          (), 1);
-      glGribWindowIfKey (NONE,    EQUAL ,  Decrease size of current field                       , decreaseRadius          (), 1);
-      glGribWindowIfKey (NONE,    SPACE ,  Reset view                                           , resetView               (), 1);
-
-      glGribWindowIfKey (SHIFT,   LEFT  ,  Roll camera leftward                                 , rollLeft                (), 1);
-      glGribWindowIfKey (SHIFT,   RIGHT ,  Roll camera rightward                                , rollRight               (), 1);
-
-      glGribWindowIfKey (CONTROL, UP    ,  Rotate camera upward                                 , rotateUp                (), 1);
-      glGribWindowIfKey (CONTROL, DOWN  ,  Rotate camera downward                               , rotateDown              (), 1);
-      glGribWindowIfKey (CONTROL, LEFT  ,  Rotate camera leftward                               , rotateLeft              (), 1);
-      glGribWindowIfKey (CONTROL, RIGHT ,  Rotate camera rightward                              , rotateRight             (), 1);
-
-      glGribWindowIfKey (NONE,    UP    ,  Move northward                                       , rotateNorth             (), 1);
-      glGribWindowIfKey (NONE,    DOWN  ,  Move southward                                       , rotateSouth             (), 1);
-      glGribWindowIfKey (NONE,    LEFT  ,  Move westward                                        , rotateWest              (), 1);
-      glGribWindowIfKey (NONE,    RIGHT ,  Move eastward                                        , rotateEast              (), 1);
-
-      glGribWindowIfKey (NONE,    F1    ,  Select field #1                                      , selectField            (0), 0);
-      glGribWindowIfKey (NONE,    F2    ,  Select field #2                                      , selectField            (1), 0);
-      glGribWindowIfKey (NONE,    F3    ,  Select field #3                                      , selectField            (2), 0);
-      glGribWindowIfKey (NONE,    F4    ,  Select field #4                                      , selectField            (3), 0);
-      glGribWindowIfKey (NONE,    F5    ,  Select field #5                                      , selectField            (4), 0);
-      glGribWindowIfKey (NONE,    F6    ,  Select field #6                                      , selectField            (5), 0);
-      glGribWindowIfKey (NONE,    F7    ,  Select field #7                                      , selectField            (6), 0);
-      glGribWindowIfKey (NONE,    F8    ,  Select field #8                                      , selectField            (7), 0);
-      glGribWindowIfKey (NONE,    F9    ,  Select field #9                                      , selectField            (8), 0);
-      glGribWindowIfKey (NONE,    F10   ,  Select field #10                                     , selectField            (9), 0);
-
-      glGribWindowIfKey (CONTROL, F1    ,  Show only field #1                                   , { hideAllFields (); selectField (0); toggleHideField (); }, 0);
-      glGribWindowIfKey (CONTROL, F2    ,  Show only field #2                                   , { hideAllFields (); selectField (1); toggleHideField (); }, 0);
-      glGribWindowIfKey (CONTROL, F3    ,  Show only field #3                                   , { hideAllFields (); selectField (2); toggleHideField (); }, 0);
-      glGribWindowIfKey (CONTROL, F4    ,  Show only field #4                                   , { hideAllFields (); selectField (3); toggleHideField (); }, 0);
-      glGribWindowIfKey (CONTROL, F5    ,  Show only field #5                                   , { hideAllFields (); selectField (4); toggleHideField (); }, 0);
-      glGribWindowIfKey (CONTROL, F6    ,  Show only field #6                                   , { hideAllFields (); selectField (5); toggleHideField (); }, 0);
-      glGribWindowIfKey (CONTROL, F7    ,  Show only field #7                                   , { hideAllFields (); selectField (6); toggleHideField (); }, 0);
-      glGribWindowIfKey (CONTROL, F8    ,  Show only field #8                                   , { hideAllFields (); selectField (7); toggleHideField (); }, 0);
-      glGribWindowIfKey (CONTROL, F9    ,  Show only field #9                                   , { hideAllFields (); selectField (8); toggleHideField (); }, 0);
-      glGribWindowIfKey (CONTROL, F10   ,  Show only field #10                                  , { hideAllFields (); selectField (9); toggleHideField (); }, 0);
-
-      glGribWindowIfKey (SHIFT,   F1    ,  Select geopoints #1                                  , selectGeoPoints       (0), 0);
-      glGribWindowIfKey (SHIFT,   F2    ,  Select geopoints #2                                  , selectGeoPoints       (1), 0);
-      glGribWindowIfKey (SHIFT,   F3    ,  Select geopoints #3                                  , selectGeoPoints       (2), 0);
-      glGribWindowIfKey (SHIFT,   F4    ,  Select geopoints #4                                  , selectGeoPoints       (3), 0);
-      glGribWindowIfKey (SHIFT,   F5    ,  Select geopoints #5                                  , selectGeoPoints       (4), 0);
-      glGribWindowIfKey (SHIFT,   F6    ,  Select geopoints #6                                  , selectGeoPoints       (5), 0);
-      glGribWindowIfKey (SHIFT,   F7    ,  Select geopoints #7                                  , selectGeoPoints       (6), 0);
-      glGribWindowIfKey (SHIFT,   F8    ,  Select geopoints #8                                  , selectGeoPoints       (7), 0);
-      glGribWindowIfKey (SHIFT,   F9    ,  Select geopoints #9                                  , selectGeoPoints       (8), 0);
-      glGribWindowIfKey (SHIFT,   F10   ,  Select geopoints #10                                 , selectGeoPoints       (9), 0);
-
-
-      glGribWindowIfKey (CONTROL, H     ,  Show all fields                                      , showAllFields          (), 0);
-      glGribWindowIfKey (ALT,     H     ,  Show help                                            , showHelp               (), 0);
-
-      glGribWindowIfKey (NONE,    H     ,  Show/hide selected field                             , toggleHideField        (), 0);
-      glGribWindowIfKey (NONE,    G     ,  Increase size of current field                       , scaleFieldUp           (), 0);
-      glGribWindowIfKey (CONTROL, G     ,  Decrease size of current field                       , scaleFieldDown         (), 0);
-      glGribWindowIfKey (NONE,    L     ,  Turn on/off the light                                , toggleLight            (), 0);
-      glGribWindowIfKey (CONTROL, L     ,  Make current window master window                    , toggleMaster           (), 0);
-
-      if (opts.fixlandscape.on)
-      {
-      glGribWindowIfKey (CONTROL, UP    ,                                                       , fixLandscape (+1,  0,  0,  0), 0);
-      glGribWindowIfKey (CONTROL, DOWN  ,                                                       , fixLandscape (-1,  0,  0,  0), 0);
-      glGribWindowIfKey (CONTROL, LEFT  ,                                                       , fixLandscape ( 0, -1,  0,  0), 0);
-      glGribWindowIfKey (CONTROL, RIGHT ,                                                       , fixLandscape ( 0, +1,  0,  0), 0);
-      glGribWindowIfKey (ALT,     UP    ,                                                       , fixLandscape ( 0,  0, +1,  0), 0);
-      glGribWindowIfKey (ALT,     DOWN  ,                                                       , fixLandscape ( 0,  0, -1,  0), 0);
-      glGribWindowIfKey (ALT,     LEFT  ,                                                       , fixLandscape ( 0,  0,  0, -1), 0);
-      glGribWindowIfKey (ALT,     RIGHT ,                                                       , fixLandscape ( 0,  0,  0, +1), 0);
-      }
-      else
-      {
-      glGribWindowIfKey (CONTROL, UP    ,  Move light northwards                                , rotateLightNorth       (), 0);
-      glGribWindowIfKey (CONTROL, DOWN  ,  Move light southwards                                , rotateLightSouth       (), 0);
-      glGribWindowIfKey (CONTROL, LEFT  ,  Move light westwards                                 , rotateLightWest        (), 0);
-      glGribWindowIfKey (CONTROL, RIGHT ,  Move light eastwards                                 , rotateLightEast        (), 0);
-      }
-
-      glGribWindowIfKey (CONTROL, C     ,  Clone current window                                 , duplicate              (), 0);
-      glGribWindowIfKey (CONTROL, P     ,  Try next projection                                  , nextProjection         (), 0);
-      glGribWindowIfKey (SHIFT,   P     ,  Try next transformation                              , toggleTransformType    (), 0);
-      glGribWindowIfKey (CONTROL, S     ,  Save current palette                                 , saveCurrentPalette     (), 0);
-      glGribWindowIfKey (ALT,     S     ,  Resample current field                               , resampleCurrentField   (), 0);
-      glGribWindowIfKey (NONE,    V     ,  Hide/show vector arrows                              , toggleShowVector       (), 0);
-      glGribWindowIfKey (CONTROL, V     ,  Hide/show vector norm                                , toggleShowNorm         (), 0);
-      glGribWindowIfKey (NONE,    U     ,  Start shell                                          , startShell             (), 0);
-
-
+      for (size_t i = 0; i < bindings.size (); i++)
+        for (size_t j = 0; j < i; j++)
+          if ((bindings[i].mods == bindings[j].mods) && (bindings[i].key == bindings[j].key))
+            throw std::logic_error (std::string ("Key bound twice: ") 
+                                  + getKeyName (bindings[i].mods, bindings[i].name));
+      checked = true;
     }
-#undef glGribWindowIfKey
 
+  return bindings;
+}
+
+const std::string Window::getKeyName (int mods, const char * name)
+{
+  std::string key;
+  if (mods & CONTROL)
+    key += "Ctrl-";
+  if (mods & ALT)
+    key += "Alt-";
+  if (mods & SHIFT)
+    key += "Shift-";
+  // Key names as in the GLFW_KEY_* macros (US layout), in lower case after the first letter
+  std::string k = name;
+  for (size_t i = 1; i < k.size (); i++)
+    k[i] = (k[i] == '_') ? ' ' : tolower (k[i]);
+  return key + k;
+}
+
+const std::string Window::getHelp (bool localNames)
+{
+  std::string help;
+  char line[256];
+
+  auto add = [&] (const std::string & key, const std::string & local, const std::string & desc)
+  {
+    snprintf (line, sizeof (line), "%-16s %-6s %s\n", key.c_str (), local.c_str (), desc.c_str ());
+    help += line;
+  };
+
+  help += "Keys are named after their position on a US keyboard; the second column is the key of\n"
+          "the current layout, when it is a character key\n";
+  for (const auto & b : getKeyBindings ())
+    {
+      std::string local;
+      if (localNames)
+        if (const char * n = glfwGetKeyName (b.key, 0))
+          local = n;
+      add (getKeyName (b.mods, b.name), local, b.desc);
+    }
+  add ("Escape",          "", "Close window (hold the key)");
+  add ("Left click",      "", "Center view at cursor position");
+  add ("Ctrl-Left click", "", "Put the light above cursor position");
+  add ("Alt-Left click",  "", "Print the triangle under the cursor");
+  add ("Scroll",          "", "Zoom (scroll up : zoom in, narrower field of view)");
+  add ("Ctrl-Scroll",     "", "Schmidt zoom (view.zoom) at the view center (scroll up : zoom in)");
+
+  return help;
+}
+
+void Window::onkey (int key, int scancode, int action, int mods)
+{
+  // Modifiers held, for the scroll : the mods of the event of a modifier key do not include
+  // the key itself when it is pressed
+  {
+    int m = 0;
+    if ((key == GLFW_KEY_LEFT_CONTROL) || (key == GLFW_KEY_RIGHT_CONTROL))
+      m = GLFW_MOD_CONTROL;
+    else if ((key == GLFW_KEY_LEFT_SHIFT) || (key == GLFW_KEY_RIGHT_SHIFT))
+      m = GLFW_MOD_SHIFT;
+    else if ((key == GLFW_KEY_LEFT_ALT) || (key == GLFW_KEY_RIGHT_ALT))
+      m = GLFW_MOD_ALT;
+    modifiers = mods;
+    if (action == GLFW_PRESS)
+      modifiers |= m;
+    else if (action == GLFW_RELEASE)
+      modifiers &= ~m;
+  }
+
+  if ((action != GLFW_PRESS) && (action != GLFW_REPEAT))
+    return;
+
+  for (const auto & b : getKeyBindings ())
+    if ((b.key == key) && (b.mods == mods))
+      {
+        if ((action == GLFW_REPEAT) && (! b.repeat))
+          return;
+        b.action (*this);
+        return;
+      }
+}
+
+void Window::showOnlyField (int ifield)
+{
+  hideAllFields (); 
+  selectField (ifield); 
+  toggleHideField ();
 }
 
 void Window::toggleWireframe () 
@@ -328,31 +427,9 @@ void Window::toggleWireframe ()
 
 }
 
-void Window::fixLandscape (float dy, float dx, float sy, float sx)
-{
-  OptionsLandscapePosition o = scene.getLandscapeOptions ().lonlat.position;
-
-  o.lat1 += dy * 0.01;
-  o.lat2 += dy * 0.01;
-  o.lon1 += dx * 0.01;
-  o.lon2 += dx * 0.01;
-
-  o.lat1 -= sy * 0.01;
-  o.lat2 += sy * 0.01;
-  o.lon1 -= sx * 0.01;
-  o.lon2 += sx * 0.01;
-
-  if (o.lon1 > 180.0f)
-    o.lon1 -= 360.0f;
-  if (o.lon2 > 180.0f)
-    o.lon2 -= 360.0f;
-
-  scene.setLandscapePositionOptions (o);
-}
-
 void Window::showHelp () 
 {
-  onkey (0, 0, 0, 0, true);
+  std::cout << getHelp (true);
 }
 
 namespace
@@ -432,11 +509,14 @@ void Window::saveCurrentPalette ()
 void Window::toggleTransformType ()
 {
   scene.getView ().toggleTransformType ();
+  // A change of the view, for the other windows (diff mode, master window)
+  scene.setViewOptions (scene.getViewOptions ());
 }
 
 void Window::nextProjection ()
 {
   scene.getView ().nextProjection ();
+  scene.setViewOptions (scene.getViewOptions ());
 }
 
 void Window::duplicate ()
@@ -500,7 +580,7 @@ void Window::scaleFieldDown ()
   if (f != nullptr)
     {
       const OptionsField & o = f->getOptions ();
-      f->setScale (o.scale - 0.01);
+      f->setScale (std::max (float (o.scale) - 0.01f, scaleMin));
     }
 }
 
@@ -634,28 +714,21 @@ void Window::onclick (int button, int action, int mods)
     ALT     = GLFW_MOD_ALT
   };
 
-#define ifClick(mm, k, action, ctx) \
+// The mouse button callback holds the context of the window
+#define ifClick(mm, k, action) \
 do { \
 if ((button == GLFW_MOUSE_BUTTON_##k) && (mm == mods)) \
   {                                                    \
-    if (ctx)                                           \
-      {                                                \
-        auto cg = getContext ();                       \
-        action;                                        \
-      }                                                \
-    else                                               \
-      {                                                \
-         action;                                       \
-      }                                                \
+    action;                                            \
     return;                                            \
   }                                                    \
 } while (0)
 
   if (action == GLFW_PRESS) 
     {
-      ifClick (NONE,    LEFT, centerViewAtCursorPos  (), 1);
-      ifClick (CONTROL, LEFT, centerLightAtCursorPos (), 1);
-      ifClick (ALT,     LEFT, debugTriangleNumber    (), 0);
+      ifClick (NONE,    LEFT, centerViewAtCursorPos  ());
+      ifClick (CONTROL, LEFT, centerLightAtCursorPos ());
+      ifClick (ALT,     LEFT, debugTriangleNumber    ());
     }
 
 #undef ifClick
@@ -708,11 +781,10 @@ void Window::zoom (double xoffset, double yoffset)
 
   OptionsView o = scene.getViewOptions ();
 
-  // Constant ratio per step
-  if (yoffset > 0)
-    o.fov = std::min (float (o.fov) * 1.05f, 170.0f);
-  else 
-    o.fov = std::max (float (o.fov) / 1.05f, 0.01f);
+  // Constant ratio per step; a touchpad gives fractional steps; scroll up (yoffset > 0) 
+  // zooms in, as in map programs (decision WP15)
+  float fov = float (o.fov) * std::pow (fovFactor, - float (yoffset));
+  o.fov = std::max (fovMin, std::min (fov, fovMax));
 
   scene.setViewOptions (o);
 }
@@ -732,76 +804,95 @@ void Window::zoomSchmidt (double xoffset, double yoffset)
   o.zoom.lon = o.lon;
   o.zoom.lat = o.lat;
 
-  if (yoffset > 0)
-    o.zoom.stretch *= 1.01;
-  else 
-    o.zoom.stretch *= 0.99;
+  // A larger stretch shrinks the area at the center : scroll up zooms in (WP15)
+  o.zoom.stretch *= std::pow (1.01f, - float (yoffset));
 
   scene.setViewOptions (o);
 }
 
 void Window::scroll (double xoffset, double yoffset)
 {
+  // A horizontal scroll does nothing
+  if (yoffset == 0.0)
+    return;
 
-  enum
-  {
-    NONE    = 0,
-    RIGHT_SHIFT   = GLFW_KEY_RIGHT_SHIFT,
-    RIGHT_CONTROL = GLFW_KEY_RIGHT_CONTROL,
-    RIGHT_ALT     = GLFW_KEY_RIGHT_ALT,
-    LEFT_SHIFT    = GLFW_KEY_LEFT_SHIFT,
-    LEFT_CONTROL  = GLFW_KEY_LEFT_CONTROL,
-    LEFT_ALT      = GLFW_KEY_LEFT_ALT 
-  };
-
-  glfwSetInputMode (window, GLFW_STICKY_KEYS, GL_FALSE);
-
-#define ifScroll(mm, action) \
-do { \
-if ((mm == NONE) || (glfwGetKey (window, mm) == GLFW_PRESS)) \
-  {                                                          \
-    action;                                                  \
-    return;                                                  \
-  }                                                          \
-} while (0)
-
-  ifScroll (LEFT_CONTROL, zoomSchmidt (xoffset, yoffset));
-  ifScroll (NONE,         zoom        (xoffset, yoffset));
-
-#undef ifScroll
-
-  glfwSetInputMode (window, GLFW_STICKY_KEYS, GL_TRUE);
+  // Modifiers recorded by the key callback (either Ctrl key)
+  if (modifiers & GLFW_MOD_CONTROL)
+    zoomSchmidt (xoffset, yoffset);
+  else
+    zoom (xoffset, yoffset);
 }
 
 void Window::renderFrame (Shell * shell)
 {
+  // The shell lock is held by WindowSet::run for the whole pass
   nframes++;
 
-  if (shell && shell->started ())
-    shell->lock ();
+  auto cg = getContext ();
 
-  {
-    auto cg = getContext ();
+  scene.update ();
 
-    scene.update ();
-
-    scene.render (); 
-
-    glfwSwapBuffers (window);
-  }
-
-  if (shell && shell->started ())
-    shell->unlock ();
+  scene.render (); 
 }
 
 void Window::run (Shell * shell)
 {
-  renderFrame (shell);
+  // Options set by the shell thread : GLFW window functions run on the main thread only
+  if (pendingOptions)
+    {
+      pendingOptions = false;
+      setOptions (pending);
+      setDirty ();
+    }
+
+  // Render on demand (WP17) : nothing changed and nothing moves, no frame
+  if (needsFrame ())
+    {
+      dirty = false;
+
+      renderFrame (shell);
+
+      // S : the frame just drawn, read from the back buffer before the swap (W14)
+      if (snapshotPending)
+        {
+          snapshotPending = false;
+          auto cg = getContext ();
+          snapshot ();
+        }
+     
+      // The shell thread runs its commands during the swap
+      const bool locked = shell && shell->started ();
+      if (locked)
+        shell->unlock ();
+     
+      {
+        auto cg = getContext ();
+        glfwSwapBuffers (window);
+      }
+     
+      if (locked)
+        shell->lock ();
+    }
+
   glfwPollEvents ();
   
   if ((glfwGetKey (window, GLFW_KEY_ESCAPE) == GLFW_PRESS)
    || (glfwWindowShouldClose (window) != 0) || (shell && shell->closed ()))
     close ();
+}
+
+void Window::waitEvents (Shell * shell, double timeout)
+{
+  // The shell lock is free : the callbacks take it (EventGuard)
+  waitShell = (shell && shell->started ()) ? shell : nullptr;
+  glfwWaitEventsTimeout (timeout);
+  waitShell = nullptr;
+}
+
+void Window::wake ()
+{
+  // Thread safe : called by the shell thread after a command
+  glfwPostEmptyEvent ();
 }
 
 void Window::setHints ()
@@ -827,22 +918,32 @@ namespace
 int idcount = 0;
 }
 
+// The id is taken by create or clone : the first hidden window (WindowOffscreen) is #0
 Window::Window () 
 {
-  id_ = idcount++;
 }
 
 
 Window::Window (const Options & _opts) : Render::Render (_opts)
 {
   create (_opts);
-  auto cg = getContext ();
-  scene.setup (_opts);
-  reSize (opts.width, opts.height);
+  try
+    {
+      auto cg = getContext ();
+      scene.setup (_opts);
+      reSize (opts.width, opts.height);
+    }
+  catch (...)
+    {
+      // ~Window is not called : free the scene in its context now
+      destroy ();
+      throw;
+    }
 }
 
 void Window::create (const Options & o)
 {
+  mainThread = std::this_thread::get_id ();
   t0 = currentTime ();
 
   id_ = idcount++;
@@ -883,37 +984,53 @@ void Window::createGFLWwindow (GLFWwindow * context)
   }
 
   if (window == nullptr)
-    {
-      fprintf (stderr, "Failed to open GLFW window.");
-      glfwTerminate ();
-      return;
-    }
+    throw std::runtime_error (std::string ("Failed to open GLFW window"));
 
   if (opts.fullscreen.on || opts.fullscreen.x.on || opts.fullscreen.y.on)
     moveTo (0, 0);
 
   glfwSetWindowUserPointer (window, this);
 
+  glContextCreated ();
+
   auto cg = getContext ();
   glInit ();
+
+  // At most one frame per screen refresh (decision WP17)
+  glfwSwapInterval (1);
   
   glfwSetInputMode (window, GLFW_STICKY_KEYS, GL_TRUE);
   glfwSetKeyCallback (window, keyCallback);
   glfwSetScrollCallback (window, scrollCallback);
   glfwSetMouseButtonCallback (window, mouseButtonCallback);
   glfwSetFramebufferSizeCallback (window, reSizeCallback);  
+  glfwSetWindowRefreshCallback (window, refreshCallback);
 
 }
 
   
+void Window::destroy ()
+{
+  if (window == nullptr)
+    return;
+  // Free the OpenGL objects of the scene while its context exists, as ~Batch does;
+  // the shared objects with the last context
+  {
+    auto cg = getContext ();
+    clear ();
+    glContextDestroyed ();
+  }
+  glfwDestroyWindow (window);
+  window = nullptr;
+}
+
 Window::~Window ()
 {
-  if (window)
-    glfwDestroyWindow (window);
+  destroy ();
   if (opts.statistics.on)
     {
       double t1 = currentTime ();
-      printf ("Window #%d rendered %f frames/sec\n", id_, nframes/(t1 - t0));
+      printf ("Window #%d rendered %f frames/sec (%d frames)\n", id_, nframes/(t1 - t0), nframes);
     }
 }
 
@@ -922,6 +1039,11 @@ Render * Window::clone (bool deep)
   Window * w = nullptr;
 
   w = new Window ();
+
+  w->mainThread = mainThread;
+
+  w->id_ = idcount++;
+  w->t0 = currentTime ();
 
 #define COPY(x) do { w->x = x; } while (0)
   COPY (opts);
@@ -935,7 +1057,16 @@ Render * Window::clone (bool deep)
 
   w->createGFLWwindow (window); // use already existing context
 
+  {
+    // Not exactly on top of the original
+    int x, y;
+    glfwGetWindowPos (window, &x, &y);
+    w->moveTo (x + 30, y + 30);
+  }
+
   auto cg = w->getContext ();
+
+  glSetupDebug (w->opts);
 
   if (deep)
     COPY (scene);                 // copy the scene; invoke operator=
@@ -949,6 +1080,14 @@ Render * Window::clone (bool deep)
 
 void Window::setOptions (const OptionsRender & o)
 {
+  // Called by the shell thread : applied by Window::run, on the main thread
+  if (std::this_thread::get_id () != mainThread)
+    {
+      pending = o;
+      pendingOptions = true;
+      return;
+    }
+
   if ((o.width != opts.width) || (o.height != opts.height))
     {
       glfwSetWindowSize (window, o.width, o.height);

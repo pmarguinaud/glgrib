@@ -1,11 +1,13 @@
 #include "glGrib/Png.h"
 #include "glGrib/Render.h"
+#include "glGrib/Container.h"
 #include "glGrib/Clear.h"
 #include "glGrib/OpenGL.h"
 
 #include <sys/types.h>
 #include <sys/stat.h>
 #include <stdio.h>
+#include <stdexcept>
 
 namespace glGrib
 {
@@ -135,6 +137,90 @@ void Render::snapshot (const std::string & format)
   const std::string options = getOptionsString (getScene ().getOptions ());
   
   WritePng (filename, opts.width, opts.height, rgb, options);
+}
+
+// Offscreen rendering, with EGL (Batch) or a hidden GLFW window (WindowOffscreen) : 
+// the fields of a review or of a diff, or offscreen.frames images of the scene; the
+// caller holds the context
+void Render::renderOffscreen ()
+{
+  const auto & opts = getOptions ();
+
+  const auto & sopts = scene.getOptions ();
+
+  if (sopts.diff.on)
+    {
+      if (sopts.diff.path.size () != 2)
+        throw std::runtime_error (std::string ("Option --diff.path requires two arguments"));
+      auto cont1 = Container::create (sopts.diff.path[0], true);
+      auto cont2 = Container::create (sopts.diff.path[1], true);
+      cont1->buildIndex ();
+      cont2->buildIndex ();
+
+      std::string e;
+    
+      while (1)
+        {
+          e = Container::getNextCommonExt (cont1, cont2, e);
+          if (e == "")
+            break;
+
+          auto fopts = sopts.field[0];
+
+          fopts.path.resize (2);
+          fopts.path[0] = sopts.diff.path[0] + "%" + e;
+          fopts.path[1] = sopts.diff.path[1] + "%" + e;
+          fopts.diff.on = true;
+          fopts.palette.name = "cold_hot";
+          fopts.user_pref.on = false;
+
+          scene.setFieldOptions (0, fopts);
+
+          scene.update ();
+
+          framebuffer (opts.offscreen.format);
+        }  
+
+
+    }  
+  else if (sopts.review.on)
+    {
+      if (sopts.review.path->size () == 0)
+        throw std::runtime_error (std::string ("Option --review.path is required"));
+      auto cont = Container::create (sopts.review.path, true);
+      cont->buildIndex ();
+      
+      std::string e;
+    
+      while (1)
+        {
+          e = cont->getNextExt (e);
+          if (e == "")
+            break;
+
+          auto fopts = sopts.field[0];
+
+          fopts.path.resize (1);
+          fopts.path[0] = sopts.review.path + "%" + e;
+
+          scene.setFieldOptions (0, fopts);
+
+          scene.update ();
+
+          framebuffer (opts.offscreen.format);
+        }  
+
+    }
+  else
+    {
+      for (int i = 0; i < opts.offscreen.frames; i++)
+        {
+          scene.update ();
+          framebuffer (opts.offscreen.format);
+        }
+    }
+
+  close ();
 }
 
 void Render::framebuffer (const std::string & format)

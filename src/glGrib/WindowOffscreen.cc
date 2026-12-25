@@ -11,7 +11,6 @@ WindowOffscreen::WindowOffscreen (const Options & _opts)
   auto cg = getContext ();
   getScene ().setup (_opts);
   reSize (getOptions ().width, getOptions ().height);
-  frames = _opts.render.offscreen.frames;
 }
 
 void WindowOffscreen::setHints ()
@@ -23,14 +22,9 @@ void WindowOffscreen::setHints ()
 
 void WindowOffscreen::run (class Shell * shell)
 {
+  // Review, diff or frames of the scene, as Batch (EGL)
   auto cg = getContext ();
-  const auto & opts = getOptions ();
-  for (int i = 0; i < frames; i++)
-    {
-      update ();
-      framebuffer (opts.offscreen.format);
-    }
-  close ();
+  renderOffscreen ();
 }
 
 }

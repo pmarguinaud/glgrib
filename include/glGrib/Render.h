@@ -75,6 +75,8 @@ public:
   void reSize (int, int);
 
   void framebuffer              (const std::string & = "snapshot_%N.png");
+  // Review, diff or frames, written to files, then close (Batch, WindowOffscreen)
+  void renderOffscreen ();
   void snapshot                 (const std::string & = "snapshot_%N.png");
   virtual class Render * clone (bool = true) = 0;
   virtual void shouldClose () = 0;

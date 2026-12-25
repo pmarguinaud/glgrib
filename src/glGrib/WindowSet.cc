@@ -173,8 +173,9 @@ WindowSet::WindowSet (const Options & o, bool newwin)
 
 WindowSet * WindowSet::create (const Options & opts)
 {
-  // Interactive window sets
-  if (getBackend () && getBackend ()->isInteractive ())
+  // Interactive window sets; offscreen review and diff are rendered by the window 
+  // (Render::renderOffscreen), with EGL as with GLFW
+  if (getBackend () && getBackend ()->isInteractive () && (! opts.render.offscreen.on))
     {
       if (opts.diff.on)
         return new WindowDiffSet (opts);

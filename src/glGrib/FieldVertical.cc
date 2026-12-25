@@ -129,6 +129,8 @@ FieldVertical * FieldVertical::clone () const
 
 void FieldVertical::render (const View & view, const OptionsLight & light) const
 {
+  renderFrame (view);
+
   // Plane projections : the wall would collapse to a line
   if ((Nx < 0) || (Nz < 0) || view.isPlane ())
     return;

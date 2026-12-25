@@ -53,6 +53,9 @@ void FieldIsoFill::setup (const Field::Privatizer, Loader * ld, const OptionsFie
 
   setGeometry (Geometry::load (ld, opts.path[int (opts.slot)], opts.geometry));
 
+  if (opts.hilo.on)
+    setupHilo (data);
+
   std::vector<float> levels = opts.isofill.levels;
 
   if (levels.size () == 0)
@@ -168,6 +171,10 @@ void FieldIsoFill::render (const View & view, const OptionsLight & light) const
 
   if (opts.scalar.wireframe.on)
     glPolygonMode (GL_FRONT_AND_BACK, GL_FILL);
+
+  renderHilo (view);
+
+  renderFrame (view);
 }
 
 }

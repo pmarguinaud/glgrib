@@ -186,9 +186,12 @@ private:
   virtual void setup (const Field::Privatizer, Loader *, const OptionsField &) = 0;
   void setupHilo (BufferPtr<float>);
   void renderHilo (const View &) const;
+  // Frame of the geometry (geometry.frame), for every type
   void renderFrame (const View & view) const 
   {
-    frame.VAID.render (view);
+    const auto & geometry = getGeometry ();
+    if (opts.geometry.frame.on && geometry && geometry->hasFrame ())
+      frame.VAID.render (view);
   }
 
   Field () : frame (this) {}

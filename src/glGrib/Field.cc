@@ -205,7 +205,28 @@ glGrib::Field * glGrib::Field::create (const glGrib::OptionsField & opts, glGrib
       std::string type = opts1.type;
      
       std::transform (type.begin (), type.end (), type.begin (), ::toupper);
-     
+
+      // Shared options that some types do not support (decision FP10) : a warning, not an
+      // error, so that one set of options can be applied to several types
+      struct unsupported_t
+      {
+        std::string option;
+        bool on;
+        std::vector<std::string> types;
+      };
+      const std::vector<unsupported_t> unsupported =
+      {
+        {"geometry.height.on", opts1.geometry.height.on, {"ISOFILL", "STREAM", "PARTICLE"}},
+        {"mpiview.on",         opts1.mpiview.on,         {"VECTOR", "STREAM", "PARTICLE", "CONTOUR", "ISOFILL", "VERTICAL"}},
+        {"hilo.on",            opts1.hilo.on,            {"VERTICAL"}},
+        {"diff.on",            opts1.diff.on,            {"VERTICAL"}},
+      };
+
+      for (const auto & u : unsupported)
+        if (u.on && (std::find (u.types.begin (), u.types.end (), type) != u.types.end ()))
+          std::cerr << "Warning: " << u.option << " is not supported by " << type
+                    << " fields; ignored" << std::endl;
+
       const Field::Privatizer priv;
 
       if (type == "VECTOR")

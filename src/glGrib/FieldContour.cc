@@ -394,6 +394,8 @@ void FieldContour::render (const View & view, const OptionsLight & light) const
     for (const auto & is : iso)
       is.d.labels.render (view, OptionsLight ());
 
+  renderFrame (view);
+
 }
 
 }

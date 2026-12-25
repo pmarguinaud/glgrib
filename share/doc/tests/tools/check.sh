@@ -150,6 +150,56 @@ bash $G/scripts/tests/renderall.sh $W/run $E $G/lib $W/r $W/list > /dev/null 2>&
 check "renderall.sh : run times in TIMES"   1  "$(grep -c '^bw [0-9.]*$' $W/r/TIMES)"
 check "renderall.sh : keeps Cannot load field"  1  "$(grep -c 'Cannot load field' $G/scripts/tests/renderall.sh)"
 
+echo "## X4, TP9 : check mode"
+rm -rf test.run/bw
+rt bw > /dev/null; mv test.run/bw $W/bwmsaa
+check "CHECK=1 : MSAA off (options of the PNG)"   "0 1"  "$(rt bw CHECK=1) $(identify -verbose test.run/bw/TEST_0000.png | grep -c 'Options:.*--render.antialiasing.off')"
+check "AUTO=1 : MSAA on (options of the PNG)"     0  "$(identify -verbose $W/bwmsaa/TEST_0000.png | grep -c 'antialiasing')"
+mkdir -p $W/direct2
+(cd $W/run && $E --landscape.on --landscape.grid.path share/glgrib/testdata/t1198c2.2/Z.grb --field[0].path share/glgrib/testdata/t1198c2.2/N.grb --field[0].scale 1.03 --render.offscreen.on --render.antialiasing.off --render.offscreen.format $W/direct2/D.png > /dev/null 2>&1)
+check "CHECK=1 frame = glgrib --render.antialiasing.off"  0  "$(ae $W/direct2/D.png test.run/bw/TEST_0000.png)"
+check "CHECK=1 frame differs from the MSAA frame"  yes  "$([ "$(ae $W/bwmsaa/TEST_0000.png test.run/bw/TEST_0000.png)" -gt 100 ] && echo yes)"
+check "HELP=1 : CHECK, BASE, SAVE documented"  3  "$(grep -c -E '^  (CHECK=1|BASE=<dir>|SAVE=<dir>) ' $W/help)"
+for t in bw rotate_earth citylight stream_lambert palette_values
+  do
+    rt $t CHECK=1 SAVE=$W/cb > /dev/null
+  done
+check "SAVE : baseline frames copied"  "1 2 1"  "$(frames $W/cb/bw) $(frames $W/cb/rotate_earth) $(frames $W/cb/palette_values)"
+for t in bw rotate_earth citylight stream_lambert palette_values
+  do
+    check "$t : identical build, check passes"  0  "$(rt $t CHECK=1 BASE=$W/cb)"
+  done
+\cp -f $W/cb/rotate_earth/TEST_0001.png $W/cb1.png
+convert $W/cb1.png -fill red -draw 'point 10,10' $W/cb/rotate_earth/TEST_0001.png
+check "altered baseline frame : exit status 1"  1  "$(rt rotate_earth CHECK=1 BASE=$W/cb)"
+check "altered baseline frame : named"  "1 1"  "$(grep -c '^Test rotate_earth differs from the baseline: TEST_0001.png: AE 1$' $W/rotate_earth.log) $(grep -c '^Failed tests: rotate_earth$' $W/rotate_earth.log)"
+check "altered baseline frame : the other frame is not reported"  0  "$(grep -c 'TEST_0000.png' $W/rotate_earth.log)"
+convert $W/cb1.png -resize 799x800\! $W/cb/rotate_earth/TEST_0001.png
+check "baseline frame of another size : reported"  "1 1"  "$(rt rotate_earth CHECK=1 BASE=$W/cb) $(grep -c '^Test rotate_earth differs from the baseline: TEST_0001.png: size 800x800, baseline 799x800$' $W/rotate_earth.log)"
+\cp -f $W/cb1.png $W/cb/rotate_earth/TEST_0001.png
+\cp -f $W/cb1.png $W/cb/rotate_earth/TEST_0002.png
+check "frame missing from the render : reported"  "1 1"  "$(rt rotate_earth CHECK=1 BASE=$W/cb) $(grep -c '^Test rotate_earth differs from the baseline: TEST_0002.png: missing' $W/rotate_earth.log)"
+rm -f $W/cb/rotate_earth/TEST_0002.png $W/cb/rotate_earth/TEST_0001.png
+check "frame missing from the baseline : reported"  "1 1"  "$(rt rotate_earth CHECK=1 BASE=$W/cb) $(grep -c '^Test rotate_earth differs from the baseline: TEST_0001.png: new' $W/rotate_earth.log)"
+\cp -f $W/cb1.png $W/cb/rotate_earth/TEST_0001.png
+check "no baseline : passes, reported"  "0 1"  "$(rt polar_south CHECK=1 BASE=$W/cb) $(grep -c 'no baseline' $W/polar_south.log)"
+printf "bw\nrotate_earth\n" > $W/list2
+check "renderall.sh CHECK=1 BASE : identical, exit status 0"  0  "$(CHECK=1 BASE=$W/cb bash $G/scripts/tests/renderall.sh $W/run $E $G/lib $W/rc $W/list2 > $W/rc.log 2>&1; echo $?)"
+convert $W/cb1.png -fill red -draw 'point 10,10' $W/cb/rotate_earth/TEST_0001.png
+check "renderall.sh CHECK=1 BASE : altered frame, exit status 1"  1  "$(CHECK=1 BASE=$W/cb bash $G/scripts/tests/renderall.sh $W/run $E $G/lib $W/rc $W/list2 > $W/rc.log 2>&1; echo $?)"
+check "renderall.sh : DIFFERS, frames kept, not FAILED"  "rotate_earth: TEST_0001.png: AE 1 2 0"  "$(cat $W/rc/DIFFERS) $(frames $W/rc/rotate_earth) $(wc -l < $W/rc/FAILED)"
+check "renderall.sh CHECK=1 : MSAA off"  1  "$(identify -verbose $W/rc/bw/TEST_0000.png | grep -c 'Options:.*--render.antialiasing.off')"
+
+# Particles : the wind mask was a std::vector<bool> written by OpenMP threads (1 run in 15 differed)
+check "FieldParticle.cc : no std::vector<bool> written in parallel"  0  "$(grep -c 'vector<bool> valid' $G/src/glGrib/FieldParticle.cc)"
+rt particle_latlon CHECK=1 SAVE=$W/pb > /dev/null
+n=0
+for i in 1 2 3 4 5 6 7 8
+  do
+    [ "$(rt particle_latlon CHECK=1 BASE=$W/pb)" == 0 ] || n=$((n+1))
+  done
+check "particle_latlon : 8 runs identical to the first (check mode)"  0  "$n"
+
 cd $G
 rm -rf $W
 

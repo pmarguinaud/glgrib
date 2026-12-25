@@ -14,12 +14,16 @@ the merge tools (T12). The decisions (T1 MSAA, T2, T3, T4, T6, T7) are left for 
 `tools/check.sh` checks each fix (38 cases, all passing). A full render of the 212 tests (207 +
 5 new) has no failed test. Its only changes beyond the known noise are those of the fixes.
 
+Then the decisions X4 and TP9 were implemented (section "Decisions X4 and TP9"): a check mode
+`CHECK=1`, multisampling off and exact comparison with a baseline. With it, every test
+reproduces exactly; the only exception found, the particles, was a data race, now fixed.
+
 | # | Problem | Status | How |
 |---|---------------------------|----------|---------------------------------------|
 | T1 | `mpihalo` random; `streammotion` follows the wall clock | fixed | `srand (1)`; offscreen, time = frame / `stream.motion.fps` (default 25) |
-| T1 | MSAA noise of 20 tests | decision (TP9, TP12) | |
-| T1 | `particle_stream` divergence | not reproduced | once in 9 runs in the study; never seen here |
-| T2 | no automatic check | decision (TP9, TP10) | |
+| T1 | MSAA noise of 20 tests | done (X4, TP9) | check mode `CHECK=1`: MSAA off, exact comparison; documentation images keep MSAA |
+| T1 | `particle_stream` divergence | fixed (X4, TP9) | a data race in `FieldParticle` (`std::vector<bool>` written by OpenMP threads) |
+| T2 | no automatic check | done (TP9); TP10 left | `CHECK=1 BASE=<dir>` in `runtest.pl` and `renderall.sh` |
 | T3, T4 | stale references, weight | decision (TP10) | |
 | T5 | missing field, bad selector, no image: exit status 0 | fixed in `runtest.pl` | a test fails on a non-zero status, on `Cannot load field`, or without image |
 | T5 | `shell_batch` writes no image; `shell` does not run the shell | fixed | both run a script (`scripts/tests/*.in`) with `snapshot` |
@@ -154,14 +158,112 @@ Updated: `mpihalo` and `streammotion` (frames and GIF), `shell` (2 frames and a 
 `shell_batch`, `polar_south`, `rotate_earth` (with GIF), `t1198_4f`, `offscreen_format`. 8 tests,
 58 files.
 
+# Decisions X4 and TP9
+
+The maintainer chose an exact check (AE 0) with multisampling off, against a baseline rendered the
+same way from the base commit; the documentation images keep MSAA (X4, TP9).
+
+## The check mode
+
+`scripts/runtest.pl`:
+
+| Variable | Effect |
+|---|---|
+| `CHECK=1` | `AUTO=1`, and `--render.antialiasing.off` added at the end of each command of a test |
+| `BASE=<dir>` | with `CHECK=1`: the frames of each test are compared with `<dir>/<test>/TEST_*.png` |
+| `SAVE=<dir>` | the frames of each test are copied to `<dir>/<test>/` (a baseline, with `CHECK=1`) |
+
+For each test, the comparison looks at the names of the frames (a frame on one side only is a
+difference), their sizes (`identify`), then the pixels (`compare -metric AE`, must be 0). A
+difference fails the test, with one line per frame; `NAME=all` lists them again at the end, with
+the tests that have no baseline (a new test: reported, not failed). The exit status is 1 if a
+frame differs or a test fails.
+
+```
+Test rotate_earth differs from the baseline: TEST_0001.png: AE 1
+Differs from the baseline: rotate_earth/TEST_0001.png: AE 1
+Failed tests: rotate_earth
+```
+
+`scripts/tests/renderall.sh` passes `CHECK` and `BASE` on: `CHECK=1` makes an MSAA-off render
+(a baseline), `CHECK=1 BASE=<dir>` also compares. The frames that differ are listed in
+`OUT/DIFFERS` (their frames are kept), the failed tests in `OUT/FAILED`; both are printed at the end
+and the exit status is 1 if either is not empty. The relative paths given are made absolute.
+
+The baseline is best rendered with the tests of the tree being checked and the glgrib of the base
+build: a glgrib reads its shaders and `glGrib.db` next to its binary, and the test data from the
+tree it runs in, so
+
+```
+CHECK=1 scripts/tests/renderall.sh $PWD /base/bin/glgrib-egl /base/lib /tmp/base
+CHECK=1 BASE=/tmp/base scripts/tests/renderall.sh $PWD $PWD/bin/glgrib-egl $PWD/lib /tmp/new
+```
+
+where `/base` is a build of the base commit (a `git worktree`). The options of the tests are then
+the same on both sides, and a base commit older than the check mode can be used.
+`share/doc/glgrib/TESTING.md` (new, linked from `README.md`) and `HELP=1` document the variables.
+Without `CHECK=1` nothing changes. `mkreport.pl` needed no change: it compares any two renders.
+
+## Two renders with MSAA off
+
+All tests were rendered twice with `CHECK=1` (`renderall.sh`, MSAA off) on this build, then twice
+more after the fix below, each compared with the first: **212 tests (211 with frames, `fatal_missing` writes none), 632 frames, all identical
+(AE 0)** in the four renders, including every test known to be noisy with MSAA: `citylight`,
+`mpihalo`, `palette_values`, `palette_values_grad`, `particle_stream`, `ssmigeopointlatlon`,
+`ssmigeopoints`, `ssmigeopointspolar`, the `stream_*` tests, `streammotion`, `ptypefixed`,
+`isofill_level`, `obspickheight`, `precipeurope`, `verticaltkelevel`.
+
+The 23 noisy tests (those above and the 5 `particle_*` tests) were then run 3 more times against
+the first render. Two runs differed, each in one test: `particle_stream` once, `particle_latlon`
+once, from the second frame on (AE 2,300 to 6,000 at frame 1, growing to 150,000 at frame 19).
+Run alone, `particle_latlon` differed in 2 of 12 runs, `particle_stream` in 1 of 12, also with
+`--field[0].particle.even.off`: not the counts of the even density, not MSAA. This is the
+divergence of `particle_stream` seen once in 9 runs in the study (T1), and it happened with MSAA
+on too: the first normal render of this work had `particle_latlon` diverging (222,000 pixels at
+frame 19).
+
+## Fix: a data race in the particles
+
+`FieldParticle` builds the wind texture in an OpenMP loop that writes `valid[i]`, the mask of the
+points where the wind is defined. `valid` was a `std::vector<bool>`: its elements are bits of
+shared words, and two threads writing neighbouring bits at the boundary of their chunks can lose
+one of the writes. A point then looks undefined, the texture has a hole, and the particles that
+cross it respawn elsewhere (the first frame shows no trail yet, hence the divergence from frame 1).
+`valid` is now a `std::vector<char>`. No other `std::vector<bool>` is written in a parallel loop.
+
+After the fix, each `particle_*` test was run 25 times in check mode (125 runs): all identical
+to the first render, which therefore had the correct mask.
+
+## Checks
+
+`tools/check.sh` gains 24 checks (62 in all, 0 failure): in check mode the PNG options hold
+`--render.antialiasing.off` (not in `AUTO` mode); a frame of `CHECK=1` equals a direct run with
+`--render.antialiasing.off` and differs from the MSAA frame; `HELP=1` documents `CHECK`, `BASE`,
+`SAVE`; a baseline made by `SAVE`; `bw`, `rotate_earth`, `citylight`, `stream_lambert` and
+`palette_values` pass against it; a baseline frame altered by one pixel gives exit status 1 and
+names that frame only; a frame of another size, a frame missing on either side are reported; a
+test without baseline passes and is reported; `renderall.sh` with `CHECK=1 BASE` gives 0 on an
+identical render, 1 with an altered frame, lists it in `DIFFERS` and keeps the frames, and
+renders without MSAA; no `std::vector<bool> valid` in `FieldParticle.cc`, and 8 runs of
+`particle_latlon` identical to the first.
+
+## Normal render
+
+A normal render (MSAA on) of all tests with this branch, compared with the render of
+`tests-fixes` before this work: no failed test, no new or lost frame; 38 frames of 18 tests
+differ by 1 to 38 pixels, all MSAA noise of the known tests (`citylight`, `ptypefixed`,
+`particle_stream` 1 pixel, `stream_*`, `palette_values*`, ...); with `-fuzz 3%` the largest is
+38 pixels (`ptypefixed`). No reference image changes.
+
 # What is left
 
-- Decisions: MSAA for checks and documentation (TP9, TP12), automatic check (TP9), references
-  (TP10), PNG metadata (TP13, also O18), CI (TP11).
+- Decisions: references (TP10), PNG metadata (TP13, also O18), CI (TP11). MSAA (X4, TP12) and
+  the automatic check (TP9) are done.
 - `fatal.on` exits by an uncaught exception (status 134): windows W7.
 - glgrib still exits with 0 when a field cannot be loaded; the driver catches it.
 - `offscreen_format` puts colons in a tracked file name (the date of `%D`, as glgrib writes it):
   fine on Linux, not on Windows file systems.
 - The tests are still one Perl list; the GLFW window, `arrowkey`, `review` and the Tk interface
   have no test.
-- `particle_stream`: the divergence of the study was not seen again.
+- The check mode needs a baseline rendered on the same machine: frames without MSAA are exact
+  run to run, not across drivers or GPUs.

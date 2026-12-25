@@ -193,10 +193,13 @@ from the branch render).
 
 # What is left
 
-- Decisions (DP13 to DP17 since implemented, see the last section): D6 (DP13, labels on kind 0 ticks), D10 (DP14, grid spacing in degrees and label
-  format), D11 (DP15, upside-down labels in polar projections), D14 (DP16, where the map scale is
-  valid), D17 (DP17, `scene.image.align`), D20 (DP18, positioning of the overlays).
-- OpenGL topic (O7): the BMP reader part of D16.
+- Decisions: none pending. D6, D10, D11, D14 and D17 were decided on 2026-12-25 and are
+  implemented (DP13 to DP17, last section). D20 (DP18, positioning of the overlays) was decided too
+  and is implemented on `animation-fixes`, where the date options are (`--scene.date.side`,
+  `--scene.title.side`).
+- Later, as answered by the maintainer: the 20° default grid (DP14 c), which needs new references
+  for the 68 grid tests.
+- OpenGL topic (O7): the BMP reader part of D16 (odd widths), fixed on `opengl-fixes`.
 
 # Decisions DP13–DP17
 

@@ -1,0 +1,176 @@
+#!/bin/bash
+# Check the fixes of FIXES.md with the glgrib of this source tree.
+# Run from the top of the source tree after the build : share/doc/lines/tools/check.sh
+# Every file written goes to a temporary directory; the data files are only read.
+# Exit status : number of failures
+
+set -u
+
+G=$(pwd)
+T=$G/share/doc/lines/tools
+C=$G/share/glgrib/coastlines
+W=${TMPDIR:-/tmp}/glgrib-lines-check.$$
+mkdir -p $W
+
+export GLGRIB_PREFIX=$G
+export MESA_SHADER_CACHE_DISABLE=true
+
+g++ -fopenmp -std=c++11 -O1 -I$HOME/glgrib/usr/include -I$G/include $T/checkprobe.cc -o $W/probe \
+    -L$G/lib -lglGrib -lshp -Wl,-rpath,$G/lib
+g++ -std=c++11 -O1 -I$G/include $G/src/glGrib/glGribDBase2SQLite.cc -o $W/dbase2sqlite \
+    -L$G/lib -lglGrib -Wl,-rpath,$G/lib
+
+fail=0
+
+check ()
+{
+  local what=$1 expected=$2 got=$3
+  if [ "$got" == "$expected" ]
+  then
+    echo "ok     $what"
+  else
+    echo "FAILED $what : expected '$expected', got '$got'"
+    fail=$((fail+1))
+  fi
+}
+
+# Field NAME of the output of the probe : probe ARGS... NAME
+probe ()
+{
+  local n=$#
+  local name=${!n}
+  $W/probe "${@:1:$((n-1))}" | awk -v k=$name '{ for (i = 1; i < NF; i++) if ($i == k) print $(i+1) }'
+}
+
+# glgrib NAME options... : run glgrib off screen in $W/run-NAME
+glgrib ()
+{
+  local n=$1
+  shift
+  mkdir -p $W/run-$n
+  (cd $W/run-$n && $G/bin/glgrib --render.backend egl --render.offscreen.on \
+     --render.offscreen.format TEST_%N.png "$@" > out.txt 2>&1)
+  echo $? > $W/run-$n/status
+}
+
+status () { cat $W/run-$1/status; }
+output () { grep -v '^ *$' $W/run-$1/out.txt | tail -1; }
+pixels () { compare -metric AE $W/run-$1/TEST_0000.png $W/run-$2/TEST_0000.png /dev/null 2>&1; }
+
+H=$C/gshhg/GSHHS_bin/gshhs_h.b
+
+echo "## N2 : lon/lat selection"
+check "latmin 30 latmax 60 alone : the band 30N-60N"          443942  "$(probe gshhg $H 1 30 60 0 0 points)"
+check "same band with lonmin -180 lonmax 180"                 443942  "$(probe gshhg $H 1 30 60 -180 180 points)"
+check "latmin -60 alone is applied"                           1626414 "$(probe gshhg $H 1 -60 90 0 0 points)"
+check "box across 180 : 170 -170 = 170 190"                   "$(probe gshhg $H 1 -90 90 170 190 points)" \
+                                                              "$(probe gshhg $H 1 -90 90 170 -170 points)"
+check "no doubled restart with a box"                         0       "$(probe gshhg $H 1 30 60 0 0 doubled-restarts)"
+check "default box : every point"                             1626452 "$(probe gshhg $H 1 -90 90 0 0 points)"
+
+echo "## N3 : level options"
+glgrib rivers_all --rivers.on --view.lat 46.7 --view.lon 2 --view.fov 8
+glgrib rivers_1 --rivers.on --rivers.levels 1 --view.lat 46.7 --view.lon 2 --view.fov 8
+check "--rivers.levels 1 draws fewer rivers"                  yes "$([ "$(pixels rivers_all rivers_1)" -gt 1000 ] && echo yes)"
+glgrib lakes_shp --coast.on --coast.lakes.on --coast.lines.path coastlines/shp/GSHHS_c_L1.shp
+check "lakes.on with a shapefile : warning"                   yes "$(grep -q 'Warning: --coast.lakes.on ignored' $W/run-lakes_shp/out.txt && echo yes)"
+glgrib sel_gshhg --coast.on --coast.lines.selector 'level = 1'
+check "selector with a GSHHG file : warning"                  yes "$(grep -q 'Warning: selector ignored' $W/run-sel_gshhg/out.txt && echo yes)"
+
+echo "## N4 : seams of shapefiles drawn as lines"
+check "GSHHS_h_L1 as lines : no segment along 180"            0  "$(probe shp $C/shp/GSHHS_h_L1.shp 1 -90 90 0 0 seg180)"
+check "ne_10m_land as lines : no segment along 180"           0  "$(probe shp $C/naturalearth/ne_10m_land.shp 1 -90 90 0 0 seg180)"
+check "GSHHS_i_L5 as lines : no point at the South Pole"      0  "$(probe shp $C/shp/GSHHS_i_L5.shp 1 -90 90 0 0 pole)"
+check "land layer : rings kept whole (segments along 180)"    28 "$(probe shp $C/naturalearth/ne_10m_land.shp 0 -90 90 0 0 seg180)"
+check "land layer : rings kept whole (South Pole)"            3  "$(probe shp $C/shp/GSHHS_i_L5.shp 0 -90 90 0 0 pole)"
+
+echo "## N5 : the .dbf reader"
+mkdir -p $W/db
+cp $C/departements/departements-20180101.dbf $C/shp/GSHHS_c_L1.dbf $C/naturalearth/ne_10m_land.dbf $W/db/
+for f in departements-20180101 GSHHS_c_L1 ne_10m_land
+do
+  $W/dbase2sqlite $W/db/$f
+done
+check "fields not shifted : first record of GSHHS_c_L1"       "0-E|1.0|WVS|-1.0|0.0" \
+      "$(sqlite3 $W/db/GSHHS_c_L1.db 'SELECT id, level, source, parent_id, sibling_id FROM dbase LIMIT 1;')"
+check "selector level = 1 on GSHHS_c_L1"                      742 "$(sqlite3 $W/db/GSHHS_c_L1.db 'SELECT count (*) FROM dbase WHERE level = 1;')"
+check "numbers are REAL : surf_km2 > 5000"                    76  "$(sqlite3 $W/db/departements-20180101.db 'SELECT count (*) FROM dbase WHERE surf_km2 > 5000;')"
+check "last character kept : surf_km2 of La Réunion"          2505.0 "$(sqlite3 $W/db/departements-20180101.db 'SELECT surf_km2 FROM dbase WHERE rowid = 1;')"
+check "NUL padding removed (ne_10m_land)"                     4   "$(sqlite3 $W/db/ne_10m_land.db 'SELECT length (featurecla) FROM dbase LIMIT 1;')"
+# Mark the first record deleted
+hl=$(od -An -tu2 -j8 -N2 $W/db/departements-20180101.dbf | tr -d ' ')
+printf '*' | dd of=$W/db/departements-20180101.dbf bs=1 seek=$hl conv=notrunc 2> /dev/null
+$W/dbase2sqlite $W/db/departements-20180101
+check "deleted record left out"                               101 "$(sqlite3 $W/db/departements-20180101.db 'SELECT count (*) FROM dbase;')"
+check "rowid = shape number + 1 after a deleted record"       Aude "$(sqlite3 $W/db/departements-20180101.db 'SELECT nom FROM dbase WHERE rowid = 2;')"
+
+echo "## N7 : errors do not abort glgrib"
+glgrib nofile --coast.on --coast.lines.path nofile.b
+check "missing file : exit status"                            0  "$(status nofile)"
+check "missing file : message with the path"                  "Error: Cannot open GSHHG data : nofile.b" "$(output nofile)"
+glgrib badsel --departements.on --departements.lines.selector "foo = 1"
+check "bad selector : exit status"                            0  "$(status badsel)"
+check "bad selector : message"                                yes "$(grep -q 'Error: Shapefile coastlines/departements/departements-20180101.shp : no such column: foo' $W/run-badsel/out.txt && echo yes)"
+printf 'set --coast.lines.path nofile.b\nget --coast.on\nset --coast.lines.path coastlines/gshhg/GSHHS_bin/gshhs_c.b\nset --coast.on\nget --coast.on\nclose\n' > $W/badpath.cmd
+glgrib shellbadpath --coast.on --shell.on --shell.script $W/badpath.cmd
+check "shell set with a wrong path : session goes on"         "0 --coast.off --coast.on" \
+      "$(status shellbadpath) $(grep -o -- '--coast.o[nf]*' $W/run-shellbadpath/out.txt | tr '\n' ' ' | sed 's/ $//')"
+glgrib notgshhg --coast.on --coast.lines.path coastlines/departements/departements-20180101.dbf
+check "not a GSHHG file : message"                            yes "$(grep -q 'Not a GSHHG file' $W/run-notgshhg/out.txt && echo yes)"
+glgrib gshhgshp --departements.on --departements.lines.format gshhg --view.lat 46.7 --view.lon 2 --view.fov 8
+glgrib gshhgshp0 --departements.on --view.lat 46.7 --view.lon 2 --view.fov 8
+check ".shp read as a shapefile whatever the format"          0  "$(pixels gshhgshp gshhgshp0)"
+
+echo "## N8 : shape types"
+check "point shapefile rejected"                              yes "$($W/probe points $W/three | grep -q 'holds Point shapes' && echo yes)"
+check "a new strip at each record (GSHHS_i_L5 : 162 records)" 162 "$(probe shp $C/shp/GSHHS_i_L5.shp 0 -90 90 0 0 strips)"
+
+echo "## N9 : shell off/on keeps the options"
+L="coast.lines.color border.lines.color rivers.lines.color departements.lines.color cities.points.color grid.color
+   land.layers[0].color landscape.color arrowkey.color mapscale.position.xmin"
+A=""
+for x in $L
+do
+  o=${x%%.*}
+  printf "set --$o.off\nset --$o.on\nget --$x\n"
+  [ $x == mapscale.position.xmin ] && v=0.2 || v=red
+  A="$A --$o.on --$x $v"
+done > $W/off.cmd
+echo close >> $W/off.cmd
+glgrib offon $A --shell.on --shell.script $W/off.cmd
+for x in $L
+do
+  [ $x == mapscale.position.xmin ] && v=0.2 || v="#ff0000ff"
+  check "--${x%%.*} off then on" "--$x $v" "$(grep -F -- "--$x " $W/run-offon/out.txt | sed 's/ *$//')"
+done
+
+echo "## N10 : alpha of the line colour"
+glgrib opaque --landscape.on --coast.on --coast.lines.color '#ff0000ff' --view.lat 46.7 --view.lon 2 --view.fov 8
+glgrib alpha --landscape.on --coast.on --coast.lines.color '#ff000040' --view.lat 46.7 --view.lon 2 --view.fov 8
+check "alpha changes the pixels"                              yes "$([ "$(pixels opaque alpha)" -gt 1000 ] && echo yes)"
+check "no do_alpha nor light in MONO"                         0   "$(grep -c 'do_alpha\|set (light)' $G/src/glGrib/shaders/src/MONO.vs $G/src/glGrib/Lines.cc | awk -F: '{ s += $2 } END { print s }')"
+
+echo "## N13 : byte order"
+check "GSHHG decoded with shifts, no unconditional swap"      "0 2" "$(grep -c iswap $G/src/glGrib/GSHHG.cc) $(grep -c 'be32 (' $G/src/glGrib/GSHHG.cc | awk '{ print ($1 >= 2) ? 2 : $1 }')"
+check "DBase header decoded little-endian"                    3   "$(grep -c '= le (' $G/include/glGrib/DBase.h)"
+
+echo "## N14 : code"
+check "one copy of the options : Lines has no OptionsLines member" 0 "$(grep -c 'OptionsLines opts' $G/include/glGrib/Lines.h)"
+printf 'set --coast.lines.visible.off\nget --coast.lines.visible.on\nclose\n' > $W/hide.cmd
+glgrib hide --coast.on --shell.on --shell.script $W/hide.cmd
+check "shell sees the visibility of the drawn lines"          "--coast.lines.visible.off" "$(grep -o -- '--coast.lines.visible.o[nf]*' $W/run-hide/out.txt)"
+check "Polygon renamed LineStrips"                            "no yes" "$([ -f $G/include/glGrib/Polygon.h ] && echo yes || echo no) $([ -f $G/include/glGrib/LineStrips.h ] && echo yes)"
+check "dead code removed (SHPPartTypeName, maxsize)"          0   "$(cat $G/src/glGrib/ShapeLib.cc $G/src/glGrib/Cities.cc | grep -c 'SHPPartTypeName\|maxsize')"
+check "no doubled restart (GSHHG, full file)"                 0   "$(probe gshhg $H 1 -90 90 0 0 doubled-restarts)"
+(cd $W && ./dbase2sqlite > out.txt 2>&1)
+check "glGribDBase2SQLite without argument : usage"           "1 yes" "$? $(grep -q Usage $W/out.txt && echo yes)"
+(cd $W && ./dbase2sqlite missing > out.txt 2>&1)
+check "glGribDBase2SQLite without .dbf : error, no .db left"  "1 no" "$? $([ -f $W/missing.db ] && echo yes || echo no)"
+check "glGribDBase2SQLite overwrites the .db"                 102 "$(cp $C/departements/departements-20180101.dbf $W/db/ && $W/dbase2sqlite $W/db/departements-20180101 && sqlite3 $W/db/departements-20180101.db 'SELECT count (*) FROM dbase;')"
+check "help of latmin says what it does"                      yes "$($G/bin/glgrib --pod 2>/dev/null | grep -A6 -- '--coast.lines.latmin' | grep -q 'north of' && echo yes)"
+
+rm -rf $W
+
+echo
+echo "$fail failure(s)"
+exit $fail

@@ -2,6 +2,7 @@
 #include "glGrib/Backend.h"
 
 #include <iostream>
+#include <algorithm>
 
 
 namespace glGrib
@@ -94,10 +95,27 @@ WindowDiffSet::WindowDiffSet (const Options & o)
     gwindow2->setup (opts2);
   }
 
-  gwindow1->setMaster ();
-
   insert (gwindow2);
-  
+
+  // Both windows have the view of the command line
+  for (auto w : *this)
+    viewVersion = std::max (viewVersion, w->getScene ().getViewVersion ());
+}
+
+void WindowDiffSet::handleMasterWindow ()
+{
+  gwindow1 = getWindow (gwindow1);
+  gwindow2 = getWindow (gwindow2);
+
+  // The window whose view changed last (input, shell, animation) since the last copy
+  Render * wl = nullptr;
+  for (auto w : {gwindow1, gwindow2})
+    if ((w != nullptr) && (w->getScene ().getViewVersion () > viewVersion))
+      if ((wl == nullptr) || (w->getScene ().getViewVersion () > wl->getScene ().getViewVersion ()))
+        wl = w;
+
+  if (wl != nullptr)
+    copyView (wl);
 }
 
 const std::string WindowDiffSet::getNextExt () const

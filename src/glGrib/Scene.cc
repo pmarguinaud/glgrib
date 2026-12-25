@@ -218,6 +218,7 @@ float ffmod (float x, float y)
 void Scene::updateView ()
 {
   OptionsView o = d.view.getOptions ();
+  const float lon0 = o.lon, lat0 = o.lat, fov0 = o.fov;
 
   if (d.opts.scene.rotate_earth.on)
     o.lon += d.opts.scene.rotate_earth.rate;
@@ -271,6 +272,9 @@ void Scene::updateView ()
     }
 
   d.view.setOptions (o);
+
+  if ((float (o.lon) != lon0) || (float (o.lat) != lat0) || (float (o.fov) != fov0))
+    setViewChanged ();
 
   d.ticks.reSize (d.view);
   d.mapscale.reSize (d.view);
@@ -522,6 +526,7 @@ void Scene::centerOnCurrentField ()
           d.view.setOptions (view_opts);
           d.view.resetMeridian ();
         }
+      setViewChanged ();
     }
 }
 
@@ -585,6 +590,7 @@ const Options Scene::getOptions () const
 void Scene::setViewOptions (const OptionsView & o)
 {
   d.view.setup (o);
+  setViewChanged ();
   reSize ();
 }
 

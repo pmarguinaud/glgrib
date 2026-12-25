@@ -310,7 +310,17 @@ public:
 
   void centerOnCurrentField ();
 
+  // Changes of the view (keys, mouse, shell, earth rotation, travelling) : the window sets
+  // copy the view of a window to the others when it changes (diff mode, master window)
+  unsigned long getViewVersion () const
+  {
+    return viewVersion;
+  }
+
 private:
+  static unsigned long & viewVersionCount () { static unsigned long count = 0; return count; }
+  void setViewChanged () { viewVersion = ++viewVersionCount (); }
+  unsigned long viewVersion = 0;
   std::vector<Field*> fieldlist;
   std::vector<GeoPoints*> geopointslist;
 

@@ -469,11 +469,14 @@ void Window::saveCurrentPalette ()
 void Window::toggleTransformType ()
 {
   scene.getView ().toggleTransformType ();
+  // A change of the view, for the other windows (diff mode, master window)
+  scene.setViewOptions (scene.getViewOptions ());
 }
 
 void Window::nextProjection ()
 {
   scene.getView ().nextProjection ();
+  scene.setViewOptions (scene.getViewOptions ());
 }
 
 void Window::duplicate ()

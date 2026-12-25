@@ -5,13 +5,30 @@
 #include "glGrib/Backend.h"
 #include "glGrib/ShellRegular.h"
 
+#include <algorithm>
+
 
 namespace glGrib
 {
 
+void WindowSet::copyView (Render * wl)
+{
+  const OptionsView view = wl->getScene ().getViewOptions ();
+  for (auto w : *this)
+    if (w != wl)
+      {
+        // setViewOptions may rebuild buffers (vector arrows...)
+        auto cg = w->getContext ();
+        w->getScene ().setViewOptions (view);
+      }
+  // The copies are not changes to copy back
+  for (auto w : *this)
+    viewVersion = std::max (viewVersion, w->getScene ().getViewVersion ());
+}
+
 void WindowSet::handleMasterWindow ()
 {
-  const Render * wl = nullptr;
+  Render * wl = nullptr;
   
   // The window made master last, not the first one in the set (ordered by address)
   for (auto w : *this)
@@ -20,13 +37,12 @@ void WindowSet::handleMasterWindow ()
   for (auto w : *this)
     if (w->isMaster () && (w != wl))
       w->unsetMaster ();
-  if (wl != nullptr)
-    for (auto w : *this)
-      {
-        // setViewOptions may rebuild buffers (vector arrows...)
-        auto cg = w->getContext ();
-        w->getScene ().setViewOptions (wl->getScene ().getViewOptions ());
-      }
+
+  // Its view is copied when it changes, or when it becomes master; not at every pass
+  if ((wl != nullptr) && ((wl != master) || (wl->getScene ().getViewVersion () > viewVersion)))
+    copyView (wl);
+
+  master = wl;
 }
 
 void WindowSet::runShell (Shell ** _shell, bool render)

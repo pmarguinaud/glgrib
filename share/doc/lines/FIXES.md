@@ -186,11 +186,120 @@ N14, Order).
 
 **Reference images.** None updated.
 
+# Decisions NP10–NP14
+
+Decisions of the maintainer of 2026-12-25 (`share/doc/decisions`, rows NP10 to NP14), one commit
+each, in the order NP10, NP13, NP11, NP14, NP12.
+
+| Decision | Done | Options |
+|---|---|---|
+| NP10: no attribute cache | `.dbf` read into an in-memory SQLite table only with a selector; 14 `.db` files and `glGribDBase2SQLite` removed | none |
+| NP13: far side of the globe | hidden in `XYZ` by a clip distance (`MONO.vs`, `CONTOUR.vs`); plane projections unchanged; no option | none |
+| NP11: Antarctica | GSHHG level 5 or 6 added to the coast; for `GSHHS_x_L1.shp`, `GSHHS_x_L5.shp` or `_L6.shp` added | `--coast.antarctica` `ice_front` (default), `grounding_line`, `none` |
+| NP14: default resolutions | `wdb_borders_h.b` and `wdb_rivers_h.b` by default, like `gshhs_h.b` | none (`resolution auto` later) |
+| NP12: width and dashes | contour line code (`linevertex.h`, program `CONTOUR`) for wide or dashed lines | `--X.lines.width`, `--X.lines.dash.patterns`, `--X.lines.dash.length` |
+
+## NP10: no attribute cache
+
+`DBase::convert2sqlite` becomes `DBase::toSQLite (path, db)`: the fixed reader fills table `dbase`
+of a database given by the caller. `ShapeLib::read` opens `SQLite (":memory:")` only when a
+selector is given, runs `SELECT rowid FROM dbase WHERE <selector>` and drops the database; without
+a selector the `.dbf` is not read. Nothing is written to disk, so read-only installations and
+shapefiles without `.db` work. The 14 `.db` files are removed from git (`git rm --cached`; the
+data directories are not touched), as are `glGribDBase2SQLite.cc`, its make and CMake rules
+(`GLGRIB_WITH_TOOLS` now builds `gshhs_clean` only), and the line about `.db` files in
+`packaging/debian/copyright`. The `.dbf` checks of N5 use a small tool, `tools/dbf2db.cc`, that
+copies the in-memory table to a file with `VACUUM INTO`.
+
+Cost, measured by `check.sh` with the probe on `GSHHS_h_L1.shp` (144,749 records, the largest
+`.dbf`): 0.08 s and 42 MB without selector, 0.24–0.35 s and 46 MB with `level = 1`: about
+0.2 s and 4 MB more, less than the 0.77 s and 10 MB of the report (which wrote the `.db` on
+disk). The `departements` test was identical after this commit.
+
+## NP13: far side of the globe
+
+`View::getFarSidePlane` returns (n, c) such that a point p of the unit sphere is hidden by the
+sphere when p · n < c: n is the camera position and c = 1 for the perspective camera (beyond the
+horizon), n the direction towards the camera and c = 0 for the orthographic one; nothing is
+hidden when the camera is inside the sphere. `Lines::render` passes it to the shader and enables
+`GL_CLIP_DISTANCE0` in the `XYZ` view only; `MONO.vs` (and `CONTOUR.vs` for wide lines, see NP12)
+set `gl_ClipDistance[0] = dot (normalize (p), n) − c`. There is no `lines.far` option. The grid is
+not a line layer and still shows its far side.
+
+![NP13: coast and borders, globe centred on 180°, before (left) and after (right).](fig/np13_farside.png)
+
+## NP11: Antarctica in the coast
+
+`--coast.antarctica` (checked values `ice_front grounding_line none`, default `ice_front`). For a
+GSHHG file, `Coast::setup` adds the pair (0xff, 5) or (0xff, 6) to the levels read. For a
+shapefile named `GSHHS_x_L1.shp`, the shapes of `GSHHS_x_L5.shp` or `GSHHS_x_L6.shp` are added
+(`Lines::setup` takes a list of extra shapefiles; `ShapeLib::read` now numbers the points after
+those already in the vectors); a warning is printed if that file is missing, and other shapefiles
+get no Antarctica. The seams of the L5/L6 polygons are dropped as for any shapefile drawn as
+lines (N4).
+
+![NP11: `ice_front`, `grounding_line`, `none` (GSHHG file, view from the South Pole).](fig/np11_antarctica.png)
+
+## NP14: default resolutions
+
+`--border.lines.path` and `--rivers.lines.path` default to `wdb_borders_h.b` and
+`wdb_rivers_h.b`. The `resolution` option with `auto` is left for later.
+
+## NP12: width and dashes
+
+`OptionsLines` gets `width` (pixels, default 0), `dash.patterns` (a string; a character equal to
+the first one is drawn, as for `--field[i].contour.patterns`) and `dash.length` (pixels, default
+10; dashes are on when `dash.patterns` is not empty), so every line layer has them: `coast`,
+`border`, `rivers`, `departements` (the grid has its own code and no new option). With width 0
+and no pattern, `LineStrips` keeps the vertex and index buffers and `MONO`: images are unchanged.
+Otherwise `LineStrips::setup` writes the strips as one sequence of points separated by
+(0, 2π), as `FieldContour::isoline_data_t`, plus the distance along the line when dashed, and
+`LineStrips::render` draws one instance per segment with the program `CONTOUR`: a 2-point
+`GL_LINE_STRIP` when thin, 4 triangles when wide, width and dash length converted with
+`View::pixelToDistAtNadir` as for contours. GPU memory: 8 bytes per point plus 4 when dashed,
+against 12 bytes (vertices and indices) for thin lines.
+
+![NP12: width 0 (left); coast width 3 and borders width 2 (middle); coast dashed `XXXX----`, borders width 3 dashed `XX--` of 20 pixels (right).](fig/np12_width.png)
+
+## Checks
+
+`check.sh` has new sections NP10 to NP14 (the N5 and N14 cases of `glGribDBase2SQLite` are
+replaced): selector in a read-only copy without `.db`, no `.db` written anywhere, timing; far
+side hidden for a coast and borders limited to 60° W–60° E on a globe centred on 180°
+(perspective, orthographic, wide and dashed lines), drawn in `LATLON` and on a globe centred on 0°;
+the three `antarctica` values for GSHHG and shapefiles, and a wrong value rejected; default paths;
+width 0 identical to the default, width 3 and dashes visible, options for the 4 layers.
+`check.sh` now prints 83 cases; all pass.
+
+## Rendering
+
+All 207 tests were rendered with the branch (`merge-render/lines-decisions`) and compared with
+the render before the decisions (`merge-render/lines-fixes`, identical to master) and with a
+render made after NP14 and before NP12 (`merge-render/lines-np14`). No test failed.
+
+- **NP12 changes no image**: between `lines-np14` and the final render, only the noisy tests differ
+  (`citylight`, `mpihalo`, `palette_values*`, `particle_latlon`, `particle_lambert`,
+  `particle_stream`, `streammotion`, `ptypefixed`, and 1 or 2 pixels in `contourlabels`,
+  `glob025verticaltke`, `precipeurope`, `precipfixed`, `verticaltkelevel`).
+- **53 tests change** beyond `-fuzz 3%`, outside the noisy tests; their reference images are
+  updated (`TEST.gif` rebuilt for `interpolation`, `particle_glob025`, `particle_t1198c22`):
+  - `coastlines` (22,461 pixels): borders and rivers at `h` (NP14);
+  - `mercator_origin`, `polar_origin`, `windlatlon` (plane projections): the Antarctic coast (NP11);
+  - the 49 globe tests (`aro`, `coastlines`, `contour_aro2`, `contourlabels2`, `departements`, `fixedpalscalrough`, `fixedpalscalsmooth`, `fixedpaltemp`, `gauss_greenwich`, `gauss_wireframe`, `glob01`, `interpolation`, `isofill_light`, `isofill_missing`, `isofilltemp`, `landscape_eurat01`, `missingvalue`, `obsall`, `obskmglobe`, `obslevel`, `obsocean`, `obsombmodel`, `obspickchannel`, `obsqc`, `obsqcflag`, `obsqchide`, `obssalinity`, `obswindarrows`, `obswindbarbs`, `obswindow`, `particle_glob025`, `particle_t1198c22`, `points_scalar`, `points_scalar_rot`, `small`, `stream_t1198c22`, `vector`, `vector_glob25`, `vector_t1798`, `verticalcap`, `verticalgeopotential`, `verticalground`, `verticalhybrid`, `verticallevel`, `verticallight`, `verticalshort`, `verticalsingle`, `wind_arp`, `wind_glob25`, `wind_t1798`): the coasts and départements of the far hemisphere are no longer
+    drawn through the globe (NP13), from 37 pixels when only the antipodes show through a regional
+    field (`aro`, `vector`, `contour_aro2`) to 13,683 (`obskmglobe`); and the Antarctic coast where
+    the view shows it (NP11: `glob01`, `small`, `wind_glob25`, `particle_glob025`...).
+
+Spot checks of the differences (`departements`, `aro`, `verticalcap`, `glob01`, `windlatlon`)
+showed only these changes. The particle tests have a data race fixed on `tests-fixes` only;
+`particle_glob025` and `particle_t1198c22` (Antarctica over the landscape) were identical to
+master at frame 0 before the decisions and are updated, `particle_latlon` (growing differences
+from frame 1, identical frame 0) is left as noise.
+
 # What is left
 
-- **Decisions** NP10 to NP14: the `.db` cache (N6, and the regeneration of the 14 shipped `.db`
-  files, N5), Antarctica (N1), width and dashes (N11), the far side of the globe (N12), default
-  resolutions and the départements file (N15).
+- **Later** (NP14): a `resolution` option with `auto`; cost of the line layers and lines limited
+  to a lat/lon domain, to discuss again; the départements file is not simplified.
 - **Order of equal scales** (N14): which object wins at equal scale.
 - **Not proposed in the report.** Lines stop at their last point inside the box instead of at
   its edge (N2). Errors of `--land` (also read with `ShapeLib`) and of other objects still abort

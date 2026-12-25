@@ -118,8 +118,6 @@ void FieldVector::setup
 
   BufferPtr<float> data_u, data_v;
 
-  if (opts.diff.on)
-    throw std::runtime_error ("diff.on is not supported by vector fields");
 
   ld->load (&data_u, opts.path, opts.geometry, opts.slot, &meta_u, 2, 0, false, opts.missing);
   ld->load (&data_v, opts.path, opts.geometry, opts.slot, &meta_v, 2, 1, false, opts.missing);

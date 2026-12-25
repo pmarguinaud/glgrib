@@ -12,8 +12,12 @@ WP14, WP15, WP17); they are implemented in the last section, "Decisions X3, WP13
 WP17", except X1, done on fields-fixes. Two parts belong to other topics: the `Ctrl-TAB` light
 rotation (animation) and the missing value of identical fields in diff mode (loading).
 
-`tools/check.sh` checks each fix (72 cases, all passing; `NEW_ONLY=1` runs the 27 cases of the
-decisions only). It starts two Xvfb screens of its own
+The two parts of W13 and W14 left out of WP9 and WP17 (shared objects deleted after the last
+context, `S` after the swap, framebuffer objects for each image) are fixed in the section "Items
+left: W13, W14".
+
+`tools/check.sh` checks each fix (90 cases, all passing; `NEW_ONLY=1` runs the 27 cases of the
+decisions and the 18 of the items left, `LEFT_ONLY=1` the 18 of the items left only). It starts two Xvfb screens of its own
 (displays `:357` and `:358`, 1600×1000 and 2560×1080), drives the GLFW windows with `xdotool`, and
 reads the state back from the `Options` chunk of `D` snapshots, as `tools/run.sh` does.
 
@@ -31,8 +35,8 @@ reads the state back from the `Options` chunk of `D` snapshots, as `tools/run.sh
 | W10 | keys do not bound the view | fixed | fov ×/÷ 1.05 in [0.01, 170], distance ≥ 0.1, scale ≥ 0.01 (WP8) |
 | W11 | `Ctrl-S` saves all options to the first base found | decision X1, done on fields-fixes | the help says that the key saves the palette into `~/.glGribrc/glGrib.db` (6bbdfab6); the code is on fields-fixes |
 | W12 | help wrong, incomplete, dots, US names; auto-repeat | fixed | help from the key table, local key names, `glgrib --help-keys`; toggles ignore auto-repeat (WP4, WP11) |
-| W13 | clone: 0 frames/s, no debug, on top of its original; scene outlives its context | fixed | `clone` sets `t0`, calls `glSetupDebug`, opens 30 pixels away; `~Window` clears the scene in its context (WP9) |
-| W14 | continuous rendering, master view set at every frame, `S` after the swap | fixed but `S` | swap interval 1, render on demand (WP17); view copied when it changes (WP13); `S` left |
+| W13 | clone: 0 frames/s, no debug, on top of its original; scene and shared objects outlive their context | fixed | `clone` sets `t0`, calls `glSetupDebug`, opens 30 pixels away; `~Window` clears the scene in its context (WP9); shared objects deleted with the last context |
+| W14 | continuous rendering, master view set at every frame, `S` after the swap | fixed | swap interval 1, render on demand (WP17); view copied when it changes (WP13); `S` reads the frame before the swap; framebuffer objects created once per size |
 
 # Changes
 
@@ -355,12 +359,91 @@ On a real display (the checks run in Xvfb, which has no vertical sync and a soft
   changes both; close one, the other goes on.
 - **Cursor**: `T`, then move the mouse: the title and the message follow.
 
+# Items left: W13, W14
+
+The parts of W13 and W14 that WP9 and WP17 did not cover, fixed without decision.
+
+| Problem | Change | Commit |
+|---|------------------|---|
+| W13 | shared objects (programs, fonts, geometries, index buffers) deleted with the last context, while it is current | 1893b441 |
+| W14 | `S` reads the frame just drawn, before the swap; framebuffer objects of `framebuffer` created once per size | ca067eac |
+
+## Shared objects and the last context (W13)
+
+`glStop` deleted the index buffers and cleared the program, font and geometry caches after the
+window set was deleted, that is after the last GLFW window and its context were gone. An
+`LD_PRELOAD` library, `tools/glnoctx.cc`, flags the OpenGL calls made with no current context (GLX
+or EGL) and counts the objects created and deleted. Before the fix, closing a window showing a
+field, the coasts, the grid and a colour bar made 8 calls without a context (`glDeleteProgram` 5,
+`glDeleteBuffers` 2, `glDeleteTextures` 1), and a field error with `--field[0].fatal.on` 2 more
+(the scene of the half-built window, freed after its context guard had ended).
+
+- `glContextCreated` and `glContextDestroyed` (`OpenGL.cc`) count the contexts; `Window` and
+  `Batch` call them when their context is created and, with the context current, before it is
+  destroyed. All windows (and EGL renders) share one group of contexts, so the shared objects are
+  deleted when the last context goes, after the last scene. `glStop` only stops the backend.
+- The caches (`indexBuffers`, the geometry, font and program caches) are allocated once and never
+  destroyed at exit, where no context is current; after an error, `glgrib.cc` leaves the window
+  set (the shell thread may still use it), and its objects, shared or not, go with the process.
+- A window, hidden window or `Batch` whose scene setup throws frees its scene in its own context
+  (`Window::destroy`, `Batch::destroy`) before the exception goes on.
+- `~Batch` makes its context current before clearing its scene (it used whichever was current),
+  then releases it before `eglDestroyContext`: a current EGL context outlives its destruction.
+- The shell `clear` runs in the context of its window (`WindowSet::runShell`).
+
+A shell script that closes the windows after a clone, and closing a clone before its original,
+make no call without a context; the original still draws after its clone is gone. A new window
+opened after the last one is closed (`ShellInterpreter`) starts with empty caches, instead of
+reusing names of a dead group of contexts.
+
+## Snapshots (W14)
+
+`S` read the window with `glReadPixels` from the key callback, that is after `glfwSwapBuffers`,
+when the content of the back buffer is undefined (Mesa keeps it). The key now sets a request and
+the dirty flag (`Window::requestSnapshot`); `Window::run` draws the frame, reads it from the back
+buffer, then swaps. With render on demand (WP17), the frame is drawn for the snapshot even when
+nothing moves. The help text is unchanged.
+
+`Render::framebuffer` (`D`, shell `snapshot`, offscreen renders and tests) created and deleted
+two framebuffers, two textures and a renderbuffer for each image (one of each without
+antialiasing). They are now members of `Render`, created on first use and again only when the
+width, the height or the antialiasing change, and deleted by `Render::clear` (in the context of
+the render, when it is destroyed or on the shell `clear`). The OpenGL calls of an image are the
+same as before, the creations aside, so the images do not change. 10 `D` in a window create 2
+framebuffers (20 before); a 50-frame EGL render without antialiasing creates 1 (50 before).
+
+`S` equals `D` and the offscreen render of the same view (GLFW, hidden window) when antialiasing
+is off, except for 11 of 120000 pixels of coasts and grid: the depth buffer of the window has 24
+bits, the one of `framebuffer` 32 bits (float). With antialiasing (the default), `S` differs more
+in Xvfb, whose windows have no multisampling, while `framebuffer` has its own multisampled buffer:
+this is a property of the display, not of the reading.
+
+## Checks of the items left
+
+| Problem | Cases |
+|--|----------|
+| W13 | no call without a context, programs and buffers all deleted: window closed by `Escape`; clone closed then original (which still draws with `D`); shell script `snapshot`, `clone`, `clear`; field error in a window, a hidden window (status 1) and EGL; EGL render of 3 frames |
+| W14 | `S` = `D` = GLFW offscreen render (antialiasing off, within the 11 pixels of depth precision); `S` after `Up` shows the new view; one `glReadPixels` per snapshot; 10 `D`: 2 framebuffers, 1 renderbuffer; EGL, 50 frames: 1 framebuffer; shell `snapshot`, resize, `snapshot`: images 400×300 and 200×100, 2 framebuffers |
+
+`LEFT_ONLY=1 tools/check.sh` runs these 18 cases. All 90 cases of `check.sh` pass. In a first
+run, the W5 case "`set --view.lat` after keys" found 45 instead of 30: the `Up` keys sent by
+`xdotool` reached the window after the shell `set`, a timing of the check; it passed in the run
+after.
+
+## Rendering of the items left
+
+All 207 tests rendered again (EGL, `merge-render/windows-left`), compared with the render of the
+decisions (`merge-render/windows-decisions`): no test failed, no warning. Of the 625 frames, 543
+are identical, 12 differ within 3 %, and 70 beyond 3 %, in tests known to vary from run to run
+(`streammotion`, `mpihalo`, `citylight`, `particle_stream`, `ptypefixed`, `palette_values`,
+`palette_values_grad`) and in `precipeurope`, `precipfixed`, `glob025verticaltke` and `joachim`
+(1 to 4 pixels), which, rendered again alone, are identical to the baseline. No image changes.
+**Reference images**: none updated.
+
 # What is left
 
 - Decisions: none; X1 (`Ctrl-S`, WP16) is implemented on fields-fixes.
 - Other topics: `Ctrl-TAB` (animation-fixes, A6); black images of identical fields in diff mode
   (loading-fixes, L5).
-- Not done: `glStop` still deletes shared buffers after the last context is gone (W13, not in
-  WP9); `S` still reads the back buffer after the swap and `framebuffer` still creates its objects
-  for each image (W14, not part of WP17).
-- The interactive changes of the decisions need a test by hand on a real display (list above).
+- The interactive changes need a test by hand on a real display (list in "What to test by hand",
+  plus `S`, which now draws a frame before reading it).

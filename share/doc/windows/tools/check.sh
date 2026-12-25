@@ -4,6 +4,7 @@
 # GLFW cases run in two Xvfb screens started here (displays $XD1 and $XD2, default :357 and :358,
 # 1600x1000 and 2560x1080), driven by xdotool; batch cases use EGL.
 # NEW_ONLY=1 : only the checks of the decisions X3, WP13, WP14, WP15, WP17
+# LEFT_ONLY=1 : only the checks of the items left (W13 shared objects, W14 snapshots)
 # Exit status : number of failures
 
 set -u
@@ -138,6 +139,9 @@ WIND="--field[0].type VECTOR --field[0].path $D/aro2.5/S090WIND.U.PHYS.grb $D/ar
 D2=$D/t1198c2.2
 cat $D2/Z.grb $D2/N.grb > zn.grb ; \cp -f $D2/N.grb n.grb
 cat $D2/N.grb $D2/I.grb $D2/Z.grb > niz.grb ; cat $D2/N.grb $D2/Z.grb > nz.grb
+
+if [ "${LEFT_ONLY:-}" == "" ]
+then
 
 if [ "${NEW_ONLY:-}" == "" ]
 then
@@ -460,6 +464,110 @@ do
   n=$(frames wp17f.log)
   check "animation $(echo $a | cut -d' ' -f1-3) : more frames than idle ($n > $((idle+10)))" yes "$([ "$n" != "" ] && [ $n -gt $((idle+10)) ] && echo yes)"
 done
+
+fi # LEFT_ONLY
+
+# LD_PRELOAD library : OpenGL calls without a current context, objects created and deleted
+g++ -std=c++11 -O1 -fPIC -shared $T/glnoctx.cc -o glnoctx.so -ldl
+
+# noctx OUT : OpenGL calls without a context, from glnoctx.so ("none" if there are none)
+noctx ()
+{
+  [ -f $1 ] || { echo "no report" ; return ; }
+  local n=$(awk '$1 == "NOCTX" { s = s $2 "=" $3 " " } END { print s }' $1)
+  echo ${n:-none}
+}
+
+# live OUT TYPE : objects of TYPE created and deleted
+live ()
+{
+  awk -v t=$2 '($1 == "LIVE") && ($2 == t) { print $3, $4 }' $1
+}
+
+# gl OUT ARGS... : glfw run with glnoctx.so, its report in OUT
+gl ()
+{
+  local out=$1; shift
+  rm -f $out
+  GLNOCTX_OUT=$PWD/$out LD_PRELOAD=$W/glnoctx.so glfw "$@"
+}
+
+echo "## W13 : shared objects deleted with the last context"
+mkdir -p l13 ; cd l13 ; rm -f *.png
+Z="--field[0].path $D2/Z.grb --coast.on --colorbar.on --grid.on --render.width 300 --render.height 300"
+# Window closed by Escape
+gl l1.out l1.log $Z
+w=$(win "Window #0") ; sleep 2 ; quit $w ; status l1.log > /dev/null
+check "window closed : no OpenGL call without a context" none "$(noctx l1.out)"
+check "window closed : programs created and deleted" yes "$(set -- $(live l1.out program) ; [ $1 -gt 0 ] && [ $1 == $2 ] && echo yes)"
+check "window closed : buffers created and deleted" yes "$(set -- $(live l1.out buffer) ; [ $1 -gt 0 ] && [ $1 == $2 ] && echo yes)"
+# Clone closed first : the original still draws (shared objects alive), then closed
+gl l2.out l2.log $Z
+w=$(win "Window #0") ; keys $w ctrl+c
+w1=$(win "Window #1") ; sleep 1 ; quit $w1 ; sleep 2
+keys $w d ; waitfile snapshot_0000.png ; quit $w ; status l2.log > /dev/null
+check "clone closed, then the original : no OpenGL call without a context" none "$(noctx l2.out)"
+check "clone closed : the original still draws" yes "$([ $(convert snapshot_0000.png -format '%[fx:round(mean*w*h)]' info: 2> /dev/null || echo 0) -gt 1000 ] && echo yes)"
+# Shell : snapshot, clone, clear, snapshot, end of the script
+printf 'snapshot\nclone\nsleep 2\nclear\nsleep 1\nsnapshot\nsleep 1\n' > l3.txt
+TMO=60 gl l3.out l3.log $Z --shell.on --shell.script l3.txt
+status l3.log > /dev/null
+check "shell snapshot, clone, clear : no OpenGL call without a context" none "$(noctx l3.out)"
+# Errors : window created, scene setup fails
+gl l4.out l4.log --coast.on --field[0].path nonexistent.grb --field[0].fatal.on
+check "GLFW window, field error : status 1, no OpenGL call without a context" "1 none" "$(status l4.log) $(noctx l4.out)"
+gl l5.out l5.log --render.offscreen.on --coast.on --field[0].path nonexistent.grb --field[0].fatal.on
+check "GLFW offscreen, field error : status 1, no OpenGL call without a context" "1 none" "$(status l5.log) $(noctx l5.out)"
+GLNOCTX_OUT=$PWD/l6.out LD_PRELOAD=$W/glnoctx.so egl --render.offscreen.on --coast.on --field[0].path nonexistent.grb --field[0].fatal.on > l6.log 2>&1
+st=$?
+check "EGL, field error : status 1, no OpenGL call without a context" "1 none" "$st $(noctx l6.out)"
+# EGL : the context is released before it is destroyed
+GLNOCTX_OUT=$PWD/l7.out LD_PRELOAD=$W/glnoctx.so egl --render.offscreen.on --render.offscreen.frames 3 $Z > l7.log 2>&1
+check "EGL, 3 frames : no OpenGL call without a context, programs deleted" "none yes" \
+      "$(noctx l7.out) $(set -- $(live l7.out program) ; [ $1 -gt 0 ] && [ $1 == $2 ] && echo yes)"
+cd $W
+
+echo "## W14 : S reads the frame drawn; framebuffer objects created once"
+mkdir -p l14 ; cd l14 ; rm -f *.png
+# Without antialiasing : the window of Xvfb has no multisampling, the framebuffer of D has
+ZA="--field[0].path $D2/Z.grb --coast.on --colorbar.on --grid.on --render.width 400 --render.height 300 --render.antialiasing.off"
+gl s1.out s1.log $ZA
+w=$(win "Window #0") ; sleep 2
+keys $w s ; waitfile snapshot_0000.png
+keys $w d ; waitfile snapshot_0001.png
+keys $w Up s ; waitfile snapshot_0002.png
+quit $w ; status s1.log > /dev/null
+# The depth buffer of the window (24 bits) and of the framebuffer (32 bits, float) : a few
+# pixels of the coasts and the grid differ
+ae=$(compare -metric AE snapshot_0000.png snapshot_0001.png null: 2>&1)
+check "S = D, same view ($ae pixels of 120000 differ, depth precision)" yes "$([ "$ae" -lt 100 ] && echo yes)"
+mkdir -p off ; (cd off ; rm -f *.png ; glfw ../off.log --render.offscreen.on $ZA ; status ../off.log > /dev/null)
+check "D = GLFW offscreen render of the same view" 0 "$(compare -metric AE snapshot_0001.png off/snapshot_0000.png null: 2>&1)"
+ae=$(compare -metric AE snapshot_0000.png off/snapshot_0000.png null: 2>&1)
+check "S = GLFW offscreen render of the same view ($ae pixels differ, depth precision)" yes "$([ "$ae" -lt 100 ] && echo yes)"
+check "S after Up : the new view" yes "$([ "$(compare -metric AE snapshot_0000.png snapshot_0002.png null: 2>&1)" -gt 1000 ] && echo yes)"
+check "S : one glReadPixels per snapshot" "READ 3" "$(grep READ s1.out | tr '\t' ' ')"
+# Many snapshots by D, with and without antialiasing : framebuffer objects created once
+rm -f *.png
+gl s2.out s2.log $Z
+w=$(win "Window #0") ; sleep 2
+keys $w d d d d d d d d d d ; waitfile snapshot_0009.png
+quit $w ; status s2.log > /dev/null
+# Textures : 2 for the framebuffers, 1 for the font of the colour bar
+check "10 x D, antialiasing : 10 images, 2 framebuffers, 3 textures, 1 renderbuffer created and deleted" "10 2 2 3 3 1 1" \
+      "$(ls snapshot_*.png | wc -l) $(live s2.out framebuffer) $(live s2.out texture) $(live s2.out renderbuffer)"
+GLNOCTX_OUT=$PWD/s3.out LD_PRELOAD=$W/glnoctx.so egl --render.offscreen.on --render.offscreen.frames 50 --render.antialiasing.off \
+  --field[0].path $D2/Z.grb --render.width 200 --render.height 200 > s3.log 2>&1
+check "EGL, 50 frames : 1 framebuffer, 1 texture, 1 renderbuffer created and deleted" "1 1 1 1 1 1" \
+      "$(live s3.out framebuffer) $(live s3.out texture) $(live s3.out renderbuffer)"
+# Resize between two snapshots : new objects at the new size
+printf 'snapshot\nset --render.width 200 --render.height 100\nsleep 2\nsnapshot\nsleep 1\n' > s4.txt
+rm -f snapshot_*.png
+TMO=60 gl s4.out s4.log $ZA --shell.on --shell.script s4.txt
+status s4.log > /dev/null
+check "shell snapshot, resize, snapshot : 400x300 200x100, framebuffers 2 2" "400x300 200x100 2 2" \
+      "$(identify -format '%wx%h ' snapshot_0000.png snapshot_0001.png 2> /dev/null)$(live s4.out framebuffer)"
+cd $W
 
 echo
 echo "$((count-fail)) ok, $fail failed"

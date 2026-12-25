@@ -155,7 +155,7 @@
     --render.offscreen.frames 2 
 ```
 ## Offscreen file names with the field name and the date -- offscreen_format
-![](samples/offscreen_format/TEST_0000_SURFNEBUL.TOTALE_2019:01:03_12:00:00.png)
+![](samples/offscreen_format/TEST_0000_SURFNEBUL.TOTALE_20190103_120000.png)
 
 ```
     --field[0].path share/glgrib/testdata/t1198c2.2/N.grb --field[0].scale 

@@ -675,6 +675,15 @@ sub runTest
       die ("Test $name: unexpected image names @bad\n") if (@bad);
     }
 
+  # The date of %D has colons : not in the names of the frames, for the file systems of Windows
+  for my $png (@img)
+    {
+      (my $new = $png) =~ s/://go;
+      next if ($new eq $png);
+      rename ("$dir/$png", "$dir/$new") or die ("Cannot rename $dir/$png: $!");
+      $png = $new;
+    }
+
   if ((scalar (@img) > 1) && (! $ENV{NOMOVIE}))
     {
       (system ('convert', -delay => 20, -loop => 0, (map { "$dir/$_" } @img), "$dir/TEST.gif") == 0)

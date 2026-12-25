@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <vector>
 #include <limits>
+#include <cmath>
 
 namespace glGrib
 {
@@ -119,6 +120,87 @@ void FieldScalar<N>::points_t::setupVertexAttributes () const
       glDisableVertexAttribArray (battr);
       glVertexAttrib1f (battr, 0.0f);
     }
+
+  // Gradient of the height (relief light)
+  auto gattr = program->getAttributeLocation ("vertexGrad");
+  if (field->gradbuffer)
+    {
+      field->gradbuffer->bind (GL_ARRAY_BUFFER);
+      glEnableVertexAttribArray (gattr); 
+      glVertexAttribPointer (gattr, 3, GL_FLOAT, GL_FALSE, 0, nullptr); 
+      glVertexAttribDivisor (gattr, 1);
+    }
+  else
+    {
+      glDisableVertexAttribArray (gattr);
+      glVertexAttrib3f (gattr, 0.0f, 0.0f, 0.0f);
+    }
+}
+
+// Points with height: gradient of the height on the unit sphere at each
+// grid point (least squares fit over the neighbours, in the tangent plane),
+// with the heights seen by the shader (normalized packed values); the
+// vertex shader makes the normal to the relief from it, as the triangles 
+// get it from the derivatives of the relief position
+template <int N>
+void FieldScalar<N>::setupHeightGradient ()
+{
+  const auto & geometry = this->getGeometry ();
+  const int size = geometry->getNumberOfPoints ();
+  const double tmax = static_cast<double> (std::numeric_limits<T>::max ());
+
+  std::vector<glm::dvec3> xyz (size);
+  std::vector<double> height (size);
+
+  {
+    auto h = this->heightbuffer->map ();
+#pragma omp parallel for
+    for (int jglo = 0; jglo < size; jglo++)
+      {
+        float lon, lat;
+        geometry->index2latlon (jglo, &lat, &lon);
+        xyz[jglo] = glm::dvec3 (lonlat2xyz (glm::vec2 (lon, lat)));
+        height[jglo] = static_cast<double> (h[jglo]) / tmax;
+      }
+  }
+
+  gradbuffer = OpenGLBufferPtr<float> (3 * size);
+  auto grad = gradbuffer->map ();
+
+#pragma omp parallel 
+  {
+    std::vector<int> neigh;
+#pragma omp for
+    for (int jglo = 0; jglo < size; jglo++)
+      {
+        const glm::dvec3 & x = xyz[jglo];
+        // Tangent basis
+        glm::dvec3 a = std::abs (x.z) < 0.9 ? glm::dvec3 (0.0, 0.0, 1.0) : glm::dvec3 (1.0, 0.0, 0.0);
+        glm::dvec3 e1 = glm::normalize (glm::cross (a, x));
+        glm::dvec3 e2 = glm::cross (x, e1);
+
+        geometry->getPointNeighbours (jglo, &neigh);
+
+        double s11 = 0.0, s12 = 0.0, s22 = 0.0, b1 = 0.0, b2 = 0.0;
+        for (auto jglh : neigh)
+          {
+            glm::dvec3 d = xyz[jglh] - x;
+            double u = glm::dot (d, e1), v = glm::dot (d, e2);
+            double dh = height[jglh] - height[jglo];
+            s11 += u * u; s12 += u * v; s22 += v * v;
+            b1 += u * dh; b2 += v * dh;
+          }
+
+        double det = s11 * s22 - s12 * s12;
+        glm::dvec3 g (0.0, 0.0, 0.0);
+        if (det > 1.0e-12 * (s11 + s22) * (s11 + s22))
+          g = ((s22 * b1 - s12 * b2) / det) * e1 + ((s11 * b2 - s12 * b1) / det) * e2;
+
+        grad[3*jglo+0] = static_cast<float> (g.x);
+        grad[3*jglo+1] = static_cast<float> (g.y);
+        grad[3*jglo+2] = static_cast<float> (g.z);
+      }
+  }
 }
 
 // Points in discrete mode: a point lies on a boundary when one of its
@@ -282,6 +364,9 @@ void FieldScalar<N>::setup (const Field::Privatizer, Loader * ld, const OptionsF
               meta1.valmax, meta1.valmis, colorbuffer);
 
   this->loadHeight (colorbuffer, ld);
+
+  if (opts.scalar.points.on && this->heightbuffer)
+    setupHeightGradient ();
 
   this->createMask (ld);
 

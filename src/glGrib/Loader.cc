@@ -241,16 +241,33 @@ void Loader::load (BufferPtr<float> * ptr, const OptionFieldRef & file,
 
       BufferPtr<float> val = BufferPtr<float> (v_len);
 
-      // codes_get_float_array (ecCodes 2.30) fails on some packings (IEEE, ...) :
-      // decode as double, convert in parallel
-      {
-        Buffer<double> v (v_len);
-        if ((v_len > 0) && (codes_get_double_array (h, "values", &v[0], &v_len) != 0))
-          throw std::runtime_error (std::string ("Cannot decode values of `") + file + "'");
+      // Decode into float directly (ecCodes 2.30 or later) for the packings that support it;
+      // codes_get_float_array fails on others (IEEE, ...) : decode as double, convert in parallel
+      bool decoded = v_len == 0;
+#if ECCODES_VERSION >= 23000
+      if (! decoded)
+        {
+          char packingType[128] = "";
+          size_t len = sizeof (packingType);
+          if (codes_get_string (h, "packingType", packingType, &len) != 0)
+            packingType[0] = '\0';
+          const std::string pt = packingType;
+          if ((pt == "grid_simple") || (pt == "grid_second_order"))
+            {
+              size_t f_len = v_len;
+              decoded = (codes_get_float_array (h, "values", &val[0], &f_len) == 0) && (f_len == v_len);
+            }
+        }
+#endif
+      if (! decoded)
+        {
+          Buffer<double> v (v_len);
+          if (codes_get_double_array (h, "values", &v[0], &v_len) != 0)
+            throw std::runtime_error (std::string ("Cannot decode values of `") + file + "'");
 #pragma omp parallel for
-        for (size_t i = 0; i < v_len; i++)
-          val[i] = v[i];
-      }
+          for (size_t i = 0; i < v_len; i++)
+            val[i] = v[i];
+        }
       const float fmis = static_cast<float> (vmis);
 
       // Range of the values that are not missing

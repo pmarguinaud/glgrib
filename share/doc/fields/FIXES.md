@@ -9,9 +9,10 @@ date: 2026-12-25
 This branch fixes the problems of `FIELDS.pdf` that need no decision and that belong to this topic:
 F5, F6, F8, F9, F10, and the code items of F11 that are not owned by another study (proposals
 FP4 to FP8, FP9 in part). The problems shared with other studies are left to their owners, and
-the three decisions (F2, F7, F12) are left to the maintainer.
+the decisions F2 and F12 are left to the maintainer. F7 was fixed after the decision X1
+(`share/doc/decisions/DECISIONS.md`): see "Decision X1".
 
-`tools/check.sh` checks each fix (17 cases, all passing). It uses `tools/probe.cc`, with a new
+`tools/check.sh` checks each fix (17 cases, and 15 for X1, all passing). It uses `tools/probe.cc`, with a new
 case `scale`, and a few images.
 
 | # | Status | How |
@@ -22,7 +23,7 @@ case `scale`, and a few images.
 | F4 | left for loading-fixes | missing value of diff and interpolation (L5) |
 | F5 | fixed | missing points skipped, ties broken by index, at least one ring, one ring more |
 | F6 | fixed | labels pushed in grid order |
-| F7 | left: decision | what `Ctrl-S` and the preferences store and apply (FP11) |
+| F7 | fixed (decision X1) | `Ctrl-S` saves the palette into `~/.glGribrc/glGrib.db`; only `--palette.*` applied; none in diff mode; database cleaned |
 | F8 | fixed | `goto` checks the buffer and skips missing points; cursor prints `missing`, 6 digits |
 | F9 | fixed | VERTICAL uses `visible.on` and `opts.scale` |
 | F10 | fixed | virtual palette range; 0 .. max speed for STREAM and PARTICLE |
@@ -98,6 +99,53 @@ components have different geometries" (loading L9), the rebuild of every field a
 interpolation (animation A4). Moving the relief of CONTOUR to the shared code of `FieldPacked`
 and the 13 friend classes of `Field` are refactorings without a visible effect; they are left.
 
+# Decision X1: preferences and `Ctrl-S` (F7)
+
+Decided: the palette only, saved into `~/.glGribrc/glGrib.db`, no preferences in diff mode, and
+the installed database cleaned.
+
+- **What `Ctrl-S` saves.** `Field::saveOptions` (called by `Window::saveCurrentPalette`) copies
+  the palette of the field into default options and writes their difference from the default:
+  only `--palette.*` options. A default palette writes an empty entry (the preference is reset).
+- **Where.** Always `~/.glGribrc/glGrib.db`. If it does not exist, the directory is created and
+  the database found by `Resolve ("glGrib.db")` (normally the installed one) is copied there. The
+  source tree and the installation are never written. The key prints what it did:
+  `Created ~/.glGribrc/glGrib.db from ...` the first time, then
+  `Saved the palette of SURFTEMPERATURE into ~/.glGribrc/glGrib.db : --palette.name ...`. Errors
+  (no CLNOMA nor GRIB2 parameter, directory not writable, copy failed, SQL error) are printed as
+  `Cannot save the palette into ... : reason`; glgrib goes on.
+- **`$HOME`.** The user directory (`glGrib::userDir`, used by `Resolve` and `saveOptions`) is now
+  `$HOME/.glGribrc`, with the password database only when `HOME` is not set (before: always the
+  password database). This lets the checks use a temporary home; for a normal session it is the
+  same directory.
+- **What is applied.** `getUserPref` still reads the entry of the parameter (CLNOMA, then GRIB2),
+  parses it over the options of the field (options given by the user win, as before), but copies
+  back the palette only: `--type`, `--contour.*`, `--geometry.*`, `--vector.*` of old entries (in
+  a user database made by an older glgrib) are ignored.
+- **Diff mode.** With `diff.on`, `Field::create` does not read the preferences: the preference of
+  a parameter is a palette for its values, not for a difference. The palette is then the one given
+  (or the default palette) on the symmetric range of the difference, as before; `--diff A B` and
+  the batch diff set `cold_hot` themselves, as before. `Ctrl-S` on a difference saves nothing
+  ("the palette of a difference is not saved"), so that it cannot overwrite the palette of the
+  parameter with that of a difference.
+- **Installed database** (`share/glgrib/glGrib.db`, a file tracked in git). Removed: `CLNOMA =
+  diff`, and the two pressure entries `MSLPRESSURE` and GRIB2 0/3/1 (`--type CONTOUR`, levels,
+  labels and a one-colour palette: without the contour options their palette, black only, would
+  draw a scalar pressure field in black). Stripped: `--vector.arrow.color` of `SURFAOSIP` and
+  `--geometry.triangle_strip.on` of GRIB2 192/128/235 (their palettes stay). The tables
+  `CLNOMA2OPTIONS` (43 entries) and `GRIB2OPTIONS` (6) now hold `--palette.*` options only. A
+  `sqlite3 .dump` of the whole database before and after differs by these 7 lines only;
+  `db/prefs-before.sql`, `db/prefs-after.sql` and `db/prefs.diff` keep the dumps of the two
+  tables.
+
+The checks use `tools/probe.cc` (new cases `pref`, the type and palette of a field after the
+preferences, and `save`, which calls `Field::saveOptions` as `Ctrl-S` does; no command of the
+shell reaches the key) and a temporary `HOME`, so the real `~/.glGribrc` is never read or written.
+They check that the installed database is unchanged by `Ctrl-S`, that the saved palette comes
+back, that an old user database (the `glGrib.db` of master, plus an entry with `--geometry` and
+`--vector` options) gives its palettes only, and that a difference renders the same image with and
+without `user_pref`.
+
 # Checks
 
 `share/doc/fields/tools/check.sh`, run from the top of the tree after the build:
@@ -126,6 +174,22 @@ ok     PARTICLE : 0 .. max speed
 ok     FieldIsoFill derives from Field
 ok     CONTOUR on a constant height : lines drawn
 ok     setScale rescales the contour labels
+## X1 : preferences (palette only, saved in ~/.glGribrc, none in diff mode)
+ok     Ctrl-S creates ~/.glGribrc/glGrib.db from the installed one
+ok     Ctrl-S prints what and where
+ok     Ctrl-S stores the palette only
+ok     Ctrl-S leaves the installed glGrib.db unchanged
+ok     the saved palette is applied back
+ok     Ctrl-S on a difference saves nothing
+ok     Ctrl-S without a writable home : message, no abort
+ok     old entry of prmsl (--type CONTOUR, levels) : SCALAR, its --palette.colors only
+ok     old entry with --geometry and --vector options : palette only
+ok     an option given wins over the preference
+ok     diff of two temperatures : no preferences (default palette)
+ok     diff rendered with and without user_pref : same image
+ok     installed glGrib.db : no option other than --palette.*
+ok     installed glGrib.db : no CLNOMA = diff, no prmsl entry
+ok     prmsl with the installed glGrib.db : SCALAR, default palette
 
 0 failure(s)
 ```
@@ -146,14 +210,26 @@ master render: no test failed (as on master; `shell_batch` writes no image on ei
 
 ![The `hilo` test on master and on the branch.](fig/fix_hilo_test.png)
 
+## Render after the decision X1
+
+The 207 tests were rendered again with the X1 commit (`merge-render/fields-x1`) and compared with
+the render of the fields fixes (`merge-render/fields-fixes`): no test failed, 185 tests have
+identical frames, and the 21 others differ by run-to-run noise only (`citylight`, `mpihalo`,
+`palette_values*`, `particle_stream`, `ptypefixed`, `ssmigeopoint*`, `stream_*`, `streammotion`,
+and `contourlabels`, `glob025verticaltke`, `obskmglobe`, `verticaltkelevel`, `isofill_level`,
+`obstrackaircraft`, `precipeurope`, `precipfixed` by 1 to 11 pixels). No test uses a preference
+that the cleaning removed (16 tests give `user_pref.off`, the pressure tests give their type), so
+no reference image changes for X1.
+
 # Reference images
 
-One reference image updated: `share/doc/glgrib/samples/hilo/TEST_0000.png`.
+One reference image updated: `share/doc/glgrib/samples/hilo/TEST_0000.png` (none for X1).
 
 # What is left
 
-- **Decisions:** F2 (options supported by some types only: implement or warn, FP10), F7 (what
-  `Ctrl-S` and the preferences store and apply, FP11), F12 (sign and title of a difference, FP12).
+- **Decisions:** F2 (options supported by some types only: implement or warn, FP10), F12 (sign
+  and title of a difference, FP12). F7 is done (decision X1); the help of `Ctrl-S` is changed on
+  `windows-fixes`.
 - **Other topics:** F1 (loading-fixes, L9), F3 (loading, L1), F4 (loading, L5), and in F11 the
   `fatal.on` abort (windows, W7), the "vector components" message (loading, L9) and the
   interpolation rebuilds (animation, A4).

@@ -9,6 +9,8 @@
 //   height  TYPE BITS FILE...    : packing of the height buffer
 //   value   TYPE FILE...         : getValue at the point of the minimum and at a missing point
 //   scale   S OPT...             : getScale and scale of the contour labels after setScale (S)
+//   pref    OPT...               : type and palette of the field created (preferences of glGrib.db)
+//   save    OPT...               : Field::saveOptions, as Ctrl-S (Window::saveCurrentPalette) does
 
 #include <iostream>
 #include <iomanip>
@@ -58,6 +60,8 @@ glGrib::OptionsField parse (std::vector<std::string> args)
   opts.traverse ("", &p);
   if (! p.parse (argv.size (), argv.data ()))
     throw std::runtime_error ("bad options");
+  // Options given, as Options::parse records them : they win over the preferences
+  opts.seen = p.getSeenOptions ();
   return opts;
 }
 
@@ -236,6 +240,23 @@ void scale (glGrib::Loader * ld, float sc, const std::vector<std::string> & a)
   delete f;
 }
 
+void pref (glGrib::Loader * ld, const std::vector<std::string> & a)
+{
+  auto * f = glGrib::Field::create (parse (a), ld);
+  const auto & p = f->opts.palette;
+  std::cout << "type=" << f->opts.type << " palette=" << p.name << " min=" << p.min << " max=" << p.max
+            << " colors=" << p.colors.size () << " triangle_strip=" << f->opts.geometry.triangle_strip.on
+            << " arrow=" << f->opts.vector.arrow.color.asString () << std::endl;
+  delete f;
+}
+
+void save (glGrib::Loader * ld, const std::vector<std::string> & a)
+{
+  auto * f = glGrib::Field::create (parse (a), ld);
+  f->saveOptions ();
+  delete f;
+}
+
 int main (int argc, const char * argv[])
 {
   std::string which = argc > 1 ? argv[1] : "";
@@ -271,6 +292,10 @@ int main (int argc, const char * argv[])
         normed (&ld, argv[2], std::vector<std::string> (argv + 3, argv + argc));
       else if (which == "scale")
         scale (&ld, std::stof (argv[2]), std::vector<std::string> (argv + 3, argv + argc));
+      else if (which == "pref")
+        pref (&ld, std::vector<std::string> (argv + 2, argv + argc));
+      else if (which == "save")
+        save (&ld, std::vector<std::string> (argv + 2, argv + argc));
       else if (which == "value")
         value (&ld, argv[2], std::vector<std::string> (argv + 3, argv + argc));
       else

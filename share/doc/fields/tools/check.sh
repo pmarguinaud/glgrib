@@ -115,6 +115,59 @@ check "CONTOUR on a constant height : lines drawn" same "$(ndiff cont_h cont_noh
 check "setScale rescales the contour labels" "getScale 1.2, labels 1.2012 .. 1.2012" \
   "$($P scale 1.2 --user_pref.off --type CONTOUR --contour.labels.on --path $D/t49/Z.grb | sed -n 's/.*after setScale (1.2): //p')"
 
+echo "## X1 : preferences (palette only, saved in ~/.glGribrc, none in diff mode)"
+# A temporary HOME : the real ~/.glGribrc is never read nor written
+H1=$W/home1 H2=$W/home2
+mkdir -p $H1 $H2/.glGribrc
+DB=$G/share/glgrib/glGrib.db
+sum0=$(md5sum < $DB)
+T0=$D/glob01/lfpw_0_0_0_sfc_0_t.grib2
+PR=$D/glob01/lfpw_0_3_1_sfc_0_prmsl+0000.grib2
+# 1, 3 : Field::saveOptions, what Ctrl-S calls (Window::saveCurrentPalette), on a field with other options
+out=$(cd $W && HOME=$H1 $P save --path $T0 --palette.name viridis --palette.min 250 --palette.max 300 \
+        --type CONTOUR --contour.levels 260 270 2>&1)
+check "Ctrl-S creates ~/.glGribrc/glGrib.db from the installed one" "Created $H1/.glGribrc/glGrib.db from $DB" \
+  "$(echo "$out" | sed -n 1p)"
+check "Ctrl-S prints what and where" \
+  "Saved the palette of GRIB2 0/0/0 into $H1/.glGribrc/glGrib.db : --palette.name \"viridis\" --palette.min \"250\" --palette.max \"300\"" \
+  "$(echo "$out" | sed -n 2p)"
+check "Ctrl-S stores the palette only" '--palette.name "viridis" --palette.min "250" --palette.max "300"' \
+  "$(sqlite3 $H1/.glGribrc/glGrib.db 'SELECT options FROM GRIB2OPTIONS WHERE discipline = 0 AND parameterCategory = 0 AND parameterNumber = 0;')"
+check "Ctrl-S leaves the installed glGrib.db unchanged" "$sum0" "$(md5sum < $DB)"
+check "the saved palette is applied back" "type=SCALAR palette=viridis min=250 max=300" \
+  "$(cd $W && HOME=$H1 $P pref --path $T0 | cut -d' ' -f1-4)"
+check "Ctrl-S on a difference saves nothing" \
+  "Cannot save the palette into $H1/.glGribrc/glGrib.db : the palette of a difference is not saved" \
+  "$(cd $W && HOME=$H1 $P save --diff.on --path $T0 $T0 2>&1)"
+check "Ctrl-S without a writable home : message, no abort" \
+  "Cannot save the palette into /nonexistent/.glGribrc/glGrib.db : cannot create /nonexistent/.glGribrc: Permission denied|0" \
+  "$(cd $W && HOME=/nonexistent $P save --path $T0 2>&1)|$?"
+# 2 : old entries of a user database (the installed glGrib.db of master) : only --palette.* applied
+git -C $G show 18049ab8:share/glgrib/glGrib.db > $H2/.glGribrc/glGrib.db
+check "old entry of prmsl (--type CONTOUR, levels) : SCALAR, its --palette.colors only" "type=SCALAR palette=default colors=1" \
+  "$(cd $W && HOME=$H2 $P pref --path $PR | awk '{ print $1, $2, $5 }')"
+# An old entry with geometry and vector options, as master's 192/128/235 and SURFAOSIP
+sqlite3 $H2/.glGribrc/glGrib.db "UPDATE GRIB2OPTIONS SET options = '--geometry.triangle_strip.off --vector.arrow.color \"#00ff00ff\" --palette.name \"magma\"' WHERE discipline = 0 AND parameterCategory = 0 AND parameterNumber = 0;"
+check "old entry with --geometry and --vector options : palette only" "palette=magma triangle_strip=1 arrow=#ffffffff" \
+  "$(cd $W && HOME=$H2 $P pref --path $T0 | awk '{ print $2, $6, $7 }')"
+check "an option given wins over the preference" "palette=magma min=253.15" \
+  "$(cd $W && HOME=$H1 $P pref --path $T0 --palette.name magma --palette.min 253.15 | cut -d' ' -f2-3)"
+# 4 : no preferences in diff mode
+check "diff of two temperatures : no preferences (default palette)" "type=SCALAR palette=default" \
+  "$(cd $W && HOME=$H1 $P pref --diff.on --path $T0 $T0 | cut -d' ' -f1-2)"
+TD="--field[0].diff.on --field[0].path $D/interp/01.grb $D/interp/36.grb --field[0].scale 1.01 --view.lon 2 --view.lat 46.7 --view.fov 5"
+HOME=$H1 render diff_pref $TD
+HOME=$H1 render diff_nopref $TD $NP
+check "diff rendered with and without user_pref : same image" same "$(ndiff diff_pref diff_nopref)"
+# 5 : the installed database holds palettes only
+check "installed glGrib.db : no option other than --palette.*" 0 \
+  "$(sqlite3 $DB 'SELECT options FROM CLNOMA2OPTIONS UNION ALL SELECT options FROM GRIB2OPTIONS;' \
+     | tr ' ' '\n' | grep '^--' | grep -vc '^--palette\.')"
+check "installed glGrib.db : no CLNOMA = diff, no prmsl entry" 0 \
+  "$(sqlite3 $DB "SELECT COUNT(*) FROM CLNOMA2OPTIONS WHERE CLNOMA IN ('diff', 'MSLPRESSURE');")$(sqlite3 $DB 'SELECT COUNT(*) FROM GRIB2OPTIONS WHERE discipline = 0 AND parameterCategory = 3 AND parameterNumber = 1;' | sed 's/^0$//')"
+check "prmsl with the installed glGrib.db : SCALAR, default palette" "type=SCALAR palette=default" \
+  "$(cd $W && HOME=$H1 $P pref --path $PR | cut -d' ' -f1-2)"
+
 echo
 echo "$fail failure(s)"
 \rm -rf $W

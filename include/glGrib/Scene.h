@@ -305,6 +305,7 @@ public:
   std::string getCurrentFieldName () const;
 
   void centerOnCurrentField ();
+  void setInterpolationRange (OptionsField *);
 
 private:
   std::vector<Field*> fieldlist;

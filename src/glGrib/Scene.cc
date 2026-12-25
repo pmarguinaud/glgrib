@@ -8,6 +8,9 @@
 #include <cstring>
 #include <ctime>
 #include <cmath>
+#include <iostream>
+#include <limits>
+#include <algorithm>
 
 namespace glGrib
 {
@@ -613,6 +616,11 @@ void Scene::setup (const Options & o)
   for (auto f : d.opts.field)
     fieldlist.push_back ((Field *)nullptr);
 
+  // Interpolation : the palette takes the range of all the time steps
+  if (d.opts.scene.interpolation.on)
+    for (auto & f : d.opts.field)
+      setInterpolationRange (&f);
+
   for (size_t i = 0; i < d.opts.field.size (); i++)
     setFieldOptions (i, d.opts.field[i]);
 
@@ -638,6 +646,49 @@ void Scene::setup (const Options & o)
     centerOnCurrentField ();
 
   reSize ();
+}
+
+// Range of the values of all the time steps of a scalar field, for the palette, unless
+// the options give it (the user preferences, read when the field is created, take precedence)
+
+void Scene::setInterpolationRange (OptionsField * o)
+{
+  if (o->path.size () < 2)
+    return;
+
+  std::string type = o->type;
+  std::transform (type.begin (), type.end (), type.begin (), ::toupper);
+  if ((type != "SCALAR") && (type != "CONTOUR") && (type != "ISOFILL"))
+    return;
+
+  const bool dmin = Palette::isDefaultMin (o->palette.min), dmax = Palette::isDefaultMax (o->palette.max);
+  if ((! dmin) && (! dmax))
+    return;
+
+  float min = +std::numeric_limits<float>::max (), max = -std::numeric_limits<float>::max ();
+
+  try
+    {
+      for (const auto & path : o->path)
+        {
+          FieldMetadata meta;
+          ld.load (nullptr, path, o->geometry, &meta, o->missing);
+          min = std::min (min, meta.valmin);
+          max = std::max (max, meta.valmax);
+        }
+    }
+  catch (const std::runtime_error & e)
+    {
+      return;   // The field will report the error
+    }
+
+  if (min > max)
+    return;
+
+  if (dmin)
+    o->palette.min = min;
+  if (dmax)
+    o->palette.max = max;
 }
 
 void Scene::centerOnCurrentField ()

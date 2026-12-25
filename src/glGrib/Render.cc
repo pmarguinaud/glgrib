@@ -58,8 +58,10 @@ void Render::reSize (int w, int h)
 
 void Render::clear ()
 {
+  // The context of the render is current
   cleared = false;
   scene.clear ();
+  deleteFramebuffer ();
 }
 
 void Render::snapshot (const std::string & format)
@@ -223,117 +225,139 @@ void Render::renderOffscreen ()
   close ();
 }
 
-void Render::framebuffer (const std::string & format)
+void Render::setupFramebuffer ()
 {
   const auto & opts = getOptions ();
+  const int samples = opts.antialiasing.on ? opts.antialiasing.samples : 0;
+
+  if ((offscreen.framebuffer != 0) && (offscreen.width == opts.width) && (offscreen.height == opts.height)
+   && (offscreen.antialiasing == opts.antialiasing.on) && (offscreen.samples == samples))
+    return;
+
+  deleteFramebuffer ();
+
+  offscreen.width = opts.width;
+  offscreen.height = opts.height;
+  offscreen.antialiasing = opts.antialiasing.on;
+  offscreen.samples = samples;
 
   if (opts.antialiasing.on)
     {
-      unsigned int framebufferMMSA;
-      unsigned int texturebufferMMSA;
-      unsigned int renderbufferMMSA;
-      unsigned int framebufferPOST;
-      unsigned int texturebufferPOST;
+      glGenFramebuffers (1, &offscreen.framebufferMSAA);
+      glBindFramebuffer (GL_FRAMEBUFFER, offscreen.framebufferMSAA);
 
-      glGenFramebuffers (1, &framebufferMMSA);
-      glBindFramebuffer (GL_FRAMEBUFFER, framebufferMMSA);
-
-      glGenTextures (1, &texturebufferMMSA);
-      glBindTexture (GL_TEXTURE_2D_MULTISAMPLE, texturebufferMMSA);
+      glGenTextures (1, &offscreen.textureMSAA);
+      glBindTexture (GL_TEXTURE_2D_MULTISAMPLE, offscreen.textureMSAA);
       glTexImage2DMultisample (GL_TEXTURE_2D_MULTISAMPLE, opts.antialiasing.samples, 
 		               GL_RGB, opts.width, opts.height, GL_TRUE);
       glBindTexture (GL_TEXTURE_2D_MULTISAMPLE, 0);
       glFramebufferTexture2D (GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, 
-                              GL_TEXTURE_2D_MULTISAMPLE, texturebufferMMSA, 0);
+                              GL_TEXTURE_2D_MULTISAMPLE, offscreen.textureMSAA, 0);
 
-      glGenRenderbuffers (1, &renderbufferMMSA);
-      glBindRenderbuffer (GL_RENDERBUFFER, renderbufferMMSA);
+      glGenRenderbuffers (1, &offscreen.renderbufferMSAA);
+      glBindRenderbuffer (GL_RENDERBUFFER, offscreen.renderbufferMSAA);
       glRenderbufferStorageMultisample (GL_RENDERBUFFER, opts.antialiasing.samples, 
 		                        GL_DEPTH24_STENCIL8, opts.width, opts.height);
       glBindRenderbuffer (GL_RENDERBUFFER, 0);
       glFramebufferRenderbuffer (GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, 
-                                 GL_RENDERBUFFER, renderbufferMMSA);
+                                 GL_RENDERBUFFER, offscreen.renderbufferMSAA);
 
       if (glCheckFramebufferStatus (GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
         throw std::runtime_error (std::string ("Framebuffer is not complete"));
 
-      glGenFramebuffers (1, &framebufferPOST);
-      glBindFramebuffer (GL_FRAMEBUFFER, framebufferPOST);
+      glGenFramebuffers (1, &offscreen.framebuffer);
+      glBindFramebuffer (GL_FRAMEBUFFER, offscreen.framebuffer);
 
-      glGenTextures (1, &texturebufferPOST);
-      glBindTexture (GL_TEXTURE_2D, texturebufferPOST);
+      glGenTextures (1, &offscreen.texture);
+      glBindTexture (GL_TEXTURE_2D, offscreen.texture);
       glTexImage2D (GL_TEXTURE_2D, 0, GL_RGB, opts.width, opts.height, 
                     0, GL_RGB, GL_UNSIGNED_BYTE, nullptr);
       glTexParameteri (GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
       glTexParameteri (GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+      glBindTexture (GL_TEXTURE_2D, 0);
       glFramebufferTexture2D (GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, 
-                              GL_TEXTURE_2D, texturebufferPOST, 0);	
+                              GL_TEXTURE_2D, offscreen.texture, 0);	
 
       if (glCheckFramebufferStatus (GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
         throw std::runtime_error (std::string ("Framebuffer is not complete"));
-
-      glBindFramebuffer (GL_FRAMEBUFFER, framebufferMMSA);
-   
-      getScene ().render ();
-
-      glBindFramebuffer (GL_READ_FRAMEBUFFER, framebufferMMSA);
-      glBindFramebuffer (GL_DRAW_FRAMEBUFFER, framebufferPOST);
-      glBlitFramebuffer (0, 0, opts.width, opts.height, 0, 0, opts.width, opts.height, 
-                         GL_COLOR_BUFFER_BIT, GL_NEAREST);
-
-      glBindFramebuffer (GL_FRAMEBUFFER, framebufferPOST);
-   
-      snapshot (format);
-
-      glDeleteTextures (1, &texturebufferPOST);
-      glDeleteFramebuffers (1, &framebufferPOST);
-      glDeleteRenderbuffers (1, &renderbufferMMSA);
-      glDeleteTextures (1, &texturebufferMMSA);
-      glDeleteFramebuffers (1, &framebufferMMSA);
-   
-      glBindFramebuffer (GL_FRAMEBUFFER, 0);
     }
   else
     {
-      unsigned int framebuffer;
-      unsigned int renderbuffer;
-      unsigned int texturebuffer;
-   
-      glGenFramebuffers (1, &framebuffer);
-      glBindFramebuffer (GL_FRAMEBUFFER, framebuffer);
+      glGenFramebuffers (1, &offscreen.framebuffer);
+      glBindFramebuffer (GL_FRAMEBUFFER, offscreen.framebuffer);
      
-      glGenTextures (1, &texturebuffer);
-      glBindTexture (GL_TEXTURE_2D, texturebuffer);
+      glGenTextures (1, &offscreen.texture);
+      glBindTexture (GL_TEXTURE_2D, offscreen.texture);
       glTexImage2D (GL_TEXTURE_2D, 0, GL_RGB, opts.width, 
                     opts.height, 0, GL_RGB, GL_UNSIGNED_BYTE, nullptr);
      
       glTexParameteri (GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
       glTexParameteri (GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+      glBindTexture (GL_TEXTURE_2D, 0);
       glFramebufferTexture2D (GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, 
-                              GL_TEXTURE_2D, texturebuffer, 0);
+                              GL_TEXTURE_2D, offscreen.texture, 0);
      
-      glGenRenderbuffers (1, &renderbuffer);
-      glBindRenderbuffer (GL_RENDERBUFFER, renderbuffer);
+      glGenRenderbuffers (1, &offscreen.renderbuffer);
+      glBindRenderbuffer (GL_RENDERBUFFER, offscreen.renderbuffer);
      
       glRenderbufferStorage (GL_RENDERBUFFER, GL_DEPTH32F_STENCIL8, 
                              opts.width, opts.height); 
+      glBindRenderbuffer (GL_RENDERBUFFER, 0);
       glFramebufferRenderbuffer (GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, 
-                                 GL_RENDERBUFFER, renderbuffer); 
+                                 GL_RENDERBUFFER, offscreen.renderbuffer); 
    
       if (glCheckFramebufferStatus (GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
         throw std::runtime_error (std::string ("Framebuffer is not complete"));
-   
-      getScene ().render ();
-   
-      snapshot (format);
-   
-      glDeleteRenderbuffers (1, &renderbuffer); 
-      glDeleteTextures (1, &texturebuffer);
-      glDeleteFramebuffers (1, &framebuffer);
-
-      glBindFramebuffer (GL_FRAMEBUFFER, 0);
     }
 
+  glBindFramebuffer (GL_FRAMEBUFFER, 0);
+}
+
+void Render::deleteFramebuffer ()
+{
+  // The context of the render is current
+  if (offscreen.framebuffer == 0)
+    return;
+  glDeleteTextures (1, &offscreen.texture);
+  glDeleteFramebuffers (1, &offscreen.framebuffer);
+  glDeleteRenderbuffers (1, &offscreen.renderbuffer);
+  glDeleteRenderbuffers (1, &offscreen.renderbufferMSAA);
+  glDeleteTextures (1, &offscreen.textureMSAA);
+  glDeleteFramebuffers (1, &offscreen.framebufferMSAA);
+  offscreen.texture = offscreen.framebuffer = offscreen.renderbuffer = 0;
+  offscreen.textureMSAA = offscreen.framebufferMSAA = offscreen.renderbufferMSAA = 0;
+}
+
+void Render::framebuffer (const std::string & format)
+{
+  const auto & opts = getOptions ();
+
+  // Framebuffer objects created once for a size (W14)
+  setupFramebuffer ();
+
+  if (offscreen.antialiasing)
+    {
+      glBindFramebuffer (GL_FRAMEBUFFER, offscreen.framebufferMSAA);
+   
+      getScene ().render ();
+
+      glBindFramebuffer (GL_READ_FRAMEBUFFER, offscreen.framebufferMSAA);
+      glBindFramebuffer (GL_DRAW_FRAMEBUFFER, offscreen.framebuffer);
+      glBlitFramebuffer (0, 0, opts.width, opts.height, 0, 0, opts.width, opts.height, 
+                         GL_COLOR_BUFFER_BIT, GL_NEAREST);
+    }
+  else
+    {
+      glBindFramebuffer (GL_FRAMEBUFFER, offscreen.framebuffer);
+
+      getScene ().render ();
+    }
+
+  glBindFramebuffer (GL_FRAMEBUFFER, offscreen.framebuffer);
+   
+  snapshot (format);
+
+  glBindFramebuffer (GL_FRAMEBUFFER, 0);
 }
 
 }

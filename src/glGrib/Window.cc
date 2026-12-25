@@ -231,7 +231,7 @@ const std::vector<Window::KeyBinding> & Window::getKeyBindings ()
     KEY (NONE,    Y      , false, "Display landscape or current field as wireframe"      , toggleWireframe ()),
     KEY (NONE,    D      , false, "Use a framebuffer and generate a snapshot"            , framebuffer ()),
     KEY (NONE,    W      , true , "Increase field of view"                               , widenFov ()),
-    KEY (NONE,    S      , false, "Write a snapshot (PNG format)"                        , snapshot ()),
+    KEY (NONE,    S      , false, "Write a snapshot (PNG format)"                        , requestSnapshot ()),
     KEY (NONE,    Q      , true , "Decrease field of view"                               , shrinkFov ()),
     KEY (NONE,    P      , false, "Make earth flat/show orography"                       , toggleFlat ()),
     KEY (NONE,    6      , true , "Move camera away"                                     , increaseRadius ()),
@@ -851,6 +851,14 @@ void Window::run (Shell * shell)
       dirty = false;
 
       renderFrame (shell);
+
+      // S : the frame just drawn, read from the back buffer before the swap (W14)
+      if (snapshotPending)
+        {
+          snapshotPending = false;
+          auto cg = getContext ();
+          snapshot ();
+        }
      
       // The shell thread runs its commands during the swap
       const bool locked = shell && shell->started ();

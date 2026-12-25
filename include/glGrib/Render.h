@@ -152,6 +152,21 @@ public:
 
 private:
 
+  // Framebuffer objects of framebuffer, created once for a size and kept (W14);
+  // deleted by clear, with the context current
+  struct offscreen_t
+  {
+    offscreen_t () {}
+    offscreen_t (const offscreen_t &) = delete;
+    offscreen_t & operator= (const offscreen_t &) = delete;
+    GLuint framebuffer = 0, texture = 0, renderbuffer = 0;           // Image read by snapshot
+    GLuint framebufferMSAA = 0, textureMSAA = 0, renderbufferMSAA = 0; // With antialiasing
+    int width = 0, height = 0, samples = 0;
+    bool antialiasing = false;
+  } offscreen;
+  void setupFramebuffer ();
+  void deleteFramebuffer ();
+
   int snapshot_cnt = 0;
   Scene scene;
 

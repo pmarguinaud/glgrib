@@ -213,6 +213,12 @@ public:
   void toggleFullScreen ();
   void setFullScreen ();
   void showHelp ();
+  // S : the next frame is drawn and written to a file before the swap
+  void requestSnapshot ()
+  {
+    snapshotPending = true;
+    setDirty ();
+  }
 
   void moveTo (int, int);
   void zoom (double, double);
@@ -228,6 +234,7 @@ private:
   std::thread::id mainThread;     // The thread that created the window
   OptionsRender pending;          // Set by the shell thread, applied by run
   bool pendingOptions = false;
+  bool snapshotPending = false;   // S : snapshot of the next frame, before the swap (W14)
 
   GLFWwindow * window = nullptr;
 

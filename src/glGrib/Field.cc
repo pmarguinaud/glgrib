@@ -271,6 +271,7 @@ void glGrib::FieldPacked<N>::setHeightScale (const glGrib::FieldMetadata & meta)
 {
   // GP11 : height.scale is an exaggeration factor of heights in metres (geopotential / g)
   const float a = 6371229.0f;
+  glGrib::warnHeightUnits (meta);
   const float tometre = glGrib::heightToMetre (meta);
   const float f = opts.geometry.height.scale * tometre / a;
   height_offset = f * meta.valmin;

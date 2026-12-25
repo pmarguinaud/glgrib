@@ -260,6 +260,8 @@ void FieldContour::setup (const Field::Privatizer, Loader * ld, const OptionsFie
 
       ld->load (&height, opts.geometry.height.path, opts.geometry, &meta_height);
     }
+  if (opts.geometry.height.on)
+    warnHeightUnits (meta_height);
 
   std::vector<float> levels = opts.contour.levels;
 

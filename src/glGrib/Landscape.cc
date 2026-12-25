@@ -323,6 +323,7 @@ void Landscape::setup (Loader * ld, const OptionsLandscape & o, const image_t & 
 
       // GP11 : height.scale is an exaggeration factor of physical heights;
       // radius = 1 + factor * h / a, h in metres (geopotential / g), sea level at 0
+      warnHeightUnits (meta);
       const float tometre = heightToMetre (meta);
       const float scale = d.opts.geometry.height.scale * tometre / 6371229.0f;
 

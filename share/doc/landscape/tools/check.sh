@@ -419,6 +419,46 @@ check "RGBA : BMP without alpha opaque"                 0 "$(ndiff f_rgb_bmp_rgb
 check "RGBA : PNG with alpha, as AUTO"                  0 "$(ndiff f_rgba_png_rgba f_rgba_png)"
 check "default format AUTO"                             1 "$($G/bin/glgrib --help-long --landscape 2>&1 | grep 'landscape.format ' | grep -c 'AUTO')"
 
+echo "## Q10 : height fields neither in metres nor geopotential : warning, taken as metres"
+# The orography of the tests (units unknown) with the units of a temperature, a height and a geopotential
+grib_set -s paramId=130 $Z $W/ZK.grb
+grib_set -s paramId=3008 $Z $W/Zm.grb
+grib_set -s paramId=129 $Z $W/Zz.grb
+# nwarn NAME : number of height unit warnings in the output of NAME
+nwarn ()
+{
+  grep -c '^Warning: height field .* taken as metres' $W/$1/out.txt
+}
+H="--landscape.on --landscape.grid.path $Z --landscape.geometry.height.on --landscape.geometry.height.path"
+run q_land_K $H $W/ZK.grb > /dev/null
+run q_land_u $H $Z > /dev/null
+run q_land_m $H $W/Zm.grb > /dev/null
+run q_land_z $H $W/Zz.grb > /dev/null
+check "landscape, units K : one warning"                1 "$(nwarn q_land_K)"
+check "warning names the field and its units"           1 "$(grep -c "^Warning: height field SFX.ZS in units 'K', taken as metres" $W/q_land_K/out.txt)"
+check "landscape, units unknown : one warning"          1 "$(nwarn q_land_u)"
+check "landscape, units m : no warning"                 0 "$(nwarn q_land_m)"
+check "landscape, geopotential : no warning"            0 "$(nwarn q_land_z)"
+check "units K still taken as metres (same image as m)" 0 "$(ndiff q_land_K q_land_m)"
+run q_field_K --field[0].path $W/ZK.grb --field[0].geometry.height.on > /dev/null
+run q_field_m --field[0].path $W/Zm.grb --field[0].geometry.height.on > /dev/null
+run q_field_z --field[0].path $W/Zz.grb --field[0].geometry.height.on > /dev/null
+check "field as its own height, units K : one warning"  1 "$(nwarn q_field_K)"
+check "field as its own height, units m : no warning"   0 "$(nwarn q_field_m)"
+check "field as its own height, geopotential : none"    0 "$(nwarn q_field_z)"
+run q_hpath_K --field[0].path $W/Zz.grb --field[0].geometry.height.on --field[0].geometry.height.path $W/ZK.grb > /dev/null
+run q_hpath_m --field[0].path $W/ZK.grb --field[0].geometry.height.on --field[0].geometry.height.path $W/Zm.grb > /dev/null
+check "field, height.path in K : one warning"           1 "$(nwarn q_hpath_K)"
+check "field in K, height.path in m : no warning"       0 "$(nwarn q_hpath_m)"
+C="--field[0].type contour --field[0].geometry.height.on --field[0].path"
+run q_cont_K $C $W/ZK.grb > /dev/null
+run q_cont_m $C $W/Zm.grb > /dev/null
+run q_cont_z $C $W/Zz.grb > /dev/null
+check "contour, units K : one warning"                  1 "$(nwarn q_cont_K)"
+check "contour, units m : no warning"                   0 "$(nwarn q_cont_m)"
+check "contour, geopotential : no warning"              0 "$(nwarn q_cont_z)"
+check "contour, units K taken as metres (same as m)"    0 "$(ndiff q_cont_K q_cont_m)"
+
 echo
 echo "$fail failure(s)"
 [ -z "${KEEP:-}" ] && rm -rf $W

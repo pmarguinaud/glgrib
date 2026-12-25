@@ -2,6 +2,7 @@
 
 #include "glGrib/Options.h"
 #include <string>
+#include <iostream>
 #include <vector>
 
 namespace glGrib
@@ -51,6 +52,16 @@ inline float heightToMetre (const FieldMetadata & meta)
   if ((meta.units == "m**2 s**-2") || (meta.CLNOMA.find ("GEOPOTENTIEL") != std::string::npos))
     return 1.0f / 9.80665f;
   return 1.0f;
+}
+
+// Q10 : a height field neither in metres nor geopotential is taken as metres, with a warning;
+// called once per height field loaded
+inline void warnHeightUnits (const FieldMetadata & meta)
+{
+  if ((meta.units == "m") || (meta.units == "gpm") || (heightToMetre (meta) != 1.0f))
+    return;
+  std::cerr << "Warning: height field " << meta.getName () << " in units '" << meta.units 
+            << "', taken as metres" << std::endl;
 }
 
 }

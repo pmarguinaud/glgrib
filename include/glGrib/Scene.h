@@ -146,7 +146,7 @@ public:
     object.reSize (d.view);
   }
 
-  // Line layers and cities : a read error (missing file, bad selector) is reported,
+  // Line layers, cities and land : a read error (missing file, bad selector) is reported,
   // the layer is switched off with the options given, and glgrib goes on
   template <typename T, typename O>
   void setLayerOptions (T & object, const O & o)
@@ -212,7 +212,7 @@ public:
   }
   void setLandOptions (const OptionsLand & o)
   {
-    setObjectOptions (d.land, o);
+    setLayerOptions (d.land, o);
   }
   void setCoastOptions (const OptionsCoast & o)
   {

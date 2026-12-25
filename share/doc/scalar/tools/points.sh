@@ -5,7 +5,7 @@
 O=${1:?usage: points.sh OUTDIR}
 R=share/doc/scalar/tools/render.sh
 D=share/glgrib/testdata/discrete
-T="--field[0].path $D/SURFTEMPERATURE.grb --field[0].user_pref.off --field[0].palette-{ --name cold_hot_temp --min 253.15 --max 313.15 }-"
+T="--field[0].path $D/SURFTEMPERATURE.grb --field[0].user_pref.off --field[0].palette-{ --name cold_hot --min 253.15 --max 313.15 }-"
 M="--field[0].mpiview.on --field[0].mpiview.path $D/MYPROC.grb --field[0].mpiview.scale 0.2"
 P="--field[0].scalar.points.on --field[0].scalar.points.size.value 0.3"
 G="--render.width 800 --render.height 800 --view.lon 31 --view.lat 41"
@@ -38,7 +38,7 @@ done
 Z="--field[0].path $D/MYPROC.grb --field[0].user_pref.off --field[0].scale 1.01 --field[0].scalar.discrete.on
   --field[0].scalar.discrete.missing_color black --field[0].palette.colors '#00000000'
   --field[1].path $D/SURFTEMPERATURE.grb --field[1].user_pref.off
-  --field[1].palette-{ --name cold_hot_temp --min 253.15 --max 313.15 }-
+  --field[1].palette-{ --name cold_hot --min 253.15 --max 313.15 }-
   --render.width 800 --render.height 800 --view.lat 56.2 --view.lon 32.0 --view.fov 0.8"
 $R $O discrete "$Z"
 $R $O discrete_points "$Z --field[0].scalar.points.on --field[0].scalar.points.size.value 1.5"

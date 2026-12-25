@@ -186,7 +186,7 @@ DEF_OPTION_STRING (OptionTransformation,      "TRANSFORMATION");
 DEF_OPTION_STRING (OptionLandscapeProjection, "LANDSCAPE-PROJECTION");
 DEF_OPTION_STRING (OptionFieldRef,            "FIELD-REF");
 
-// The name of a palette of glGrib.db, or one of the palettes built in
+// The name of a palette of table PALETTES of glGrib.db, or none (no palette)
 class OptionPaletteName : public OptionStringLike
 {
 public:

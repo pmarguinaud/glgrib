@@ -106,8 +106,10 @@ const std::vector<float> linearRange (const float min, const float max, const in
   return values;
 }
 
-// Colours of a palette : those of glGrib.db (the first one for missing values),
-// read once, or of the palettes built in
+// Colours of a palette, read once from table PALETTES of glGrib.db (the
+// first one for missing values); default, cold_hot and cloud_auto are rows
+// of that table too. none (no palette : points drawn with one colour) takes
+// the colours of default
 
 const std::vector<OptionColor> namedColors (const std::string & name)
 {
@@ -116,7 +118,9 @@ const std::vector<OptionColor> namedColors (const std::string & name)
 
   std::lock_guard<std::mutex> lock (mutex);
 
-  auto it = cache.find (name);
+  const std::string key = name == "none" ? "default" : name;
+
+  auto it = cache.find (key);
   if (it != cache.end ())
     return it->second;
 
@@ -124,35 +128,24 @@ const std::vector<OptionColor> namedColors (const std::string & name)
 
   SQLite db (Resolve ("glGrib.db"));
   SQLite::stmt st = db.prepare ("SELECT hexa FROM PALETTES WHERE name = ?;");
-  st.bindall (&name);
+  st.bindall (&key);
 
   std::string hexa;
 
-  if (st.fetchRow (&hexa))
-    {
-      for (size_t i = 0; 8 * i + 7 < hexa.length (); i++)
-        {
-          int r, g, b, a;
-          if (sscanf (&hexa[8*i], "%2x%2x%2x%2x", &r, &g, &b, &a) != 4)
-            throw std::runtime_error ("Cannot parse colours of palette " + name + " in glGrib.db");
-          colors.push_back (OptionColor (r, g, b, a));
-        }
-      if (colors.size () < 2)
-        throw std::runtime_error ("Palette " + name + " of glGrib.db has no colour");
-    }
-  else
-    {
-      // Missing colour, then the colours
-      const OptionColor none (0, 0, 0, 0);
-      if ((name == "cold_hot_temp") || (name == "cold_hot"))
-        colors = {none, OptionColor ("blue"), OptionColor ("white"), OptionColor ("red")};
-      else if ((name == "cloud") || (name == "cloud_auto"))
-        colors = {none, OptionColor ("#ffffff00"), OptionColor ("white")};
-      else
-        colors = {none, OptionColor ("black"), OptionColor ("white")};
-    }
+  if (! st.fetchRow (&hexa))
+    throw std::runtime_error ("Unknown palette " + key + " : not in table PALETTES of glGrib.db");
 
-  cache.insert (std::make_pair (name, colors));
+  for (size_t i = 0; 8 * i + 7 < hexa.length (); i++)
+    {
+      int r, g, b, a;
+      if (sscanf (&hexa[8*i], "%2x%2x%2x%2x", &r, &g, &b, &a) != 4)
+        throw std::runtime_error ("Cannot parse colours of palette " + key + " in glGrib.db");
+      colors.push_back (OptionColor (r, g, b, a));
+    }
+  if (colors.size () < 2)
+    throw std::runtime_error ("Palette " + key + " of glGrib.db has no colour");
+
+  cache.insert (std::make_pair (key, colors));
 
   return colors;
 }

@@ -6,7 +6,7 @@
     share/glgrib/testdata/wind+temp/t1798/S105TEMPERATURE.grb 
     --field[0].type ISOFILL --field[0]-{ --palette.min 294 --palette.max 
     296 --user_pref.off --isofill.min 294 --isofill.max 296 --palette.name 
-    cold_hot_temp }- --view.lat 2.32 --view.lon 14.12 --view.fov 0.5 
+    cold_hot }- --view.lat 2.32 --view.lon 14.12 --view.fov 0.5 
     --render.width 1200 
 ```
 ## Isofill test wireframe -- isofillwire
@@ -17,7 +17,7 @@
     share/glgrib/testdata/wind+temp/t1798/S105TEMPERATURE.grb 
     --field[0].type ISOFILL --field[0]-{ --scalar.wireframe.on 
     --palette.min 294 --palette.max 296 --user_pref.off --isofill.min 294 
-    --isofill.max 296 --palette.name cold_hot_temp }- --view.lat 2.32 
+    --isofill.max 296 --palette.name cold_hot }- --view.lat 2.32 
     --view.lon 14.12 --view.fov 0.5 --render.width 1200 
 ```
 ## Isofill temperature -- isofilltemp
@@ -26,7 +26,7 @@
 ```
     --field[0].path 
     share/glgrib/testdata/wind+temp/t1798/S105TEMPERATURE.grb 
-    --field[0].type ISOFILL --field[0]-{ --palette.name cold_hot_temp }- 
+    --field[0].type ISOFILL --field[0]-{ --palette.name cold_hot }- 
     --colorbar.on --render.width 1200 --coast.on --coast.lines.color black 
 ```
 ## Isofill Lambert -- isofilllambert
@@ -35,7 +35,7 @@
 ```
     --landscape.on --field[0].type ISOFILL --field[0].user_pref.off 
     --field[0].path share/glgrib/testdata/aro_guyane/SURFTEMPERATURE.grb 
-    --field[0].palette.name cold_hot_temp --field[0].scale 1.01 --view.lat 
+    --field[0].palette.name cold_hot --field[0].scale 1.01 --view.lat 
     5 --view.lon -52 --view.fov 2 --coast.on --grid.on --colorbar.on 
     --render.width 1200 --coast.lines.scale 1.02 --coast.lines.color black 
 ```
@@ -86,7 +86,7 @@
 ```
     --field[0].path 
     share/glgrib/testdata/wind+temp/t1798/S105TEMPERATURE.grb 
-    --field[0].type ISOFILL --field[0]-{ --palette.name cold_hot_temp }- 
+    --field[0].type ISOFILL --field[0]-{ --palette.name cold_hot }- 
     --colorbar.on --render.width 1200 --coast.on --coast.lines.color black 
     --scene.light.on --scene.light.lon 20 --scene.light.lat 20 
 ```

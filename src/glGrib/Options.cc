@@ -76,11 +76,9 @@ void OptionsUtil::stringToInt (const std::string & str, int * v)
 
 void OptionPaletteName::check (const std::string & name)
 {
-  // Built in : see Palette::createByName; default and none : no palette name
-  static const std::set<std::string> builtin =
-    {"default", "none", "cold_hot_temp", "cold_hot", "cloud", "cloud_auto"};
-
-  if (builtin.find (name) != builtin.end ())
+  // none : no palette (points drawn with one colour); every other name,
+  // default, cold_hot and cloud_auto included, is a row of table PALETTES
+  if (name == "none")
     return;
 
   SQLite db (Resolve ("glGrib.db"));
@@ -88,7 +86,7 @@ void OptionPaletteName::check (const std::string & name)
   st.bindall (&name);
   std::string n;
   if (! st.fetchRow (&n))
-    throw std::runtime_error ("unknown palette : neither built in nor in table PALETTES of glGrib.db");
+    throw std::runtime_error ("unknown palette " + name + " : not in table PALETTES of glGrib.db");
 }
 
 void OptionNumberFormat::check (const std::string & format)

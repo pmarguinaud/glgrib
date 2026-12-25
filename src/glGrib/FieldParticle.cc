@@ -141,7 +141,8 @@ void FieldParticle::setup (const Field::Privatizer, Loader * ld, const OptionsFi
     geometry->applyUVangle (angle);
 
   std::vector<glm::vec3> w (np);
-  std::vector<bool> valid (np);
+  // One byte per point : threads writing bits of the same word of a std::vector<bool> race
+  std::vector<char> valid (np);
 
   float latmin = +pi, latmax = -pi, lonref = 0.0f, dlmin = +2 * pi, dlmax = -2 * pi;
 

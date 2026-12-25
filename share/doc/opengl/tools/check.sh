@@ -22,6 +22,7 @@ do
       -L$G/lib -lglGrib $G/lib/glgrib/backends/egl.so -Wl,-rpath,$G/lib:$G/lib/glgrib/backends -lOpenGL || exit 1
 done
 g++ -std=c++11 -O1 -fPIC -shared $T/gltrace.cc -o $W/gltrace.so -ldl -lOpenGL || exit 1
+g++ -std=c++11 -O1 -fPIC -shared $T/gllimit.cc -o $W/gllimit.so -ldl || exit 1
 
 GLGRIB="$G/bin/glgrib --render.backend egl --render.offscreen.on"
 
@@ -175,9 +176,85 @@ echo "## O16 : GL_EXTENSIONS"
 out=$(cd $W && $GLGRIB --render.offscreen.format X_%N.png --field[0].path $D/t850.grb --render.info.on 2>&1 | grep '^GL_EXTENSIONS')
 check "extensions listed" "GL_ARB_compute_shader" "$(echo "$out" | grep -o 'GL_ARB_compute_shader')"
 
-echo "## O17 : dead code (not the Test object)"
+echo "## O17 : dead code"
 check "no if (0) in OpenGL.h" 0 "$(grep -c 'if (0)' $G/include/glGrib/OpenGL.h)"
 check "Program not copyable" 1 "$(grep -c 'Program (const Program &) = delete' $G/include/glGrib/Program.h)"
+
+echo "## X2 : metadata of the snapshots (--render.offscreen.metadata.on)"
+pngkeys ()
+{
+  python3 -c '
+import struct, sys
+d = open (sys.argv[1], "rb").read (); i = 8; k = []
+while i < len (d):
+  n, = struct.unpack (">I", d[i:i+4])
+  if d[i+4:i+8] == b"tEXt":
+    k.append (d[i+8:i+8+n].split (b"\0")[0].decode ())
+  i += 12 + n
+print (" ".join (k))' $1
+}
+mkdir -p $W/m1 $W/m2
+(cd $W/m1 && $GLGRIB --render.offscreen.format M.png --coast.on --render.width 200 --render.height 200 > /dev/null 2>&1)
+check "default : Author, Creator, Options, Time" "Author Creator Options Time" "$(pngkeys $W/m1/M.png)"
+(cd $W/m1 && $GLGRIB --render.offscreen.format M.png --coast.on --render.width 200 --render.height 200 --render.offscreen.metadata.off > /dev/null 2>&1)
+sleep 1
+(cd $W/m2 && $GLGRIB --render.offscreen.format M.png --coast.on --render.width 200 --render.height 200 --render.offscreen.metadata.off > /dev/null 2>&1)
+check "metadata.off : Creator, Options" "Creator Options" "$(pngkeys $W/m1/M.png)"
+check "metadata.off : two runs give the same bytes" 0 "$(cmp -s $W/m1/M.png $W/m2/M.png; echo $?)"
+
+echo "## OP13 : OpenGL 4.5 core, limits, binding points"
+check "default --render.opengl.version is 4.5" "4.5" \
+      "$(sed -n 's/^ *float version = \([0-9.]*\);/\1/p' $G/include/glGrib/Options.h)"
+LIM="--render.offscreen.format L.png --field[0].path $D/t850.grb --render.width 200 --render.height 200"
+out=$(cd $W && GLLIMIT_PNAME=0x821C GLLIMIT_VALUE=3 LD_PRELOAD=$W/gllimit.so $GLGRIB $LIM --render.opengl.version 4.3 2>&1); st=$?
+check "context 4.3 : message" "glgrib needs OpenGL 4.5 core profile, the context has version 4.3" "$out"
+check "context 4.3 : exit status 1" 1 $st
+out=$(cd $W && GLLIMIT_PNAME=0x90DD GLLIMIT_VALUE=8 LD_PRELOAD=$W/gllimit.so $GLGRIB $LIM 2>&1); st=$?
+check "8 binding points : message" \
+      "The OpenGL driver is too old or too limited : GL_MAX_SHADER_STORAGE_BUFFER_BINDINGS is 8, glgrib needs 14" "$out"
+check "8 binding points : exit status 1" 1 $st
+out=$(cd $W && GLLIMIT_PNAME=0x90D6 GLLIMIT_VALUE=0 LD_PRELOAD=$W/gllimit.so $GLGRIB $LIM 2>&1); st=$?
+check "no vertex storage block : message" \
+      "The OpenGL driver is too old or too limited : GL_MAX_VERTEX_SHADER_STORAGE_BLOCKS is 0, glgrib needs 3" "$out"
+check "no vertex storage block : exit status 1" 1 $st
+out=$(cd $W && GLLIMIT_PNAME=0x90DD GLLIMIT_VALUE=8 LD_PRELOAD=$W/gllimit.so $G/bin/glgrib --render.backend glfw --render.offscreen.on $LIM 2>&1); st=$?
+if [ -n "${DISPLAY:-}" ]
+then
+  check "GLFW, 8 binding points : message, exit status 1" "GL_MAX_SHADER_STORAGE_BUFFER_BINDINGS is 8 1" \
+        "$(echo "$out" | grep -o 'GL_MAX_SHADER_STORAGE_BUFFER_BINDINGS is 8') $st"
+fi
+check "highest binding point 13 (below 16)" 13 \
+      "$(cat $G/src/glGrib/shaders/include/*/buffer_index.h $G/src/glGrib/shaders/include/vertical.h | sed -n 's/.*_idx = \([0-9]*\);.*/\1/p' | sort -n | tail -1)"
+
+echo "## OP14 : stable draw order, GL_LEQUAL, field scale 1.001"
+OB="--render.width 400 --render.height 400 --view.lon 0 --view.lat 30"
+pix ()
+{
+  compare -metric AE $W/$1 $W/$2 null: 2>&1 | cut -d' ' -f1
+}
+(cd $W && $GLGRIB --render.offscreen.format Z1.png $OB --field[0].path $D/t850.grb > /dev/null 2>&1)
+(cd $W && $GLGRIB --render.offscreen.format Z2.png $OB --field[0].path $D/t850.grb --landscape.on > /dev/null 2>&1)
+n=$(pix Z1.png Z2.png)
+check "field (default scale 1.001) over the landscape : as the field alone, but near the limb (fewer than 1000 pixels, $n)" 1 \
+      "$([ $n -lt 1000 ] && echo 1)"
+(cd $W && $GLGRIB --render.offscreen.format Z5.png $OB --field[0].path $D/t850.grb --field[0].palette.name cold_hot \
+   --field[1].path $D/t850.grb --field[1].palette.name summer > /dev/null 2>&1)
+(cd $W && $GLGRIB --render.offscreen.format Z6.png $OB --field[0].path $D/t850.grb --field[0].palette.name summer > /dev/null 2>&1)
+check "two fields at the same scale : the second one wins" 0 "$(pix Z5.png Z6.png)"
+check "default field scale 1.001" 1 "$(grep -c 'OptionScale scale = 1.001f;  // Above the landscape' $G/include/glGrib/Options.h)"
+check "depth test GL_LEQUAL" 1 "$(grep -c 'glDepthFunc (GL_LEQUAL)' $G/src/glGrib/OpenGL.cc)"
+check "Scene::render uses std::stable_sort" 1 "$(grep -c 'std::stable_sort (obj_list' $G/src/glGrib/Scene.cc)"
+
+echo "## OP15 : Test object behind --scene.test.on"
+TB="--render.width 400 --render.height 400 --view.lon 45 --view.lat 30 --grid.on"
+(cd $W && $GLGRIB --render.offscreen.format T1.png $TB > /dev/null 2>&1)
+(cd $W && $GLGRIB --render.offscreen.format T2.png $TB --scene.test.off > /dev/null 2>&1)
+(cd $W && $GLGRIB --render.offscreen.format T3.png $TB --scene.test.on --render.debug.on > $W/t3.txt 2>&1)
+check "--scene.test.off : no change" 0 "$(pix T1.png T2.png)"
+n=$(convert $W/T3.png -fx '(r>0.9)&&(g<0.1)&&(b<0.1)' -format '%[fx:round(mean*w*h)]' info:)
+check "--scene.test.on : red triangle drawn (more than 5000 red pixels, $n)" 1 "$([ $n -gt 5000 ] && echo 1)"
+check "--scene.test.on : no GL error" 0 "$(grep -c 'ERROR\|OpenGL error' $W/t3.txt)"
+check "no early return in Test.cc" 0 "$(grep -c '^  return;' $G/src/glGrib/Test.cc)"
 
 rm -rf $W
 

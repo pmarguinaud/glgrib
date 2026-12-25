@@ -1,7 +1,7 @@
 ---
 title: "glgrib OpenGL infrastructure: fixes"
 subtitle: "branch opengl-fixes"
-date: 2026-12-24
+date: 2026-12-25
 ---
 
 # Summary
@@ -10,9 +10,10 @@ This branch fixes the problems of `OPENGL.pdf` that need no decision: O1 to O3, 
 the parts of O17 that the report says need no decision. It follows proposals OP1 to OP9, OP11
 and OP12, and the `glUseProgram` part of OP10. Four problems are left for the maintainer (O4, O5,
 O17 for the `Test` object, O18), and one proposal is left undone (OP10, the per-object element
-buffers).
+buffers). The maintainer then decided X2, OP13, OP14 and OP15; they are implemented at the end
+of this document ("Decisions X2, OP13, OP14, OP15").
 
-`tools/check.sh` checks each fix (47 cases, all passing). It uses `tools/probe.cc` and
+`tools/check.sh` checks each fix (47 cases, all passing; 68 with the decisions). It uses `tools/probe.cc` and
 `tools/gltrace.cc` of the report, unchanged, and `tools/fixprobe.cc` for three new cases.
 
 | # | Problem | Status | How |
@@ -20,8 +21,8 @@ buffers).
 | O1 | `--render.opengl.version` 4.1, 4.2, 4.6, 3.3 misread | fixed | rounded to one decimal; the version of the context is checked; a failed context names its version |
 | O2 | GL objects deleted in the wrong context | fixed | `Render::destroyScene` in the destructors of `Batch` and `Window`; `glStop` in the root context |
 | O3 | caches wrong in an unshared context | fixed | every context shares with a hidden root context |
-| O4 | field and landscape fight for depth | decision | OP14 |
-| O5 | OpenGL version requirements | decision | OP13 |
+| O4 | field and landscape fight for depth | decided, done | OP14: `GL_LEQUAL`, stable order, default field scale 1.001 |
+| O5 | OpenGL version requirements | decided, done | OP13: 4.5 core required, limits checked, binding points below 16 |
 | O6 | pixel alignment | fixed | `GL_UNPACK_ALIGNMENT` and `GL_PACK_ALIGNMENT` 1; `snapshot` reads RGB |
 | O7 | `Bitmap` | fixed | header checked, padded rows, 24 and 32 bits, top-down, every error thrown |
 | O8 | `Png` | fixed | `setjmp` in small C-like functions; RAII; write errors thrown |
@@ -33,8 +34,8 @@ buffers).
 | O14 | no GL error check | fixed | `glCheck` with `--render.debug.on`; debug output on `stderr`; isoline of 0 points skipped; `Mapping` checks |
 | O15 | uniform names not checked | fixed | warning with `--render.debug.on`; dead uniforms removed; `reliefLight` left (decision) |
 | O16 | `GL_EXTENSIONS` in a core profile | fixed | `glGetStringi` |
-| O17 | dead code | partly | `if (0)`, unused members, `bind (unit)`, `Clear.h`; the `Test` object is a decision (OP15) |
-| O18 | metadata of the snapshots | decision | OP16 |
+| O17 | dead code | fixed | `if (0)`, unused members, `bind (unit)`, `Clear.h`; the `Test` object behind `--scene.test.on` (OP15) |
+| O18 | metadata of the snapshots | decided, done | X2 (OP16): `--render.offscreen.metadata.on` |
 
 O6, O7 and O8 are shared with other studies (landscape G1 and G8, decorations D16); they are fixed
 here, as `OWNERS.md` says. The image path and the missing file of `scene.image` (D16) are left to
@@ -236,14 +237,212 @@ no instance to draw.
 
 # Left for the maintainer
 
-- **O4** (OP14): depth of a field and the landscape at the same scale.
-- **O5** (OP13): minimum OpenGL version, binding points. The version check of O1 compares with
-  the option only.
-- **O17** (OP15): the `Test` object and the `TEST` shaders.
-- **O18** (OP16): `Author` and `Time` in the snapshots.
+O4, O5, O17 and O18 were decided on 2026-12-25 (see the last section). Left:
+
 - **O15**: `reliefLight` for `SCALAR_POINTS`.
 - **OP10**: an element buffer per vertex array instead of the map of `drawElements`.
 
 Seen while fixing, not changed: `WindowSet` does not delete its windows in its destructor, so the
 offscreen Perl shell (`ShellInterpreter::stop`) leaves them to `stopBackend`; an exception thrown
 during a frame (now also by `glCheck`) still ends glgrib with `terminate` (windows W7).
+
+# Decisions X2, OP13, OP14, OP15
+
+The maintainer decided on 2026-12-25 (`share/doc/decisions/ANSWERS.md`). Each decision is one code
+commit on this branch, so that it can be reverted alone; the reference images changed by OP14
+are in a commit of their own.
+
+| Decision | Option chosen | Option added or changed | Images |
+|----|------------------------|--------------------------|----|
+| X2 (O18) | keep `Author` and `Time` by default, an option disables them | `render.offscreen.metadata.on`, default on | none |
+| OP13 (O5) | (A) require OpenGL 4.5 core | `render.opengl.version`, 4.3 → 4.5 | none |
+| OP14 (O4) | (B) stable order with `GL_LEQUAL`, and (A) default field scale 1.001 | `field[i].scale`, 1.0 → 1.001 | 122 tests |
+| OP15 (O17) | keep the `Test` object | `scene.test.on`, default off | none |
+
+## X2: metadata of the snapshots
+
+`WritePng` takes a new argument, `metadata`; `Render::snapshot` passes
+`--render.offscreen.metadata.on`. With the option on (default), the PNG files carry `Author`,
+`Creator`, `Options` and `Time`, in that order, as before. With `--render.offscreen.metadata.off`
+they carry `Creator` and `Options` only, and two runs with the same pixels and options give the
+same bytes. The option is in `render.offscreen`, next to `format`, as `OPENGL.md` suggested: it
+applies to every snapshot, offscreen or taken with the key of a window. The test driver is not
+changed, so the test frames keep `Author` and `Time`.
+
+## OP13: OpenGL 4.5 core
+
+- `--render.opengl.version` defaults to 4.5 (EGL and GLFW ask for that version).
+- `glCheckVersion`, called once the context is current (`Batch::setup`, `Window::create`), checks
+  the context actually obtained: its version must be at least the option and at least 4.5, with
+  the core profile bit; then the limits the shaders need:
+
+  | `GL_MAX_...` | Needed | For | Mesa (Intel) | GL 4.5 minimum |
+  |------------------|---|------------------------|---|---|
+  | `SHADER_STORAGE_BUFFER_BINDINGS` | 14 | binding points 0 to 13 | 80 | 8 |
+  | `VERTEX_SHADER_STORAGE_BLOCKS` | 3 | `SCALAR.vs`, `VECTOR.vs`, `VERTICAL.vs` | 16 | 0 |
+  | `FRAGMENT_SHADER_STORAGE_BLOCKS` | 2 | palette, isofill | 16 | 8 |
+  | `COMPUTE_SHADER_STORAGE_BLOCKS` | 4 | `PARTICLE_UPDATE.cs` | 16 | 8 |
+  | `COMBINED_SHADER_STORAGE_BLOCKS` | 5 | `SCALAR.vs` + `SCALAR.fs` | 80 | 8 |
+
+- A failed check throws; `main` now creates the windows inside a `try` block, as it already did
+  for `glStart`, so glgrib prints the message and exits with status 1 instead of calling
+  `terminate`:
+
+      glgrib needs OpenGL 4.5 core profile, the context has version 4.3
+
+      The OpenGL driver is too old or too limited :
+        GL_MAX_SHADER_STORAGE_BUFFER_BINDINGS is 8, glgrib needs 14
+
+  (the second message is one line).
+
+- Binding points: palette 33, 34 → 10, 11; isofill 35, 36 → 12, 13 (`palette/buffer_index.h`,
+  `isofill/buffer_index.h`; the shaders and `Palette.cc`, `FieldIsoFill.cc` use these constants).
+  The others were already below 10 (geometry 1–3, vertical 1–3, particles 4–7). The `GRIDCHECK`
+  shader of the grid check tool has 6 storage blocks in its vertex shader; it is not loaded by
+  glgrib, so it is not part of the check.
+- `README.md`, `GLGRIB.md` and `scripts/runtest.pl` (which writes them) say that OpenGL 4.5 core
+  is required.
+
+Both backends were built and run: the EGL backend for all the tests, and the GLFW backend on the
+X display of this machine (a snapshot, and the error with 8 binding points simulated). The low
+limits are simulated with `tools/gllimit.cc`, a small `LD_PRELOAD` library whose `glGetIntegerv`
+returns a chosen value for a chosen enum. The backend ABI is unchanged (2).
+
+## OP14: draw order and depth
+
+- `glInit` sets `glDepthFunc (GL_LEQUAL)`: at equal depth, the fragment drawn last wins.
+- `Scene::render` sorts the 3D objects with `std::stable_sort` on their scale: objects of equal
+  scale are drawn in the order of the list, which is the landscape, the fields in the order
+  given, the geopoints, the coastlines, borders, rivers, départements, grid, cities, and the
+  land layers.
+- The default of `--field[i].scale` is 1.001, above the landscape (1.0).
+
+The `Test` object is drawn before the sorted list, as before; `FieldVertical` keeps its scale of 1.
+
+![t850 over the landscape. Left: master, both at 1.0 (`GL_LESS`; from `OPENGL.md`). Right: branch, default options (field at 1.001).](fig/fixes/zfield.png){width=70%}
+
+**What `GL_LEQUAL` gives, and what it does not.** Two objects drawn on the same mesh at the same
+scale have exactly the same depth, and now the later one wins. This is the case of `mpihalo2`:
+`field[0]` (temperature) and `field[2]` (MPI task borders, a discrete field on the same grid
+with transparent cells) are both at 1.01; `field[2]` is given after `field[0]`, so it is drawn
+after it and its borders stay visible. The lines topic saw the borders vanish with
+`std::stable_sort` alone because the depth test was still `GL_LESS`, where the first object drawn
+wins at equal depth. Before, `std::sort` happened to put `field[2]` first (more than 16 objects
+in the list: introsort, not stable). With `GL_LEQUAL` and the stable order, `mpihalo2` is
+identical to master, with no choice to make: the rule "the last given wins" is the one the test
+needs. Objects on different meshes (a field and the landscape, a contour and a raster) do not
+have the same depth between the vertices, so they still fight at equal scale: `GL_LEQUAL` does not
+help them, the default field scale 1.001 does. With a field and the landscape both at 1.0, 56,755
+of the 300 × 300 pixels still differ from the field alone; at the default scales, 25 do (near the
+limb).
+
+**Tests that relied on the old default.** Five tests lifted an overlay to 1.001 just above a
+field left at the default 1.0. With the new default, both are at 1.001 and the field given later
+covers the overlay:
+
+| Test | Overlay at 1.001 | Field at the default | Without change |
+|---|---|---|---|
+| `mpihalo1` | `field[1]`, halo of the MPI tasks | `field[2]`, temperature, given after | halo hidden |
+| `mpihalo3` | `field[1]`, MPI task borders | `field[0]`, humidity | borders kept (drawn after), images shifted |
+| `contour_latlon4` | `field[1]`, isolines | `field[0]`, temperature | isolines half hidden (different meshes) |
+| `precipeurope`, `precipfixed` | `field[1]`, isolines | `field[0]`, isofill | 3 pixels |
+
+The test whose overlay must stay on top is clear in each case, so these tests now give
+`--field[i].scale 1.0` to the field that was at the old default; their images are then the same
+as master. The command lines shown in `README.md`, `GLGRIB.md`, `MPI.md` and `CONTOUR.md` were
+updated with them (the `## ... -- test` blocks only: regenerating the whole pages with
+`README=1 scripts/runtest.pl` would also change unrelated lines).
+
+![mpihalo1 with field[2] at the new default (left: the halo of the MPI tasks is hidden) and with `--field[2].scale 1.0` (right, as master).](fig/fixes/mpihalo1.png){width=80%}
+
+**Overlapping primitives of one object.** `GL_LEQUAL` also applies inside an object: where two
+points, particles, line segments or glyphs of the same object overlap at the same depth, the
+later one now wins (with `GL_LESS`, the first one did). This changes the geopoint swaths,
+particles, station plots, city names and wireframes by a few to tens of thousands of pixels.
+
+![obskmglobe, crop: overlapping discs of the radiance swath. Master (left): the first disc drawn wins; branch (right): the last one.](fig/fixes/points.png){width=80%}
+
+## OP15: the `Test` object
+
+`Test::setup` and `Test::render` no longer return at their first line. `Scene::setup` sets the
+object up only with `--scene.test.on` (new, default off), and `Scene::render` draws it only then:
+a triangle in lon/lat (0°, 0°), (90°, 0°), (0°, 90°), cut by the geometry shader `TEST.gs` into its
+corner triangle, coloured by `TEST.fs` from the primitive number. With the option off nothing is
+created and no image changes. With `--scene.test.on --render.debug.on` there is no GL error and
+no uniform warning.
+
+![`--grid.on --coast.on --view.lon 45 --view.lat 30`: without (left) and with `--scene.test.on` (right).](fig/fixes/test.png){width=70%}
+
+## Checks
+
+`tools/check.sh` has 21 new cases (68 in all, all passing):
+
+- X2: the `tEXt` keys with and without the option (read with Python), and two runs with
+  `--render.offscreen.metadata.off` give the same bytes;
+- OP13: default 4.5; a 4.3 context, 8 binding points and no vertex storage block (simulated with
+  `gllimit.so`) give their message and exit status 1, with EGL and, when a display is available,
+  GLFW; the highest binding point is 13;
+- OP14: a field at the default scale over the landscape is the field alone but near the limb
+  (277 pixels of 400 × 400); two fields at the same scale on the same grid give the second field
+  alone (0 pixels); `GL_LEQUAL`, `std::stable_sort` and the default 1.001 in the code;
+- OP15: `--scene.test.off` changes nothing; `--scene.test.on` draws 8,964 red pixels with no GL
+  error; no early `return` left in `Test.cc`.
+
+## Rendering
+
+All 207 tests were rendered with the branch (`/home/marguina/glgrib/merge-render/opengl-decisions`)
+and compared with master (`options-fixes`), frame by frame. No test failed and none printed a
+warning. 67 tests give identical images, 9 differ only by less than 3 % per pixel, `shell_batch`
+writes no frame, and 130 tests differ beyond 3 %. To tell the two parts of OP14 apart, all the
+tests were also rendered with `GL_LEQUAL` and the stable order but the field scale left at 1.0
+(second group: changed only with the scale; third group: changed already without it). The small
+differences of the third group (below 100 pixels) are the same in the final render and in a first
+render of OP14, and, but for `verticalshort` (also moved by the scale) and `precipeurope` (options
+changed in between), in the render without the scale: they are not noise.
+
+- **8 tests vary from run to run** on master (multisampling, random widening values, particles):
+  `mpihalo`, `particle_stream`, `streammotion`, `palette_values`, `palette_values_grad`,
+  `ptypefixed`, `stream_eurat01`, `stream_lambert` (and `stream_glob025` below 3 %). Not updated.
+- **31 tests change through the field scale 1.001 only**: a field at the default scale is drawn
+  0.1 % larger, so a detailed field shifts by a fraction of a pixel near the limb (pixels beyond
+  3 %): obsombmodel (1451), harmonic_stretch (4772), height_scalar (5683), harmonic (6324),
+  zoomschmidt1 (8191), fixedpalscalrough (8537), tharmonic3 (9278), tharmonic1 (10404),
+  isofill_negative (10576), gauss_octahedral (15336), vector_norm_mask (15515), oldarpege
+  (15553), contour_height (16791), myproc22 (22578), fixedpaltemp (24321), fixedpalscalsmooth
+  (24404), verticalrelief (24606), isofill_light (27249), isofill (31538), mpiview (31874),
+  mpitrans (34512), myproc (34512), isofilltemp (36759), roughvertical (61339), wirevertical
+  (65082), reliefshading (70958), arome13 (74395), polynesie (94897), gauss_greenwich (115108),
+  gauss_wireframe (132112), points_scalar (199919).
+- **91 tests change through `GL_LEQUAL` and the stable order** (some also through the scale):
+  overlapping points, particles, glyphs and line segments of one object, and lines drawn at the
+  same scale as another object (`z500t850`, `stream_t1198c22`, `joachim`). From 1 to 149,102
+  pixels: obspickheight (1), windaustralia2 (1), aro (2), small (2), vector (2), contour3 (3),
+  precipeurope (3), tempcontour (3), stream_t1198c22 (6), vector_glob25 (7), wind_glob25 (7),
+  wind_t1798 (7), glob01 (8), vector_t1798 (8), wind_arp (8), contourlabels (9),
+  landscape_eurat01 (13), dashed2 (15), dashed3 (15), grid_labels (16), cities_proportional (20),
+  contour2 (28), verticalshort (31), text_proportional (36), contourlabels2 (52), cities (57),
+  obstrackgnssro (73), z500t850 (93), obsocean (99), obspick (102), obsheightwind (138),
+  obssalinity (180), obswindarrows (254), text_overlap (264), contour_aro2 (337), verticalplane
+  (338), text_sdf (341), verticalsingle (358), verticallight (386), verticalhybrid (466),
+  particle_t1198c22 (632), verticalcap (637), stream_limits (652), latlonstream (751), aro_polar
+  (752), ssmigeopoints (816), polar_origin (828), tempvertical3 (839), obsstationtext (886),
+  mercator_origin (935), contour5 (1100), obsstationlatlon (1110), joachim (1129), obstracklatlon
+  (1194), verticalground (1213), cities_sdf (1285), tempvertical2 (1401), windaustralia3 (1422),
+  tempvertical4 (1826), obskmglobe (1983), obsstationthin (2117), obspickchannel (2150), dashed1
+  (2210), obskmpolar (2350), coastlines (2464), tempvertical1 (2479), obsstation (2559),
+  particle_glob025 (3140), missingvalue (3521), verticalgeopotential (3789), obsstationsymbols
+  (4156), verticallevel (4894), cities_collision (5856), isofill_missing (5897),
+  verticaltkelevel (7386), citylight (7410), glob025verticaltke (9789), hilo (10192),
+  obstrackbuoy (12678), obsomb500 (13522), obsomb (14086), ssmigeopointspolar (17012),
+  height_vector (17881), particle_lambert (19128), particle_latlon (19641), obsall (22877),
+  shading (40221), ssmigeopointlatlon (44895), obschannelkm (46203), mpiviewpoints (67203),
+  isofillwire (149102). Six of them are in the list of tests that vary on master
+  (`citylight`, the three `ssmigeopoint*`, `stream_limits`, `stream_t1198c22`), but their change
+  is the same in the two renders of the branch and far above their usual noise.
+- `mpihalo2`, `mpihalo1`, `mpihalo3` and `contour_latlon4` are identical to master;
+  `precipeurope` and `precipfixed` differ by 3 and 2 pixels.
+
+**Reference images.** The frames of the 122 tests of the last two groups are copied to
+`share/doc/glgrib/samples` (141 PNG files), and their `TEST.gif` rebuilt (`convert -delay 20
+-loop 0`, 12 GIFs, 5 of them for tests that keep only a GIF: `citylight`, `mpitrans`,
+`particle_glob025`, `particle_lambert`, `particle_t1198c22`).

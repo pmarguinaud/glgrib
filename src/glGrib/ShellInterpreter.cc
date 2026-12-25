@@ -44,6 +44,9 @@ void ShellInterpreter::runWset ()
       lock ();
       setWindowSet (ws);
       unlock ();
+
+      // The commands go to this thread
+      openQueue ();
  
       {
         std::lock_guard<std::mutex> lk (startMutex);
@@ -133,10 +136,8 @@ void ShellInterpreter::stop (const std::vector <std::string> & args)
     }
   else
     {
-      lock ();
-      if (started ())
-        getWindowSet ()->close ();
-      unlock ();
+      // The render thread closes the windows
+      requestClose ();
       // The render thread deletes the window set
       wait ();
     }

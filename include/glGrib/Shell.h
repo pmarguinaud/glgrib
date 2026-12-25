@@ -8,6 +8,10 @@
 #include <list>
 #include <functional>
 #include <stdexcept>
+#include <deque>
+#include <mutex>
+#include <future>
+#include <atomic>
 
 namespace glGrib
 {
@@ -27,6 +31,7 @@ public:
   virtual void start (class WindowSet *)  = 0;
   virtual void run ()  = 0;
   // Run a command; the result goes to getList (); throws std::runtime_error on error
+  // In interactive mode, the command is queued and run by the main thread (runQueue)
   virtual void execute (const std::vector<std::string> &);
   bool closed () { return close; }
   void setClosed (bool c = true) { close = c; }
@@ -50,9 +55,9 @@ public:
     std::string name;
     size_t minargs, maxargs;
     std::string syntax, desc;
-    // Released lock and context during the command (sleep)
+    // Run by the thread of the shell, without window nor context (sleep)
     bool wait;
-    // Done by the main thread (clone, close, clear) : the shell waits for it
+    // Windows cloned, closed or cleared before the next command (clone, close, clear)
     bool deferred;
     method_t run, process;
   };
@@ -100,6 +105,17 @@ public:
 
   void setWindowSet (WindowSet *);
 
+  // The queue of commands (interactive mode) : the thread of the shell queues
+  // the commands and waits for their result; the main thread runs them between
+  // two frames (runQueue), and ends the queue when it leaves its loop
+  // (closeQueue) : the commands that wait, and those that follow, return nothing
+  void openQueue ();
+  void runQueue ();
+  void closeQueue ();
+  bool queueClosed ();
+  // Close the windows : at once when synchronous, otherwise by the main thread
+  void requestClose ();
+
   WindowSet * getWindowSet ();
 
   void clearWindowSet ();
@@ -115,10 +131,24 @@ public:
 
 private:
 
-  // Let the main thread (or the shell itself when synchronous) act on clone, close and clear
-  void complete ();
+  const command_t & findCommand (const std::vector<std::string> &);
+  // Run a command in the thread that renders (main thread, or the shell when synchronous)
+  void runCommand (const command_t &, const std::vector<std::string> &);
+  // Wake up the main loop; queueMutex held
+  void postEmptyEvent ();
 
-  int close = 0;
+  class request_t
+  {
+  public:
+    std::vector<std::string> args;
+    std::promise<std::vector<std::string>> result;
+  };
+  std::mutex queueMutex;
+  std::deque<request_t> queue;
+  bool queueOpen = false;
+  bool closeRequested = false;
+
+  std::atomic<bool> close {false};
   int windowid = 0;
 
   OptionsShell opts;

@@ -4,6 +4,7 @@
 #include "glGrib/Container.h"
 #include "glGrib/Resolve.h"
 #include "glGrib/Trigonometry.h"
+#include "glGrib/Backend.h"
 
 #include <iostream>
 #include <exception>
@@ -583,28 +584,8 @@ void Shell::do_window_list (const std::vector<std::string> & args, Render * gwin
     listStr.push_back (std::to_string (w->id ()));
 }
 
-void Shell::complete ()
+const Shell::command_t & Shell::findCommand (const std::vector<std::string> & args)
 {
-  if (isSynchronous ())
-    {
-      wset->runShell (this, false);
-    }
-  else
-    {
-      // The main thread renders and handles the windows : it needs the lock
-      unlock ();
-      wset->waitPasses (2);
-      lock ();
-    }
-}
-
-void Shell::execute (const std::vector<std::string> & args)
-{
-  listStr.clear ();
-
-  if (args.size () == 0)
-    return;
-
   const auto & commands = getCommands ();
   auto c = std::find_if (commands.begin (), commands.end (), 
                          [&args] (const command_t & c) { return c.name == args[0]; });
@@ -616,6 +597,13 @@ void Shell::execute (const std::vector<std::string> & args)
 
   if ((nargs < c->minargs) || (nargs > c->maxargs))
     throw std::runtime_error (args[0] + ": wrong number of arguments; usage : " + c->syntax);
+
+  return *c;
+}
+
+void Shell::runCommand (const command_t & c, const std::vector<std::string> & args)
+{
+  listStr.clear ();
 
   Render * gwindow = wset->getWindowById (windowid);
   if (gwindow == nullptr)
@@ -630,40 +618,146 @@ void Shell::execute (const std::vector<std::string> & args)
 
   try
     {
-      if (c->wait)
-        {
-          cg.clear ();
-          unlock ();
-          try
-            {
-              (this->*(c->run)) (args, gwindow);
-            }
-          catch (...)
-            {
-              lock ();
-              throw;
-            }
-          lock ();
-        }
-      else
-        {
-          (this->*(c->run)) (args, gwindow);
-        }
+      (this->*(c.run)) (args, gwindow);
     }
   catch (const std::exception & e)
     {
       throw std::runtime_error (args[0] + ": " + e.what ());
     }
 
-  if (c->process != nullptr)
-    (this->*(c->process)) (args, gwindow);
-
-  // The window may be deleted : release its context first
-  if (c->deferred)
+  // Clone, close, clear : done before the next command; the window
+  // may be deleted : release its context first
+  if (c.deferred)
     {
       cg.clear ();
-      complete ();
+      wset->runShell (this, false);
     }
+}
+
+void Shell::execute (const std::vector<std::string> & args)
+{
+  listStr.clear ();
+
+  if (args.size () == 0)
+    return;
+
+  const command_t & c = findCommand (args);
+
+  if (c.wait)
+    {
+      // sleep : here, the windows keep rendering
+      try
+        {
+          (this->*(c.run)) (args, nullptr);
+        }
+      catch (const std::exception & e)
+        {
+          throw std::runtime_error (args[0] + ": " + e.what ());
+        }
+    }
+  else if (isSynchronous ())
+    {
+      runCommand (c, args);
+    }
+  else
+    {
+      std::future<std::vector<std::string>> f;
+      {
+        std::lock_guard<std::mutex> lk (queueMutex);
+        // The main loop has ended : nothing to do
+        if (! queueOpen)
+          return;
+        queue.emplace_back ();
+        queue.back ().args = args;
+        f = queue.back ().result.get_future ();
+        postEmptyEvent ();
+      }
+      // The result, or the exception of the command
+      listStr = f.get ();
+    }
+
+  // The output, in this thread
+  if (c.process != nullptr)
+    (this->*(c.process)) (args, nullptr);
+}
+
+void Shell::postEmptyEvent ()
+{
+  // The backend lives as long as the queue is open
+  if (getBackend ())
+    getBackend ()->postEmptyEvent ();
+}
+
+void Shell::openQueue ()
+{
+  std::lock_guard<std::mutex> lk (queueMutex);
+  queueOpen = true;
+  closeRequested = false;
+}
+
+bool Shell::queueClosed ()
+{
+  std::lock_guard<std::mutex> lk (queueMutex);
+  return ! queueOpen;
+}
+
+void Shell::requestClose ()
+{
+  if (isSynchronous ())
+    {
+      if (wset)
+        wset->close ();
+      return;
+    }
+  std::lock_guard<std::mutex> lk (queueMutex);
+  if (! queueOpen)
+    return;
+  closeRequested = true;
+  postEmptyEvent ();
+}
+
+void Shell::runQueue ()
+{
+  while (1)
+    {
+      request_t r;
+      {
+        std::lock_guard<std::mutex> lk (queueMutex);
+        if (closeRequested)
+          {
+            closeRequested = false;
+            wset->close ();
+          }
+        if (queue.empty ())
+          break;
+        r = std::move (queue.front ());
+        queue.pop_front ();
+      }
+
+      try
+        {
+          // The last window was closed by the previous command : nothing to do
+          if (wset->size () == 0)
+            listStr.clear ();
+          else
+            runCommand (findCommand (r.args), r.args);
+          r.result.set_value (listStr);
+        }
+      catch (...)
+        {
+          r.result.set_exception (std::current_exception ());
+        }
+    }
+}
+
+void Shell::closeQueue ()
+{
+  std::lock_guard<std::mutex> lk (queueMutex);
+  queueOpen = false;
+  closeRequested = false;
+  for (auto & r : queue)
+    r.result.set_value (std::vector<std::string> ());
+  queue.clear ();
 }
 
 void Shell::setWindowSet (WindowSet * _wset)

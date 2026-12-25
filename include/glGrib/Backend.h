@@ -28,6 +28,8 @@ public:
   virtual bool isInteractive () const = 0;
   // Size of the screen; false if there is no screen
   virtual bool getScreenSize (int *, int *) { return false; }
+  // Wake up the main loop waiting for events (a command of the shell is queued)
+  virtual void postEmptyEvent () {}
 };
 
 // The backend started by glStart; nullptr before glStart and after glStop
@@ -45,7 +47,7 @@ std::string getBackendReport ();
 
 // Version of the interface between libglGrib.so and the plugins; the plugins use
 // glGrib's C++ classes, and must come from the same build as libglGrib.so
-const int backendABI = 1;
+const int backendABI = 2;
 
 }
 

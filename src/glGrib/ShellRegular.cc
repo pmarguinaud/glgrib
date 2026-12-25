@@ -214,9 +214,15 @@ void ShellRegular::start (WindowSet * ws)
 
   setWindowSet (ws);
   if (synchronous)
-    run ();
+    {
+      run ();
+    }
   else
-    thread = std::thread ([this] () { this->run (); });
+    {
+      // The commands go to the main thread
+      openQueue ();
+      thread = std::thread ([this] () { this->run (); });
+    }
 }
 
 bool ShellRegular::executeLine (const std::string & line)
@@ -227,10 +233,11 @@ bool ShellRegular::executeLine (const std::string & line)
   try
     {
       const auto args = tokenize (line);
-      // Closed and cloned windows
+      // Synchronous : closed and cloned windows, here; otherwise the main
+      // thread runs the command, and does nothing when the windows are gone
       if (synchronous)
         getWindowSet ()->runShell (this, false);
-      if (getWindowSet ()->size ())
+      if ((! synchronous) || getWindowSet ()->size ())
         execute (args);
     }
   catch (const std::exception & e)
@@ -254,10 +261,10 @@ bool ShellRegular::failed (bool ok, bool counts)
 
 bool ShellRegular::windowsGone ()
 {
-  lock ();
-  bool gone = getWindowSet ()->size () == 0;
-  unlock ();
-  return gone;
+  // The main thread has left its loop
+  if (! synchronous)
+    return queueClosed ();
+  return getWindowSet ()->size () == 0;
 }
 
 namespace
@@ -328,9 +335,7 @@ void ShellRegular::runInt ()
 
       if (line == nullptr)
         {
-          lock ();
-          getWindowSet ()->close ();
-          unlock ();
+          requestClose ();
           break;
         }
 
@@ -348,9 +353,7 @@ void ShellRegular::runInt ()
       // --shell.errexit.on : the first error ends the session
       if (stop)
         {
-          lock ();
-          getWindowSet ()->close ();
-          unlock ();
+          requestClose ();
           break;
         }
     }
@@ -382,9 +385,7 @@ void ShellRegular::runOff ()
     }
   else
     {
-      lock ();
-      getWindowSet ()->close ();
-      unlock ();
+      requestClose ();
     }
 }
 

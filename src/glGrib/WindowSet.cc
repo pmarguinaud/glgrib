@@ -61,20 +61,6 @@ void WindowSet::runShell (Shell ** _shell, bool render)
     }
 
   *_shell = shell;
-
-  {
-    std::lock_guard<std::mutex> lk (passMutex);
-    passes++;
-  }
-  passCond.notify_all ();
-}
-
-void WindowSet::waitPasses (int n)
-{
-  std::unique_lock<std::mutex> lk (passMutex);
-  const long p = passes + n;
-  while (running && (passes < p))
-    passCond.wait_for (lk, std::chrono::milliseconds (100));
 }
 
 void WindowSet::updateWindows ()
@@ -115,13 +101,14 @@ void WindowSet::run (Shell * shell)
     {
       handleMasterWindow ();
       updateWindows ();
+      // The commands queued by the shell, between two frames
+      if (shell)
+        shell->runQueue ();
       runShell (&shell);
     }
-  {
-    std::lock_guard<std::mutex> lk (passMutex);
-    running = false;
-  }
-  passCond.notify_all ();
+  // The commands still queued, and those that follow, return nothing
+  if (shell)
+    shell->closeQueue ();
 }
 
 Render * WindowSet::getWindowById (int id)

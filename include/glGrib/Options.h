@@ -195,6 +195,15 @@ public:
   static void check (const std::string &);
 };
 
+// A printf format of one floating point number
+class OptionNumberFormat : public OptionStringLike
+{
+public:
+  using OptionStringLike::OptionStringLike;
+  static const char * typeName () { return "FORMAT"; }
+  static void check (const std::string &);
+};
+
 class OptionColor
 {
 public:
@@ -1390,8 +1399,8 @@ public:
   DEFINE
   {
     DESC (on, Enable side);
-    DESC (dlon, Longitude interval);
-    DESC (dlat, Latitude interval);
+    DESC_R (dlon, 1e-3, 360, Longitude interval);
+    DESC_R (dlat, 1e-3, 180, Latitude interval);
     DESC (nswe.on, North/South/West/East labels instead of +/-);
   }
   bool on = true;
@@ -1419,7 +1428,7 @@ public:
 
     BLOC (labels,                  Tick labels options);
     DESC (labels.on,               Display tick labels);
-    DESC (labels.format,           Format for tick labels);
+    DESC (labels.format,           Format (printf) of tick labels : one conversion e f g E F G a A);
     INCLUDE (labels.font);
 
     BLOC (frame,                   Window frame);
@@ -1441,7 +1450,7 @@ public:
   {
     bool on = false;
     OptionsFont font = OptionsFont (0.02f);
-    std::string format = "%+06.2f";
+    OptionNumberFormat format = "%+06.2f";
   } labels;
   struct
   {
@@ -1467,10 +1476,10 @@ public:
   {
     DESC (on,                Display grid);
     DESC (visible.on,        Grid is visible);
-    DESC (resolution,        Grid resolution);
-    DESC (interval,          Interval between non dashed lines);
-    DESC (dash_length,       Dash length in degrees);
-    DESC (points,            Number of points along a parallel);
+    DESC_R (resolution, 2, 1800, Grid resolution : number of latitude bands);
+    DESC_R (interval, 1, 1800,   Interval between non dashed lines);
+    DESC_R (dash_length, 1e-3, 360, Dash length in degrees);
+    DESC_R (points, 2, 100000,   Number of points along a parallel);
     DESC (color,             Grid color);
     DESC (scale,             Grid scale);
 

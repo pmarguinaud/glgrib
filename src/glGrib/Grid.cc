@@ -11,10 +11,10 @@ namespace glGrib
 
 void Grid::setup (const OptionsGrid & o)
 {
+  d.opts = o;
+
   if (! o.on)
     return;
-
-  d.opts = o;
 
   if (d.opts.labels.on)
     {
@@ -37,7 +37,8 @@ void Grid::setup (const OptionsGrid & o)
 	L.push_back (l);
       };
 
-      for (int i = 1; i < d.opts.resolution-1; i++)
+      // One label per parallel (GRID.vs : latitudes -90 + i * 180 / resolution, i = 1 .. resolution-1)
+      for (int i = 1; i < d.opts.resolution; i++)
         {
           float lon = d.opts.labels.lon, lat = 180.0f / 2 - i * 180.0f / d.opts.resolution;
           char s[64];
@@ -60,6 +61,8 @@ void Grid::setup (const OptionsGrid & o)
       d.labels.setBackgroundColor (d.opts.labels.font.color.background);
       d.labels.setHalo (d.opts.labels.font.halo.width);
       d.labels.setCollision (d.opts.labels.collision.on);
+      // Labels on the grid, not under it
+      d.labels.setScale (d.opts.scale);
     }
 
   setReady ();
@@ -72,12 +75,10 @@ void Grid::render (const View & view, const OptionsLight & light) const
 
   view.setMVP (program);
   program->set ("color0", d.opts.color);
-  program->set ("do_alpha", 0);
   program->set ("scale", d.opts.scale);
 
   program->set ("resolution", d.opts.resolution);
   program->set ("nn", d.opts.points);
-  program->set ("frag_resolution", d.opts.resolution);
   program->set ("frag_nn", d.opts.points);
   program->set ("interval", d.opts.interval);
   program->set ("dash_length", d.opts.dash_length);

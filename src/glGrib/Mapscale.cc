@@ -2,16 +2,18 @@
 #include "glGrib/Shader.h"
 #include "glGrib/Buffer.h"
 
+#include <cmath>
+
 
 namespace glGrib
 {
 
 void Mapscale::setup (const OptionsMapscale & o)
 {
+  opts = o;
+
   if (! o.on)
     return;
-
-  opts = o;
 
   nt = 2 * 4;
 
@@ -36,6 +38,29 @@ void Mapscale::setup (const OptionsMapscale & o)
   setReady ();
 }
 
+double Mapscale::distPerHeight (const View & view)
+{
+  // Horizontal step of a few pixels at the centre of the view (the bar is horizontal)
+  const float dx = 5.0f;
+  float xc, yc, lat1, lon1, lat2, lon2;
+  if (view.getScreenCoordsFromLatLon (&xc, &yc, view.getOptions ().lat, view.getOptions ().lon) 
+   && view.getLatLonFromScreenCoords (xc - dx, yc, &lat1, &lon1)
+   && view.getLatLonFromScreenCoords (xc + dx, yc, &lat2, &lon2))
+    {
+      // Double precision required here
+      auto xyz = [] (double lat, double lon)
+      {
+        lat = lat * M_PI / 180.0; lon = lon * M_PI / 180.0;
+        return glm::dvec3 (std::cos (lat) * std::cos (lon), std::cos (lat) * std::sin (lon), std::sin (lat));
+      };
+      double c = glm::dot (xyz (lat1, lon1), xyz (lat2, lon2));
+      return std::acos (std::min (1.0, std::max (-1.0, c))) * view.getHeight () / (2.0 * dx);
+    }
+  // Centre of the view off the window
+  const double frac0 = 0.25;
+  return view.fracToDistAtNadir (frac0) / frac0;
+}
+
 void Mapscale::setupVertexAttributes () const
 {
   elementbuffer->bind (GL_ELEMENT_ARRAY_BUFFER);
@@ -48,12 +73,12 @@ void Mapscale::reSize (const View & view)
 
   const double a = 6371229.0;
 
-  const double frac0 = 0.25;
-  float dist0 = a * view.fracToDistAtNadir (frac0);
+  // Distance of one window height
+  float dist0 = a * distPerHeight (view);
 
   frac1 = opts.position.xmax - opts.position.xmin;
 
-  float dist1 = dist0 * frac1 / frac0;
+  float dist1 = dist0 * frac1;
 
   int ndigits = 0;
   float pow10 = 1;
@@ -67,7 +92,7 @@ void Mapscale::reSize (const View & view)
   pow10 = pow10 / 10;
 
   dist1 = pow10 * static_cast<int>(dist1 / pow10);
-  frac1 = frac0 * dist1 / dist0;
+  frac1 = dist1 / dist0;
 
   std::string str;
   if (dist1 > 1000)
@@ -101,6 +126,8 @@ void Mapscale::render (const glm::mat4 & MVP) const
   program->set ("xmax", opts.position.xmin + frac1);
   program->set ("ymin", opts.position.ymin);
   program->set ("ymax", opts.position.ymax);
+  program->set ("color1", opts.color1);
+  program->set ("color2", opts.color2);
   
   VAID.bind ();
   glDrawElements (GL_TRIANGLES, 3 * nt, GL_UNSIGNED_INT, nullptr);

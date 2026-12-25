@@ -23,6 +23,7 @@ public:
   void setScaleOptions (float s)
   {
     d.opts.scale = s;
+    d.labels.setScale (s);
   }
   float getScale () const override { return d.opts.scale; }
 

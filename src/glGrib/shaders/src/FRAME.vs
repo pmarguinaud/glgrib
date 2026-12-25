@@ -16,7 +16,6 @@ uniform mat4 MVP;
 #include "projection.h"
 #include "scale.h"
 
-uniform bool do_alpha = false;
 uniform float width = 0.005;
 
 void main ()
@@ -78,9 +77,9 @@ void main ()
   else 
     {
       if ((gl_VertexID != 0) && (gl_VertexID != 1))
-        posB = posA + width * 0.3 * normalize (posB - posA);
+        posB = posA + width * normalize (posB - posA);
 
-      posB.x = posB.x + 0.005;
+      posB = scalePosition (posB, normedPosB, scale0);
     }
 
   gl_Position =  MVP * vec4 (posB, 1);

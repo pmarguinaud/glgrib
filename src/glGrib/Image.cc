@@ -1,6 +1,7 @@
 #include "glGrib/Image.h"
 #include "glGrib/Bitmap.h"
 #include "glGrib/Buffer.h"
+#include "glGrib/Resolve.h"
 
 #include <iostream>
 
@@ -9,15 +10,24 @@ namespace glGrib
 
 void Image::setup (const OptionsImage & o)
 {
+  opts = o;
+
   if (! o.on)
     return;
 
   BufferPtr<unsigned char> rgb;
   int w, h;
 
-  opts = o;
-
-  Bitmap (opts.path, rgb, &w, &h);
+  // Same search path as the landscape and the fonts; a bad image is not fatal
+  try
+    {
+      Bitmap (Resolve (opts.path), rgb, &w, &h);
+    }
+  catch (const std::exception & e)
+    {
+      std::cout << "Cannot load image : " << e.what () << std::endl;
+      return;
+    }
 
   texture = OpenGLTexturePtr (w, h, rgb);
 

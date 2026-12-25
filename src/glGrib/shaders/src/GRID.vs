@@ -5,7 +5,6 @@ out
 #include "GRID_VS.h"
 
 uniform mat4 MVP;
-uniform bool do_alpha = false;
 uniform float scale = 1.005;
 uniform int resolution = 10;
 uniform int nn = 100;
@@ -14,6 +13,7 @@ uniform int interval = 4;
 
 #include "schmidt.h"
 #include "projection.h"
+#include "scale.h"
 
 void main()
 {
@@ -56,8 +56,7 @@ void main()
     {
       vec3 normedPos = compNormedPos (grid_vs.vertexPos);
       pos = compProjedPos (grid_vs.vertexPos, normedPos);
-
-      pos.x = pos.x + 0.005;
+      pos = scalePosition (pos, normedPos, scale);
     }
 
   gl_Position =  MVP * vec4 (pos, 1.);

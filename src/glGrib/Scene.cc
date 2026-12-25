@@ -311,7 +311,8 @@ void Scene::updateDate ()
       if (fld != nullptr)
         {
           const std::vector<FieldMetadata> & meta = fld->getMeta ();
-          date = &meta[0].term;
+          if (meta.size () >= 1)
+            date = &meta[0].term;
 	}
       else
         {
@@ -644,10 +645,13 @@ void Scene::setTextOptions (const OptionsText & o)
           String2D<0,1> str;
           d.str.push_back (str);
 
-          if (i >= d.opts.scene.text.x.size ())
-            break;
-          if (i >= d.opts.scene.text.y.size ())
-            break;
+          if ((i >= d.opts.scene.text.x.size ()) || (i >= d.opts.scene.text.y.size ()))
+            {
+              std::cout << "Option scene.text : " << d.opts.scene.text.s.size () << " strings, but " 
+                        << d.opts.scene.text.x.size () << " x and " << d.opts.scene.text.y.size () 
+                        << " y values; string `" << d.opts.scene.text.s[i] << "' and the next ones not drawn" << std::endl;
+              break;
+            }
 
           StringTypes::align_t a = i < d.opts.scene.text.a.size () ? 
             StringTypes::str2align (d.opts.scene.text.a[i]) : StringTypes::C;

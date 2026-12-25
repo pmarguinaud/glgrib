@@ -12,13 +12,27 @@ namespace glGrib
 
 Ticks & Ticks::operator= (const Ticks & other)
 {
-  if ((this != &other) && other.isReady ())
+  if (this == &other)
+    return *this;
+
+  if (other.isReady ())
     {
       clear (*this);
       opts = other.opts;
       ticks = other.ticks;
       frame = other.frame;
       setReady ();
+    }
+  else
+    {
+      // Reset (glGrib::clear) : the next reSize rebuilds labels and ticks
+      Object2D::operator= (other);
+      opts = other.opts;
+      width = 0;
+      height = 0;
+      clear (labels);
+      ticks.VAID.clear ();
+      numberOfTicks = 0;
     }
   return *this;
 }
@@ -50,7 +64,7 @@ void Ticks::ticks_t::render (const glm::mat4 & MVP) const
   Program * program = Program::load ("TICKS");
   program->use ();
   
-  int kind = std::min (1, std::max (0, ticks->opts.lines.kind));
+  int kind = ticks->opts.lines.kind;
   
   program->set ("MVP", MVP);
   program->set ("N", float (StringTypes::N));
@@ -103,7 +117,7 @@ void Ticks::frame_t::render (const glm::mat4 & MVP) const
 
 void Ticks::render (const glm::mat4 & MVP) const
 {
-  if (! isReady ())
+  if ((! isReady ()) || (! opts.visible.on))
     return;
 
   if (opts.lines.on)
@@ -118,6 +132,24 @@ void Ticks::render (const glm::mat4 & MVP) const
 }
 
 
+namespace
+{
+
+// The format has one floating point conversion (OptionNumberFormat)
+std::string formatLabel (const OptionNumberFormat & format, double v)
+{
+  int len = snprintf (nullptr, 0, format->c_str (), v);
+  std::vector<char> tmp (std::max (len, 0) + 1);
+  snprintf (tmp.data (), tmp.size (), format->c_str (), v);
+  std::string s = std::string (tmp.data ());
+  // Labels are centred on their tick
+  while ((s.length () > 0) && (s[0] == ' '))
+    s = s.substr (1);
+  return s;
+}
+
+}
+
 void Ticks::createStr 
 (const OptionsTicksSide & sopts,
  StringTypes::align_t _align, const View & view, 
@@ -127,178 +159,182 @@ void Ticks::createStr
 {
   float ratio = float (width) / float (height);
 
-  const int n = 40;
-  const int nx = n;
-  const int ny = (height * nx) / width;
-
-  class xyllv_t
-  {
-  public:
-    xyllv_t (float _x, float _y, float _lon, float _lat, bool _valid)
-           : x (_x), y (_y), lon (_lon), lat (_lat), valid (_valid) {}
-    float x, y;
-    float lon, lat;
-    bool valid;
-  };
-
-  std::vector<xyllv_t> xyllv;
-
-  const float dyminf = 0.00f, dymaxf = 0.00f;
-
-  int nxy;
+  // Latitudes on the E and W sides, longitudes on the N and S sides
+  bool ew;
+  float p0, p1;
 
   switch (_align)
     {
-      case StringTypes::E: nxy = ny; break;
-      case StringTypes::W: nxy = ny; break;
-      case StringTypes::N: nxy = nx; break;
-      case StringTypes::S: nxy = nx; break;
+      case StringTypes::E: 
+      case StringTypes::W: 
+        ew = true;
+        p0 = height * vopts.clip.ymin; p1 = height * vopts.clip.ymax;
+        break;
+      case StringTypes::N: 
+      case StringTypes::S: 
+        ew = false;
+        p0 = width * vopts.clip.xmin; p1 = width * vopts.clip.xmax;
+        break;
       default: 
         throw std::runtime_error (std::string ("Unexpected alignment"));
         break;
     }
-         
-  // Start at 1, finish at nxy-1 : avoid corners
-  for (int i = 1; i < nxy-1; i++)
-    {
-      float x, y, lon = 0.0f, lat = 0.0f;
 
-      auto cy = [&] () 
+  // Ticks at -90 + k * dlat, k * dlon
+  const float d = ew ? sopts.dlat : sopts.dlon;
+  const float v0 = ew ? -90.0f : 0.0f;
+
+  // Screen coordinates of position p along the side
+  auto xy = [&] (float p, float * x, float * y)
+  {
+    switch (_align)
       {
-         return height * (vopts.clip.ymin + float (i) / float (ny - 1) 
-                       * (vopts.clip.ymax - vopts.clip.ymin));
-      };
+        case StringTypes::E: *x = width * vopts.clip.xmax; *y = p; break;
+        case StringTypes::W: *x = width * vopts.clip.xmin; *y = p; break;
+        case StringTypes::N: *x = p; *y = height * vopts.clip.ymax; break;
+        default:             *x = p; *y = height * vopts.clip.ymin; break;
+      }
+  };
 
-      auto cx = [&] () 
+  // Latitude or longitude at position p; false if off the Earth
+  auto value = [&] (float p, float * v)
+  {
+    float x, y, lat = 0.0f, lon = 0.0f;
+    xy (p, &x, &y);
+    if (! view.getLatLonFromScreenCoords (x, y, &lat, &lon))
+      return false;
+    *v = ew ? lat : lon;
+    return true;
+  };
+
+  // Longitudes : bring b within 180 degrees of a
+  auto unwrap = [ew] (float a, float b)
+  {
+    if (! ew)
       {
-         return width * (vopts.clip.xmin + float (i) / float (nx - 1) 
-                      * (vopts.clip.xmax - vopts.clip.xmin));
-      };
+        while (b - a > 180.0f) b -= 360.0f;
+        while (a - b > 180.0f) b += 360.0f;
+      }
+    return b;
+  };
 
-      switch (_align)
-        {
-          case StringTypes::E: 
-            x = width * vopts.clip.xmax; y = cy ();                               
-	    break;
-          case StringTypes::W: 
-	    x = width * vopts.clip.xmin; y = cy ();                               
-	    break;
-          case StringTypes::N: 
-	    x = cx ();                   y = height * (vopts.clip.ymax - dymaxf); 
-	    break;
-          case StringTypes::S: 
-	    x = cx ();                   y = height * (vopts.clip.ymin + dyminf); 
-	    break;
-          default:
-            throw std::runtime_error (std::string ("Unexpected alignment"));
-            break;
-        }
-         
-      int c = view.getLatLonFromScreenCoords (x, y, &lat, &lon);
-      xyllv.push_back (xyllv_t (x, y, lon, lat, c != 0));
-
-    }
-
+  // Sample the side every 2 pixels, corners included
+  const int n = std::max (1, static_cast<int> (std::ceil ((p1 - p0) / 2.0f)));
 
   const bool NSWE = sopts.nswe.on;
 
-  for (size_t i = 1; i < xyllv.size (); i++)
-    if (xyllv[i-1].valid && xyllv[i+0].valid)
-      {
-        switch (_align)
-          {
-            case StringTypes::E:
-            case StringTypes::W:
-              {
-                float y0 = xyllv[i-1].y, y1 = xyllv[i+0].y, x = xyllv[i-1].x;
-                float lat0 = xyllv[i-1].lat, lat1 = xyllv[i+0].lat;
-                int ilat0 = (lat0 + 90.0f) / sopts.dlat;
-                int ilat1 = (lat1 + 90.0f) / sopts.dlat;
-                for (int ilat = ilat0; ilat <= ilat1; ilat++)
-                  {
-                    float lat = ilat * sopts.dlat - 90.0f;
-                    if ((lat0 <= lat) && (lat <= lat1))
-                      {
-                        char tmp[32];
-                	float a = (lat - lat0) / (lat1 - lat0);
-                	std::string s;
-			if (NSWE)
-                          {
-                            std::string L = lat >= 0 ? "N" : "S";
-                	    sprintf (tmp, opts.labels.format.c_str (), std::abs (lat));
-			    s = std::string (tmp) + L;
-			  }
-			else
-                          {
-                	    sprintf (tmp, opts.labels.format.c_str (), lat);
-			    s = std::string (tmp);
-			  }
-			while ((s.length () > 0) && (s[0] == ' '))
-                          s = s.substr (1);
-                	S.push_back (s);
-                	X.push_back (x * ratio / width);
-                	Y.push_back ((y0 * (1.0f - a) + y1 * a) / height);
-                        A.push_back (0.0f);
-			align.push_back (_align);
-                      }
-                  }
-	      }
-	    break;
-            case StringTypes::N:
-            case StringTypes::S:
-              {
-                float x0 = xyllv[i-1].x, x1 = xyllv[i+0].x, y = xyllv[i-1].y;
-                float lon0 = xyllv[i-1].lon, lon1 = xyllv[i+0].lon;
+  auto push = [&] (float p, float val)
+  {
+    float x, y;
+    xy (p, &x, &y);
+    float lab = val;
+    if (! ew)
+      lab = std::fmod (std::fmod (val + 180.0f, 360.0f) + 360.0f, 360.0f) - 180.0f;
+    std::string s;
+    if (NSWE)
+      s = formatLabel (opts.labels.format, std::abs (lab)) 
+        + (ew ? (lab >= 0 ? "N" : "S") : (lab >= 0 ? "E" : "W"));
+    else
+      s = formatLabel (opts.labels.format, lab);
+    S.push_back (s);
+    X.push_back (x * ratio / width);
+    Y.push_back (y / height);
+    A.push_back (0.0f);
+    align.push_back (_align);
+  };
 
-                while (lon0 < 0) lon0 += 360.0f;
-                while (lon1 < 0) lon1 += 360.0f;
+  bool havePrev = false;
+  float pa = 0.0f, va = 0.0f;
 
-                while (lon1 < lon0)
-                  lon1 += 360.0f;
+  for (int i = 0; i <= n; i++)
+    {
+      const float ps = p0 + (p1 - p0) * float (i) / float (n);
+      float pb = ps, vb;
 
-		if ((lon1 - lon0) > fmod (lon0 + 360.0f - lon1, 360.0f))
-                  {
-                    std::swap (lon0, lon1);
-		    std::swap (x0, x1);
-		    while (lon1 < lon0)
-                      lon1 += 360.0f;
-		  }
+      if (! value (pb, &vb))
+        {
+          if (havePrev)
+            {
+              // Last valid point before the limb
+              float pv = pa, pn = pb;
+              for (int k = 0; k < 30; k++)
+                {
+                  float pm = 0.5f * (pv + pn), vm;
+                  if (value (pm, &vm))
+                    pv = pm;
+                  else
+                    pn = pm;
+                }
+              pb = pv;
+              value (pb, &vb);
+            }
+          else
+            {
+              continue;
+            }
+        }
+      else if ((! havePrev) && (i > 0))
+        {
+          // First valid point after the limb
+          float pv = pb, pn = p0 + (p1 - p0) * float (i - 1) / float (n);
+          for (int k = 0; k < 30; k++)
+            {
+              float pm = 0.5f * (pv + pn), vm;
+              if (value (pm, &vm))
+                pv = pm;
+              else
+                pn = pm;
+            }
+          pa = pv;
+          value (pa, &va);
+          havePrev = true;
+        }
 
-                int ilon0 = lon0 / sopts.dlon;
-                int ilon1 = lon1 / sopts.dlon;
-                for (int ilon = ilon0; ilon <= ilon1; ilon++)
-                  {
-                    float lon = ilon * sopts.dlon;
-                    if ((lon0 <= lon) && (lon <= lon1))
-                      {
-                        char tmp[32];
-                	float a = (lon - lon0) / (lon1 - lon0);
-                	std::string s;
-			lon = fmod (lon + 180.0f, 360.0f) - 180.0f;
-			if (NSWE)
-                          {
-                            std::string L = lon >= 0 ? "E" : "W";
-                	    sprintf (tmp, opts.labels.format.c_str (), std::abs (lon));
-			    s = std::string (tmp) + L;
-			  }
-			else
-                          {
-                	    sprintf (tmp, opts.labels.format.c_str (), lon);
-			    s = std::string (tmp);
-			  }
-                	S.push_back (s);
-                	X.push_back ((x0 * (1.0f - a) + x1 * a) / width * ratio);
-                	Y.push_back (y / height);
-                        A.push_back (0.0f);
-			align.push_back (_align);
-                      }
-                  }
-	      }
-	    break;
-            default:
-              break;
-	  }
-      }
+      if (! havePrev)
+        {
+          // First point of a run : tick on the point itself
+          float k = (vb - v0) / d;
+          if (k == std::round (k))
+            push (pb, vb);
+        }
+      else
+        {
+          float vc = unwrap (va, vb);
+          float lo = std::min (va, vc), hi = std::max (va, vc);
+          // Longitudes jump near a pole : no tick
+          if ((! ew) && (hi - lo > 90.0f))
+            hi = lo - 1.0f;
+          // Values in (va, vc] : va was done with the previous interval
+          for (int k = static_cast<int> (std::ceil ((lo - v0) / d)); v0 + k * d <= hi; k++)
+            {
+              float val = v0 + k * d;
+              if (val == va)
+                continue;
+              // Bisection : f (p) = value (p) - val changes sign between pa and pb
+              float pl = pa, ph = pb, fl = unwrap (val, va) - val;
+              for (int it = 0; it < 30; it++)
+                {
+                  float pm = 0.5f * (pl + ph), vm;
+                  if (! value (pm, &vm))
+                    break;
+                  float fm = unwrap (val, vm) - val;
+                  if ((fm < 0.0f) == (fl < 0.0f))
+                    {
+                      pl = pm; fl = fm;
+                    }
+                  else
+                    {
+                      ph = pm;
+                    }
+                }
+              push (0.5f * (pl + ph), val);
+            }
+        }
+
+      // A point found at the limb ends the run
+      havePrev = pb == ps;
+      pa = pb; va = vb;
+    }
 
 }
 
@@ -325,10 +361,14 @@ void Ticks::reSize (const View & view)
   std::vector<float> X, Y, A;
   std::vector<StringTypes::align_t> align;
 
-  createStr (opts.E, StringTypes::E, view, S, X, Y, A, align);
-  createStr (opts.W, StringTypes::W, view, S, X, Y, A, align);
-  createStr (opts.N, StringTypes::N, view, S, X, Y, A, align);
-  createStr (opts.S, StringTypes::S, view, S, X, Y, A, align);
+  if (opts.E.on)
+    createStr (opts.E, StringTypes::E, view, S, X, Y, A, align);
+  if (opts.W.on)
+    createStr (opts.W, StringTypes::W, view, S, X, Y, A, align);
+  if (opts.N.on)
+    createStr (opts.N, StringTypes::N, view, S, X, Y, A, align);
+  if (opts.S.on)
+    createStr (opts.S, StringTypes::S, view, S, X, Y, A, align);
 
   if (opts.labels.on)
     {

@@ -5,6 +5,7 @@
 #include "glGrib/Grok.h"
 
 #include <cstring>
+#include <cctype>
 #include <locale>
 #include <time.h>
 #include <cmath>
@@ -88,6 +89,31 @@ void OptionPaletteName::check (const std::string & name)
   std::string n;
   if (! st.fetchRow (&n))
     throw std::runtime_error ("unknown palette : neither built in nor in table PALETTES of glGrib.db");
+}
+
+void OptionNumberFormat::check (const std::string & format)
+{
+  // %[flags][width][.precision]conversion, once; %% allowed anywhere
+  int nconv = 0;
+  for (size_t i = 0; i < format.size (); i++)
+    {
+      if (format[i] != '%')
+        continue;
+      i++;
+      if ((i < format.size ()) && (format[i] == '%'))
+        continue;
+      while ((i < format.size ()) && strchr ("-+ #0", format[i]))
+        i++;
+      while ((i < format.size ()) && isdigit (format[i]))
+        i++;
+      if ((i < format.size ()) && (format[i] == '.'))
+        for (i++; (i < format.size ()) && isdigit (format[i]); i++);
+      if ((i >= format.size ()) || (! strchr ("efgEFGaA", format[i])))
+        throw std::runtime_error ("format needs one conversion among e f g E F G a A (eg %6.4g)");
+      nconv++;
+    }
+  if (nconv != 1)
+    throw std::runtime_error ("format needs exactly one conversion (eg %6.4g)");
 }
 
 namespace

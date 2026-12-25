@@ -61,7 +61,7 @@ private:
   friend class item_t<TICKS>;
   friend class item_t<FRAME>;
   OpenGLBufferPtr<glm::vec3> vertexbuffer;
-  unsigned int numberOfTicks;
+  unsigned int numberOfTicks = 0;
   ticks_t ticks;
   frame_t frame;
 };

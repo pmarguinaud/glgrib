@@ -207,7 +207,7 @@ sub base
   return $tree;
 }
 
-my $main;
+my ($main, @start);
 
 # Show an error in a dialog
 sub error
@@ -231,10 +231,45 @@ sub set
   return 0;
 }
 
-# The main window : parent of the dialogs when the panel is gone
+# The main window and the options of glgrib, to start it again
 sub setMain
 {
-  ($main) = @_;
+  ($main, @start) = @_;
+}
+
+# The glgrib window was closed (Escape, window manager) : the user chooses
+# between starting it again (the panels are closed) and quitting
+sub closed
+{
+  my ($w) = @_;
+  $w = $main unless ($w && &Exists ($w));
+  my $d = $w->Dialog (-title => 'glgrib', -bitmap => 'warning', 
+                      -text => 'The glgrib window was closed.', 
+                      -buttons => ['Restart', 'Quit'], -default_button => 'Restart');
+  my $answer = $d->Show () // '';
+  $d->destroy () if (&Exists ($d));
+
+  if ($answer eq 'Quit')
+    {
+      $main->quit ();
+    }
+  elsif ($answer eq 'Restart')
+    {
+      &destroyToplevel ();
+      eval { 'glGrib::glfw'->start (@start) };
+      &error ($main, "glgrib could not start again:\n\n$@") if ($@);
+    }
+
+  return;
+}
+
+# Options from glgrib (shell command json), decoded; nothing when the glgrib window was closed
+sub getJson
+{
+  my ($w, @args) = @_;
+  my ($json) = 'glGrib::glfw'->json (@args);
+  return &decode_json ($json) if (defined ($json) && length ($json));
+  return &closed ($w);
 }
 
 sub exists 

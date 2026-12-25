@@ -15,8 +15,8 @@ sub populate
   my $opts = delete $args->{'-opts'};
 
   'glGrib::glfw'->start (@$opts);
-  # Parent of the dialogs
-  &Tk::glGrib::setMain ($self);
+  # To start glgrib again if its window is closed
+  &Tk::glGrib::setMain ($self, @$opts);
 
   $self->{glGrib}{base} = my $base = &Tk::glGrib::base ('--');
 
@@ -61,6 +61,9 @@ sub select : method
   my $button = $self->{glGrib}{select};
 
   my @w = 'glGrib::glfw'->window ();
+
+  # No window : the glgrib window was closed
+  return &Tk::glGrib::closed ($self) unless (@w);
 
   my ($x, $y) = $button->pointerxy (); 
   my $menu = $button->Menu
@@ -113,9 +116,9 @@ sub createPanel
     {
       if ($self->{glGrib}{base}[$i] eq $name)
         {
-          $opts =
-          &Tk::glGrib::json2tree 
-            (&JSON::decode_json ('glGrib::glfw'->json ("--$name.")));
+          # Nothing when the glgrib window was closed
+          my $json = &Tk::glGrib::getJson ($self, "--$name.") or return;
+          $opts = &Tk::glGrib::json2tree ($json);
           $opts = $opts->[1];
 	  $self->{glGrib}{base}[$i+1] = $opts;
           last;

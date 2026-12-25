@@ -60,7 +60,10 @@ sub choosePalette
   my $self = shift;
   use Tk::glGribPalettePickerDB;
 
-  my $db = 'glGrib::glfw'->resolve ('glGrib.db');
+  my ($db) = 'glGrib::glfw'->resolve ('glGrib.db');
+
+  # Nothing : the glgrib window was closed
+  return &Tk::glGrib::closed ($self) unless ($db);
 
   my $pick = 
     'Tk::glGribPalettePickerDB'->new (-db => $db, 

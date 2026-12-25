@@ -61,8 +61,15 @@ sub setColor
 sub getRGB
 {
   my ($self, $db) = @_;
+  my $file;
+  if ($db)
+    {
+      ($file) = 'glGrib::glfw'->resolve ('glGrib.db');
+      # Nothing : the glgrib window was closed
+      return &Tk::glGrib::closed ($self) unless ($file);
+    }
   my $picker = $db
-             ? 'Tk::glGribColorPickerDB'->new (-db => 'glGrib::glfw'->resolve ('glGrib.db'))
+             ? 'Tk::glGribColorPickerDB'->new (-db => $file)
              : 'Tk::glGribColorPicker'->new (-color => ${ $self->{variable} });
   my $color = $picker->Show ();
 
@@ -73,7 +80,9 @@ sub getRGB
 sub chooseRGB
 {
   my ($self, $db) = @_;
-  ${ $self->{variable} } = $self->getRGB ($db);
+  my $color = $self->getRGB ($db);
+  return unless (defined ($color));
+  ${ $self->{variable} } = $color;
   $self->setColor ();
 }
 

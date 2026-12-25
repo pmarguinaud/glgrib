@@ -1,0 +1,4 @@
+# Commands of the shell (test shell) : the scene of the command line, then a change
+snapshot
+set --grid.on --coast.on
+snapshot

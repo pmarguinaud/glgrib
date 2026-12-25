@@ -1,0 +1,4 @@
+# Commands of the shell, read from a file (test shell_batch)
+set --landscape.on
+set --field[0].path share/glgrib/testdata/t49/Z.grb --field[0].scale 1.01 --field[0].palette.name topo
+snapshot

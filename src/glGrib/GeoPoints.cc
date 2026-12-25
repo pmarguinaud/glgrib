@@ -1067,7 +1067,7 @@ void GeoStations::setupVertexAttributes () const
   glVertexAttribDivisor (attr, 1);
 }
 
-void GeoStations::render (const View & view) const
+void GeoStations::render (const View & view, const OptionsLight & light) const
 {
   thin (view);
 
@@ -1082,6 +1082,7 @@ void GeoStations::render (const View & view) const
       program->set ("pixel", 2.0f / std::max (view.getHeight (), 1));
       program->set ("ratio", view.getRatio ());
       program->set ("color0", opts.station.color);
+      program->set (light);
       VAID.bind ();
       drawElementsInstanced (GL_TRIANGLES, {0, 1, 2, 2, 3, 0}, nkept);
       VAID.unbind ();
@@ -1118,7 +1119,7 @@ void GeoTracks::setupVertexAttributes () const
   glVertexAttribDivisor (a1, 1);
 }
 
-void GeoTracks::render (const View & view, const Palette & palette, bool lcolor0) const
+void GeoTracks::render (const View & view, const OptionsLight & light, const Palette & palette, bool lcolor0) const
 {
   if (nseg == 0)
     return;
@@ -1134,6 +1135,7 @@ void GeoTracks::render (const View & view, const Palette & palette, bool lcolor0
   program->set ("ratio", view.getRatio ());
   program->set ("lcolor0", lcolor0);
   program->set ("color0", opts.track.color);
+  program->set (light);
   program->set ("palmin", palette.getMin ());
   program->set ("palmax", palette.getMax ());
   if (! lcolor0)
@@ -1649,7 +1651,7 @@ void GeoPoints::render (const View & view, const OptionsLight & light) const
   if (rejectedPoints)
     rejectedPoints->render (view, light);
   if (tracks.isReady ())
-    tracks.render (view, getPalette (), (! points) || (opts.points.palette.name == "none"));
+    tracks.render (view, light, getPalette (), (! points) || (opts.points.palette.name == "none"));
   // Station plots : the stations drawn in this view, before the winds that follow them
   if (stations.isReady ())
     stations.thin (view);
@@ -1666,7 +1668,7 @@ void GeoPoints::render (const View & view, const OptionsLight & light) const
   if (winds.isReady ())
     winds.render (view, light);
   if (stations.isReady ())
-    stations.render (view);
+    stations.render (view, light);
 }
 
 void GeoPoints::update ()

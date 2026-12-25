@@ -18,6 +18,7 @@ uniform float pixel = 0.0025f;       // Normalized device units per pixel (verti
 uniform float ratio = 1.0f;          // Width / height of the window
 
 out float trackVal;
+out vec3 lightNormal;   // Normal to the sphere, for the light
 
 // Position of an end, in the world (globe), or on the map (plane projections)
 vec3 endPos (vec4 p)
@@ -72,4 +73,5 @@ void main ()
     gl_Position.z = -0.99f * gl_Position.w;
 
   trackVal = second ? aP1.w : aP0.w;
+  lightNormal = posFromLonLat (second ? aP1.xy : aP0.xy);
 }

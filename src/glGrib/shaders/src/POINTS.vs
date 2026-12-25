@@ -22,6 +22,7 @@ uniform float ratio = 1.0f;
 out float pointVal;
 out vec3 centerVec;
 flat out float pointRad;
+out vec3 lightNormal;   // Normal to the sphere at the point, for the light
 
 void main()
 {
@@ -50,6 +51,7 @@ void main()
     rad = rad * pointVal / valmax;
   
   vec3 pos = posFromLonLat (vec2 (lon, lat));
+  lightNormal = pos;
 
   if (proj == XYZ)
     {

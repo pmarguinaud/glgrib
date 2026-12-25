@@ -43,6 +43,7 @@ public:
   void setup (const Options &);
   void render () const;
   void render (const Object3D *) const;
+  void render (const Object3D *, const OptionsLight &) const;
   void render (const Object2D *) const;
  
   void clear ();

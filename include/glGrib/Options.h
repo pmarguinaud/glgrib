@@ -1304,6 +1304,7 @@ public:
     DESC (scale,               Scales to be applied to fields);        
     DESC (no_value_pointer.on, Do not keep field values in memory);    
     DESC (diff.on,             Show field difference);
+    DESC (light.on,            Field darkened by the scene light);
 
     BLOC (hilo,                High & low values);
     DESC (hilo.on,             Display low & high);
@@ -1352,6 +1353,10 @@ public:
   {
     bool on = true;
   } user_pref;
+  struct
+  {
+    bool on = true;
+  } light;
   std::vector<OptionFieldRef> path;
   OptionScale scale = 1.0f;
   struct
@@ -1780,6 +1785,7 @@ public:
     DESC (lat,               Light latitude);
     DESC (date,              Date for sunlight position);
     DESC_R (night, 0, 1,     Fraction of light during the night);
+    DESC_R (twilight, 0, 180, Width of the day/night boundary in degrees (0 : Lambert shading));
    
     BLOC (rotate,            Control light rotation);
     DESC (rotate.on,         Make sunlight move);
@@ -1799,6 +1805,7 @@ public:
   OptionLongitude lon  = 0.0f;
   OptionLatitude  lat  = 0.0f;
   float  night = 0.1f;
+  float  twilight = 0.0f;
 };
 
 class OptionsPosition : public OptionsBase
@@ -2234,6 +2241,7 @@ public:
   DEFINE 
   {
     DESC (on, Display geopoints);
+    DESC (light.on, Points darkened by the scene light);
     DESC (time.on, Make points appear with time);
     DESC (time.rate, Number of points to add at each new frame);
     INCLUDE (points);
@@ -2325,6 +2333,10 @@ public:
     DESC (omb.symmetric.on,      Palette range symmetric around zero (unless palette.min and palette.max are given));
   }
   bool on = false;
+  struct
+  {
+    bool on = true;
+  } light;
   struct
   {
     bool on = false;

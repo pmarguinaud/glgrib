@@ -527,6 +527,7 @@ void FieldParticle::render (const View & view, const OptionsLight & light) const
   program->set ("head", static_cast<int> (d.frame % d.K));
   program->set ("fade", opts.particle.fade);
   program->set ("opacity", opts.particle.opacity);
+  program->set (light);
 
   d.trail->bind (GL_SHADER_STORAGE_BUFFER, particle_trail_idx);
 

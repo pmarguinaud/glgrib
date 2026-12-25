@@ -68,6 +68,11 @@ Scene::~Scene ()
 
 void Scene::render (const Object3D * obj) const
 {
+  render (obj, d.opts.scene.light);
+}
+
+void Scene::render (const Object3D * obj, const OptionsLight & light) const
+{
   if (obj == nullptr)
     return;
   if (! obj->isReady ())
@@ -82,7 +87,7 @@ void Scene::render (const Object3D * obj) const
       if (! d.view.isPassNeeded (pass))
         continue;
       d.view.setPass (pass);
-      obj->render (d.view, d.opts.scene.light);
+      obj->render (d.view, light);
     }
   d.view.setPass (0);
   d.view.disableClipping ();
@@ -103,36 +108,42 @@ void Scene::render () const
 
   d.test.render (d.view, d.opts.scene.light);
 
-  std::vector<const Object3D*> obj_list;
+  // The light darkens the landscape, the fields and the geopoints (unless their
+  // light.on is off), not the overlays
+  const OptionsLight & light = d.opts.scene.light;
+  OptionsLight nolight = light;
+  nolight.on = false;
 
-  obj_list.push_back (&d.landscape);
+  std::vector<std::pair<const Object3D*,const OptionsLight*>> obj_list;
+
+  obj_list.push_back (std::make_pair (&d.landscape, &light));
 
   for (auto f : fieldlist)
     if (f != nullptr)
-      obj_list.push_back (f);
+      obj_list.push_back (std::make_pair (f, f->isLit () ? &light : &nolight));
 
   for (auto f : geopointslist)
     if (f != nullptr)
-      obj_list.push_back (f);
+      obj_list.push_back (std::make_pair (f, f->getOptions ().light.on ? &light : &nolight));
 
-  obj_list.push_back (&d.coast);
-  obj_list.push_back (&d.border);
-  obj_list.push_back (&d.rivers);
-  obj_list.push_back (&d.departements);
-  obj_list.push_back (&d.grid);
-  obj_list.push_back (&d.cities);
-  obj_list.push_back (&d.land);
+  obj_list.push_back (std::make_pair (&d.coast, &nolight));
+  obj_list.push_back (std::make_pair (&d.border, &nolight));
+  obj_list.push_back (std::make_pair (&d.rivers, &nolight));
+  obj_list.push_back (std::make_pair (&d.departements, &nolight));
+  obj_list.push_back (std::make_pair (&d.grid, &nolight));
+  obj_list.push_back (std::make_pair (&d.cities, &nolight));
+  obj_list.push_back (std::make_pair (&d.land, &nolight));
 
 
   // Sort 3D objects : render farther first
   std::sort (obj_list.begin (), obj_list.end (), 
-             [] (const Object3D * a, 
-                 const Object3D * b) 
-             { return a->getScale () < b->getScale (); });
+                    [] (const std::pair<const Object3D*,const OptionsLight*> & a, 
+                        const std::pair<const Object3D*,const OptionsLight*> & b) 
+                    { return a.first->getScale () < b.first->getScale (); });
 
 
   for (auto obj : obj_list)
-    render (obj);
+    render (obj.first, *obj.second);
 
   render (&d.image);
 

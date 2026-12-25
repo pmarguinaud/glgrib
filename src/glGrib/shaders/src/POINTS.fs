@@ -4,6 +4,7 @@
 in float pointVal;
 in vec3 centerVec;
 flat in float pointRad;
+in vec3 lightNormal;
 out vec4 color;
 
 uniform vec4 color0;
@@ -11,6 +12,8 @@ uniform float palmin;
 uniform float palmax;
 
 uniform bool lcolor0;
+
+#include "light.h"
 
 
 void main()
@@ -37,6 +40,9 @@ void main()
   if (color.r == 0. && color.g == 0. 
    && color.b == 0. && color.a == 0.)
     discard;
+
+  if (light)
+    color.rgb = lightFactor (normalize (lightNormal)) * color.rgb;
 
   if(false){
   // Round shape

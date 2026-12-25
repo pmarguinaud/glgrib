@@ -341,8 +341,12 @@ sub create
       $default = &exists ("Tk::glGrib$type") ? "glGrib$type" : &unknownType ($type);
     }
 
+  # Only a panel (createPanel) has a class named after its block (Tk::glGribField for
+  # field[i]); not a leaf or a sub-block with the same name (--geopoints[i].field)
+  my $panel = defined ($default) && ($default eq 'glGrib_Panel');
+
   $class = $default 
-    unless (&exists ("Tk::$class"));
+    unless ($panel && &exists ("Tk::$class"));
 
   $class ||= 'glGrib_Frame';
 

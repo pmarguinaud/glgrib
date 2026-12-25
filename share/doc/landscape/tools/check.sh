@@ -302,6 +302,123 @@ t_jpg=$(cd $W && /usr/bin/time -f %e $G/bin/glgrib --render.backend egl --render
 echo "       run time : PNG $t_png s, JPEG $t_jpg s"
 check "JPEG loads faster than PNG"               yes "$(python3 -c "print ('yes' if $t_jpg < $t_png else 'no')")"
 
+echo "## G11 : Web Mercator texture coordinates in double precision"
+# The webmercator test shows the same picture as before (within 3 %) : see FIXES.md, render comparison.
+# Level 18 tiles of stripes seen with a field of view of 0.7 tile : the edges of the stripes must
+# be on a regular grid (with float metres they were 1 to 31 m off ; a texel is 0.3 to 0.5 m), and the
+# tile centred on the view, its centre (10 to 12 m off with float metres, 1 to 2 m now : most likely the camera)
+wmtile ()
+{
+  local n=$1 lon=$2 lat=$3 l=$4 f lonc latc fov v e worst=0 c
+  read f lonc latc <<< $(python3 $T/wmtile.py make $W $lon $lat $l)
+  fov=$(python3 -c "import math; print (math.degrees (2 * math.atan (0.7 * 2 * math.pi * math.cos (math.radians ($latc)) / 2**$l / 5)))")
+  for v in v h
+  do
+    run $n$v --landscape.on --landscape.projection WEBMERCATOR --landscape.path $f.$v.png \
+        --view.lon $lonc --view.lat $latc --view.fov $fov > /dev/null
+    e=$(python3 $T/wmtile.py measure $W/$n$v.png $v $latc $l)
+    worst=$(python3 -c "print (max ($worst, $e))")
+  done
+  c=$(python3 $T/wmtile.py centre $W/${n}v.png $latc $l)
+  echo $worst $c
+}
+for loc in "2.35 48.85" "138.6 -34.9" "-120.3 70.2"
+do
+  read e c <<< $(wmtile wm18 $loc 18)
+  echo "       level 18 at $loc : stripes $e m, centre $c m"
+  check "level 18 at $loc : stripes within 0.25 m of a regular grid" yes "$(yesno $e 'n < 0.25')"
+  check "level 18 at $loc : centre within 3 m of the view" yes "$(yesno $c 'n < 3')"
+done
+read e c <<< $(wmtile wm20 2.35 48.85 20)
+check "level 20 : stripes within 0.06 m of a regular grid ($e m)" yes "$(yesno $e 'n < 0.06')"
+# The whole Earth at level 0 : west red (bottom) and yellow (top), east blue and cyan, around the date line too
+python3 -c "
+import numpy as np
+from PIL import Image
+a = np.zeros ((256, 256, 3), 'uint8'); a[:, :128] = (255, 0, 0); a[:, 128:] = (0, 0, 255); a[:128, :, 1] = 255
+Image.fromarray (a).save ('$W/WebMercator_00000_00000_00000_00000_00000.png')
+"
+run wm0 --landscape.on --landscape.projection WEBMERCATOR --landscape.path $W/WebMercator_00000_00000_00000_00000_00000.png \
+    --view.lon 0 --view.lat 30 > /dev/null
+run wm180 --landscape.on --landscape.projection WEBMERCATOR --landscape.path $W/WebMercator_00000_00000_00000_00000_00000.png \
+    --view.lon 180 --view.lat 30 > /dev/null
+pix ()
+{
+  python3 -c "
+import sys
+import numpy as np
+from PIL import Image
+a = np.asarray (Image.open (sys.argv[1]).convert ('RGB'))
+print (' '.join ('%d,%d,%d' % tuple (a[y, x]) for (x, y) in ((250, 300), (550, 300), (250, 680), (550, 680))))
+" $W/$1.png
+}
+check "level 0, centre lon 0 : yellow, cyan, red, blue"   "255,255,0 0,255,255 255,0,0 0,0,255" "$(pix wm0)"
+check "level 0, centre lon 180 : cyan, yellow, blue, red" "0,255,255 255,255,0 0,0,255 255,0,0" "$(pix wm180)"
+
+echo "## G8 : RGB or RGBA from the image file"
+# Left half red and opaque, right half blue and transparent (alpha 0) : drawn black on the black background
+python3 - $W << 'EOF2'
+import sys
+import struct
+import numpy as np
+from PIL import Image
+w = sys.argv[1]
+a = np.zeros ((128, 256, 4), 'uint8')
+a[:, :128] = (255, 0, 0, 255)
+a[:, 128:] = (0, 0, 255, 0)
+Image.fromarray (a, 'RGBA').save (w + '/f_rgba.png')
+Image.fromarray (a[..., :3].copy (), 'RGB').save (w + '/f_rgb.png')
+Image.fromarray (a, 'RGBA').save (w + '/f_rgba32.bmp')          # 32 bits, BI_RGB, alpha in the fourth byte
+Image.fromarray (a[..., :3].copy (), 'RGB').save (w + '/f_rgb24.bmp')
+p = Image.fromarray (a[..., :3].copy (), 'RGB').convert ('P')
+tr = [255] * 256
+tr[int (np.asarray (p)[0, 200])] = 0
+p.save (w + '/f_pal_trns.png', transparency = bytes (tr))       # palette and tRNS
+g = np.zeros ((128, 256, 2), 'uint8'); g[:, :128] = (255, 255); g[:, 128:] = (100, 0)
+Image.fromarray (g, 'LA').save (w + '/f_la.png')                # grey and alpha
+# 32 bits, BI_RGB, fourth byte 0 everywhere (BGRX : opaque)
+px = a[::-1, :, [2, 1, 0, 3]].copy (); px[..., 3] = 0
+data = px.tobytes ()
+hdr = b'BM' + struct.pack ('<IHHI', 54 + len (data), 0, 0, 54) \
+    + struct.pack ('<IiiHHIIiiII', 40, 256, 128, 1, 32, 0, len (data), 2835, 2835, 0, 0)
+open (w + '/f_rgbx32.bmp', 'wb').write (hdr + data)
+EOF2
+convert $W/f_rgba.png $W/f_rgba_v5.bmp                         # BITMAPV5HEADER, BI_BITFIELDS, alpha mask
+# colours of the left and right halves of the globe
+lr ()
+{
+  python3 -c "
+import sys
+import numpy as np
+from PIL import Image
+a = np.asarray (Image.open (sys.argv[1]).convert ('RGB'))
+print ('%d,%d,%d %d,%d,%d' % (tuple (a[400, 250]) + tuple (a[400, 550])))
+" $W/$1.png
+}
+for f in rgb.png rgb24.bmp rgbx32.bmp rgba.png rgba32.bmp rgba_v5.bmp pal_trns.png la.png
+do
+  run f_${f/./_} --landscape.on --landscape.path $W/f_$f > /dev/null
+done
+check "AUTO : RGB PNG opaque"                           "255,0,0 0,0,255" "$(lr f_rgb_png)"
+check "AUTO : 24-bit BMP opaque, same picture"          0 "$(ndiff f_rgb24_bmp f_rgb_png)"
+check "AUTO : 32-bit BMP, fourth byte 0, opaque"        0 "$(ndiff f_rgbx32_bmp f_rgb_png)"
+check "AUTO : RGBA PNG transparent"                     "255,0,0 0,0,0" "$(lr f_rgba_png)"
+check "AUTO : 32-bit BMP with alpha (BI_RGB), same"     0 "$(ndiff f_rgba32_bmp f_rgba_png)"
+check "AUTO : 32-bit BMP with alpha mask (V5), same"    0 "$(ndiff f_rgba_v5_bmp f_rgba_png)"
+check "AUTO : palette PNG with tRNS, same"              0 "$(ndiff f_pal_trns_png f_rgba_png)"
+check "AUTO : grey and alpha PNG transparent"           "255,255,255 0,0,0" "$(lr f_la_png)"
+run f_rgba_png_rgb --landscape.on --landscape.path $W/f_rgba.png --landscape.format RGB > /dev/null
+run f_rgba_bmp_rgb --landscape.on --landscape.path $W/f_rgba_v5.bmp --landscape.format RGB > /dev/null
+run f_rgb_png_rgba --landscape.on --landscape.path $W/f_rgb.png --landscape.format RGBA > /dev/null
+run f_rgb_bmp_rgba --landscape.on --landscape.path $W/f_rgb24.bmp --landscape.format RGBA > /dev/null
+run f_rgba_png_rgba --landscape.on --landscape.path $W/f_rgba.png --landscape.format RGBA > /dev/null
+check "RGB : alpha of a PNG dropped"                    0 "$(ndiff f_rgba_png_rgb f_rgb_png)"
+check "RGB : alpha of a BMP dropped (was ignored)"      0 "$(ndiff f_rgba_bmp_rgb f_rgb_png)"
+check "RGBA : PNG without alpha opaque"                 0 "$(ndiff f_rgb_png_rgba f_rgb_png)"
+check "RGBA : BMP without alpha opaque"                 0 "$(ndiff f_rgb_bmp_rgba f_rgb_png)"
+check "RGBA : PNG with alpha, as AUTO"                  0 "$(ndiff f_rgba_png_rgba f_rgba_png)"
+check "default format AUTO"                             1 "$($G/bin/glgrib --help-long --landscape 2>&1 | grep 'landscape.format ' | grep -c 'AUTO')"
+
 echo
 echo "$fail failure(s)"
 [ -z "${KEEP:-}" ] && rm -rf $W

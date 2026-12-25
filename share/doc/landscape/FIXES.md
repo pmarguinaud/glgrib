@@ -10,25 +10,26 @@ This branch fixes the problems of `LANDSCAPE.pdf` that need no decision: G2 to G
 parts owned by the opengl topic) and G11, with proposals GP2 to GP8. G1 and the BMP reader of G8
 are left to the opengl topic, and G9, G10 and the format of the default image (GP9) wait for the
 maintainer.
-The decisions taken since (G-a, GP11, GP9) are implemented too: see the last section,
-"Decisions G-a, GP11, GP9".
+The decisions taken since (G-a, GP11, GP9) are implemented too: see the section
+"Decisions G-a, GP11, GP9". The last section, "Web Mercator precision and image channels",
+finishes two items of G11 and G8 that needed no decision.
 
-`tools/check.sh` checks each fix (35 cases, all passing). `tools/fixfig.sh` makes the
+`tools/check.sh` checks each fix (35 cases in the first pass, 77 now, all passing). `tools/fixfig.sh` makes the
 figures below (before: master; after: this branch).
 
 | # | Status | Before | After |
 |---|------|---------------------------|---------------------------|
-| G1 | left: opengl O6 | rows not a multiple of 4 bytes sheared or crash | unchanged (`GL_UNPACK_ALIGNMENT` is fixed in opengl-fixes) |
+| G1 | left: opengl O6 (BMP rows fixed here too, last section) | rows not a multiple of 4 bytes sheared or crash | unchanged (`GL_UNPACK_ALIGNMENT` is fixed in opengl-fixes) |
 | G2 | fixed | `flat.on` and the key P do nothing | `flat.on` removes the relief; default `flat.off`, so `geometry.height.on` alone still draws it |
 | G3 | fixed | relief multiplies the map coordinates of plane projections | relief on the globe (`XYZ`) only |
 | G4 | fixed | 31 km hole at each pole | own mesh of the whole sphere when there is no `grid.path` |
 | G5 | fixed | `GL_REPEAT` everywhere: opposite edge mixed into the borders | clamp in latitude; repeat in longitude only for an image that goes round the Earth |
 | G6 | fixed | no mipmaps: speckle (RMS 4.92) | mipmaps, anisotropic filtering, `textureGrad` without the date-line jump (RMS 1.85) |
-| G7 | fixed in part | 214 MB to decode, image read again at each `set --landscape...` | 91 MB; image kept when `path` and `format` do not change. Mesh size and image format: left (see below) |
-| G8 | fixed in part | crashes and aborts | checks, messages; errors leave the landscape off instead of aborting. BMP reader: opengl O7; JPEG: decision GP9 |
-| G9 | left: decision GP11 | | |
-| G10 | left: decision GP10 | | |
-| G11 | fixed in part | small defects | header renamed, dead code removed, help, paths resolved, height grid loaded once, `fixlandscape` prints the position. Colour marker and float Web Mercator left (see below) |
+| G7 | fixed | 214 MB to decode, image read again at each `set --landscape...` | 91 MB; image kept when `path` and `format` do not change. Image format: JPEG (GP9); mesh kept (G-b) |
+| G8 | fixed | crashes and aborts | checks, messages; errors leave the landscape off instead of aborting. JPEG: decision GP9. BMP reader of opengl O7, RGB or RGBA from the file: last section |
+| G9 | decided: GP11, done | | |
+| G10 | deferred by the maintainer (GP10) | | |
+| G11 | fixed | small defects | header renamed, dead code removed, help, paths resolved, height grid loaded once, `fixlandscape` prints the position. Colour marker: decision G-a, done. Web Mercator without float metres: last section |
 
 # Changes
 
@@ -205,21 +206,23 @@ mipmaps. Tests:
 
 # What is left
 
-- **G1, G8 (BMP reader)**: opengl topic (O6, O7). The 7999-pixel image and the quarter
-  `24000-180-090` no longer crash here, but only because the decoded buffer is now allocated
-  differently: the rows are still read with the wrong alignment until O6 is merged.
-- **G7**: the default image format and size (GP9) are a decision. The mesh is not made coarser
-  (GP6, third item) for the reason given in G4; a coarser mesh would cost accuracy in `MERCATOR`
-  and the polar projections, which is a trade-off for the maintainer.
-- **G8**: `format RGBA` is still ignored for BMP, and a PNG with alpha still needs `format RGBA`
-  (no proposal in the report). The colour `#00000000` is still the "no colour" marker (G11 below).
-- **G9** (relief in metres, shading; GP11) and **G10** (data files and licences; GP10): decisions.
-- **G11**: the separate boolean for "use the colour" needs a new option (its name and the
-  meaning of `--landscape.color` alone are an interface choice), so it is left with the
-  decisions. Web Mercator still computes metres in float (about 1 m; levels above 15 would need
-  double precision); the report makes no proposal for it.
-- The landscape still returns early when `on` is off, before keeping the options (`off` then `on`
-  loses them): fixed for all layers by the lines topic (N9).
+This list was written after the first pass; it is now up to date (2026-12-25).
+
+- **G1**: `GL_UNPACK_ALIGNMENT` belongs to the opengl topic (O6, done on opengl-fixes). An RGB
+  image whose rows are not a multiple of 4 bytes is still sheared on this branch until O6 is
+  merged. The BMP reader itself (row padding, 32 bits, header checks: O6/O7) is now on this
+  branch too (last section).
+- **G10** (data files and licences; GP10): deferred by the maintainer, as the last column of the
+  images and the copyright notices. `24000.jpg` (wider than the maximum texture size) is still not
+  drawn.
+- The shell command `set` does not apply the implication of G-a (`--landscape.color` alone sets
+  `uniform.on`); see "Decisions G-a, GP11, GP9".
+
+Done since the first pass, and so no longer left: the colour marker (`uniform.on`, G-a), heights
+in metres (GP11), JPEG and the default image format (GP9), the mesh (G-b: the maintainer keeps the
+500-row default mesh), Web Mercator in float and RGB/RGBA detection (last section). Handled
+elsewhere: `landscape.on` off then on lost the options; this is fixed for all layers by the lines
+topic (N9, on lines-fixes), not on this branch.
 
 # Decisions G-a, GP11, GP9
 
@@ -438,3 +441,146 @@ no warning. A render after GP11 alone (`merge-render/landscape-gp11`) separates 
   `Jpeg.cc` built, exit 0); no Debian package was built.
 - `24000.jpg` is still not drawn (wider than the maximum texture size); it is part of GP10.
 - G-a's implication is not made for the shell `set` command (see above).
+
+# Web Mercator precision and image channels
+
+Two items of the first pass needed no decision and were left without a proposal: Web Mercator in
+float (G11) and the channels of the image (G8). One commit each; no test image changes.
+
+| Item | Commit | Change |
+|---|---|---|
+| G11 | `f626a1c7` | Web Mercator texture coordinates from angles relative to the corner of the tiles, constants in double |
+| G8 | `16199a3a` | `landscape.format AUTO` (new default): RGB or RGBA from the file; BMP reader of opengl O6/O7 with alpha |
+
+## G11: Web Mercator without float metres
+
+**Before.** `LANDSCAPE.fs` computed `X = a λ` and `Y = a ln tan (π/4 + φ/2)` in metres, then
+`X − X0 − IX0 Z` with `X0 = πa` and `IX0 Z` of the order of 2 × 10^7^ m: a float holds these
+within 2 m, and the hardware `log` and `tan` add their own error. On a tile of level 18 (a texel
+is 0.3 to 0.5 m), the stripes of a test pattern are off a regular grid by 1 to 31 m and the
+tile is 10 to 12 m away from its place. The file name was also read with `%5d`, which refuses the
+6-digit columns and rows of levels 17 and more.
+
+**After.** The texture coordinates are computed from the angles between the point and the
+north-west corner of the tiles (λ0, φ0), which are small near the tiles:
+
+- `Landscape::render` computes, in double, λ0, φ0, the corner on the sphere and the coordinates
+  of the corner after the rotation to its meridian. The rotations are given to the shader as a
+  cosine and a sine in float; the part of the angle that this rounding loses (`lon0lo`,
+  `lat0lo`) is computed in double and subtracted in the shader. The scale factors are
+  `N / (2π × number of tiles)`.
+- `LANDSCAPE.vs` passes the offset of the point from the corner (`fragmentOffset`): small near
+  the tiles, it is interpolated without the rounding of a coordinate close to 1 (0.4 m).
+- `LANDSCAPE.fs` adds only small terms to the constants of the corner: `Δλ = atan (y', x')` after
+  the rotation to the meridian of the corner, `Δφ` after the rotation to its latitude (written so
+  that `r − x0` is computed from the small terms), and
+  `Y (φ) − Y (φ0) = 2 atanh (sin (Δφ/2) / cos (φ0 + Δφ/2))`, with series for `atanh` and `sin`
+  of small arguments (the hardware `sin` has an absolute error of 10^−7^ and more).
+- `sscanf` reads the numbers of the file name with `%d`.
+
+Measured on 256 × 256 tiles of stripes of 16 texels, seen with a field of view of 0.7 tile
+(`tools/wmtile.py`): largest distance of the stripe edges from a regular grid, and of the centre
+of the tile from the centre of the view.
+
+| Tile | Before: stripes / centre | After: stripes / centre |
+|---|---|---|
+| level 18, 2.35° E 48.85° N | 1.0 m / not measured | 0.08 m / 1.2 m |
+| level 18, 138.6° E 34.9° S | 31.4 m / 12.2 m | 0.12 m / 1.8 m |
+| level 18, 120.3° W 70.2° N | 6.7 m / 9.6 m | 0.05 m / 1.0 m |
+| level 20, 120.3° W 70.2° N | | 0.01 m / 2.1 m |
+| level 15 (3 places) | 0.7 to 2.7 m | 0.3 to 1.1 m (the size of a screen pixel: 1 to 2 m) |
+
+"Before" is the code of `618e71a1` with only `%d` in `sscanf` (the tiles have 6-digit numbers).
+The stripes are now right to a fraction of a texel. The centre is still 1 to 2 m away, whatever
+the level (2.1 m at level 20): this does not come from the texture coordinates, whose stripes are
+regular and of the right width; it is most likely the aim of the camera (`view.lon`, `view.lat`
+and the MVP matrix are in float), which all the layers share. It was not studied further.
+
+![Tile of level 18 at 138.6° E 34.9° S, vertical and horizontal stripes: before (top), after (bottom). Field of view 2.6 × 10^−4^ degree.](fig/left_g11_webmercator.png)
+
+`webmercator` differs from the previous render by 2,281 pixels, 0 with fuzz 3 %: sub-texel
+shifts at level 6. Whole-Earth tiles (level 0, 1) are drawn as before, the date line included.
+
+## G8: RGB or RGBA from the image file
+
+**Before.** `--landscape.format` (default `RGB`) was the only way to get the alpha channel of a
+PNG, and it was ignored for BMP (a 32-bit BMP was even read as 24 bits on this branch; the reader
+is fixed by opengl O7).
+
+**After.** `--landscape.format` takes `AUTO` (new default), `RGB` or `RGBA`; help "Channels of the
+landscape image : AUTO (from the file) or RGB (no alpha) or RGBA".
+
+- `AUTO` takes the channels from the file. A PNG has alpha when its colour type has an alpha
+  channel (grey and alpha, RGBA) or when it has a `tRNS` chunk (palette or transparent colour),
+  read from the chunks before the image data (`pngHasAlpha` in `Landscape.cc`). A 32-bit BMP has
+  alpha when its alpha mask is `0xff000000` (`BI_BITFIELDS` with a header of 56 bytes or more, as
+  ImageMagick writes, or `BI_ALPHABITFIELDS`), or, for `BI_RGB`, when the fourth bytes are not all
+  0 (they are reserved, but PIL and others store the alpha there; all 0 is the usual BGRX). A
+  24-bit BMP and a JPEG have no alpha.
+- An explicit value wins when it can be honoured: `RGB` drops the alpha channel of any image (as
+  `RGB` did for PNG; for BMP the alpha is now dropped instead of ignored); `RGBA` keeps the alpha
+  of an image that has one. `RGBA` on an image without alpha (24-bit BMP, RGB PNG, JPEG) cannot
+  be honoured: the image is drawn opaque, the same picture as `RGB`, without a message.
+- The BMP reader (`Bitmap.cc`) is that of opengl-fixes (O6/O7: header checks, row padding,
+  32 bits, top-down rows), with an optional format argument: `nullptr` or `GL_RGB` gives RGB (the
+  fonts and `--image` are unchanged), `GL_RGBA` gives RGBA, 0 decides from the file and returns
+  the format. Merging opengl-fixes and this branch will conflict in `Bitmap.cc`: this branch's
+  version is that of opengl-fixes plus the alpha, so it can be taken as is.
+- The texture is kept between two `set --landscape...` when `path` and `format` do not change, as
+  before.
+
+No test image changes: the tests use RGB PNG, 24-bit BMP and the JPEG, all drawn as before.
+
+## Checks
+
+`tools/check.sh` gains 23 cases (now 77, all passing; same command as above, with the prefix
+that holds the JPEG). The images are written in the scratch directory of the checks (`TMPDIR`):
+
+```
+## G11 : Web Mercator texture coordinates in double precision
+       level 18 at 2.35 48.85 : stripes 0.08 m, centre 1.24 m
+ok     level 18 at 2.35 48.85 : stripes within 0.25 m of a regular grid
+ok     level 18 at 2.35 48.85 : centre within 3 m of the view
+       level 18 at 138.6 -34.9 : stripes 0.12 m, centre 1.76 m
+ok     level 18 at 138.6 -34.9 : stripes within 0.25 m of a regular grid
+ok     level 18 at 138.6 -34.9 : centre within 3 m of the view
+       level 18 at -120.3 70.2 : stripes 0.05 m, centre 1.01 m
+ok     level 18 at -120.3 70.2 : stripes within 0.25 m of a regular grid
+ok     level 18 at -120.3 70.2 : centre within 3 m of the view
+ok     level 20 : stripes within 0.06 m of a regular grid (0.03 m)
+ok     level 0, centre lon 0 : yellow, cyan, red, blue
+ok     level 0, centre lon 180 : cyan, yellow, blue, red
+## G8 : RGB or RGBA from the image file
+ok     AUTO : RGB PNG opaque
+ok     AUTO : 24-bit BMP opaque, same picture
+ok     AUTO : 32-bit BMP, fourth byte 0, opaque
+ok     AUTO : RGBA PNG transparent
+ok     AUTO : 32-bit BMP with alpha (BI_RGB), same
+ok     AUTO : 32-bit BMP with alpha mask (V5), same
+ok     AUTO : palette PNG with tRNS, same
+ok     AUTO : grey and alpha PNG transparent
+ok     RGB : alpha of a PNG dropped
+ok     RGB : alpha of a BMP dropped (was ignored)
+ok     RGBA : PNG without alpha opaque
+ok     RGBA : BMP without alpha opaque
+ok     RGBA : PNG with alpha, as AUTO
+ok     default format AUTO
+```
+
+The G8 images are 256 × 128: the left half red and opaque, the right half blue and transparent
+(alpha 0), so that the right half of the globe is black with alpha and blue without.
+
+## Render comparison
+
+All 207 tests rendered with the branch in `merge-render/landscape-left`, compared with
+`merge-render/landscape-decisions`. No test failed, no warning. 20 tests differ by at least one
+pixel, 10 with fuzz 3 %, all known noise: `mpihalo`, `streammotion` and `ptypefixed` (43 pixels),
+and `citylight`, `glob025verticaltke`, `joachim`, `palette_values`, `palette_values_grad`,
+`particle_stream`, `precipfixed` by 1 to 8 pixels. Without fuzz only: `webmercator` (2,281 pixels,
+above) and 9 tests by 1 to 16 pixels, as from run to run (`isofill_level`, `obstrackaircraft`,
+`precipeurope`, `ssmigeopointlatlon`, `ssmigeopoints`, `ssmigeopointspolar`, `stream_eurat01`,
+`stream_glob025`, `stream_lambert`).
+
+## Reference images updated
+
+None.

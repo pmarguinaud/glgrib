@@ -29,7 +29,8 @@ typedef struct
 } OpenGLVersion;
 
 const OpenGLVersion getOpenGLVersion (float);
-// Throw if the current context has a version lower than opts.opengl.version
+// Throw if the current context has a version lower than opts.opengl.version or 4.5,
+// is not a core profile, or has fewer shader storage bindings or blocks than glgrib needs
 void glCheckVersion (const OptionsRender &);
 
 template <typename T>

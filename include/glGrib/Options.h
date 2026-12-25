@@ -1736,7 +1736,7 @@ public:
   } debug;
   struct
   {
-    float version = 4.3;
+    float version = 4.5;
   } opengl;
   OptionsOffscreen offscreen;
   struct

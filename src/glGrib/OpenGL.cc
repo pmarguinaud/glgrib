@@ -72,14 +72,54 @@ const OpenGLVersion getOpenGLVersion (float V)
 
 void glCheckVersion (const OptionsRender & opts)
 {
+  // glgrib needs OpenGL 4.5 core (direct state access, #version 440 shaders)
+  const int needMajor = 4, needMinor = 5;
   auto version = getOpenGLVersion (opts.opengl.version);
-  GLint major = 0, minor = 0;
+  GLint major = 0, minor = 0, profile = 0;
   glGetIntegerv (GL_MAJOR_VERSION, &major);
   glGetIntegerv (GL_MINOR_VERSION, &minor);
-  if ((major < version.major) || ((major == version.major) && (minor < version.minor)))
+  glGetIntegerv (GL_CONTEXT_PROFILE_MASK, &profile);
+
+  auto lower = [major, minor] (int M, int m) 
+  { 
+    return (major < M) || ((major == M) && (minor < m)); 
+  };
+
+  const std::string got = std::to_string (major) + "." + std::to_string (minor);
+
+  if (lower (version.major, version.minor))
     throw std::runtime_error ("OpenGL " + std::to_string (version.major) + "." + std::to_string (version.minor)
-                            + " was asked for, the context has version " 
-                            + std::to_string (major) + "." + std::to_string (minor));
+                            + " was asked for, the context has version " + got);
+
+  if (lower (needMajor, needMinor) || (! (profile & GL_CONTEXT_CORE_PROFILE_BIT)))
+    throw std::runtime_error ("glgrib needs OpenGL " + std::to_string (needMajor) + "." + std::to_string (needMinor)
+                            + " core profile, the context has version " + got 
+                            + ((profile & GL_CONTEXT_CORE_PROFILE_BIT) ? "" : " (not a core profile)"));
+
+  // Limits needed by the shaders : binding points of shader_storage_buffer blocks 
+  // (highest : isofill_colors_idx), storage blocks per stage (SCALAR.vs, PARTICLE_UPDATE.cs, ...)
+  struct
+  {
+    GLenum pname;
+    const char * name;
+    GLint need;
+  } limits[] = 
+  {
+    {GL_MAX_SHADER_STORAGE_BUFFER_BINDINGS,  "GL_MAX_SHADER_STORAGE_BUFFER_BINDINGS",  14},
+    {GL_MAX_VERTEX_SHADER_STORAGE_BLOCKS,    "GL_MAX_VERTEX_SHADER_STORAGE_BLOCKS",     3},
+    {GL_MAX_FRAGMENT_SHADER_STORAGE_BLOCKS,  "GL_MAX_FRAGMENT_SHADER_STORAGE_BLOCKS",   2},
+    {GL_MAX_COMPUTE_SHADER_STORAGE_BLOCKS,   "GL_MAX_COMPUTE_SHADER_STORAGE_BLOCKS",    4},
+    {GL_MAX_COMBINED_SHADER_STORAGE_BLOCKS,  "GL_MAX_COMBINED_SHADER_STORAGE_BLOCKS",   5},
+  };
+
+  for (const auto & l : limits)
+    {
+      GLint value = 0;
+      glGetIntegerv (l.pname, &value);
+      if (value < l.need)
+        throw std::runtime_error (std::string ("The OpenGL driver is too old or too limited : ") + l.name 
+                                + " is " + std::to_string (value) + ", glgrib needs " + std::to_string (l.need));
+    }
 }
 
 

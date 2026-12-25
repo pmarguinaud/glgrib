@@ -1450,7 +1450,7 @@ public:
   {
     bool on = false;
     OptionsFont font = OptionsFont (0.02f);
-    OptionNumberFormat format = "%+06.2f";
+    OptionNumberFormat format = "%.0f";
   } labels;
   struct
   {
@@ -1476,7 +1476,9 @@ public:
   {
     DESC (on,                Display grid);
     DESC (visible.on,        Grid is visible);
-    DESC_R (resolution, 2, 1800, Grid resolution : number of latitude bands);
+    DESC_R (resolution, 2, 1800, Grid resolution : number of latitude bands (if dlat or dlon is 0));
+    DESC_R (dlat, 0, 90,     Latitude interval in degrees : parallels at multiples of dlat (0 : use resolution));
+    DESC_R (dlon, 0, 180,    Longitude interval in degrees : meridians at multiples of dlon (0 : use resolution));
     DESC_R (interval, 1, 1800,   Interval between non dashed lines);
     DESC_R (dash_length, 1e-3, 360, Dash length in degrees);
     DESC_R (points, 2, 100000,   Number of points along a parallel);
@@ -1488,6 +1490,8 @@ public:
     DESC (labels.lon,        Longitude of latitude labels);
     DESC (labels.lat,        Latitude of longitude labels);
     DESC (labels.angle,      Angle of labels);
+    DESC (labels.format,     Format (printf) of labels : one conversion e f g E F G a A);
+    DESC (labels.nswe.on,    North/South/West/East labels instead of +/-);
     INCLUDE (labels.font);
     DESC (labels.collision.on, Hide labels which overlap a label drawn before);
   }
@@ -1497,6 +1501,8 @@ public:
     bool on = true;
   } visible;
   int resolution = 9;
+  float dlat = 0.0f;
+  float dlon = 0.0f;
   int points = 200;
   int interval = 2;
   float dash_length = 4.0f;
@@ -1509,6 +1515,11 @@ public:
     OptionLongitude lon = 0.0f;
     OptionLatitude lat = 0.0f;
     float angle = 0.0f;
+    OptionNumberFormat format = "%+4.0f";
+    struct
+    {
+      bool on = false;
+    } nswe;
     OptionsFont font = OptionsFont (0.03125f);  // 3D labels : 25 pixels at 800 pixels
     struct
     {

@@ -10,6 +10,10 @@ uniform int resolution = 10;
 uniform int nn = 100;
 uniform int do_lat = 0;
 uniform int interval = 4;
+uniform float dlat = 0.0f;   // Degrees; 0 : use resolution
+uniform float dlon = 0.0f;
+uniform int klat0 = 0;       // Index of the first parallel, of the first meridian
+uniform int klon0 = 0;
 
 #include "schmidt.h"
 #include "projection.h"
@@ -45,6 +49,22 @@ void main()
 
   float lon = 2.0f * pi * float (ilon) / float (nlon);
   float lat = 0.5f * pi * float (ilat) / float (nlat / 2.0f) - 0.5 * pi;
+
+  // Parallels at multiples of dlat
+  if ((do_lat == 0) && (dlat > 0.0f))
+    {
+      int k = klat0 + gl_VertexID / (nn + 1);
+      lat = radians (float (k) * dlat);
+      grid_vs.dashed = (abs (k) % interval) != 0 ? 1.0f : 0.0f;
+    }
+
+  // Meridians at multiples of dlon
+  if ((do_lat == 1) && (dlon > 0.0f))
+    {
+      int k = klon0 + gl_VertexID / (nn / 2 + 1);
+      lon = radians (float (k) * dlon);
+      grid_vs.dashed = (abs (k) % interval) != 0 ? 1.0f : 0.0f;
+    }
 
   grid_vs.vertexPos = posFromLonLat (vec2 (lon, lat));
 

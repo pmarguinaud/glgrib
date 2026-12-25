@@ -12,9 +12,10 @@ are left to the opengl topic, and G9, G10 and the format of the default image (G
 maintainer.
 The decisions taken since (G-a, GP11, GP9) are implemented too: see the section
 "Decisions G-a, GP11, GP9". The last section, "Web Mercator precision and image channels",
-finishes two items of G11 and G8 that needed no decision.
+finishes two items of G11 and G8 that needed no decision. Decision Q10 (a warning for height
+units neither metres nor geopotential) is the last section.
 
-`tools/check.sh` checks each fix (35 cases in the first pass, 77 now, all passing). `tools/fixfig.sh` makes the
+`tools/check.sh` checks each fix (35 cases in the first pass, 92 now, all passing). `tools/fixfig.sh` makes the
 figures below (before: master; after: this branch).
 
 | # | Status | Before | After |
@@ -217,10 +218,14 @@ This list was written after the first pass; it is now up to date (2026-12-25).
   drawn.
 - The shell command `set` does not apply the implication of G-a (`--landscape.color` alone sets
   `uniform.on`); see "Decisions G-a, GP11, GP9".
+- The orographies of the test data (T479, T1798 `Z.grb`) and the harmonics have units `unknown`:
+  since Q10 they print the height units warning (last section). Setting their units (for example
+  `paramId=228002`, orography in m) would silence it; the data files were not changed.
 
 Done since the first pass, and so no longer left: the colour marker (`uniform.on`, G-a), heights
 in metres (GP11), JPEG and the default image format (GP9), the mesh (G-b: the maintainer keeps the
-500-row default mesh), Web Mercator in float and RGB/RGBA detection (last section). Handled
+500-row default mesh), Web Mercator in float and RGB/RGBA detection, the warning for unknown height
+units (Q10; last two sections). Handled
 elsewhere: `landscape.on` off then on lost the options; this is fixed for all layers by the lines
 topic (N9, on lines-fixes), not on this branch.
 
@@ -257,7 +262,7 @@ same pictures.
 and h in metres. `heightToMetre` (in `FieldMetadata.h`) converts the height field: geopotential
 (units `m**2 s**-2`, or an FA name containing `GEOPOTENTIEL`) is divided by g = 9.80665; any other
 field is taken as metres (the T479 and T1798 orographies of the tests have unknown units and are in
-metres). This is the conversion of the vertical sections' `heightFactor`, without its error on
+metres); since decision Q10, with a warning (last section). This is the conversion of the vertical sections' `heightFactor`, without its error on
 unknown units, since a height field of any units must still draw. Sea level (h = 0) is radius 1,
 missing values are drawn at sea level, and two layers with relief agree whatever their extremes.
 
@@ -580,6 +585,78 @@ and `citylight`, `glob025verticaltke`, `joachim`, `palette_values`, `palette_val
 above) and 9 tests by 1 to 16 pixels, as from run to run (`isofill_level`, `obstrackaircraft`,
 `precipeurope`, `ssmigeopointlatlon`, `ssmigeopoints`, `ssmigeopointspolar`, `stream_eurat01`,
 `stream_glob025`, `stream_lambert`).
+
+## Reference images updated
+
+None.
+
+# Decision Q10: warning for unknown height units
+
+The maintainer answered Q10 "warn" (`share/doc/decisions/ANSWERS.md`): with GP11, a height field
+whose units are neither metres nor geopotential was taken as metres without a message.
+
+**Change** (`2434bae1`). `warnHeightUnits` (in `FieldMetadata.h`, next to `heightToMetre`) prints,
+in the usual form of glgrib's warnings (a line on the standard error starting with `Warning:`):
+
+```
+Warning: height field S105TEMPERATURE in units 'K', taken as metres
+```
+
+The field is named as elsewhere (`getName`: FA name, short name or GRIB2 numbers). Nothing is said
+for `m`, `gpm` (geopotential metres) and geopotential (units `m**2 s**-2`, or an FA name containing
+`GEOPOTENTIEL`). The height is still taken as metres, so no image changes. The warning is printed
+once per height field, where it is loaded: the landscape relief (`Landscape.cc`), the height of a
+scalar or vector field, its own or from `geometry.height.path` (`FieldPacked::setHeightScale`), and
+the height of contours (`FieldContour.cc`, once before the contouring, not per point). A field of
+several time steps warns once per step (`tharmonic4`: one per harmonic). The vertical sections keep
+their own conversion, which raises an error on unknown units.
+
+## Checks
+
+`tools/check.sh` gains 15 cases (now 92, all passing; same command as above). They use the T479
+orography with the units of a temperature (`paramId=130`), a height (`3008`) and a geopotential
+(`129`), set with `grib_set`:
+
+```
+## Q10 : height fields neither in metres nor geopotential : warning, taken as metres
+ok     landscape, units K : one warning
+ok     warning names the field and its units
+ok     landscape, units unknown : one warning
+ok     landscape, units m : no warning
+ok     landscape, geopotential : no warning
+ok     units K still taken as metres (same image as m)
+ok     field as its own height, units K : one warning
+ok     field as its own height, units m : no warning
+ok     field as its own height, geopotential : none
+ok     field, height.path in K : one warning
+ok     field in K, height.path in m : no warning
+ok     contour, units K : one warning
+ok     contour, units m : no warning
+ok     contour, geopotential : no warning
+ok     contour, units K taken as metres (same as m)
+```
+
+## Tests that print the warning
+
+All 207 tests rendered in `merge-render/landscape-q10` (prefix with the default JPEG). No test
+failed. 11 tests print the warning, all the tests with a height:
+
+| Test | Height field | Units | Warnings |
+|---|---|---|---|
+| `land_orography`, `orography_height`, `reliefshading`, `verticalrelief` | orography `SFX.ZS` | `unknown` | 1 |
+| `contour_height` | orography `SFX.ZS` (contour and raster) | `unknown` | 2 (one per field) |
+| `harmonic`, `harmonic_stretch`, `tharmonic2` | harmonic `SPEC.+0008.+0004` | `unknown` | 1 |
+| `tharmonic4` | 41 harmonics `SPEC.+0020.-0020` to `+0020` | `unknown` | 41 (one per step) |
+| `height_scalar` | temperature `S105TEMPERATURE` | `K` | 1 |
+| `height_vector` | wind speed (`S105WIND.U.PHYS`) | `m s**-1` | 1 |
+
+## Render comparison
+
+Compared with `merge-render/landscape-left`: no image changes. 15 tests differ by at least one
+pixel, 8 with fuzz 3 %, all known noise: `mpihalo`, `streammotion` and `ptypefixed` (44 pixels), and
+`joachim`, `palette_values`, `palette_values_grad`, `precipeurope`, `precipfixed` (1 to 8 pixels
+with fuzz 3 %); without fuzz only, `isofill_level`, `obstrackaircraft`, `ssmigeopointlatlon`,
+`ssmigeopointspolar`, `stream_eurat01`, `stream_glob025`, `stream_lambert` (1 to 23 pixels).
 
 ## Reference images updated
 

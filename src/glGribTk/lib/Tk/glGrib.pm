@@ -92,6 +92,13 @@ sub optionsToList
   return @list;
 }
 
+# Class of the widget of an option type the GUI does not know (type without its non-letters)
+sub unknownType
+{
+  my $type = shift;
+  return ($type =~ m/LIST$/o) ? 'glGribSTRINGLIST' : 'glGribSTRING';
+}
+
 sub eqOptions
 {
   my ($o1, $o2) = @_;
@@ -108,6 +115,8 @@ sub eqOptions
   my $v2 = $o2->[3];
 
   my $class = "Tk::glGrib$type";
+  # A type unknown to the GUI : compared as a string, or a list of strings
+  $class = 'Tk::' . &unknownType ($type) unless (&exists ($class));
 
   return $class->eq ($v1, $v2);
 }
@@ -262,7 +271,8 @@ sub create
     {
       my $type = $opts->[1];
       $type =~ s/[^A-Z]//go;
-      $default = "glGrib$type" if (&exists ("Tk::glGrib$type"));
+      # A type unknown to the GUI : a string entry, or a list of strings
+      $default = &exists ("Tk::glGrib$type") ? "glGrib$type" : &unknownType ($type);
     }
 
   $class = $default 

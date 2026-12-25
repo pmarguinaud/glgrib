@@ -302,6 +302,48 @@ check "\$HOME/.glGribrc is searched" "$W/home/.glGribrc/glGrib.db" \
 echo "## L13 : code"
 check "MD5 digest read twice" "900150983CD24FB0D6963F7D28E17F72 900150983CD24FB0D6963F7D28E17F72" "$($P md5 2>&1)"
 
+echo "## L7 : values decoded as double (codes_get_float_array left as a decision)"
+check "t1798/SURFNEBUL.BASSE.grb : values of the double decoding" "extrema equal ; maxrel 0" \
+      "$($P decode $D/t1798/SURFNEBUL.BASSE.grb 2>&1 | grep -o 'extrema equal ; maxrel 0')"
+
+echo "## L7 : user selectors and the index"
+cat $D/t850.grb $D/z500.grb $D/t850.grb > $W/dup.grb
+selectors ()
+{
+  local f=$1
+  shift
+  $P select shared $f "$@" > $W/shared.txt 2>&1
+  $P select fresh  $f "$@" > $W/fresh.txt 2>&1
+  if cmp -s $W/shared.txt $W/fresh.txt
+  then
+    echo "same $(grep -c exception $W/shared.txt)"
+  else
+    diff $W/shared.txt $W/fresh.txt | head -3
+  fi
+}
+check "joachim_surf.grib : 30 selectors, index = search from the start (13 errors)" "same 13" \
+      "$(selectors $D/joachim_surf.grib rank=3 indicatorOfParameter=165 stepRange=24 shortName=10u 'shortName="msl",stepRange=18' \
+         level=0 rank=25 rank=1 rank=26 rank=x level=abc foo=1 stepRange=18,rank=6 typeOfLevel=surface,stepRange=12 \
+         'level="0"' 'stepRange="24"' indicatorOfTypeOfLevel=sfc paramId=151 level=00 foo=abc,stepRange=99 \
+         shortName=10u,level=abc paramId=165,level=abc paramId=999,level=abc paramId=165,foo paramId=165,rank=x \
+         paramId=165,stepRange=36 paramId=165,rank=4 step=24,shortName=2t step=abc shortName=10u,step=36)"
+check "wgust_ens.grib : 7 selectors (4 errors)" "same 4" \
+      "$(selectors $D/wgust_ens.grib rank=10 number=3 shortName=10fg6,number=4,step=150 rank=153 number=2,step=abc \
+         paramId=49,stepRange=144-150,number=3 step=150)"
+check "ghtuv.grib : 4 selectors" "same 0" \
+      "$(selectors $D/ghtuv.grib shortName=u,level=700 shortName=v,level=700 shortName=v,level=300 paramId=130)"
+check "file with a duplicate : 4 selectors" "same 0" \
+      "$(selectors $W/dup.grb rank=3 'shortName="t"' 'shortName="t",rank=3' rank=2)"
+(cd $W && strace -f -e trace=openat,read,close -o st.txt $P select shared $D/joachim_surf.grib rank=25 shortName=tp,stepRange=30 \
+          shortName=2t,stepRange=36 shortName=10u,stepRange=36 stepRange=36,shortName=10v > /dev/null 2>&1)
+bytes=$(awk '/openat.*joachim/ {fd[$NF] = 1; next} match ($2, /^(read|close)\(([0-9]+)/, m) && (m[2] in fd) {if (m[1] == "read") s += $NF; else delete fd[m[2]]} END {print s}' $W/st.txt)
+check "5 selectors on joachim_surf.grib read less than 1.5 times the file (4.7 times before)" yes \
+      "$(awk -v b=$bytes -v s=$(stat -c %s $D/joachim_surf.grib) 'BEGIN {print (b < 1.5 * s) ? "yes" : "no"}')"
+
+echo "## L13 : request structure of load"
+check "Loader::load takes a Loader::Request" "1 0" \
+      "$(grep -c 'void load (BufferPtr<float> \*, const Request &' $G/include/glGrib/Loader.h) $(grep -c 'int = 1, int = 0' $G/include/glGrib/Loader.h)"
+
 rm -rf "${W:?}"
 
 echo

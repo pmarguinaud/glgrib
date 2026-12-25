@@ -22,6 +22,7 @@
 #include <atomic>
 #include <type_traits>
 #include <dirent.h>
+#include <sys/resource.h>
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 #include "glGrib/Loader.h"
@@ -200,6 +201,68 @@ void shift (const std::string & in, const std::string & out)
   codes_handle_delete (h);
 }
 
+// Values loaded by the loader against codes_get_double_array : extrema, largest relative
+// difference, growth of the peak memory per point during the first load of the values
+void decode (const std::string & file)
+{
+  glGrib::Loader ld;
+  ld.setSize (4);
+  glGrib::OptionsGeometry og;
+  glGrib::FieldMetadata meta;
+  glGrib::BufferPtr<float> val;
+  ld.load (nullptr, glGrib::OptionFieldRef (file), og, &meta);
+  struct rusage r0, r1;
+  getrusage (RUSAGE_SELF, &r0);
+  ld.load (&val, glGrib::OptionFieldRef (file), og, &meta);
+  getrusage (RUSAGE_SELF, &r1);
+  codes_handle * h = ld.handleFromFile (file)->getCodesHandle ();
+  size_t len = 0;
+  codes_get_size (h, "values", &len);
+  std::vector<double> v (len);
+  codes_get_double_array (h, "values", v.data (), &len);
+  double maxrel = 0.0;
+  float vmin = +std::numeric_limits<float>::max (), vmax = -std::numeric_limits<float>::max ();
+  float dmin = vmin, dmax = vmax;
+  for (size_t i = 0; i < len; i++)
+    {
+      const float d = v[i];
+      if (d != val[i])
+        maxrel = std::max (maxrel, std::abs (double (val[i]) - v[i]) / std::abs (v[i]));
+      vmin = std::min (vmin, val[i]); vmax = std::max (vmax, val[i]);
+      dmin = std::min (dmin, d); dmax = std::max (dmax, d);
+    }
+  std::cout << file.substr (file.find_last_of ('/') + 1) << " : " << len << " points ; extrema "
+            << ((vmin == dmin) && (vmax == dmax) ? "equal" : "differ") << " ; maxrel " << maxrel 
+            << " ; memory " << (1024.0 * (r1.ru_maxrss - r0.ru_maxrss)) / len << " bytes per point" << std::endl;
+}
+
+// Message found by each selector in the shared container of the file (the index of the
+// loader) or in a new container each time (search from the start of the file)
+void select (const std::string & mode, const std::string & file, const std::vector<std::string> & sel)
+{
+  for (const auto & ext : sel)
+    {
+      std::cout << ext << " -> ";
+      glGrib::Container * cont = glGrib::Container::create (file, mode == "shared");
+      try
+        {
+          codes_handle * h = cont->getHandleByExt (ext);
+          const void * msg = nullptr;
+          size_t len = 0;
+          codes_get_message (h, &msg, &len);
+          glGrib::MD5 ctx;
+          ctx.update (msg, len);
+          std::cout << ctx.asString () << std::endl;
+          codes_handle_delete (h);
+        }
+      catch (const std::exception & e)
+        {
+          std::cout << "exception: " << e.what () << std::endl;
+        }
+      glGrib::Container::remove (cont);
+    }
+}
+
 }
 
 int main (int argc, const char * argv[])
@@ -243,6 +306,15 @@ int main (int argc, const char * argv[])
                         << " field[0].path " << opts.field[0].path.size () << " parse " << ok << std::endl;
             }
         }
+      else if (which == "decode")
+        {
+          for (const auto & f : args)
+            decode (f);
+        }
+      else if (which == "select")
+        {
+          select (args[0], args[1], std::vector<std::string> (args.begin () + 2, args.end ()));
+        }
       else if (which == "md5")
         {
           // The digest of a context read twice
@@ -274,7 +346,7 @@ int main (int argc, const char * argv[])
         }
       else
         {
-          std::cerr << "Usage: probe meta|timing|fdleak|iterate|grok|resolve|shift|diff|interp ARGS" << std::endl;
+          std::cerr << "Usage: probe meta|timing|fdleak|iterate|grok|resolve|shift|diff|interp|decode|select ARGS" << std::endl;
           return 1;
         }
     }

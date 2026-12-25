@@ -15,6 +15,11 @@ public:
   virtual void run (Shell * = nullptr);
   virtual void updateWindows ();
   Render * getWindowById (int);
+  // w if it is still in the set, else nullptr
+  Render * getWindow (Render * w) 
+  {
+    return find (w) != end () ? w : nullptr;
+  }
   Render * getFirstWindow () 
     { 
       WindowSet::iterator it = begin ();

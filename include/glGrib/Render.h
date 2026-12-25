@@ -89,9 +89,11 @@ public:
   int id () const { return id_; }
 
   bool isMaster () const { return master; }
-  void setMaster () { master = true; }
+  void setMaster () { master = true; masterRank = ++masterCount (); }
   void unsetMaster () { master = false; }
-  void toggleMaster () { master = ! master; }
+  void toggleMaster () { if (master) unsetMaster (); else setMaster (); }
+  // Order in which windows became master : the last one wins
+  int getMasterRank () const { return masterRank; }
   virtual void setOptions (const OptionsRender &) = 0;
   const OptionsRender getOptions () { return opts; }
   void startShell ()
@@ -146,6 +148,8 @@ private:
   bool cloned = false;
   bool cleared = false;
   bool master = false;
+  int masterRank = 0;
+  static int & masterCount () { static int count = 0; return count; }
   OptionsRender opts;
   bool next = false; // Next field
   bool prev = false; // Prev field

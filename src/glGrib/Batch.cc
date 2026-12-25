@@ -85,12 +85,9 @@ void Batch::run (Shell * shell)
     
       while (1)
         {
-          e = cont1->getNextExt (e);
+          e = Container::getNextCommonExt (cont1, cont2, e);
           if (e == "")
             break;
-
-          if (! cont2->hasExt (e))
-            continue;
 
           auto fopts = sopts.field[0];
 
@@ -110,8 +107,10 @@ void Batch::run (Shell * shell)
 
 
     }  
-  else if (sopts.review.on && sopts.review.path->size ())
+  else if (sopts.review.on)
     {
+      if (sopts.review.path->size () == 0)
+        throw std::runtime_error (std::string ("Option --review.path is required"));
       auto cont = Container::create (sopts.review.path, true);
       cont->buildIndex ();
       

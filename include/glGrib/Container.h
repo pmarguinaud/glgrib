@@ -21,6 +21,8 @@ public:
   virtual void buildIndex () = 0;
   virtual const std::string & getNextExt (const std::string &) = 0;
   virtual const std::string & getPrevExt (const std::string &) = 0;
+  // Next (step +1) or previous (step -1) field of cont1 after ext that cont2 also has ("" : none)
+  static const std::string getNextCommonExt (Container *, Container *, const std::string &, int = +1);
   class _iterator 
   {
   public:

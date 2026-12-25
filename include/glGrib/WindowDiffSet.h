@@ -17,6 +17,7 @@ public:
 private:
   Container * cont1 = nullptr;
   Container * cont2 = nullptr;
+  Render * gwindow1 = nullptr, * gwindow2 = nullptr; // Difference, field of file 2; nullptr once closed
   std::string ext = "";
 };
 

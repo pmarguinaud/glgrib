@@ -13,17 +13,20 @@ void WindowSet::handleMasterWindow ()
 {
   const Render * wl = nullptr;
   
+  // The window made master last, not the first one in the set (ordered by address)
   for (auto w : *this)
-    if (w->isMaster ())
-      {
-        if (wl != nullptr)
-          w->unsetMaster ();
-        else
-          wl = w;
-      }
+    if (w->isMaster () && ((wl == nullptr) || (w->getMasterRank () > wl->getMasterRank ())))
+      wl = w;
+  for (auto w : *this)
+    if (w->isMaster () && (w != wl))
+      w->unsetMaster ();
   if (wl != nullptr)
     for (auto w : *this)
-      w->getScene ().setViewOptions (wl->getScene ().getViewOptions ());
+      {
+        // setViewOptions may rebuild buffers (vector arrows...)
+        auto cg = w->getContext ();
+        w->getScene ().setViewOptions (wl->getScene ().getViewOptions ());
+      }
 }
 
 void WindowSet::runShell (Shell ** _shell, bool render)
@@ -36,6 +39,9 @@ void WindowSet::runShell (Shell ** _shell, bool render)
           shell = &ShellRegular::getInstance ();
           shell->setup (w->getScene ().getOptions ().shell);
           shell->start (this);
+          // Held until the end of the pass, as if the shell had been started before (run)
+          if (render && shell->started ())
+            shell->lock ();
         }
   
       if (render)
@@ -85,7 +91,8 @@ void WindowSet::updateWindows ()
         continue;
 
       int rank = w->getScene ().getCurrentFieldRank ();
-      auto fopts = opts.field[rank];
+      // The current options of the field (keys, shell), not those of the command line
+      auto fopts = f->getOptions ();
 
       float slot = std::max (0.0f, std::min (float (f->getSlotMax ()-1), f->getSlot ()+d));
       fopts.slot = slot;
@@ -99,9 +106,15 @@ void WindowSet::run (Shell * shell)
 {
   while (! empty ())
     {
+      // One lock for the main thread : the shell thread runs its commands between two passes
+      // (and during the swaps, see Window::run)
+      if (shell && shell->started ())
+        shell->lock ();
       handleMasterWindow ();
       updateWindows ();
       runShell (&shell);
+      if (shell && shell->started ())
+        shell->unlock ();
     }
 }
 

@@ -24,7 +24,7 @@ WindowReviewSet::WindowReviewSet (const Options & o)
   opts_.field[0].path.resize (1);
   opts_.field[0].path[0] = opts.review.path + "%" + ext;
 
-  createWindow (opts_);
+  gwindow = createWindow (opts_);
 }
 
 const std::string WindowReviewSet::getNextExt () const
@@ -39,7 +39,7 @@ const std::string WindowReviewSet::getPrevExt () const
 
 void WindowReviewSet::updateWindows ()
 {
-  Render * gwindow = getWindowById (0);
+  gwindow = getWindow (gwindow);
   if (gwindow == nullptr)
     return;
 

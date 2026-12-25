@@ -274,6 +274,20 @@ void glGrib::Container::remove (glGrib::Container * cont)
     delete cont;
 }
 
+const std::string glGrib::Container::getNextCommonExt (glGrib::Container * cont1, glGrib::Container * cont2,
+                                                       const std::string & ext, int step)
+{
+  // Skip the fields of cont1 missing from cont2, without starting again from the first field
+  std::string e = ext;
+  while (1)
+    {
+      e = step > 0 ? cont1->getNextExt (e) : cont1->getPrevExt (e);
+      if ((e == "") || cont2->hasExt (e))
+        break;
+    }
+  return e;
+}
+
 glGrib::Container * glGrib::Container::create (const std::string & file, bool keep)
 {
   glGrib::Container * cont = keep ? contCache.get (file) : nullptr;

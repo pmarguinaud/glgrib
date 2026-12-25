@@ -18,30 +18,37 @@ Then the decisions X4 and TP9 were implemented (section "Decisions X4 and TP9"):
 `CHECK=1`, multisampling off and exact comparison with a baseline. With it, every test
 reproduces exactly; the only exception found, the particles, was a data race, now fixed.
 
+Last, the items left without a decision were done (section "Remaining items"): no colon in the
+frame name of `offscreen_format`, tests for `review` and `arrowkey`, and a check script for the
+GLFW window under Xvfb.
+
 | # | Problem | Status | How |
 |---|---------------------------|----------|---------------------------------------|
 | T1 | `mpihalo` random; `streammotion` follows the wall clock | fixed | `srand (1)`; offscreen, time = frame / `stream.motion.fps` (default 25) |
 | T1 | MSAA noise of 20 tests | done (X4, TP9) | check mode `CHECK=1`: MSAA off, exact comparison; documentation images keep MSAA |
 | T1 | `particle_stream` divergence | fixed (X4, TP9) | a data race in `FieldParticle` (`std::vector<bool>` written by OpenMP threads) |
-| T2 | no automatic check | done (TP9); TP10 left | `CHECK=1 BASE=<dir>` in `runtest.pl` and `renderall.sh` |
-| T3, T4 | stale references, weight | decision (TP10) | |
+| T2 | no automatic check | done (TP9); TP10 deferred | `CHECK=1 BASE=<dir>` in `runtest.pl` and `renderall.sh` |
+| T3, T4 | stale references, weight | deferred (TP10) | |
 | T5 | missing field, bad selector, no image: exit status 0 | fixed in `runtest.pl` | a test fails on a non-zero status, on `Cannot load field`, or without image |
 | T5 | `shell_batch` writes no image; `shell` does not run the shell | fixed | both run a script (`scripts/tests/*.in`) with `snapshot` |
 | T5 | `fatal.on` aborts (status 134) | left to windows (W7) | test `fatal_missing` accepts any failure |
-| T6 | `Author`/`Time` in the PNG | decision (TP13, O18) | |
-| T7 | no CI | decision (TP11) | |
+| T6 | `Author`/`Time` in the PNG | done on opengl-fixes (X2) | comes with the merge; `runtest.pl` passes `--render.offscreen.metadata.off` there (Q5) |
+| T7 | no CI | deferred (TP11) | |
 | T8 | `HELP=1` stops at `0`; `die` exit statuses; deletes `TEST*.png` in the current directory; `NAME=all` stops at the first failure; `die` without name; `convert` unchecked; dead code; `glGrib.db` / `~/.glGribrc` | fixed | each test in `test.run/<name>`, `HOME` set there, `Resolve` reads `$HOME` |
 | T8 | the 207 declarations in one Perl list | left | moving them is a change of layout, not a fix; not asked by TP4 |
 | T9 | hand-made GPU lines lost; `gauss_greenwich` missing; `MPI.md` changes | fixed | `share/doc/glgrib/gpus.md`; pages regenerated; seed |
 | T10 | `debug`, `shell` test nothing | fixed | `debug` checks its output; `shell` runs a script |
 | T11 | no test for `POLAR_SOUTH`, `rotate_earth`, `field[3]`, `%D`/`%F`, `fatal.on`, bindings | fixed | 5 tests, `scripts/tests/bindings.sh` |
-| T11 | GLFW window, `arrowkey`, `review`, Tk | left | need a display (CI decision TP11) or were not in TP8 |
+| T11 | `arrowkey`, `review` | fixed | 2 tests |
+| T11 | GLFW window | fixed outside `runtest.pl` | `scripts/tests/window.sh DISPLAY` (Xvfb); in CI: TP11, deferred |
+| T11 | Tk interface | left | needs a display and a script of Tk events; not in TP8 |
+| T11 | `:` in the name of the `offscreen_format` frame | fixed | the colons of `%D` are removed after the check of the name |
 | T12 | AE −1 on size change; lost frames; `Cannot load field` dropped | fixed | `scripts/tests/{renderall.sh,mkreport.pl}` |
 
 Shared problems: the exit status 134 of `fatal.on` (an uncaught exception in `main`) belongs to
-windows W7 and is not changed here. Whether glgrib itself should exit with a non-zero status
-when a field cannot be loaded is a behaviour choice; this branch detects the message in the
-driver instead (TP3), and glgrib still exits with 0.
+windows W7 and is not changed here. glgrib exits with status 1 when a field cannot be loaded on
+branch shell-fixes (HD3); this branch also detects the message in the driver (TP3), which stays
+useful with the merge.
 
 # Changes
 
@@ -109,7 +116,7 @@ are not shown. `check.sh` regenerates the pages and compares them with the track
 | `polar_south` | `POLAR_SOUTH` projection |
 | `rotate_earth` | `scene.rotate_earth`, 2 frames |
 | `t1198_4f` | 4 fields (`field[3]`): the 3 cloud layers of `t1198_3l` and orography contours |
-| `offscreen_format` | `--render.offscreen.format TEST_%N_%F_%D.png`; the name must be `TEST_0000_SURFNEBUL.TOTALE_2019:01:03_12:00:00.png` |
+| `offscreen_format` | `--render.offscreen.format TEST_%N_%F_%D.png`; the name must be `TEST_0000_SURFNEBUL.TOTALE_2019:01:03_12:00:00.png` (renamed afterwards, see "Remaining items") |
 | `fatal_missing` | missing file with `fatal.on`: must fail |
 
 `scripts/tests/bindings.sh` loads a field with the Perl and the Python bindings under EGL, takes
@@ -255,15 +262,74 @@ differ by 1 to 38 pixels, all MSAA noise of the known tests (`citylight`, `ptype
 `particle_stream` 1 pixel, `stream_*`, `palette_values*`, ...); with `-fuzz 3%` the largest is
 38 pixels (`ptypefixed`). No reference image changes.
 
+# Remaining items
+
+The items of the first "What is left" that needed no decision.
+
+## The name of the `offscreen_format` frame
+
+glgrib writes the date of `%D` with colons (`2019:01:03_12:00:00`), and its format codes (`%N`,
+`%D`, `%F`) cannot choose another date format. The colons were in the name of a tracked reference
+file: fine on Linux, not on the file systems of Windows. `runtest.pl` still checks the name that
+glgrib wrote (`%check`, `images`: `TEST_0000_SURFNEBUL.TOTALE_2019:01:03_12:00:00.png`), then
+removes the colons from the names of the frames, before the GIF, `SAVE`, `BASE` and `COMP`. The
+reference is now `TEST_0000_SURFNEBUL.TOTALE_20190103_120000.png` (`git mv`, same image) and
+`MISC.md` follows. glgrib itself is not changed.
+
+## `review`, `arrowkey`
+
+| Test | What |
+|---|---|
+| `review` | `--review.on --review.path share/glgrib/testdata/uv200.grib`: one frame per field of the file (u and v, 2 frames) |
+| `arrowkey` | the vector field of the test `vector` with `--arrowkey.on --arrowkey.units m/s`: the reference arrow, bottom right |
+
+The pages `MISC.md` and `VECTOR.md` are regenerated. With a GRIB file, `review` writes as title
+the extension of the field in its index (`255/255/255` for this file); the test
+does not turn the title on. This is the existing behaviour, not changed here.
+
+![`review` (2 frames), `arrowkey`](fig/newtests2.png)
+
+## The GLFW window
+
+`scripts/tests/window.sh DISPLAY [WORK]` (model: `bindings.sh`) tests the GLFW backend on an X
+display. If no server answers on `DISPLAY`, it starts `Xvfb` there and stops it at the end.
+
+- The window, driven by a shell script (`snapshot`, `sleep 4`, `snapshot`, `close`): exit
+  status 0, two snapshots of 800 × 800 with more than 1000 colours, identical.
+- The same with three `Right` keys sent by `xdotool` (`windowfocus --sync`) after the first
+  snapshot: the view moves, the snapshots differ (skipped if `xdotool` is missing).
+- The GLFW offscreen backend (`--render.backend glfw --render.offscreen.on`): one frame.
+
+It takes 14 s, and passed 8 runs out of 8 on `:357` and `:358` (Mesa llvmpipe under Xvfb). It is
+not a test of `runtest.pl`, and nothing runs it automatically: running it in CI is part of TP11,
+deferred. The Tk interface still has no test (it would need a script of Tk events).
+
+## Checks
+
+`tools/check.sh` gains 5 checks and one is changed (67 in all, 0 failure): the frame of
+`offscreen_format` is `TEST_0000_SURFNEBUL.TOTALE_20190103_120000.png`; with a format without
+`%D` the test fails (`unexpected image names`); `review` passes with 2 different frames;
+`arrowkey` passes, and its frame differs from the same run with `--arrowkey.off`;
+`window.sh` on `${WINDOW_DISPLAY:-:357}` passes.
+
+## Render
+
+A normal render (MSAA on) of all tests, compared with the render of `tests-fixes` before this
+work: 214 tests (2 new), 635 frames, no failed test. The frame of `offscreen_format` has its new
+name and is identical (AE 0); the new tests add 3 frames. 44 frames of 20 tests differ by 1 to 44
+pixels: the known MSAA noise (`citylight`, `particle_stream`, `ptypefixed`, `stream_*`,
+`palette_values*`, `ssmigeopoint*`, ...); the changes are in the driver and cannot change pixels.
+No reference image changes; the references of `review` and `arrowkey` are added.
+
 # What is left
 
-- Decisions: references (TP10), PNG metadata (TP13, also O18), CI (TP11). MSAA (X4, TP12) and
-  the automatic check (TP9) are done.
-- `fatal.on` exits by an uncaught exception (status 134): windows W7.
-- glgrib still exits with 0 when a field cannot be loaded; the driver catches it.
-- `offscreen_format` puts colons in a tracked file name (the date of `%D`, as glgrib writes it):
-  fine on Linux, not on Windows file systems.
-- The tests are still one Perl list; the GLFW window, `arrowkey`, `review` and the Tk interface
-  have no test.
+- Deferred by the maintainer: the references (TP10) and CI (TP11), with the automatic run of
+  `window.sh` and `bindings.sh`.
+- With the merge of other branches: the PNG metadata (`Author`, `Time`) is done on opengl-fixes
+  (X2), where `runtest.pl` passes `--render.offscreen.metadata.off` (Q5); glgrib exits with
+  status 1 when a field cannot be loaded on shell-fixes (HD3); the exit status of `fatal.on`
+  (an uncaught exception, 134) is windows W7.
+- The Tk interface has no test.
+- The 207 declarations stay one Perl list (layout only, not wanted).
 - The check mode needs a baseline rendered on the same machine: frames without MSAA are exact
   run to run, not across drivers or GPUs.

@@ -178,9 +178,7 @@ enum
 const std::vector<Window::KeyBinding> & Window::getKeyBindings ()
 {
 #define KEY(mm, k, repeat, desc, action) \
-  { mm, GLFW_KEY_##k, #k, repeat, desc, [] (Window & w) { w.action; }, false }
-#define KEYFIX(mm, k, desc, action) \
-  { mm, GLFW_KEY_##k, #k, true, desc, [] (Window & w) { w.action; }, true }
+  { mm, GLFW_KEY_##k, #k, repeat, desc, [] (Window & w) { w.action; } }
 
   static const std::vector<KeyBinding> bindings = 
   {
@@ -255,21 +253,11 @@ const std::vector<Window::KeyBinding> & Window::getKeyBindings ()
     KEY (NONE,    L      , false, "Turn on/off the light"                                , toggleLight ()),
     KEY (CONTROL, L      , false, "Make current window master window"                    , toggleMaster ()),
 
-    // With the hidden option --render.fixlandscape.on; Ctrl-arrows rotate the camera (see WINDOWS.md, WP12)
-//  KEYFIX (CONTROL, UP   , "Move landscape northward"                               , fixLandscape (+1,  0,  0,  0)),
-//  KEYFIX (CONTROL, DOWN , "Move landscape southward"                               , fixLandscape (-1,  0,  0,  0)),
-//  KEYFIX (CONTROL, LEFT , "Move landscape westward"                                , fixLandscape ( 0, -1,  0,  0)),
-//  KEYFIX (CONTROL, RIGHT, "Move landscape eastward"                                , fixLandscape ( 0, +1,  0,  0)),
-    KEYFIX (ALT,     UP   , "Stretch landscape in latitude"                          , fixLandscape ( 0,  0, +1,  0)),
-    KEYFIX (ALT,     DOWN , "Shrink landscape in latitude"                           , fixLandscape ( 0,  0, -1,  0)),
-    KEYFIX (ALT,     LEFT , "Shrink landscape in longitude"                          , fixLandscape ( 0,  0,  0, -1)),
-    KEYFIX (ALT,     RIGHT, "Stretch landscape in longitude"                         , fixLandscape ( 0,  0,  0, +1)),
-
-    // Never reached : Ctrl-arrows rotate the camera (see WINDOWS.md, WP12)
-//  KEY (CONTROL, UP     , true , "Move light northwards"                                , rotateLightNorth ()),
-//  KEY (CONTROL, DOWN   , true , "Move light southwards"                                , rotateLightSouth ()),
-//  KEY (CONTROL, LEFT   , true , "Move light westwards"                                 , rotateLightWest ()),
-//  KEY (CONTROL, RIGHT  , true , "Move light eastwards"                                 , rotateLightEast ()),
+    // Ctrl-arrows rotate the camera, Alt-arrows move the light (decision X3)
+    KEY (ALT,     UP     , true , "Move light northward"                                 , rotateLightNorth ()),
+    KEY (ALT,     DOWN   , true , "Move light southward"                                 , rotateLightSouth ()),
+    KEY (ALT,     LEFT   , true , "Move light westward"                                  , rotateLightWest ()),
+    KEY (ALT,     RIGHT  , true , "Move light eastward"                                  , rotateLightEast ()),
 
     KEY (CONTROL, C      , false, "Clone current window"                                 , duplicate ()),
     KEY (CONTROL, P      , false, "Try next projection"                                  , nextProjection ()),
@@ -282,7 +270,6 @@ const std::vector<Window::KeyBinding> & Window::getKeyBindings ()
   };
 
 #undef KEY
-#undef KEYFIX
 
   // A key bound twice would never reach its second action
   static bool checked = false;
@@ -290,8 +277,7 @@ const std::vector<Window::KeyBinding> & Window::getKeyBindings ()
     {
       for (size_t i = 0; i < bindings.size (); i++)
         for (size_t j = 0; j < i; j++)
-          if ((bindings[i].mods == bindings[j].mods) && (bindings[i].key == bindings[j].key)
-           && (bindings[i].fixlandscape == bindings[j].fixlandscape))
+          if ((bindings[i].mods == bindings[j].mods) && (bindings[i].key == bindings[j].key))
             throw std::logic_error (std::string ("Key bound twice: ") 
                                   + getKeyName (bindings[i].mods, bindings[i].name));
       checked = true;
@@ -335,8 +321,7 @@ const std::string Window::getHelp (bool localNames)
       if (localNames)
         if (const char * n = glfwGetKeyName (b.key, 0))
           local = n;
-      add (getKeyName (b.mods, b.name), local, 
-           std::string (b.desc) + (b.fixlandscape ? " (with --render.fixlandscape.on)" : ""));
+      add (getKeyName (b.mods, b.name), local, b.desc);
     }
   add ("Escape",          "", "Close window (hold the key)");
   add ("Left click",      "", "Center view at cursor position");
@@ -371,7 +356,7 @@ void Window::onkey (int key, int scancode, int action, int mods)
     return;
 
   for (const auto & b : getKeyBindings ())
-    if ((b.key == key) && (b.mods == mods) && (b.fixlandscape == bool (opts.fixlandscape.on)))
+    if ((b.key == key) && (b.mods == mods))
       {
         if ((action == GLFW_REPEAT) && (! b.repeat))
           return;
@@ -400,28 +385,6 @@ void Window::toggleWireframe ()
 
   f->toggleWireframe ();
 
-}
-
-void Window::fixLandscape (float dy, float dx, float sy, float sx)
-{
-  OptionsLandscapePosition o = scene.getLandscapeOptions ().lonlat.position;
-
-  o.lat1 += dy * 0.01;
-  o.lat2 += dy * 0.01;
-  o.lon1 += dx * 0.01;
-  o.lon2 += dx * 0.01;
-
-  o.lat1 -= sy * 0.01;
-  o.lat2 += sy * 0.01;
-  o.lon1 -= sx * 0.01;
-  o.lon2 += sx * 0.01;
-
-  if (o.lon1 > 180.0f)
-    o.lon1 -= 360.0f;
-  if (o.lon2 > 180.0f)
-    o.lon2 -= 360.0f;
-
-  scene.setLandscapePositionOptions (o);
 }
 
 void Window::showHelp () 

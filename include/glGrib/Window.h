@@ -168,7 +168,6 @@ public:
     bool repeat;                                // also on auto-repeat
     const char * desc;
     std::function<void (Window &)> action;
-    bool fixlandscape;                          // only with render.fixlandscape.on
   };
   static const std::vector<KeyBinding> & getKeyBindings ();
   static const std::string getKeyName (int, const char *);
@@ -212,8 +211,6 @@ public:
   void toggleFullScreen ();
   void setFullScreen ();
   void showHelp ();
-
-  void fixLandscape (float, float, float, float);
 
   void moveTo (int, int);
   void zoom (double, double);

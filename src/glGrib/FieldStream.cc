@@ -68,7 +68,8 @@ void FieldStream::streamline_t::setupVertexAttributes () const
                              (const void *)(j * sizeof (float))); 
       glVertexAttribDivisor (attr, 1);
     }
-  
+
+  elements.bind ();
 }
 
 void FieldStream::streamline_t::setup 
@@ -764,7 +765,7 @@ void FieldStream::streamline_t::render
     {
       float width = view.pixelToDistAtNadir (Width);
       program->set ("width", width);
-      drawElementsInstanced (GL_TRIANGLES, {1, 0, 2, 3, 1, 2, 1, 3, 4, 1, 4, 5}, d.size);
+      elements.drawInstanced (GL_TRIANGLES, d.size);
     }
   else
     {

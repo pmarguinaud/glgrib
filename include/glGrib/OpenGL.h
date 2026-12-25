@@ -327,10 +327,24 @@ void glInit ();
 void glStart (const OptionsRender &);
 void glStop ();
 
-// Draw a small constant list of indices (instanced or not); the indices are kept
-// in an element buffer (client-side index arrays are not allowed in a core profile)
-void drawElements (GLenum, const std::vector<unsigned int> &);
-void drawElementsInstanced (GLenum, const std::vector<unsigned int> &, GLsizei, GLuint baseInstance = 0);
+// Small constant lists of indices drawn by an object (the corners of instanced
+// quads, the heads of arrows, ...), one after the other in an element buffer
+// (client-side index arrays are not allowed in a core profile). bind attaches
+// the buffer to the vertex array being set up (setupVertexAttributes); draw and
+// drawInstanced draw list k with the vertex array bound
+class OpenGLElements
+{
+public:
+  OpenGLElements (std::initializer_list<std::vector<unsigned int>>);
+  void bind () const;
+  void draw (GLenum, int k = 0) const;
+  void drawInstanced (GLenum, GLsizei, int k = 0, GLuint baseInstance = 0) const;
+private:
+  std::vector<unsigned int> ind;
+  std::vector<size_t> offset;  // List k : ind[offset[k]] to ind[offset[k+1]-1]
+  mutable OpenGLBufferPtr<unsigned int> buffer;
+};
+
 void glSetupDebug (const OptionsRender & opts);
 // With render.debug.on, throw if glGetError reports an error; where : the object drawn
 void glCheck (const std::string & where);

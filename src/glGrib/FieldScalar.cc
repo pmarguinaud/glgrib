@@ -135,6 +135,8 @@ void FieldScalar<N>::points_t::setupVertexAttributes () const
       glDisableVertexAttribArray (gattr);
       glVertexAttrib3f (gattr, 0.0f, 0.0f, 0.0f);
     }
+
+  elements.bind ();
 }
 
 // Points with height: gradient of the height on the unit sphere at each
@@ -475,7 +477,7 @@ void FieldScalar<N>::points_t::render (const View & view) const
   program->set ("factor", field->opts.scalar.points.size.factor.on);
   
   const int numberOfPoints = geometry->getNumberOfPoints ();
-  drawElementsInstanced (GL_TRIANGLES, {0, 1, 2, 2, 3, 0}, numberOfPoints);
+  elements.drawInstanced (GL_TRIANGLES, numberOfPoints);
 }
 
 template <int N>

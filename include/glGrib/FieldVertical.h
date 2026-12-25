@@ -54,6 +54,7 @@ private:
     OpenGLBufferPtr<float> lonlatbuffer;
     OpenGLBufferPtr<float> valuesbuffer;
     OpenGLBufferPtr<float> heightbuffer;
+    OpenGLElements elements {{0, 1, 2, 1, 2, 3}};
     OpenGLVertexArray<vertical_vaid> VAID;
     void setupVertexAttributes () const;
   };

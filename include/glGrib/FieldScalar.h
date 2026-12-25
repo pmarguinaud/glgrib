@@ -86,6 +86,7 @@ private:
     {
       return "SCALAR_POINTS";
     }
+    OpenGLElements elements {{0, 1, 2, 2, 3, 0}};
   };
 
   scalar_t scalar;

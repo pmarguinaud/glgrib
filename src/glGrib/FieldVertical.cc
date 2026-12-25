@@ -161,7 +161,7 @@ void FieldVertical::render (const View & view, const OptionsLight & light) const
 
   d.VAID.bind ();
 
-  drawElementsInstanced (GL_TRIANGLES, {0, 1, 2, 1, 2, 3}, (Nz - 1) * (Nx - 1));
+  d.elements.drawInstanced (GL_TRIANGLES, (Nz - 1) * (Nx - 1));
 
   d.VAID.unbind ();
 
@@ -180,6 +180,7 @@ void FieldVertical::vertical_vaid::setupVertexAttributes () const
   valuesbuffer->bind (GL_SHADER_STORAGE_BUFFER, verticalValues_idx);
   if (heightbuffer->size () > 0)
     heightbuffer->bind (GL_SHADER_STORAGE_BUFFER, verticalHeight_idx);
+  elements.bind ();
 }
 
 void FieldVertical::setup (const Field::Privatizer, Loader * ld, const OptionsField & o)

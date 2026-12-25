@@ -250,49 +250,36 @@ void glStart (const OptionsRender & opts)
     printf ("%-40s : %s\n", "backend", getBackendName ().c_str ());
 }
 
-namespace
+OpenGLElements::OpenGLElements (std::initializer_list<std::vector<unsigned int>> lists)
 {
-// Element buffers of drawElements, drawElementsInstanced, one per list of indices
-std::map<std::vector<unsigned int>,GLuint> indexBuffers;
-
-// Bind the element buffer holding ind; return the previous binding, which
-// belongs to the vertex array object and must be restored
-GLint bindIndexBuffer (const std::vector<unsigned int> & ind)
-{
-  GLint save = 0;
-  glGetIntegerv (GL_ELEMENT_ARRAY_BUFFER_BINDING, &save);
-
-  GLuint & buffer = indexBuffers[ind];
-  if (buffer == 0)
+  offset.push_back (0);
+  for (const auto & l : lists)
     {
-      glGenBuffers (1, &buffer);
-      glBindBuffer (GL_ELEMENT_ARRAY_BUFFER, buffer);
-      glBufferData (GL_ELEMENT_ARRAY_BUFFER, ind.size () * sizeof (unsigned int), ind.data (), GL_STATIC_DRAW);
+      ind.insert (ind.end (), l.begin (), l.end ());
+      offset.push_back (ind.size ());
     }
-  else
-    {
-      glBindBuffer (GL_ELEMENT_ARRAY_BUFFER, buffer);
-    }
-
-  return save;
-}
 }
 
-void drawElements (GLenum mode, const std::vector<unsigned int> & ind)
+void OpenGLElements::bind () const
 {
-  GLint save = bindIndexBuffer (ind);
-  glDrawElements (mode, ind.size (), GL_UNSIGNED_INT, nullptr);
-  glBindBuffer (GL_ELEMENT_ARRAY_BUFFER, save);
+  if (! buffer)
+    buffer = OpenGLBufferPtr<unsigned int> (ind.size (), ind.data ());
+  buffer->bind (GL_ELEMENT_ARRAY_BUFFER);
 }
 
-void drawElementsInstanced (GLenum mode, const std::vector<unsigned int> & ind, GLsizei count, GLuint baseInstance)
+void OpenGLElements::draw (GLenum mode, int k) const
 {
-  GLint save = bindIndexBuffer (ind);
+  glDrawElements (mode, offset[k+1] - offset[k], GL_UNSIGNED_INT, 
+                  reinterpret_cast<const void *> (offset[k] * sizeof (unsigned int)));
+}
+
+void OpenGLElements::drawInstanced (GLenum mode, GLsizei count, int k, GLuint baseInstance) const
+{
+  const void * start = reinterpret_cast<const void *> (offset[k] * sizeof (unsigned int));
   if (baseInstance == 0)
-    glDrawElementsInstanced (mode, ind.size (), GL_UNSIGNED_INT, nullptr, count);
+    glDrawElementsInstanced (mode, offset[k+1] - offset[k], GL_UNSIGNED_INT, start, count);
   else
-    glDrawElementsInstancedBaseInstance (mode, ind.size (), GL_UNSIGNED_INT, nullptr, count, baseInstance);
-  glBindBuffer (GL_ELEMENT_ARRAY_BUFFER, save);
+    glDrawElementsInstancedBaseInstance (mode, offset[k+1] - offset[k], GL_UNSIGNED_INT, start, count, baseInstance);
 }
 
 void glStop ()
@@ -301,9 +288,6 @@ void glStop ()
   // context shares its objects
   if (getBackend () != nullptr)
     getBackend ()->makeRootCurrent ();
-  for (auto & b : indexBuffers)
-    glDeleteBuffers (1, &b.second);
-  indexBuffers.clear ();
   Geometry::clearCache ();
   Font::clearCache ();
   Program::clearCache ();

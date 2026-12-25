@@ -43,7 +43,7 @@ void Image::render (const glm::mat4 & MVP) const
   texture->bind (0);
   program->set ("tex", 0); 
 
-  drawElements (GL_TRIANGLES, {0, 1, 2, 2, 3, 0});
+  elements.draw (GL_TRIANGLES);
 
   VAID.unbind ();
 

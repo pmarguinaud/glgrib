@@ -194,7 +194,8 @@ void FieldContour::isoline_t::setupVertexAttributes () const
       glVertexAttribPointer (attr, 1, GL_FLOAT, GL_FALSE, 0, (const void *)(j * sizeof (float))); 
       glVertexAttribDivisor (attr, 1);
     }
-  
+
+  elements.bind ();
 }
 
 void FieldContour::isoline_t::render (const View & view, const OptionsLight & light) const
@@ -220,7 +221,7 @@ void FieldContour::isoline_t::render (const View & view, const OptionsLight & li
     {
       float width = view.pixelToDistAtNadir (this->d.width);
       program->set ("width", width);
-      drawElementsInstanced (GL_TRIANGLES, {1, 0, 2, 3, 1, 2, 1, 3, 4, 1, 4, 5}, d.size);
+      elements.drawInstanced (GL_TRIANGLES, d.size);
     }
   else
     {

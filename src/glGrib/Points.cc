@@ -35,6 +35,8 @@ void Points::setupVertexAttributes () const
       glDisableVertexAttribArray (hattr);
       glVertexAttrib1f (hattr, 0.0f);
     }
+
+  elements.bind ();
 }
 
 void Points::setup 
@@ -165,7 +167,7 @@ void Points::render (const View & view, const OptionsLight &, const int offset, 
   view.setMVP (program);
 
   VAID.bind ();
-  drawElementsInstanced (GL_TRIANGLES, {0, 1, 2, 2, 3, 0}, length, offset);
+  elements.drawInstanced (GL_TRIANGLES, length, 0, offset);
   VAID.unbind ();
 
   view.delMVP (program);

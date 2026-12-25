@@ -91,8 +91,11 @@ sub populate
     ->pack (-side => 'top', -expand => 1, -fill => 'x');
 
 
-  @{$self}{qw (r g b)} = map { hex ($_) } (($color || '#00000000') 
-                         =~ m/^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})?$/goms);
+  # #rrggbb or #rrggbbaa, any case; opaque when there is no alpha
+  @{$self}{qw (r g b a)} = map { hex ($_ // 'ff') } (lc ($color || '#00000000') 
+                           =~ m/^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})?$/oms);
+  $self->{$_} //= 0 for (qw (r g b));
+  $self->{a} //= 255;
 
   for (qw (r g b))
     {
@@ -121,11 +124,27 @@ sub populate
                 -command => sub { $self->setColorHSV () })
   ->pack (-expand => 1, -fill => 'both', -side => 'top');
 
+  # Opacity : the Tk colours have no alpha, the colours of glgrib have one
+  $self->Scale (-orient => 'horizontal', -from => 0.0, -to => 255, 
+                -tickinterval => 32, -label => 'A (opacity)', -showvalue => 1,
+                -length => 300, -variable => \$self->{a})
+  ->pack (-expand => 1, -fill => 'both', -side => 'top');
+
+  $self->setColorRGB ();
+
   $self->Button (-text => 'OK', -command => sub { $self->onClick () })
     ->pack (-expand => 1, -fill => 'x', -side => 'top');
 }
 
+# The colour for glgrib, with its alpha
 sub getColor
+{
+  my $self = shift;
+  sprintf ('#%2.2x%2.2x%2.2x%2.2x', @{$self}{qw (r g b a)});
+}
+
+# The colour for Tk, without alpha
+sub getColorTk
 {
   my $self = shift;
   sprintf ('#%2.2x%2.2x%2.2x', @{$self}{qw (r g b)});
@@ -141,14 +160,14 @@ sub setColorRGB
 {
   my $self = shift;
   @{$self}{qw (h s v)} = &rgb2hsv (@{$self}{qw (r g b)});
-  $self->{frame}->configure (-background => $self->getColor ());
+  $self->{frame}->configure (-background => $self->getColorTk ());
 }
 
 sub setColorHSV
 {
   my $self = shift;
   @{$self}{qw (r g b)} = &hsv2rgb (@{$self}{qw (h s v)});
-  $self->{frame}->configure (-background => $self->getColor ());
+  $self->{frame}->configure (-background => $self->getColorTk ());
 }
 
 sub Show 
@@ -159,6 +178,8 @@ sub Show
   
   $self->focus ();
   $self->waitVariable (\$self->{done}) ;
+  # Closed by the window manager : no colour
+  return unless (&Tk::Exists ($self));
   $self->withdraw ();
   
   return $self->getColor ();

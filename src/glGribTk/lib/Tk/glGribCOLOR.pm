@@ -50,9 +50,10 @@ sub setColor
 
   my $color = ${ $self->{variable} };
 
-  if ($color =~ m/^(#[a-f0-9]{6})/o)
+  # Any case; Tk has no alpha
+  if ($color =~ m/^(#[a-f0-9]{6})/io)
     {
-      my $c = $1;
+      my $c = lc ($1);
       $self->{button}->configure (-background => $c);
     }
 
@@ -73,7 +74,7 @@ sub getRGB
              : 'Tk::glGribColorPicker'->new (-color => ${ $self->{variable} });
   my $color = $picker->Show ();
 
-  $picker->destroy ();
+  $picker->destroy () if (&Tk::Exists ($picker));
   return $color;
 }
 

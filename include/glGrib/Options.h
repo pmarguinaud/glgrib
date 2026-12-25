@@ -1603,7 +1603,7 @@ public:
     DESC (uniform.on,          Draw the landscape in landscape.color instead of the image (implied by landscape.color));
     INCLUDE (lonlat.position);
     INCLUDE (geometry);
-    DESC_C (format, "RGB RGBA", Format of the landscape image);
+    DESC_C (format, "AUTO RGB RGBA", Channels of the landscape image : AUTO (from the file) or RGB (no alpha) or RGBA);
   }
 
   struct
@@ -1637,7 +1637,7 @@ public:
   {
     bool on = false;
   } uniform;
-  std::string format = "RGB";
+  std::string format = "AUTO";
 };
 
 class OptionsLines : public OptionsBase

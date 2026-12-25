@@ -13,6 +13,7 @@
 
 #include <cmath>
 #include <cctype>
+#include <fstream>
 
 namespace glGrib
 {
@@ -67,6 +68,42 @@ bool endsWith (const std::string & str, const std::string & end)
   for (auto & c : tail)
     c = std::tolower (static_cast<unsigned char> (c));
   return tail == end;
+}
+
+// A PNG image has an alpha channel : colour type with alpha (4 : grey and alpha, 6 : RGBA),
+// or a tRNS chunk (transparent colour or palette entries) before the image data
+bool pngHasAlpha (const std::string & path)
+{
+  std::ifstream fh (path, std::ios::in | std::ifstream::binary);
+  unsigned char h[8];
+
+  if (! fh.read (reinterpret_cast<char*> (&h[0]), 8))
+    return false;
+
+  while (true)
+    {
+      if (! fh.read (reinterpret_cast<char*> (&h[0]), 8))
+        return false;
+      const unsigned int len = (static_cast<unsigned int> (h[0]) << 24) | (h[1] << 16) | (h[2] << 8) | h[3];
+      const std::string type (reinterpret_cast<char*> (&h[4]), 4);
+      if (type == "IHDR")
+        {
+          unsigned char ihdr[13];
+          if ((len < 13) || (! fh.read (reinterpret_cast<char*> (&ihdr[0]), 13)))
+            return false;
+          if ((ihdr[9] == 4) || (ihdr[9] == 6))
+            return true;
+          fh.seekg (len - 13 + 4, std::ios::cur);
+        }
+      else if (type == "tRNS")
+        return true;
+      else if ((type == "IDAT") || (type == "IEND"))
+        return false;
+      else
+        fh.seekg (len + 4, std::ios::cur);
+      if (! fh)
+        return false;
+    }
 }
 
 }
@@ -219,27 +256,30 @@ void Landscape::setup (Loader * ld, const OptionsLandscape & o, const image_t & 
         }
       else
         {
-          GLint format = GL_RGB;
+          // RGB or RGBA : from the file (AUTO), or as given by landscape.format ; RGB drops
+          // the alpha channel of an image, RGBA on an image without alpha draws it opaque
+          GLint format = d.opts.format == "RGBA" ? GL_RGBA : d.opts.format == "RGB" ? GL_RGB : 0;
           BufferPtr<unsigned char> data;
           int w, h;
 
           GLint sizemax;
           glGetIntegerv (GL_MAX_TEXTURE_SIZE, &sizemax);
 
-          if (endsWith (path, ".jpg") || endsWith (path, ".jpeg") || endsWith (path, ".JPG") || IsJpeg (path))
+          if (endsWith (path, ".jpg") || endsWith (path, ".jpeg") || IsJpeg (path))
             {
               // The size is checked before decoding : a large image costs time and memory
               ReadJpeg (path, &w, &h, data, sizemax);
+              format = GL_RGB;
             }
           else if (endsWith (path, ".png"))
             {
-              if (d.opts.format == "RGBA")
-                format = GL_RGBA;
+              if (format == 0)
+                format = pngHasAlpha (path) ? GL_RGBA : GL_RGB;
               ReadPng (path, &w, &h, data, format);
             }
           else if (endsWith (path, ".bmp"))
             {
-              Bitmap (path, data, &w, &h);
+              Bitmap (path, data, &w, &h, &format);
             }
           else
             {

@@ -14,15 +14,20 @@ fields (F3) and animation (A2) studies, the missing value of the fields study (F
 
 A last round finishes the items that the first one had left although they need no decision (see
 "Items left by the first round"): user selectors that use the index of the file and a request
-structure for `load` (L7, L13). Decoding into `float` with `codes_get_float_array` was tried: it
-changes the values by float rounding and about 40 test images by a few pixels, so it is left as a
-decision.
+structure for `load` (L7, L13). Decoding into `float` with `codes_get_float_array` was tried and
+left as a decision, since it changes the values by float rounding and about 40 test images by a
+few pixels.
 
 It then implements the decisions taken by the maintainer on 2026-12-25 for this branch: LP12
 (unique selectors), LP13 (a) (`shortName`) and LP14/FP10 (the rejection of `diff.on` by vector
 fields removed); see "Decisions LP12, LP13 (a), LP14".
 
-`tools/check.sh` checks each fix (95 cases, all passing). It uses `tools/probe.cc`, updated to the
+The maintainer finally answered the two decisions left by the last round: Q7, "update to float" (the values are
+decoded into `float`, 41 reference images updated), and Q8 (a) (the caches check the size,
+modification time and inode of each file and drop what they hold for a file changed on disk); see
+"Decisions Q7 and Q8 (a)".
+
+`tools/check.sh` checks each fix (106 cases, all passing). It uses `tools/probe.cc`, updated to the
 new code (walk by position, no `forecastTime`, an `md5` case, the range of the field). `tools/run.out` is left as it was:
 it shows master.
 
@@ -34,13 +39,13 @@ it shows master.
 | L4 | fixed | dates from `dataDate`/`dataTime` and `validityDate`/`validityTime` |
 | L5 | fixed | missing value chosen above the range, once the range is known |
 | L6 | fixed in part | GRIB fields named by `shortName` (decision LP13 (a)); preferences by `paramId` (LP13 (b)) left for fields-fixes |
-| L7 | fixed | no decoding for metadata; range computed while converting; larger cache; indexed containers shared with review and diff, used by user selectors |
+| L7 | fixed | no decoding for metadata; range computed while converting; larger cache; indexed containers shared with review and diff, used by user selectors; values decoded into `float` (decision Q7) |
 | L8 | fixed | values compared by the native type of the key, whole value required, ecCodes codes checked |
 | L9 | fixed | `missing` passed to all field types; u and v grids compared; messages; `diff.on` of vectors no longer rejected (decision LP14/FP10: the difference itself comes from fields-fixes) |
 | L10 | other topic | LP14/FP10: no preferences in diff mode (X1) and difference of vectors, both on fields-fixes |
 | L11 | fixed | `Grok` reports a missing file and finds GRIB after a header; `%` split only where it makes sense, written once |
 | L12 | fixed | `$HOME` first, then `getpwuid` with a null check |
-| L13 | fixed in part | dead code removed, `FieldMetadata` initialised, `getName` not cached, `MD5::asString` reentrant, `Loader::Request` for `load`; the invalidation of the caches is left as a decision |
+| L13 | fixed | dead code removed, `FieldMetadata` initialised, `getName` not cached, `MD5::asString` reentrant, `Loader::Request` for `load`; caches check the files changed on disk (decision Q8 (a)) |
 
 # Fixes
 
@@ -131,8 +136,8 @@ with `missing.on`.
 - A metadata-only load (`load (nullptr, ...)`, used by `getUserPref`) no longer reads `minimum` and
   `maximum`: 0.1 ms with a cached handle instead of 50 to 190 ms on a 4.3-million-point field.
 - The range is computed in the loop that converts the values to `float`, with OpenMP. The values
-  are still decoded as `double`: decoding into `float` changes test images (see "Items left by
-  the first round").
+  of simple and second-order packings are decoded into `float` (decision Q7, see "Decisions Q7
+  and Q8 (a)").
 - `Scene::setup` sizes the handle cache with two handles per vector, stream or particle field, × 4
   with `scene.interpolation`, and at least 4: a vector field reads u and v once each (4 and 2 reads
   before), a field set by the shell once (3 before).
@@ -189,8 +194,8 @@ skips `~/.glGribrc` when neither exists.
 - `load` checks the return codes of `missingValue`, `values` and the arrays.
 
 The nine positional arguments of `load` are replaced by a request structure (see "Items left by
-the first round"). Left: the detection of files changed on disk by the caches, a decision (see
-"What is left").
+the first round"). The caches detect the files changed on disk (decision Q8 (a), see "Decisions
+Q7 and Q8 (a)").
 
 # Decisions LP12, LP13 (a), LP14
 
@@ -255,11 +260,11 @@ fields-fixes.
 
 # Items left by the first round
 
-Three items of L7 and L13 were left by the first round although they need no decision. Two are
-done, one commit each; the third, decoding into `float`, changes test images and is left as a
-decision.
+Three items of L7 and L13 were left by the first round although they need no decision. Two were
+done, one commit each; the third, decoding into `float`, changed test images and was left as a
+decision, then decided (Q7) and done.
 
-## L7: values decoded into `float` (tried, left as a decision)
+## L7: values decoded into `float` (decided and done, Q7)
 
 A patch decoded the values with `codes_get_float_array` (ecCodes 2.30 or later; the build uses
 2.34.1) when `packingType` is `grid_simple` or `grid_second_order`, and kept the `double` path
@@ -282,12 +287,15 @@ in the last place). Minimum, maximum and mean of the fields above are the same (
 classes: with the patch, 58 tests of the full render differ from the baseline, 40 of them outside the run-to-run noise (`aro` 1508
 pixels, `tharmonic4` 1152, `vector_norm_mask` 680, `interpolation` 407, `mercator` 148,
 `contour_diff` 71, ...); with the patch compiled out, the same tests render identically.
-Since the images must not change without a decision, the patch is not on the branch.
 
-*Decision for the maintainer:* decode into `float` (2.5 times faster and a third of the memory on
-large `grid_simple` fields) and update the reference images of about 40 tests, or keep the
-`double` decoding. `tools/probe.cc decode FILE` compares the loaded values with the `double`
-decoding.
+*Decision Q7 of the maintainer:* "update to float". The patch is on the branch (commit "Loader:
+decode GRIB values into float with codes_get_float_array (L7, LP6, decision Q7)"), and the
+reference images of the 41 tests it changes are updated (see "Render comparison").
+`tools/probe.cc decode FILE` compares the loaded values with the `double` decoding: `check.sh`
+requires the same minimum and maximum, the same mean (relative difference at most 1e-7) and a
+relative difference of at most 2e-7 on each point, on `SURFNEBUL.BASSE` and `Z` of `t1798`
+(largest 7.1e-8 and 7.3e-8, means 1.5e-8 and 4e-10 apart) and `pl_1000_t.grib2` (identical), and
+identical values for the `grid_ieee` field.
 
 ## L7: user selectors and the index
 
@@ -333,10 +341,66 @@ The nine positional arguments are gone; the load of a single reference keeps its
 No change of behaviour (callers: scalar, contour, isofill, vector, stream, particle and
 vertical fields, `Field::getUserPref`, the probe).
 
+# Decisions Q7 and Q8 (a)
+
+The maintainer answered on 2026-12-25: Q7 "update to float", Q8 "(a)". One commit each, then the
+reference images of Q7.
+
+## Q7: values decoded into `float`
+
+Done as described in "L7: values decoded into `float`" above: simple and second-order packings
+are decoded by `codes_get_float_array`, other packings (IEEE, ...) and ecCodes older than 2.30
+keep the `double` path. 41 reference images are updated (see "Render comparison").
+
+The largest changes are pixels moved along the boundaries of colour classes and contours: `aro`
+(1508 pixels, a land-sea mask with a class boundary at the coast), `tharmonic4` (1152 over 41
+frames), `vector_norm_mask` (680 over 6 frames) and `interpolation` (407 over 72 frames) show
+isolated pixels only. The two evenly-spaced streamline tests (`stream_glob025`, `stream_eurat01`)
+change more, since a seed that moves by one point changes the placement of the following lines;
+the flow drawn is the same.
+
+![`aro`, a part of the image: double decoding (left), float decoding (middle), pixels that differ (right).](fig/fix_q7_aro.png)
+
+## Q8 (a): caches and files changed on disk
+
+A `FileStamp` holds the size, the modification time (to the nanosecond) and the inode (with the
+device) of a file, from one `stat`; two stamps of a missing file are equal.
+
+- *Handle cache of the loader.* Each entry keeps the file of its reference and its stamp.
+  `handleFromFile` takes the stamp of the file (one `stat` per lookup) and uses an entry only if
+  its stamp is the same; otherwise it drops every entry of that file and reads the message again.
+  An unchanged file is not read again.
+- *Container cache.* Each container keeps the stamp of its file. `Container::create (file, true)`
+  compares it with the file (one `stat`, only when the handle cache misses): when it changed, the
+  container forgets its messages (the index of a GRIB file, the article names of an FA file) and,
+  if its index was complete, builds it again. The container object stays the same, so the review
+  and diff windows and the batch keep a valid pointer. If the file changed type (GRIB replaced by
+  FA or the reverse), a new container takes its place in the cache; the old one is kept until
+  `Container::clear` because a window may still point to it. `Container::remove` no longer deletes
+  a container of the cache passed by mistake, and deletes a private one even when the cache holds
+  another container of the same file.
+- *Review and diff.* Before moving to the next or previous message, the windows ask the cache for
+  their container again: a file changed on disk is indexed again and the walk keeps its rank
+  (clamped to the new number of messages). The batch review and diff walk the container shared
+  with the loader, which is indexed again the same way.
+
+The geometry cache is keyed by the grid parameters and is not concerned. The cost is one `stat`
+per lookup of the handle cache (about a microsecond), plus one per container lookup after a miss.
+
+Checks (with copies in the work directory of `check.sh`, never the test data): `probe reload`
+loads a copy of `t850.grb`, loads it again (about 110 bytes read: the read of `/proc/self/io`
+itself, nothing from the file), overwrites the copy in place with `joachim_surf.grib` and loads
+it again with the same loader (new minimum 96535.2, the first message read), then loads it again
+unchanged (nothing read). The same with the copy replaced by a rename of `z500.grb` (same size as
+`t850.grb`, another inode): new minimum 47503.5. `probe reindex` indexes the copy of `t850.grb` in
+the shared container (1 message), overwrites it with `joachim_surf.grib`: the same container now
+has 25 messages; replaced by an FA file, a new container (of FA type, 21 GRIB2 articles) is returned.
+
 # Checks
 
-`share/doc/loading/tools/check.sh` (run from the top of the tree after the build): 95 checks, 0
-failures.
+`share/doc/loading/tools/check.sh` (run from the top of the tree after the build): 106 checks, 0
+failures. Run it with `TMPDIR` set to a scratch directory: the checks of Q8 write their copies of
+the test files there.
 
 | Problem | Checks |
 |---|---|
@@ -345,12 +409,12 @@ failures.
 | L3 | batch review of `joachim_surf.grib` (25 images) and `wgust_ens.grib` (153), batch diff (25) |
 | L4 | validity of 5 fields, GRIB1 unit 13, GRIB1 unit 254 without exception |
 | L5 | points missing in 4 diffs and interpolations; missing value outside the range |
-| L7 | reads of u, v and of a field set by the shell; metadata load time; bytes read by a review; values equal to the `double` decoding; 45 user selectors on 4 files give the same message (MD5) or error with the shared container (index) and with a new one (search from the start); bytes read by 5 selectors |
+| L7 | reads of u, v and of a field set by the shell; metadata load time; bytes read by a review; float decoding of 3 fields within 2e-7 of the `double` decoding (same extrema and mean), `grid_ieee` identical (decision Q7); 45 user selectors on 4 files give the same message (MD5) or error with the shared container (index) and with a new one (search from the start); bytes read by 5 selectors |
 | L8 | 3 malformed values, string compare of `stepRange`, integer `level` |
 | L9 | 3 messages, `missing.on` changes contour and vector images |
 | L11 | header, missing file (and exit status), `50%/`, shell script |
 | L12 | `$HOME/.glGribrc` |
-| L13 | MD5 digest read twice; `load` takes a `Loader::Request` |
+| L13 | MD5 digest read twice; `load` takes a `Loader::Request`; files changed on disk (decision Q8 (a)): new values after an overwrite in place and after a rename, nothing read for an unchanged file (twice), the file read again after a change, index of the shared container rebuilt (1 then 25 messages), a new container when a GRIB file is replaced by an FA file |
 | LP12 | distinct selectors without `rank` for `joachim_surf.grib`, `wgust_ens.grib` and files of two messages that differ only by `dataDate`, `dataTime`, `stepRange` or `typeOfLevel`; `rank=1..3` for a file with duplicates; the selectors of the index load the right message (minimum compared with `grib_get -w count=N`); `stepRange` and `rank` in a selector; `rank=4`, `rank=x`; review of the file with duplicates (3 images, the second different) |
 | LP13 (a) | names `t`, `prmsl`, `2t`, an FA name, numbers for an unknown parameter; titles of `t850.grb` and of a GRIB2 `prmsl` equal to the title given as text; `obsomb`, `obsomb500`, `obsombmodel` equal to their references (legend "model") |
 | LP14 | `diff.on` on a vector field is not rejected (one frame) |
@@ -385,25 +449,46 @@ the known noise: `citylight`, `mpihalo`, `particle_stream`, `streammotion`, `str
 `precipeurope`, `precipfixed` by 1 to 12 pixels. 14 tests read their fields with selectors (`paramId`, `shortName`, `stepRange`, `year`, ...),
 among them `select_grib`: they render the same.
 
+With the float decoding (decision Q7), the 207 tests were rendered again (`merge-render/loading-q7`)
+and compared with `merge-render/loading-left`. No test failed. 60 tests differ by at least one
+pixel. The differing tests were rendered a second time with the same build
+(`merge-render/loading-q7b`): 17 of them differ between the two runs, all in the known noise
+(`citylight`, `mpihalo`, `streammotion`, `stream_*` (3), `ssmigeopointlatlon`,
+`ssmigeopointspolar`, `palette_values`, `palette_values_grad`, `particle_stream`, `ptypefixed`,
+`isofill_level`, `joachim`, `obskmglobe`, `obstrackaircraft`, `precipeurope`). Four more
+(`contourlabels`, `precipfixed`, `obstracksonde`, `obsombmodel`, 1 to 6 pixels) differ by as
+much between the two earlier renders of the branch and are counted as noise. `stream_glob025`
+(99716 pixels) and `stream_eurat01` (32961), among these 17, differ by only 2 and 11 pixels
+between the two runs: their change comes from the float decoding. The 15 other tests of the 17
+are left as they are. The 41 tests changed by the float decoding, with the
+number of pixels that differ (all frames): `stream_glob025` 99716, `stream_eurat01` 32961, `aro`
+1508, `tharmonic4` 1152, `vector_norm_mask` 680, `interpolation` 407, `mercator` 148,
+`isofill_negative` 144, `travelling` 111, `contour_diff` 71, `contour_latlon4` 67, `myproc22` 43,
+`offscreen` 37, `isofilllatlon` 36, `eurat01` 25, `tharmonic2` 24, `particle_glob025` 16,
+`harmonic` 14, `harmonic_stretch` 10, `scalar_diff` 9, `contour_latlon3` 7, `contour3` 7,
+`reliefshading` 6, `tharmonic1` 3, `t1198_3l` 3, `verticalground` 2, and 1 pixel for
+`verticallevel`, `title`, `tharmonic3`, `text`, `tempvertical4`, `ssmigeopoints`, `shell`,
+`select_grib`, `orography_height`, `optionsfile`, `image`, `debug`, `colorbar`, `bw`,
+`background`. Their reference images are updated.
+
+With the caches checking the files (decision Q8 (a)), the 207 tests were rendered again
+(`merge-render/loading-q8`) and compared with `merge-render/loading-q7`. No test failed. 20 tests
+differ by at least one pixel, all in the known noise: `streammotion`, `mpihalo`, `ptypefixed`,
+`citylight`, `stream_*` (3), `ssmigeopoint*` (3), `palette_values`, `palette_values_grad`,
+`particle_stream`, `isofill_level`, `obstrackaircraft`, `precipeurope`, `precipfixed`,
+`obstrackbuoy`, `obskmglobe`, `joachim` (1 to 13 pixels). No image changes because of Q8: no test
+changes a file while it runs.
+
 # Reference images
 
-None updated (neither for the fixes, the decisions nor the last round).
+None updated for the fixes, the decisions and the last round. Decision Q7 (float decoding)
+updates the frames (and `TEST.gif`) of 41 tests in `share/doc/glgrib/samples`, in the commit
+"Reference images of the tests changed by float decoding" (list in "Render comparison").
 
 # What is left
 
-- **Decision: values decoded into `float` (L7).** `codes_get_float_array` is 2.5 times faster
-  and needs a third of the memory on large fields, but changes the values by float rounding and
-  about 40 test images by a few pixels (see "Items left by the first round"). The patch is not on
-  the branch.
-- **Decision: caches and files changed on disk (L13).** The handle cache of the loader and the
-  container cache (with the index of each file, now also built by user selectors) keep a file
-  read once; a file rewritten while glgrib runs is shown from the old handle, and an index may
-  hold stale offsets. The geometry cache is keyed by the grid parameters and is not concerned.
-  Options: (a) keep the size, modification time and inode of the file with each handle and
-  container, check them (`stat`) at each lookup and drop the entries of a changed file; (b) a
-  shell command (e.g. `reload`) that empties the caches; (c) leave it. (a) changes what glgrib
-  shows when a file changes under it (a review in progress would restart its index), hence a
-  decision. Recommendation: (a), with the review keeping its position by rank.
+- **No decision is left on this branch:** Q7 (float decoding) and Q8 (a) (files changed on disk)
+  are done.
 - **Done on other branches:** LP13 (b) (preferences keyed by `paramId`), LP14 (no preferences in
   diff mode, with X1) and FP10 (the difference of vector fields) are done on fields-fixes; on
   this branch alone a vector field in diff mode is drawn as without `diff.on`. The crash of

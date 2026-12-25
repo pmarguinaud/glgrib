@@ -302,9 +302,16 @@ check "\$HOME/.glGribrc is searched" "$W/home/.glGribrc/glGrib.db" \
 echo "## L13 : code"
 check "MD5 digest read twice" "900150983CD24FB0D6963F7D28E17F72 900150983CD24FB0D6963F7D28E17F72" "$($P md5 2>&1)"
 
-echo "## L7 : values decoded as double (codes_get_float_array left as a decision)"
-check "t1798/SURFNEBUL.BASSE.grb : values of the double decoding" "extrema equal ; maxrel 0" \
-      "$($P decode $D/t1798/SURFNEBUL.BASSE.grb 2>&1 | grep -o 'extrema equal ; maxrel 0')"
+echo "## L7 : values decoded into float (decision Q7)"
+for f in t1798/SURFNEBUL.BASSE.grb t1798/Z.grb glob025/pl_1000_t.grib2
+do
+  check "$f : float decoding, extrema and mean of the double decoding, relative difference <= 2e-7" \
+        "extrema equal ; means equal ; maxrel <= 2e-7" \
+        "$($P decode $D/$f 2>&1 | grep -o 'extrema [a-z]* ; means [a-z]*\|maxrel [<=>]* 2e-7' | paste -sd ' ' | sed 's/ maxrel/ ; maxrel/')"
+done
+check "t1198c2.2/Z.grb (grid_ieee) : values of the double decoding" "extrema equal ; maxrel <= 2e-7 (0)" \
+      "$($P decode $D/t1198c2.2/Z.grb 2>&1 | grep -o 'extrema equal\|maxrel <= 2e-7 (0)' | paste -sd ';' | sed 's/;/ ; /')"
+check "Loader.cc calls codes_get_float_array" 1 "$(grep -c 'codes_get_float_array (h, "values"' $G/src/glGrib/Loader.cc)"
 
 echo "## L7 : user selectors and the index"
 cat $D/t850.grb $D/z500.grb $D/t850.grb > $W/dup.grb
@@ -339,6 +346,24 @@ check "file with a duplicate : 4 selectors" "same 0" \
 bytes=$(awk '/openat.*joachim/ {fd[$NF] = 1; next} match ($2, /^(read|close)\(([0-9]+)/, m) && (m[2] in fd) {if (m[1] == "read") s += $NF; else delete fd[m[2]]} END {print s}' $W/st.txt)
 check "5 selectors on joachim_surf.grib read less than 1.5 times the file (4.7 times before)" yes \
       "$(awk -v b=$bytes -v s=$(stat -c %s $D/joachim_surf.grib) 'BEGIN {print (b < 1.5 * s) ? "yes" : "no"}')"
+
+echo "## L13 : files changed on disk (decision Q8 (a))"
+# The files are copies in the work directory, never the test data
+reload=$($P reload inplace $D/t850.grb $D/joachim_surf.grib $W/reload.grb 2>&1)
+check "file rewritten in place : new values" "changed : min 96535.2" "$(echo "$reload" | grep -o '^changed : min [0-9.]*')"
+check "first load reads the file" yes \
+      "$(echo "$reload" | awk '/^first/ {print ($NF >= 519960) ? "yes" : "no"}')"
+check "unchanged file : nothing read (twice)" "0 0" \
+      "$(echo "$reload" | awk '/^unchanged/ {printf "%s%s", s, ($NF < 4096) ? 0 : $NF; s = " "}')"
+check "changed file : read again" yes \
+      "$(echo "$reload" | awk '/^changed/ {print ($NF >= 4096) ? "yes" : "no"}')"
+reload=$($P reload rename $D/t850.grb $D/z500.grb $W/rename.grb 2>&1)
+check "file replaced by rename (same size) : new values" "first : min 233.34 changed : min 47503.5" \
+      "$(echo "$reload" | grep -o '^[a-z]* : min [0-9.]*' | grep -v unchanged | paste -sd ' ')"
+check "index of the shared container built again (review)" "1 ; same container ; 25" \
+      "$($P reindex $D/t850.grb $D/joachim_surf.grib $W/reindex.grb 2>&1 | sed 's/ [a-zA-Z]*=[^ ]*//g')"
+check "GRIB file replaced by an FA file : new container (21 GRIB2 articles)" "1 ; new container ; 21" \
+      "$($P reindex $D/t850.grb $D/fa/PGD.t479.fa $W/reindex.fa 2>&1 | sed 's/ [a-zA-Z]*=[^ ]*//g' | grep -o '^1 ; [a-z]* container ; [0-9]*')"
 
 echo "## L13 : request structure of load"
 check "Loader::load takes a Loader::Request" "1 0" \

@@ -16,6 +16,7 @@
 #include <string>
 #include <vector>
 #include <cmath>
+#include <cstdio>
 #include <chrono>
 #include <thread>
 #include <mutex>
@@ -201,8 +202,9 @@ void shift (const std::string & in, const std::string & out)
   codes_handle_delete (h);
 }
 
-// Values loaded by the loader against codes_get_double_array : extrema, largest relative
-// difference, growth of the peak memory per point during the first load of the values
+// Values loaded by the loader (float decoding) against codes_get_double_array : extrema,
+// means, largest relative difference, growth of the peak memory per point during the
+// first load of the values
 void decode (const std::string & file)
 {
   glGrib::Loader ld;
@@ -220,7 +222,7 @@ void decode (const std::string & file)
   codes_get_size (h, "values", &len);
   std::vector<double> v (len);
   codes_get_double_array (h, "values", v.data (), &len);
-  double maxrel = 0.0;
+  double maxrel = 0.0, vmean = 0.0, dmean = 0.0;
   float vmin = +std::numeric_limits<float>::max (), vmax = -std::numeric_limits<float>::max ();
   float dmin = vmin, dmax = vmax;
   for (size_t i = 0; i < len; i++)
@@ -230,10 +232,86 @@ void decode (const std::string & file)
         maxrel = std::max (maxrel, std::abs (double (val[i]) - v[i]) / std::abs (v[i]));
       vmin = std::min (vmin, val[i]); vmax = std::max (vmax, val[i]);
       dmin = std::min (dmin, d); dmax = std::max (dmax, d);
+      vmean += val[i]; dmean += d;
     }
+  vmean /= len; dmean /= len;
+  const double mrel = std::abs (vmean - dmean) / std::max (std::abs (dmean), 1e-30);
   std::cout << file.substr (file.find_last_of ('/') + 1) << " : " << len << " points ; extrema "
-            << ((vmin == dmin) && (vmax == dmax) ? "equal" : "differ") << " ; maxrel " << maxrel 
+            << ((vmin == dmin) && (vmax == dmax) ? "equal" : "differ") 
+            << " ; means " << (mrel <= 1e-7 ? "equal" : "differ") << " (" << mrel << ")"
+            << " ; maxrel " << (maxrel <= 2e-7 ? "<= 2e-7" : "> 2e-7") << " (" << maxrel << ")"
             << " ; memory " << (1024.0 * (r1.ru_maxrss - r0.ru_maxrss)) / len << " bytes per point" << std::endl;
+}
+
+// Bytes read by the process so far (rchar of /proc/self/io)
+long long bytesRead ()
+{
+  std::ifstream io ("/proc/self/io");
+  std::string key;
+  long long n = 0;
+  while (io >> key >> n)
+    if (key == "rchar:")
+      return n;
+  return -1;
+}
+
+// A file changed on disk : copy is loaded from src1, loaded again unchanged, replaced by
+// src2 (written in place, or renamed over copy with mode "rename"), then loaded again
+// with the same loader; minimum of the field and bytes read by each load
+void reload (const std::string & mode, const std::string & src1, const std::string & src2, 
+             const std::string & copy)
+{
+  auto put = [&copy, &mode] (const std::string & src)
+  {
+    std::ifstream in (src, std::ios::binary);
+    const std::string out = mode == "rename" ? copy + ".new" : copy;
+    std::ofstream os (out, std::ios::binary | std::ios::trunc);
+    os << in.rdbuf ();
+    os.close ();
+    if (mode == "rename")
+      std::rename (out.c_str (), copy.c_str ());
+  };
+  glGrib::Loader ld;
+  ld.setSize (4);
+  glGrib::OptionsGeometry og;
+  auto show = [&ld, &og, &copy] (const std::string & what)
+  {
+    glGrib::FieldMetadata meta;
+    glGrib::BufferPtr<float> val;
+    const long long b0 = bytesRead ();
+    ld.load (&val, glGrib::OptionFieldRef (copy), og, &meta);
+    const long long b1 = bytesRead ();
+    std::cout << what << " : min " << meta.valmin << " ; read " << b1 - b0 << std::endl;
+  };
+  put (src1);
+  show ("first");
+  show ("unchanged");
+  put (src2);
+  show ("changed");
+  show ("unchanged");
+}
+
+// Messages of a file in the shared container (review), before and after the file
+// is replaced by another (a new container if the type of the file changed)
+void reindex (const std::string & src1, const std::string & src2, const std::string & copy)
+{
+  auto put = [&copy] (const std::string & src)
+  {
+    std::ifstream in (src, std::ios::binary);
+    std::ofstream os (copy, std::ios::binary | std::ios::trunc);
+    os << in.rdbuf ();
+  };
+  put (src1);
+  glGrib::Container * cont = glGrib::Container::create (copy, true);
+  cont->buildIndex ();
+  std::cout << cont->size () << " " << cont->getExt (0);
+  put (src2);
+  glGrib::Container * cont2 = glGrib::Container::create (copy, true);
+  cont2->buildIndex ();
+  std::cout << " ; " << (cont2 == cont ? "same" : "new") << " container ; " << cont2->size ();
+  if (cont2->size () > 0)
+    std::cout << " " << cont2->getExt (0);
+  std::cout << std::endl;
 }
 
 // Message found by each selector in the shared container of the file (the index of the
@@ -315,6 +393,14 @@ int main (int argc, const char * argv[])
         {
           select (args[0], args[1], std::vector<std::string> (args.begin () + 2, args.end ()));
         }
+      else if (which == "reload")
+        {
+          reload (args[0], args[1], args[2], args[3]);
+        }
+      else if (which == "reindex")
+        {
+          reindex (args[0], args[1], args[2]);
+        }
       else if (which == "md5")
         {
           // The digest of a context read twice
@@ -346,7 +432,7 @@ int main (int argc, const char * argv[])
         }
       else
         {
-          std::cerr << "Usage: probe meta|timing|fdleak|iterate|grok|resolve|shift|diff|interp|decode|select ARGS" << std::endl;
+          std::cerr << "Usage: probe meta|timing|fdleak|iterate|grok|resolve|shift|diff|interp|decode|select|reload|reindex ARGS" << std::endl;
           return 1;
         }
     }

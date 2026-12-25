@@ -35,13 +35,36 @@ double currentTime ()
   return static_cast<double> (tv.tv_sec) + static_cast<double> (tv.tv_usec) / 1e6;
 }
 
+// The shell whose lock the callbacks take while Window::waitEvents waits : the main thread 
+// does not hold it then, so that the shell thread can run its commands (WP17)
+Shell * waitShell = nullptr;
+
+class EventGuard
+{
+public:
+  EventGuard () : shell (waitShell)
+  {
+    if (shell != nullptr)
+      shell->lock ();
+  }
+  ~EventGuard ()
+  {
+    if (shell != nullptr)
+      shell->unlock ();
+  }
+private:
+  Shell * shell;
+};
+
 
 
 void cursorPositionCallback (GLFWwindow * window, double xpos, double ypos)
 {
   Window * gwindow = (Window *)glfwGetWindowUserPointer (window);
+  EventGuard eg;
   // No context is current during glfwPollEvents : take the one of this window
   auto cg = gwindow->getContext ();
+  gwindow->setDirty ();
   gwindow->displayCursorPosition (xpos, ypos);
 }
 
@@ -49,8 +72,10 @@ void cursorPositionCallback (GLFWwindow * window, double xpos, double ypos)
 void mouseButtonCallback (GLFWwindow * window, int button, int action, int mods)
 {
   Window * gwindow = (Window *)glfwGetWindowUserPointer (window);
+  EventGuard eg;
   // No context is current during glfwPollEvents : take the one of this window
   auto cg = gwindow->getContext ();
+  gwindow->setDirty ();
   gwindow->onclick (button, action, mods);
 }
 
@@ -58,8 +83,10 @@ void mouseButtonCallback (GLFWwindow * window, int button, int action, int mods)
 void scrollCallback (GLFWwindow * window, double xoffset, double yoffset)
 {
   Window * gwindow = (Window *)glfwGetWindowUserPointer (window);
+  EventGuard eg;
   // No context is current during glfwPollEvents : take the one of this window
   auto cg = gwindow->getContext ();
+  gwindow->setDirty ();
   gwindow->scroll (xoffset, yoffset);
 }
 
@@ -67,17 +94,30 @@ void scrollCallback (GLFWwindow * window, double xoffset, double yoffset)
 void reSizeCallback (GLFWwindow * window, int width, int height)
 {
   Window * gwindow = (Window *)glfwGetWindowUserPointer (window);
+  EventGuard eg;
   // No context is current during glfwPollEvents : take the one of this window
   auto cg = gwindow->getContext ();
+  gwindow->setDirty ();
   gwindow->reSize (width, height);
+}
+
+
+// The window must be drawn again (exposed, restored...)
+void refreshCallback (GLFWwindow * window)
+{
+  Window * gwindow = (Window *)glfwGetWindowUserPointer (window);
+  EventGuard eg;
+  gwindow->setDirty ();
 }
 
 
 void keyCallback (GLFWwindow * window, int key, int scancode, int action, int mods)
 {
   Window * gwindow = (Window *)glfwGetWindowUserPointer (window);
+  EventGuard eg;
   // No context is current during glfwPollEvents : take the one of this window
   auto cg = gwindow->getContext ();
+  gwindow->setDirty ();
   gwindow->onkey (key, scancode, action, mods);
 }
 
@@ -802,28 +842,49 @@ void Window::run (Shell * shell)
     {
       pendingOptions = false;
       setOptions (pending);
+      setDirty ();
     }
 
-  renderFrame (shell);
+  // Render on demand (WP17) : nothing changed and nothing moves, no frame
+  if (needsFrame ())
+    {
+      dirty = false;
 
-  // The shell thread runs its commands during the swap
-  const bool locked = shell && shell->started ();
-  if (locked)
-    shell->unlock ();
-
-  {
-    auto cg = getContext ();
-    glfwSwapBuffers (window);
-  }
-
-  if (locked)
-    shell->lock ();
+      renderFrame (shell);
+     
+      // The shell thread runs its commands during the swap
+      const bool locked = shell && shell->started ();
+      if (locked)
+        shell->unlock ();
+     
+      {
+        auto cg = getContext ();
+        glfwSwapBuffers (window);
+      }
+     
+      if (locked)
+        shell->lock ();
+    }
 
   glfwPollEvents ();
   
   if ((glfwGetKey (window, GLFW_KEY_ESCAPE) == GLFW_PRESS)
    || (glfwWindowShouldClose (window) != 0) || (shell && shell->closed ()))
     close ();
+}
+
+void Window::waitEvents (Shell * shell, double timeout)
+{
+  // The shell lock is free : the callbacks take it (EventGuard)
+  waitShell = (shell && shell->started ()) ? shell : nullptr;
+  glfwWaitEventsTimeout (timeout);
+  waitShell = nullptr;
+}
+
+void Window::wake ()
+{
+  // Thread safe : called by the shell thread after a command
+  glfwPostEmptyEvent ();
 }
 
 void Window::setHints ()
@@ -924,6 +985,7 @@ void Window::createGFLWwindow (GLFWwindow * context)
   glfwSetScrollCallback (window, scrollCallback);
   glfwSetMouseButtonCallback (window, mouseButtonCallback);
   glfwSetFramebufferSizeCallback (window, reSizeCallback);  
+  glfwSetWindowRefreshCallback (window, refreshCallback);
 
 }
 
@@ -942,7 +1004,7 @@ Window::~Window ()
   if (opts.statistics.on)
     {
       double t1 = currentTime ();
-      printf ("Window #%d rendered %f frames/sec\n", id_, nframes/(t1 - t0));
+      printf ("Window #%d rendered %f frames/sec (%d frames)\n", id_, nframes/(t1 - t0), nframes);
     }
 }
 

@@ -165,6 +165,7 @@ void WindowDiffSet::updateWindows ()
       // First window
       auto cg = gwindow1->getContext ();
       gwindow1->getScene ().setFieldOptions (0, fopts1);
+      gwindow1->setDirty ();
     }
   
   if (gwindow2 != nullptr)
@@ -172,6 +173,7 @@ void WindowDiffSet::updateWindows ()
       // Second window
       auto cg = gwindow2->getContext ();
       gwindow2->getScene ().setFieldOptions (0, fopts2);
+      gwindow2->setDirty ();
     }
 }
 

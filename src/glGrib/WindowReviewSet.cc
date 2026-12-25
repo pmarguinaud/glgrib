@@ -63,6 +63,7 @@ void WindowReviewSet::updateWindows ()
 
   auto cg = gwindow->getContext ();
   gwindow->getScene ().setFieldOptions (0, fopts);
+  gwindow->setDirty ();
   
 }
 

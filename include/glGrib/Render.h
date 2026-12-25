@@ -141,6 +141,15 @@ public:
 
   void debug (unsigned int, unsigned int, GLuint, unsigned int, int, const char *);
 
+  // Render on demand (WP17) : a frame is drawn when something changed (input, shell, resize, 
+  // field or view change) or when the scene moves
+  void setDirty () { dirty = true; }
+  bool needsFrame () const { return dirty || scene.isAnimated (); }
+  // Wait for events at most timeout seconds (GLFW), the shell lock being free; wake the 
+  // thread that waits
+  virtual void waitEvents (class Shell *, double) {}
+  virtual void wake () {}
+
 private:
 
   int snapshot_cnt = 0;
@@ -158,6 +167,7 @@ private:
   bool start_shell = false; // Start shell
   int id_ = 0;
   int nframes = 0;
+  bool dirty = true; // A frame must be drawn
 
   friend class Window;
   friend class WindowOffscreen;

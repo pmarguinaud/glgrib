@@ -20,6 +20,7 @@ void WindowSet::copyView (Render * wl)
         // setViewOptions may rebuild buffers (vector arrows...)
         auto cg = w->getContext ();
         w->getScene ().setViewOptions (view);
+        w->setDirty ();
       }
   // The copies are not changes to copy back
   for (auto w : *this)
@@ -79,6 +80,7 @@ void WindowSet::runShell (Shell ** _shell, bool render)
       if (w->isCleared ())
         {
           w->clear ();
+          w->setDirty ();
         }
     }
 
@@ -114,6 +116,7 @@ void WindowSet::updateWindows ()
       fopts.slot = slot;
 
       w->getScene ().setFieldOptions (rank, fopts);
+      w->setDirty ();
 
     }
 }
@@ -129,8 +132,17 @@ void WindowSet::run (Shell * shell)
       handleMasterWindow ();
       updateWindows ();
       runShell (&shell);
+      // Render on demand (WP17) : no window has anything new to draw
+      bool idle = true;
+      for (auto w : *this)
+        if (w->needsFrame ())
+          idle = false;
       if (shell && shell->started ())
         shell->unlock ();
+      // Wait for an event, at most 0.1 s; the shell thread may run its commands meanwhile, 
+      // and wakes the main thread after each one
+      if (idle && (! empty ()))
+        (*begin ())->waitEvents (shell, 0.1);
     }
 }
 

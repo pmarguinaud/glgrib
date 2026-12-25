@@ -317,6 +317,11 @@ public:
     return viewVersion;
   }
 
+  // Something moves at each frame (earth or light rotation, travelling, interpolation, 
+  // particles, stream motion, progressive mask, geopoints in time) : render on demand (WP17)
+  // draws continuously
+  bool isAnimated () const;
+
 private:
   static unsigned long & viewVersionCount () { static unsigned long count = 0; return count; }
   void setViewChanged () { viewVersion = ++viewVersionCount (); }

@@ -42,6 +42,8 @@ public:
   void renderFrame (glGrib::Shell *);
   void run (class Shell * = nullptr) override;
   ContextGuard getContext () override;
+  void waitEvents (class Shell *, double) override;
+  void wake () override;
 
   void toggleCursorposDisplay ();
   void toggleFlat ()

@@ -587,6 +587,43 @@ const Options Scene::getOptions () const
   return o;
 }
 
+bool Scene::isAnimated () const
+{
+  const auto & s = d.opts.scene;
+
+  if (s.rotate_earth.on || s.light.rotate.on || s.travelling.on || s.interpolation.on)
+    return true;
+
+  for (auto f : fieldlist)
+    {
+      if ((f == nullptr) || (! f->visible ()))
+        continue;
+      const auto & o = f->getOptions ();
+      switch (f->getKind ())
+        {
+          case Field::PARTICLE:
+            return true;
+          case Field::STREAM:
+            if (o.stream.motion.on)
+              return true;
+            break;
+          case Field::SCALAR:
+            // The mask uncovers the field frame after frame
+            if (o.scalar.mask.on)
+              return true;
+            break;
+          default:
+            break;
+        }
+    }
+
+  for (auto p : geopointslist)
+    if ((p != nullptr) && p->getOptions ().time.on)
+      return true;
+
+  return false;
+}
+
 void Scene::setViewOptions (const OptionsView & o)
 {
   d.view.setup (o);

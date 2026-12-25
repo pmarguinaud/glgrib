@@ -4,6 +4,9 @@
 #include "glGrib/Shell.h"
 #include "glGrib/Options.h"
 
+#include <mutex>
+#include <condition_variable>
+
 namespace glGrib
 {
 
@@ -11,7 +14,9 @@ class WindowSet : public std::set<Render*>
 {
 public:
   explicit WindowSet (const Options &, bool = true);
-  virtual ~WindowSet () {}
+  WindowSet (const WindowSet &) = delete;
+  WindowSet & operator= (const WindowSet &) = delete;
+  virtual ~WindowSet ();
   virtual void run (Shell * = nullptr);
   virtual void updateWindows ();
   Render * getWindowById (int);
@@ -32,6 +37,9 @@ public:
   }
   void runShell (Shell **, bool = true);
 
+  // Wait until the main thread has done n passes of runShell, or has left run
+  void waitPasses (int);
+
   void handleMasterWindow ();
   static WindowSet * create (const glGrib::Options &);
   const Options & getOptions ()
@@ -44,6 +52,11 @@ public:
   }
 private:
   Options opts;
+  // Passes of runShell, and end of run : the shell waits for clone, close and clear
+  std::mutex passMutex;
+  std::condition_variable passCond;
+  long passes = 0;
+  bool running = true;
 };
 
 

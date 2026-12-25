@@ -10,7 +10,12 @@
 #include <vector>
 #include <set>
 
+#include <fstream>
+#include <cstring>
+#include <cerrno>
+
 #include <unistd.h>
+#include <poll.h>
 
 #include <readline/readline.h>
 #include <readline/history.h>
@@ -20,7 +25,7 @@ namespace glGrib
 
 ShellRegular * ShellRegular::shellregular = nullptr;
 
-char * ShellRegular::optionGenerator (const char * text, int state)
+char * ShellRegular::completionGenerator (const char * text, int state)
 {
 
   if (! state) 
@@ -29,12 +34,15 @@ char * ShellRegular::optionGenerator (const char * text, int state)
       og.text_len = strlen (text);
     }
 
+  if (complist == nullptr)
+    return nullptr;
+
   std::string tt = text;
 
-  for (; static_cast<size_t> (og.list_index) < getsetoptions.size (); 
+  for (; static_cast<size_t> (og.list_index) < complist->size (); 
        og.list_index++)
-    if (getsetoptions[og.list_index].substr (0, og.text_len) == tt)
-      return strdup (getsetoptions[og.list_index++].c_str ());  // Note the ++
+    if ((*complist)[og.list_index].substr (0, og.text_len) == tt)
+      return strdup ((*complist)[og.list_index++].c_str ());  // Note the ++
 
   return nullptr;
 }
@@ -43,16 +51,37 @@ char * ShellRegular::optionGenerator (const char * text, int state)
 namespace
 {
 
-char * shellOptionGenerator (const char * text, int state)
+char * shellCompletionGenerator (const char * text, int state)
 {
-  return ShellRegular::getInstance ().optionGenerator (text, state);
+  return ShellRegular::getInstance ().completionGenerator (text, state);
 }
 
+// The first word : a command; after set, get, json and help : an option; otherwise file names
 char ** shellCompletion (const char * text, int start, int end)
 {
-  char * line = rl_line_buffer;
-  if ((strncmp (line, "set ", 4) == 0) || (strncmp (line, "get ", 4) == 0))
-    return rl_completion_matches (text, shellOptionGenerator);
+  const std::string line (rl_line_buffer, start);
+  const size_t b = line.find_first_not_of (' ');
+
+  if (b == std::string::npos)
+    {
+      ShellRegular::getInstance ().setCompletionList (true, false);
+      return rl_completion_matches (text, shellCompletionGenerator);
+    }
+
+  const size_t e = line.find (' ', b);
+  const std::string command = line.substr (b, e == std::string::npos ? std::string::npos : e - b);
+
+  if ((command == "set") || (command == "help"))
+    {
+      ShellRegular::getInstance ().setCompletionList (false, false);
+      return rl_completion_matches (text, shellCompletionGenerator);
+    }
+  if ((command == "get") || (command == "json"))
+    {
+      ShellRegular::getInstance ().setCompletionList (false, true);
+      return rl_completion_matches (text, shellCompletionGenerator);
+    }
+
   return nullptr;
 }
 
@@ -63,11 +92,13 @@ ShellRegular::ShellRegular ()
   Options opts;
   OptionsParser p;
   opts.traverse ("", &p);
-  p.getOptions (&getsetoptions);
+  p.getOptions (&setoptions);
+  getoptions = setoptions;
+  getoptions.push_back ("+diff");
+  getoptions.push_back ("+base");
+  for (const auto & c : getCommands ())
+    commandnames.push_back (c.name);
   rl_attempted_completion_function = shellCompletion;
-  // Windows are refreshed by the main thread while the shell runs; batch
-  // rendering (EGL) runs the commands of the shell synchronously
-  synchronous = ! (getBackend () && getBackend ()->isInteractive ());
 }
 
 void ShellRegular::lock () 
@@ -174,6 +205,16 @@ std::vector<std::string> ShellRegular::tokenize (const std::string & _line)
 
 void ShellRegular::start (WindowSet * ws)
 {
+  const auto & opts = getOptions ();
+
+  // Before any thread : the error goes to the caller
+  if ((opts.script != "") && (! std::ifstream (opts.script)))
+    throw std::runtime_error ("Cannot open script " + opts.script);
+
+  // Windows are refreshed by the main thread while the shell runs; batch
+  // rendering (EGL) runs the commands of the shell synchronously
+  synchronous = ! (getBackend () && getBackend ()->isInteractive ());
+
   setWindowSet (ws);
   if (synchronous)
     run ();
@@ -181,13 +222,99 @@ void ShellRegular::start (WindowSet * ws)
     thread = std::thread ([this] () { this->run (); });
 }
 
+void ShellRegular::executeLine (const std::string & line)
+{
+  const auto args = tokenize (line);
+
+  lock ();
+  try
+    {
+      // Closed and cloned windows
+      if (synchronous)
+        getWindowSet ()->runShell (this, false);
+      if (getWindowSet ()->size ())
+        execute (args);
+    }
+  catch (const std::exception & e)
+    {
+      std::cerr << "Error: " << e.what () << std::endl;
+    }
+  unlock ();
+}
+
+bool ShellRegular::windowsGone ()
+{
+  lock ();
+  bool gone = getWindowSet ()->size () == 0;
+  unlock ();
+  return gone;
+}
+
+namespace
+{
+
+char * rlLine = nullptr;
+bool rlDone = false;
+
+void rlHandler (char * line)
+{
+  rlLine = line;
+  rlDone = true;
+  // No new prompt until the next line is asked for
+  rl_callback_handler_remove ();
+}
+
+}
+
+char * ShellRegular::readLine ()
+{
+  rlLine = nullptr;
+  rlDone = false;
+
+  rl_callback_handler_install ("glGrib> ", rlHandler);
+
+  // Wake up regularly, to leave when the last window is gone (Escape, close, offscreen frames)
+  while (! rlDone)
+    {
+      if (windowsGone ())
+        {
+          rl_callback_handler_remove ();
+          std::cout << std::endl;
+          return nullptr;
+        }
+      struct pollfd pfd = {fileno (rl_instream ? rl_instream : stdin), POLLIN, 0};
+      int n = poll (&pfd, 1, 100);
+      if ((n < 0) && (errno != EINTR))
+        {
+          rl_callback_handler_remove ();
+          return nullptr;
+        }
+      if (n > 0)
+        rl_callback_read_char ();
+    }
+
+  return rlLine;
+}
+
 void ShellRegular::runInt ()
 {
-  if (read_history (".glGribHistory") != 0)
-    write_history (".glGribHistory");
-  while (getWindowSet ()->size () > 0)
+  // History in the home directory, for a terminal only
+  const bool tty = isatty (fileno (stdin));
+  const char * home = getenv ("HOME");
+  history = (tty && home) ? std::string (home) + "/.glGribHistory" : "";
+
+  const int maxHistory = 1000;
+
+  if (history != "")
     {
-      char * line = readline ("glGrib> ");
+      if (read_history (history.c_str ()) != 0)
+        write_history (history.c_str ());
+      stifle_history (maxHistory);
+    }
+
+  while (! windowsGone ())
+    {
+      char * line = readLine ();
 
       if (line == nullptr)
         {
@@ -197,31 +324,16 @@ void ShellRegular::runInt ()
           break;
         }
 
-      if (strlen (line) > 0) 
-        add_history (line);
+      if ((history != "") && (strlen (line) > 0))
+        {
+          add_history (line);
+          append_history (1, history.c_str ());
+          history_truncate_file (history.c_str (), maxHistory);
+        }
  
-      lock ();
-      {
-        if (synchronous)
-          getWindowSet ()->runShell (this, false);
-        if (getWindowSet ()->size ())
-          {
-            Render * gwindow = getWindow ();
-	    if (gwindow == nullptr)
-              gwindow = getFirstWindow ();
-            if (gwindow != nullptr)
-              execute (tokenize (line));
-	  }
-      }
-      unlock ();
+      executeLine (line);
       
-      append_history (1, ".glGribHistory");
-
       free (line);
-      
-      if (closed ()) 
-        break;
-
     }
 }
 
@@ -231,37 +343,26 @@ void ShellRegular::runOff ()
 
   std::ifstream fp (opts.script);
 
-  if (fp)
+  if (! fp)
+    throw std::runtime_error ("Cannot open script " + opts.script);
+
+  std::string line; 
+  while (std::getline (fp, line)) 
     {
-      std::string line; 
-      while (std::getline (fp, line)) 
-        {
-          if (getWindowSet ()->size () == 0)
-            break;
-          if (synchronous)
-            getWindowSet ()->runShell (this, false);
-          lock ();
-          Render * gwindow = getWindow ();
-          if (gwindow == nullptr)
-            gwindow = getFirstWindow ();
-          if (gwindow != nullptr)
-            execute (tokenize (line));
-          unlock ();
-        }
-      if (opts.prompt.on)
-        {
-          runInt ();
-        }
-      else
-        {
-          lock ();
-          getWindowSet ()->close ();
-          unlock ();
-        }
+      if (windowsGone ())
+        break;
+      executeLine (line);
+    }
+
+  if (opts.prompt.on)
+    {
+      runInt ();
     }
   else
     {
-      throw std::runtime_error (std::string ("Cannot open :") + opts.script);
+      lock ();
+      getWindowSet ()->close ();
+      unlock ();
     }
 }
 
@@ -280,5 +381,3 @@ void ShellRegular::setup (const OptionsShell & o)
 }
 
 }
-
-

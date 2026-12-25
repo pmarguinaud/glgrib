@@ -3,6 +3,7 @@
 #include "glGrib/Palette.h"
 #include "glGrib/SQLite.h"
 #include "glGrib/Grok.h"
+#include "glGrib/Shell.h"
 
 #include <cstring>
 #include <locale>
@@ -760,6 +761,10 @@ bool Options::parse (int argc, const char * argv[], const std::set<std::string> 
           field[i].seen.insert ("--" + s.substr (prefix.length ()));
     }
 
+  // A script is run by the shell
+  if (shell.script != "")
+    shell.on = true;
+
   return true;
 }
 
@@ -874,7 +879,11 @@ Description : %s
   pod += R"POD(
 
 =back
+)POD";
 
+  pod += Shell::getCommandsPOD ();
+
+  pod += R"POD(
 =head1 SEE ALSO
 
 glgrib page on github.com :

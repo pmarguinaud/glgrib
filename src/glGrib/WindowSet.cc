@@ -61,6 +61,20 @@ void WindowSet::runShell (Shell ** _shell, bool render)
     }
 
   *_shell = shell;
+
+  {
+    std::lock_guard<std::mutex> lk (passMutex);
+    passes++;
+  }
+  passCond.notify_all ();
+}
+
+void WindowSet::waitPasses (int n)
+{
+  std::unique_lock<std::mutex> lk (passMutex);
+  const long p = passes + n;
+  while (running && (passes < p))
+    passCond.wait_for (lk, std::chrono::milliseconds (100));
 }
 
 void WindowSet::updateWindows ()
@@ -103,6 +117,11 @@ void WindowSet::run (Shell * shell)
       updateWindows ();
       runShell (&shell);
     }
+  {
+    std::lock_guard<std::mutex> lk (passMutex);
+    running = false;
+  }
+  passCond.notify_all ();
 }
 
 Render * WindowSet::getWindowById (int id)
@@ -140,6 +159,14 @@ WindowSet::WindowSet (const Options & o, bool newwin)
   opts = o;
   if (newwin)
     createWindow (opts);
+}
+
+WindowSet::~WindowSet ()
+{
+  // The windows left (bindings stop, synchronous shell)
+  for (auto w : *this)
+    delete w;
+  clear ();
 }
 
 WindowSet * WindowSet::create (const Options & opts)

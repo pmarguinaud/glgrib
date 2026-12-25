@@ -24,12 +24,27 @@ _method_ (...)
 PPCODE:
     {
       glGrib::ShellInterpreter & shell = glGrib::ShellInterpreter::getInstance ();
-      std::vector<std::string> args;
+      SV * error = nullptr;
 
-      for (int i = 1; i < items; i++)
-        args.push_back (std::string ((const char *)SvPV_nolen (ST (i))));
+      {
+        std::vector<std::string> args;
 
-      shell.execute (args);
+        for (int i = 1; i < items; i++)
+          args.push_back (std::string ((const char *)SvPV_nolen (ST (i))));
+
+        // C++ errors : croak, once the C++ objects are gone
+        try
+          {
+            shell.execute (args);
+          }
+        catch (const std::exception & e)
+          {
+            error = sv_2mortal (newSVpvf ("%s\n", e.what ()));
+          }
+      }
+
+      if (error != nullptr)
+        croak_sv (error);
 
       if (SvIV (ST (0)))
         {

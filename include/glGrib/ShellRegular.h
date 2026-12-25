@@ -39,23 +39,33 @@ public:
       thread.join (); 
   }
 
-  bool isSynchronous ()
+  bool isSynchronous () const override
   {
     return synchronous;
   }
 
-  // Should be private
-  char * optionGenerator (const char *, int);
+  // Completion : command names (first word), option names
+  char * completionGenerator (const char *, int);
+  void setCompletionList (bool commands, bool plus)
+  {
+    complist = commands ? &commandnames : plus ? &getoptions : &setoptions;
+  }
+
+  ShellRegular & operator= (const ShellRegular &) = delete;
+  ShellRegular (const ShellRegular &) = delete;
 private:
 
   ShellRegular ();
   ~ShellRegular () {}
-  ShellRegular & operator= (const ShellRegular &);
-  ShellRegular (const ShellRegular &);
 
   static ShellRegular * shellregular;
 
   std::vector<std::string> tokenize (const std::string &);
+  // Run a line; errors are printed
+  void executeLine (const std::string &);
+  // nullptr at the end of the input, or when the windows are gone
+  char * readLine ();
+  bool windowsGone ();
   void runInt ();
   void runOff ();
 
@@ -67,7 +77,9 @@ private:
   void process_pick          (const std::vector<std::string> &, glGrib::Render *) override;
   void process_resolve       (const std::vector<std::string> &, glGrib::Render *) override;
 
-  std::vector<std::string> getsetoptions;
+  std::vector<std::string> setoptions, getoptions, commandnames;
+  const std::vector<std::string> * complist = nullptr;
+  std::string history;
   struct
   {
     int list_index, text_len;

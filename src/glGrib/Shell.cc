@@ -11,15 +11,124 @@
 #include <functional>
 #include <vector>
 #include <set>
+#include <cmath>
+#include <fstream>
 
 #include <cstring>
 #include <unistd.h>
-
-#include <readline/readline.h>
-#include <readline/history.h>
+#include <sys/stat.h>
 
 namespace glGrib
 {
+
+namespace
+{
+
+// Whole text as a number, or an error
+int toInt (const std::string & str)
+{
+  size_t n = 0;
+  int v = 0;
+  try
+    {
+      v = std::stoi (str, &n);
+    }
+  catch (...)
+    {
+      n = 0;
+    }
+  if ((n == 0) || (n != str.size ()))
+    throw std::runtime_error ("`" + str + "' is not an integer");
+  return v;
+}
+
+float toFloat (const std::string & str)
+{
+  size_t n = 0;
+  float v = 0.0f;
+  try
+    {
+      v = std::stof (str, &n);
+    }
+  catch (...)
+    {
+      n = 0;
+    }
+  if ((n == 0) || (n != str.size ()) || (! std::isfinite (v)))
+    throw std::runtime_error ("`" + str + "' is not a number");
+  return v;
+}
+
+}
+
+const std::vector<Shell::command_t> & Shell::getCommands ()
+{
+  static const std::vector<command_t> commands =
+  {
+    // name        min max  syntax                          description                                                                  wait  deferred  run                    process
+    {"set",        0, 1000, "set OPTIONS...",               "Change options; the objects concerned are rebuilt",                         false, false, &Shell::do_set,       nullptr},
+    {"get",        0, 1000, "get [+diff|+base] PREFIX...",  "Values of the options under each prefix (+diff : different from the defaults; +base : the defaults)",
+                                                                                                                                         false, false, &Shell::do_get,       &Shell::process_get},
+    {"json",       0, 1000, "json [+diff|+base] PREFIX...", "Name, type, description and value of the options under each prefix, in JSON", false, false, &Shell::do_json,      &Shell::process_json},
+    {"help",       0, 1000, "help [COMMAND|PREFIX]...",     "This list; the syntax of a command; the help of the options under a prefix",  false, false, &Shell::do_help,      &Shell::process_help},
+    {"snapshot",   0,    1, "snapshot [FORMAT]",            "Write an image; FORMAT (%N : number, %D : date, %F : field) defaults to --render.offscreen.format",
+                                                                                                                                         false, false, &Shell::do_snapshot,  nullptr},
+    {"sleep",      1,    1, "sleep SECONDS",                "Wait; the windows keep rendering",                                          true,  false, &Shell::do_sleep,     nullptr},
+    {"window",     0,    1, "window [ID]",                  "List the windows (> marks the selected one), or select one",                false, false, &Shell::do_window,    &Shell::process_window},
+    {"clone",      0,    0, "clone",                        "Open a copy of the selected window",                                        false, true,  &Shell::do_clone,     nullptr},
+    {"close",      0,    0, "close",                        "Close the selected window",                                                 false, true,  &Shell::do_close,     nullptr},
+    {"clear",      0,    0, "clear",                        "Remove the objects of the selected window",                                 false, true,  &Shell::do_clear,     nullptr},
+    {"goto",       1,    1, "goto min|max|INDEX",           "Centre the view on the minimum, the maximum (norm of vectors) or a grid point of the current field",
+                                                                                                                                         false, false, &Shell::do_goto,      nullptr},
+    {"pick",       2,    2, "pick LAT LON",                 "Report of the observation of the current geopoints nearest to a position",  false, false, &Shell::do_pick,      &Shell::process_pick},
+    {"list",       1,    1, "list FILE",                    "Fields of a GRIB or FA file",                                               false, false, &Shell::do_list,      &Shell::process_list},
+    {"resolve",    1,    1, "resolve FILE",                 "Path where glgrib finds a data file",                                       false, false, &Shell::do_resolve,   &Shell::process_resolve},
+  };
+  return commands;
+}
+
+const std::string Shell::getCommandsHelp ()
+{
+  size_t len = 0;
+  for (const auto & c : getCommands ())
+    len = std::max (len, c.syntax.size ());
+
+  std::string help = "Commands (help COMMAND for one of them, help PREFIX for the options under PREFIX) :\n";
+  for (const auto & c : getCommands ())
+    help += "  " + c.syntax + std::string (len - c.syntax.size (), ' ') + " : " + c.desc + "\n";
+  return help;
+}
+
+const std::string Shell::getCommandsPOD ()
+{
+  std::string pod = R"POD(
+=head1 SHELL COMMANDS
+
+The shell runs the commands typed at its prompt (C<--shell.on>, or the key C<U> in a window), or
+read from a script (C<--shell.script FILE>, or C<glgrib FILE>). Words are separated by blanks;
+quotes group words; C<#> starts a comment. An error prints C<Error: COMMAND: message> and the next
+command runs. Commands act on the selected window.
+
+=over 4
+
+)POD";
+
+  for (const auto & c : getCommands ())
+    pod += "\n=item C<" + c.syntax + ">\n\n" + c.desc + "\n";
+
+  pod += R"POD(
+=back
+
+Example :
+
+  set --field[0].path share/glgrib/testdata/t850.grb --colorbar.on
+  snapshot t850_%N.png
+  goto max
+  get +diff --view
+
+)POD";
+  return pod;
+}
 
 void Shell::do_close (const std::vector<std::string> & args, Render * gwindow)
 {
@@ -28,12 +137,22 @@ void Shell::do_close (const std::vector<std::string> & args, Render * gwindow)
 
 void Shell::do_snapshot (const std::vector<std::string> & args, Render * gwindow)
 {
-  gwindow->framebuffer ();
+  // The file names of offscreen rendering, or those given
+  const std::string format = args.size () > 1 ? args[1] : gwindow->getOptions ().offscreen.format;
+
+  // Nothing renders between two commands : colour bar, title, date... are updated here
+  if (isSynchronous ())
+    gwindow->update ();
+
+  gwindow->framebuffer (format);
 }
 
 void Shell::do_sleep (const std::vector<std::string> & args, Render * gwindow)
 {
-  sleep (std::stoi (args[1]));
+  int t = toInt (args[1]);
+  if (t < 0)
+    throw std::runtime_error ("negative time");
+  sleep (t);
 }
 
 void Shell::do_clone (const std::vector<std::string> & args, Render * gwindow)
@@ -48,48 +167,51 @@ void Shell::do_clear (const std::vector<std::string> & args, Render * gwindow)
 
 void Shell::do_list (const std::vector<std::string> & args, Render * gwindow)
 {
-  if (args.size () < 2)
-    return;
+  struct stat st;
+  if ((stat (args[1].c_str (), &st) != 0) || (! S_ISREG (st.st_mode)) || (! std::ifstream (args[1])))
+    throw std::runtime_error ("cannot open " + args[1]);
 
+  auto cont = Container::create (args[1]);
   try
     {
-      auto cont = Container::create (args[1]);
       for (auto it = cont->begin (); it != cont->end (); ++it)
         listStr.push_back (*it);
-      delete cont;
     } 
   catch (...)
     {
+      delete cont;
+      throw;
     }
+  delete cont;
+
+  if (listStr.size () == 0)
+    throw std::runtime_error ("no field in " + args[1]);
 }
 
 void Shell::do_resolve (const std::vector<std::string> & args, Render * gwindow)
 {
-  if (args.size () < 2)
-    return;
-
   listStr.push_back (Resolve (args[1]));
 }
 
 void Shell::do_goto (const std::vector<std::string> & args, Render * gwindow)
 {
-  if (args.size () < 2)
-    return;
-
   auto & scene = gwindow->getScene ();
 
   auto field = scene.getCurrentField ();
 
   if (field == nullptr)
-    return;
+    throw std::runtime_error ("no field");
+
+  const_GeometryPtr geometry = field->getGeometry ();
 
   int gridpoint = -1;
 
   if ((args[1] == "min") || (args[1] == "max"))
     {
+      // Scalar fields, or the norm of vectors (first values)
       auto & values = field->getValues ();
-      if (values.size () != 1)
-        return;
+      if ((values.size () < 1) || (! values[0].allocated ()))
+        throw std::runtime_error ("the field keeps no values");
       auto v = values[0];
   
       float * b = &v[0], * e = &v[0] + v->size ();
@@ -98,13 +220,12 @@ void Shell::do_goto (const std::vector<std::string> & args, Render * gwindow)
     }
   else
     {
-      gridpoint = std::stoi (args[1]);
+      gridpoint = toInt (args[1]);
+      // Past the last point, Geometry::index2latlon does not return
+      if ((gridpoint < 0) || (gridpoint >= geometry->getNumberOfPoints ()))
+        throw std::runtime_error ("grid point " + args[1] + " out of range (0 to " 
+                                + std::to_string (geometry->getNumberOfPoints () - 1) + ")");
     }
-
-  if (gridpoint < 0)
-    return;
-
-  const_GeometryPtr geometry = field->getGeometry ();
 
   auto & view = scene.getView ();
 
@@ -120,18 +241,17 @@ void Shell::do_goto (const std::vector<std::string> & args, Render * gwindow)
 // (on the screen)
 void Shell::do_pick (const std::vector<std::string> & args, Render * gwindow)
 {
-  if (args.size () < 3)
-    return;
+  const float lat = toFloat (args[1]), lon = toFloat (args[2]);
 
   auto & scene = gwindow->getScene ();
 
   const auto * geopoints = scene.getCurrentGeoPoints ();
 
   if (geopoints == nullptr)
-    return;
+    throw std::runtime_error ("no geopoints");
 
   float x, y;
-  scene.getView ().getScreenCoordsFromLatLon (&x, &y, std::stof (args[1]), std::stof (args[2]));
+  scene.getView ().getScreenCoordsFromLatLon (&x, &y, lat, lon);
   int k = geopoints->pick (scene.getView (), x, y);
   geopoints->pickAt (scene.getView (), x, y);
 
@@ -270,6 +390,31 @@ void Shell::do_set (const std::vector<std::string> & args, Render * gwindow)
       opts.field[j].seen.insert (fieldSeen[j].begin (), fieldSeen[j].end ());
     }
 
+  // A new path : the options of the field that the user did not give go back to their defaults,
+  // so that the preferences of glGrib.db for the new field apply, not those of the old one
+  for (size_t j = 0; j < opts.field.size (); j++)
+    if (seen.find ("--field[" + std::to_string (j) + "].path") != seen.end ())
+      {
+        OptionsField & fopts = opts.field[j];
+        OptionsParser pf;
+        fopts.traverse ("", &pf);
+        std::string given;
+        for (const auto & name : fopts.seen)
+          {
+            const auto * opt = pf.getOption (name);
+            if ((opt == nullptr) || opt->isBlock ())
+              continue;
+            const std::string o = opt->asOption ();
+            if (o != "")
+              given += " " + o;
+          }
+        OptionsField fresh;
+        if (! fresh.parse (given.c_str ()))
+          throw std::runtime_error ("cannot copy the options of field " + std::to_string (j));
+        fresh.seen = fopts.seen;
+        fopts = fresh;
+      }
+
   // In the order of the declaration of the setters
   std::set<std::string> done;
   for (const auto & s : setters)
@@ -304,21 +449,17 @@ void Shell::do_set (const std::vector<std::string> & args, Render * gwindow)
 
 void Shell::do_window_select (const std::vector<std::string> & args, Render * gwindow)
 {
-  try
-    {
-      windowid = std::stoi (args[1]);
-    }
-  catch (...)
-    {
-      std::cout << "window command expects an integer value" << std::endl;
-    }
+  const int id = toInt (args[1]);
+  if (wset->getWindowById (id) == nullptr)
+    throw std::runtime_error ("no window " + args[1]);
+  windowid = id;
 }
 
 void Shell::do_window (const std::vector<std::string> & args, Render * gwindow)
 {
   if (args.size () == 1)
     do_window_list (args, gwindow);
-  else if (args.size () == 2)
+  else
     do_window_select (args, gwindow);
 }
 
@@ -326,16 +467,31 @@ void Shell::do_help (const std::vector<std::string> & args, Render * gwindow)
 {
   std::string help;
 
+  if (args.size () == 1)
+    help = getCommandsHelp ();
+
   Options opts = gwindow->getScene ().getOptions ();
   OptionsParser p;
   opts.traverse ("", &p);
  
   for (size_t i = 1; i < args.size (); i++)
-    help += p.getHelp (args[i], true);      
+    {
+      const auto & commands = getCommands ();
+      auto c = std::find_if (commands.begin (), commands.end (), 
+                             [&args,i] (const command_t & c) { return c.name == args[i]; });
+      if (c != commands.end ())
+        {
+          help += c->syntax + " : " + c->desc + "\n";
+          continue;
+        }
+      const std::string h = p.getHelp (args[i], true);
+      if (h == "")
+        throw std::runtime_error ("no command or option " + args[i]);
+      help += h;
+    }
 
   listStr.push_back (help);
 }
-
 
 namespace
 {
@@ -411,62 +567,87 @@ void Shell::do_window_list (const std::vector<std::string> & args, Render * gwin
     listStr.push_back (std::to_string (w->id ()));
 }
 
+void Shell::complete ()
+{
+  if (isSynchronous ())
+    {
+      wset->runShell (this, false);
+    }
+  else
+    {
+      // The main thread renders and handles the windows : it needs the lock
+      unlock ();
+      wset->waitPasses (2);
+      lock ();
+    }
+}
+
 void Shell::execute (const std::vector<std::string> & args)
 {
+  listStr.clear ();
+
   if (args.size () == 0)
     return;
 
-  listStr.clear ();
+  const auto & commands = getCommands ();
+  auto c = std::find_if (commands.begin (), commands.end (), 
+                         [&args] (const command_t & c) { return c.name == args[0]; });
+
+  if (c == commands.end ())
+    throw std::runtime_error ("Unknown command " + args[0] + " (help lists the commands)");
+
+  const size_t nargs = args.size () - 1;
+
+  if ((nargs < c->minargs) || (nargs > c->maxargs))
+    throw std::runtime_error (args[0] + ": wrong number of arguments; usage : " + c->syntax);
 
   Render * gwindow = wset->getWindowById (windowid);
   if (gwindow == nullptr)
     {
-      for (auto w : *wset)
-        {
-          gwindow = w;
-          break;
-	}
+      gwindow = getFirstWindow ();
       if (gwindow == nullptr)
-        return;
+        throw std::runtime_error (args[0] + ": no window");
       windowid = gwindow->id ();
     }
 
   auto cg = gwindow->getContext ();
 
-#define glGribShellIfCommand(wait, command) \
-  do                                       \
-  {                                        \
-    if (#command == args[0])               \
-      {                                    \
-        if (wait)                          \
-          {                                \
-            cg.clear ();                   \
-	    unlock ();                     \
-	  }                                \
-        do_##command      (args, gwindow); \
-        process_##command (args, gwindow); \
-        if (wait)                          \
-	  lock ();                         \
-      }                                    \
-  } while (0)
+  try
+    {
+      if (c->wait)
+        {
+          cg.clear ();
+          unlock ();
+          try
+            {
+              (this->*(c->run)) (args, gwindow);
+            }
+          catch (...)
+            {
+              lock ();
+              throw;
+            }
+          lock ();
+        }
+      else
+        {
+          (this->*(c->run)) (args, gwindow);
+        }
+    }
+  catch (const std::exception & e)
+    {
+      throw std::runtime_error (args[0] + ": " + e.what ());
+    }
 
-  glGribShellIfCommand (0, close);
-  glGribShellIfCommand (0, snapshot);
-  glGribShellIfCommand (1, sleep);
-  glGribShellIfCommand (0, clone);
-  glGribShellIfCommand (0, clear);
-  glGribShellIfCommand (0, get);
-  glGribShellIfCommand (0, json);
-  glGribShellIfCommand (0, list);
-  glGribShellIfCommand (0, resolve);
-  glGribShellIfCommand (0, set);
-  glGribShellIfCommand (0, window);
-  glGribShellIfCommand (0, help);
-  glGribShellIfCommand (0, goto);
-  glGribShellIfCommand (0, pick);
+  if (c->process != nullptr)
+    (this->*(c->process)) (args, gwindow);
 
-#undef glGribShellIfCommand
-
+  // The window may be deleted : release its context first
+  if (c->deferred)
+    {
+      cg.clear ();
+      complete ();
+    }
 }
 
 void Shell::setWindowSet (WindowSet * _wset)

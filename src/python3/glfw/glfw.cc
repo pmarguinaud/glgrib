@@ -73,7 +73,16 @@ PyObject * processCommand (const char * command, PyObject * _args, return_t ret)
   if (! buildArgList (&args, _args))
     return NULL;
 
-  shell.execute (args);
+  // C++ errors : RuntimeError
+  try
+    {
+      shell.execute (args);
+    }
+  catch (const std::exception & e)
+    {
+      PyErr_SetString (PyExc_RuntimeError, e.what ());
+      return NULL;
+    }
 
   switch (ret)
     {

@@ -2547,7 +2547,7 @@ public:
   DEFINE
   {
     DESC (on, Run command line);
-    DESC_H (script, Script to execute);
+    DESC (script, Script of shell commands to execute (implies --shell.on));
     DESC (prompt.on, Start interactive session after batch script completion);
   }
   bool on = false; 

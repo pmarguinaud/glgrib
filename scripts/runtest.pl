@@ -461,6 +461,8 @@ for my $name (@name)
             my $off = grep { m/^--render.offscreen.on$/o } @$argl;
             push (@$argl, '--render.offscreen.on') unless ($off);
             push (@$argl, '--render.offscreen.format', 'TEST_%N.png');
+            # No Author/Time in the PNG files : identical images give identical files (decision Q5)
+            push (@$argl, '--render.offscreen.metadata.off');
             for (<TEST*.png>)
               {
                 unlink ($_);

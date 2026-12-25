@@ -266,8 +266,13 @@ are in a commit of their own.
 `Creator`, `Options` and `Time`, in that order, as before. With `--render.offscreen.metadata.off`
 they carry `Creator` and `Options` only, and two runs with the same pixels and options give the
 same bytes. The option is in `render.offscreen`, next to `format`, as `OPENGL.md` suggested: it
-applies to every snapshot, offscreen or taken with the key of a window. The test driver is not
-changed, so the test frames keep `Author` and `Time`.
+applies to every snapshot, offscreen or taken with the key of a window.
+
+Decision Q5 (2026-12-25): the test driver `scripts/runtest.pl` passes
+`--render.offscreen.metadata.off` in `AUTO` mode, so the test frames carry `Creator` and `Options`
+only, and a render with no visual change leaves git clean. Checked: `NAME=bw AUTO=1` run twice gives
+byte-identical `TEST_0000.png` files with the text keys `Creator` and `Options`. The reference
+images in `share/doc/glgrib/samples` lose `Author` and `Time` the next time they are rendered.
 
 ## OP13: OpenGL 4.5 core
 

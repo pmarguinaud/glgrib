@@ -296,6 +296,19 @@ void Loader::load (BufferPtr<float> * ptr, const OptionFieldRef & file,
         meta->CLNOMA = std::string (CLNOMA.data ());
     }
 
+  // Name of a GRIB field ("unknown" when ecCodes does not know the parameter)
+  meta->shortName = "";
+  if (codes_is_defined (h, "shortName"))
+    {
+      size_t len = 0;
+      codes_get_length (h, "shortName", &len);
+      std::vector<char> shortName (len + 1, '\0');
+      if (codes_get_string (h, "shortName", shortName.data (), &len) == 0)
+        meta->shortName = std::string (shortName.data ());
+      if (meta->shortName == "unknown")
+        meta->shortName = "";
+    }
+
   // Vertical level
   meta->typeOfLevel = "";
   meta->level = 0;

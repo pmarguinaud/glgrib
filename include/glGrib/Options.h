@@ -1944,6 +1944,8 @@ public:
 
     DESC (center.on, Center on first field);
     DESC (center.gridpoint, Rank of grid point to set focus on);
+
+    DESC (test.on,   Draw a test triangle with the TEST shaders (debugging aid));
   }
   struct
   {
@@ -1967,6 +1969,10 @@ public:
     bool on = false;
     int gridpoint = -1;
   } center;
+  struct
+  {
+    bool on = false;
+  } test;
 };
 
 class OptionsClip : public OptionsBase

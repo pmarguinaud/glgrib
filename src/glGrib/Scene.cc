@@ -121,7 +121,9 @@ void Scene::render () const
 {
   glClear (GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
-  d.test.render (d.view, d.opts.scene.light);
+  // Debugging aid : a triangle drawn with the TEST shaders
+  if (d.opts.scene.test.on && d.test.isReady ())
+    d.test.render (d.view, d.opts.scene.light);
 
   std::vector<const Object3D*> obj_list;
 
@@ -456,7 +458,8 @@ void Scene::setup (const Options & o)
 {
   d.opts = o;
 
-  d.test.setup ();
+  if (d.opts.scene.test.on)
+    d.test.setup ();
 
   setViewport (d.opts.render.width, d.opts.render.height);
   setViewOptions (d.opts.view);

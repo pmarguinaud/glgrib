@@ -10,6 +10,8 @@ This branch fixes the problems of `LANDSCAPE.pdf` that need no decision: G2 to G
 parts owned by the opengl topic) and G11, with proposals GP2 to GP8. G1 and the BMP reader of G8
 are left to the opengl topic, and G9, G10 and the format of the default image (GP9) wait for the
 maintainer.
+The decisions taken since (G-a, GP11, GP9) are implemented too: see the last section,
+"Decisions G-a, GP11, GP9".
 
 `tools/check.sh` checks each fix (35 cases, all passing). `tools/fixfig.sh` makes the
 figures below (before: master; after: this branch).
@@ -218,3 +220,221 @@ mipmaps. Tests:
   double precision); the report makes no proposal for it.
 - The landscape still returns early when `on` is off, before keeping the options (`off` then `on`
   loses them): fixed for all layers by the lines topic (N9).
+
+# Decisions G-a, GP11, GP9
+
+The maintainer decided G-a, GP11 and GP9 (b) on 2026-12-25 (`share/doc/decisions/ANSWERS.md`).
+One commit each, followed by its reference images:
+
+| Decision | Commit | Change |
+|---|---|---|
+| G-a | `f4d626b9` | `--landscape.uniform.on`: draw the landscape in `--landscape.color` instead of the image |
+| GP11 | `a0a785f5`, references `b8dd8e7f` | `geometry.height.scale` is an exaggeration factor of heights in metres, for the landscape and every field; shading of the landscape relief |
+| GP9 | `8bc1d9d3`, references `31c945a3` | JPEG reading (libjpeg-turbo); the default image is `Whole_world_-_land_and_oceans_08000.jpg` |
+
+## G-a: `--landscape.uniform.on`
+
+New boolean `--landscape.uniform.on` (default off; help "Draw the landscape in landscape.color
+instead of the image (implied by landscape.color)"). `Landscape.cc` tests this option, in the
+three places where it tested `color == #00000000`: the Web Mercator file name check, the image
+loading and the drawing. `#00000000` is now an ordinary colour (transparent black).
+
+For compatibility, `--landscape.color` given alone still draws the colour: `Options::parse` sets
+`landscape.uniform.on` when `--landscape.color` is on the command line and
+`--landscape.uniform.on`/`.off` is not. `--landscape.color red --landscape.uniform.off` draws the
+image. The implication is made only for the command line (and option files read by it), not for
+the shell command `set`: there, `set --landscape.color ...` alone changes the colour, and
+`--landscape.uniform.on` must be given too. No test image changes: the 12 tests that use
+`--landscape.color` (`contour_diff`, `joachim`, `precipeurope`, `windaustralia`, ...) draw the
+same pictures.
+
+## GP11: heights in metres, relief shading
+
+**Formula.** A point at height h is drawn at radius `1 + scale × h / a`, with a = 6,371,229 m
+and h in metres. `heightToMetre` (in `FieldMetadata.h`) converts the height field: geopotential
+(units `m**2 s**-2`, or an FA name containing `GEOPOTENTIEL`) is divided by g = 9.80665; any other
+field is taken as metres (the T479 and T1798 orographies of the tests have unknown units and are in
+metres). This is the conversion of the vertical sections' `heightFactor`, without its error on
+unknown units, since a height field of any units must still draw. Sea level (h = 0) is radius 1,
+missing values are drawn at sea level, and two layers with relief agree whatever their extremes.
+
+**Where.**
+
+- Landscape: `Landscape.cc` stores `scale × h / a` per vertex (the former code divided by the
+  range of the field and set a constant field flat).
+- Scalar and vector fields: the height is still packed on 8 or 16 bits between its minimum and its
+  maximum; `FieldPacked::setHeightScale` gives the shaders `height_offset = scale × hmin / a` and
+  `height_scale = scale × (hmax − hmin) / a`, and `SCALAR.vs`, `SCALAR_POINTS.vs` and `VECTOR.vs`
+  draw `1 + height_offset + height_scale × packed`. A field used as its own height
+  (`geometry.height.on` without `path`) is converted in the same way.
+- Contours: `FieldContour.cc` stores the height of each contour point in metres and gives
+  `linevertex.h` `height_scale = scale / a`.
+- Vertical sections: the relief under a wall uses the same formula (`exaggeration = scale`, no
+  more `hmin` base), so the bottom of a wall stays on a field drawn with the same factor.
+
+**Default factor: 50.** The former default 0.05 lifted the highest point of the field 0.05 Earth
+radius above its lowest point. On the T479 orography of the tests (−109.5 m to 5,990 m, range
+6,100 m), keeping that look needs `0.05 × a / 6,100 = 52`; on the T1798 orography (−399 m to
+6,374 m), `0.05 × a / 6,773 = 47`. 50 is in between: the summit of the Himalaya in T479 is at
+`50 × 5,990 / a = 0.047` (was 0.05), a 1,000 m plateau at 0.0078.
+
+**Tests.** The tests that give a factor were converted with `new = old × a / (hmax − hmin)` of
+their height field, so that the relief keeps its amplitude:
+
+| Test | Height field (range) | Old | New |
+|---|---|---|---|
+| `land_orography` | T479 orography (6,100 m) | 0.2 | 200 |
+| `harmonic`, `harmonic_stretch`, `tharmonic2` | spherical harmonic (−3.42 to 3.42) | 0.2 | 186,000 |
+| `tharmonic4` | 41 harmonics (ranges 6.8 to 9) | 0.2 | 140,000 |
+| `height_vector` | wind speed (0 to 29.9 m/s) | 0.2 | 42,600 |
+| `height_scalar` | temperature (218 to 312 K) | 0.2 | 4,000 |
+| `reliefshading`, `verticalrelief` | T1798 orography (6,773 m) | 0.03 | 28 |
+
+`contour_height` and `orography_height` use the default. The documentation pages generated by
+`runtest.pl` (`README.md`, `GLGRIB.md`, `HEIGHT.md`, `LANDSCAPE.md`, `SPECTRAL.md`,
+`VERTICAL.md`) and `scripts/graphics/spectral.sh` follow.
+
+A height that is not a height above sea level now keeps its offset. A harmonic goes below the
+sphere where it is negative: the shape is the same, but the globe looks smaller (`harmonic`). A
+temperature of 300 K with the factor of the old amplitude (13,640) would lift the whole globe to
+radius 1.5 to 1.7, out of the view of `height_scalar`. So that test uses 4,000 (radius 1.137 to
+1.196, about the old outer size, with relief 0.059 instead of 0.2). With metres, `height.on` on a
+field that is not a height is mostly a curiosity.
+
+**Shading.** With `--scene.light.on`, `LANDSCAPE.fs` lights the relief with the normal of the
+displaced surface (`reliefNormal`, from the screen derivatives of the position). This is the
+function the fields use for `reliefLight`; it moves from `enlight.h` to a new `relief.h` that
+both include. It is on when the light, `geometry.height.on` and the relief (not `flat.on`) are.
+
+![T479 relief, factor 100, over Asia: no light (left), `--scene.light.on` with the relief shading (right).](fig/gp11_shading.png)
+
+## GP9: JPEG images
+
+**Reader.** `src/glGrib/Jpeg.cc` (`include/glGrib/Jpeg.h`): `ReadJpeg` decodes with libjpeg(-turbo)
+into RGB rows, bottom-up as `ReadPng` does. A libjpeg error longjmps back and becomes an exception
+("Failed decoding JPEG image ..."); a truncated file draws with a warning ("Premature end of JPEG
+file"), no crash. `IsJpeg` tests the magic number `FF D8 FF`. `Landscape.cc` reads a JPEG when the
+path ends in `.jpg` or `.jpeg` (or `.JPG`) or the file starts with the magic number; `format RGBA`
+is ignored for JPEG (no alpha), as for BMP. An image wider or taller than `GL_MAX_TEXTURE_SIZE` is
+refused from its header, before decoding. `Whole_world_-_land_and_oceans_24000.jpg` (24000 ×
+12000; the maximum here is 16384) gives "Cannot load landscape : Image is too large to be used as
+a texture (24000x12000, maximum 16384)" in 0.1 s, and the landscape stays off. Drawing it would
+need a smaller copy or several textures: not done (see GP10 for these files).
+
+**Build.** `makefile.inc` (`-ljpeg`), `CMakeLists.txt` (`find_package (JPEG REQUIRED)`),
+`src/glGrib/CMakeLists.txt` (`Jpeg.cc`, `JPEG::JPEG`), `src/glGrib/makefile` (`Jpeg.o`),
+`packaging/debian/control` (`libjpeg-dev`; Debian's `libjpeg-dev` is libjpeg-turbo) and the list
+of packages in `BUILD.md`. The help of `landscape.path` says "JPEG, PNG or BMP".
+
+**Default image.** `Whole_world_-_land_and_oceans_08000.png` converted by ImageMagick:
+`convert ... -strip -quality 92 -sampling-factor 4:2:0`. It is 4.8 MB instead of 22 MB, with a
+PSNR of 40.3 dB against the PNG. The default `landscape.path` becomes
+`landscape/Whole_world_-_land_and_oceans_08000.jpg`; the PNG stays in the tree, and
+`--landscape.path landscape/Whole_world_-_land_and_oceans_08000.png` still reads it.
+
+| Default landscape, 1 frame offscreen | Run | Peak RSS |
+|---|---|---|
+| no landscape | 0.10 s | 87 MB |
+| PNG (before) | 0.70 s | 170 MB |
+| JPEG (after) | 0.46 s | 170 MB |
+
+So the image costs 0.36 s instead of 0.60 s (median of 3 runs). The memory is the same, since the
+decoded buffer (96 MB) is the peak in both cases. This is slower than the "about 0.2 s" of the
+report: the rest is the copy to the texture and the mipmaps.
+
+![`obspickheight` (field of view 3°), crop: PNG (left), JPEG (right).](fig/gp9_jpeg.png)
+
+**The data file and the work tree.** In the work tree of this branch, `share/glgrib/landscape` is
+a symbolic link to the data directory of another work tree, which must not be modified. The JPEG
+was therefore written in a scratch directory. It was added to the branch with
+`git update-index --add --cacheinfo 100644,$(git hash-object -w FILE),share/glgrib/landscape/Whole_world_-_land_and_oceans_08000.jpg`,
+so the commit holds the file, and a checkout of the branch elsewhere has it at its place. For the
+checks and the renders, glgrib found it through `GLGRIB_PREFIX`: `Resolve` looks for
+`$GLGRIB_PREFIX/share/glgrib/<file>` before the installation directory. That prefix was a scratch
+directory whose `share/glgrib` has a symbolic link to every entry of the tree's `share/glgrib`
+except `landscape`. Its `landscape` holds a link to each file of the real directory, plus the JPEG.
+`tools/common.sh` takes such a prefix from `PREFIX` (default: the tree itself), so in a normal
+checkout `tools/check.sh` needs nothing.
+
+## Checks
+
+`tools/check.sh` gains 19 cases (now 54, all passing; run with
+`PREFIX=<prefix with the JPEG> share/doc/landscape/tools/check.sh` in this work tree):
+
+```
+## G-a : landscape.uniform.on
+ok     color alone implies uniform.on
+ok     uniform.on draws in the colour
+ok     color with uniform.off draws the image
+ok     uniform.on with #00000000 is uniform
+## GP11 : height.scale is an exaggeration factor of heights in metres
+ok     sea level (h = 0) at radius 1
+ok     radius 1.1 for h = a / 1000, factor 100
+ok     a field and the landscape agree
+ok     relief shading visible (roughness x 5)
+ok     default factor 50
+## GP9 : JPEG images
+ok     default path is the JPEG
+ok     help of path mentions JPEG
+ok     JPEG file : 8000x4000
+ok     PNG and JPEG images close (mean < 3, 99th percentile < 20)
+ok     JPEG recognized by its magic number
+ok     small JPEG drawn
+ok     24000.jpg : clear error message
+ok     24000.jpg : refused before decoding (< 2 s)
+ok     corrupted JPEG : error, no crash
+       run time : PNG 0.69 s, JPEG 0.46 s
+ok     JPEG loads faster than PNG
+```
+
+The radius checks use constant height fields (0 m and a / 1000 m, made with `grib_set`) on a white
+uniform landscape. Sea level matches the flat sphere pixel for pixel. With factor 100 the disc is
+1.1033 times wider, as the perspective from distance 6 gives
+(`tan (asin (1.1 / 6)) / tan (asin (1 / 6))`). A scalar field with the same height and factor has
+the same disc within one pixel. Six earlier checks were adapted:
+
+- the three relief options use factor 200, not 0.2;
+- the constant height field check uses `height.scale 0`, since a constant 100 m is now a small
+  lift;
+- the 24000.jpg message is now "too large";
+- the date-line check and the "image read once" check name the PNG and the JPEG explicitly.
+
+## Render comparison
+
+All 207 tests rendered with the branch (default JPEG through the prefix above) in
+`merge-render/landscape-decisions`, compared with `merge-render/landscape-fixes`. No test failed,
+no warning. A render after GP11 alone (`merge-render/landscape-gp11`) separates the two decisions.
+
+- **G-a**: no change. `precipeurope`, `precipfixed` and `joachim` (`--landscape.color`) differ by
+  1 to 3 pixels, as they do from run to run.
+- **GP11**: the 11 tests with height change. `land_orography` (103,315 pixels with fuzz 3 %):
+  factor 200 instead of 0.2 of the range, and sea level at radius 1 instead of the lowest point.
+  `orography_height` (72,668), `contour_height` (33,984), `reliefshading` (108,875) and
+  `verticalrelief` (45,891): same reasons. `harmonic`, `harmonic_stretch`, `tharmonic2` and
+  `tharmonic4` (300,000 to 353,000): the negative part goes below the sphere. `height_scalar`
+  (161,220): the new factor. `height_vector` (448): almost unchanged, since the wind speed starts
+  at 0. The others (`mpihalo`, `streammotion`, `ptypefixed`, `palette_values*`, `citylight`,
+  `particle_stream` and 1-pixel cases) are known noise.
+- **GP9**: 80 tests differ from the GP11 render, 73 with fuzz 3 %. All of them show the default
+  world image, except `mpihalo`, `streammotion`, `ptypefixed` and `particle_stream` (noise) and
+  `joachim`, `precipeurope` and `precipfixed` (uniform colour, 2 pixels). With fuzz, the changes
+  range from 1 pixel (globe seen from afar, e.g. `t1798_3l`) to 69,692 (`obspickheight`, field of
+  view 3°, where JPEG noise spreads over the enlarged land). The pictures look the same (figure
+  above).
+
+## Reference images updated
+
+- GP11 (`b8dd8e7f`): `land_orography`, `harmonic`, `harmonic_stretch`, `tharmonic2`, `tharmonic4`
+  (41 frames and `TEST.gif`), `contour_height`, `orography_height`, `height_vector`,
+  `height_scalar`, `reliefshading`, `verticalrelief`.
+- GP9 (`31c945a3`): the 67 tests with the default image that differ with fuzz 3 % (the
+  `citylight`, `offscreen` and `travelling` GIFs rebuilt). The noisy tests that show the image
+  (`palette_values`, `palette_values_grad`, `citylight`, `ssmigeopoint*`, `stream_*`) are included:
+  their change is the JPEG. The tests: `background`, `bw`, `cities`, `cities_collision`, `cities_proportional`, `cities_sdf`, `citylight`, `colorbar`, `contourlabels`, `contourlabels2`, `contour_missing`, `dashed1`, `dashed2`, `dashed3`, `debug`, `eurat01`, `glob025verticaltke`, `grid_labels`, `guyane`, `image`, `isofilllambert`, `isofilllatlon`, `land_orography`, `landscape_eurat01`, `mapscale`, `mercator`, `novalue`, `obsheightwind`, `obsomb`, `obsomb500`, `obspick`, `obspickheight`, `obsstation`, `obsstationthin`, `obstrackaircraft`, `obstrackbuoy`, `obstrackgnssro`, `obstracksonde`, `offscreen`, `optionsfile`, `orography_height`, `palette_values`, `palette_values_grad`, `points_scalar_rot`, `ptypenearest`, `select_grib`, `shell`, `ssmigeopoints`, `ssmigeopointspolar`, `t1198_3l`, `t1798_3l`, `tempvertical1`, `tempvertical2`, `tempvertical4`, `text`, `text_overlap`, `text_sdf`, `tickslabels`, `title`, `travelling`, `vector_glob25`, `vector_missing_v`, `vector_t1798`, `verticaltkelevel`, `wind_arp`, `wind_glob25`, `wind_t1798`.
+
+## Left
+
+- The CMake build was checked (configure and build in a scratch directory: libjpeg found,
+  `Jpeg.cc` built, exit 0); no Debian package was built.
+- `24000.jpg` is still not drawn (wider than the maximum texture size); it is part of GP10.
+- G-a's implication is not made for the shell `set` command (see above).

@@ -14,6 +14,18 @@ namespace glGrib
 
 std::string glGribPrefix;
 
+std::string userDir ()
+{
+  // $HOME first (tests use a temporary one), then the password database
+  const char * home = std::getenv ("HOME");
+  if ((home == nullptr) || (home[0] == '\0'))
+    {
+      struct passwd *pw = getpwuid (getuid ());
+      home = pw->pw_dir;
+    }
+  return std::string (home) + "/.glGribrc";
+}
+
 std::string Resolve (const std::string & file)
 {
   struct stat st;
@@ -25,10 +37,7 @@ std::string Resolve (const std::string & file)
 
   // Try user directory
 
-  struct passwd *pw = getpwuid (getuid ());
-  const char * home = pw->pw_dir;
-  std::string HOME = std::string (home);
-  std::string path = HOME + "/.glGribrc/" + file;
+  std::string path = userDir () + "/" + file;
 
   if (stat (path.c_str (), &st) == 0)
     return path;

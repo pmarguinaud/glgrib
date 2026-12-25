@@ -15,8 +15,12 @@
 #include "glGrib/SQLite.h"
 
 #include <iostream>
+#include <fstream>
 #include <string>
 #include <algorithm>
+#include <cstring>
+#include <cerrno>
+#include <sys/stat.h>
 #include <limits>
 
 namespace
@@ -176,9 +180,9 @@ void glGrib::Field::getUserPref (glGrib::OptionsField * opts, glGrib::Loader * l
   return;
 
 found:
+  // Only the palette is applied (decision X1) : the other options of old entries are ignored
   opts_sql.parseUnseen (options.c_str ());
-  opts_sql.path = opts->path;
-  *opts = opts_sql;
+  opts->palette = opts_sql.palette;
 }
 
 glGrib::Field * glGrib::Field::create (const glGrib::OptionsField & opts, glGrib::Loader * ld)
@@ -193,7 +197,8 @@ glGrib::Field * glGrib::Field::create (const glGrib::OptionsField & opts, glGrib
 
       glGrib::OptionsField opts1 = opts;
      
-      if (opts.user_pref.on)
+      // No preferences for a difference : they are those of the parameter, not of a difference
+      if (opts.user_pref.on && (! opts.diff.on))
         getUserPref (&opts1, ld, opts.slot);
      
      
@@ -252,26 +257,68 @@ glGrib::Field * glGrib::Field::create (const glGrib::OptionsField & opts, glGrib
 
 void glGrib::Field::saveOptions () const
 {
+  // The palette only (decision X1), into the database of the user
   glGrib::OptionsField opts1, opts2;
+  opts1.palette = opts.palette;
+  const std::string options = opts1.asOption (opts2);
 
-  opts1 = opts;
-  opts1.path.clear ();
-  std::string options = opts1.asOption (opts2);
+  const std::string dir = glGrib::userDir ();
+  const std::string file = dir + "/glGrib.db";
 
-  glGrib::SQLite db (glGrib::Resolve ("glGrib.db"));
-
-  if (meta[0].CLNOMA != "")
+  try
     {
-      glGrib::SQLite::stmt st = db.prepare ("INSERT OR REPLACE INTO CLNOMA2OPTIONS (CLNOMA, options) VALUES (?, ?);");
-      st.bindall (&meta[0].CLNOMA, &options);
-      st.execute ();
+      // A difference has no preferences : its palette is not that of the parameter
+      if (opts.diff.on)
+        throw std::runtime_error ("the palette of a difference is not saved");
+
+      std::string key;
+      if (meta[0].CLNOMA != "")
+        key = meta[0].CLNOMA;
+      else if ((meta[0].discipline != 255) && (meta[0].parameterCategory != 255) && (meta[0].parameterNumber != 255))
+        key = "GRIB2 " + std::to_string (meta[0].discipline) + "/" + std::to_string (meta[0].parameterCategory)
+            + "/" + std::to_string (meta[0].parameterNumber);
+      else
+        throw std::runtime_error ("the field has neither a CLNOMA nor a GRIB2 parameter");
+
+      struct stat st;
+      if (stat (file.c_str (), &st) != 0)
+        {
+          // First save : copy of the installed database
+          const std::string inst = glGrib::Resolve ("glGrib.db");
+          if (stat (inst.c_str (), &st) != 0)
+            throw std::runtime_error ("glGrib.db not found");
+          if ((stat (dir.c_str (), &st) != 0) && (mkdir (dir.c_str (), 0755) != 0))
+            throw std::runtime_error ("cannot create " + dir + ": " + strerror (errno));
+          std::ifstream in (inst, std::ios::binary);
+          std::ofstream out (file, std::ios::binary);
+          out << in.rdbuf ();
+          out.close ();
+          if ((! in) || (! out))
+            throw std::runtime_error ("cannot copy " + inst + " to " + file);
+          std::cout << "Created " << file << " from " << inst << std::endl;
+        }
+
+      glGrib::SQLite db (file);
+
+      if (meta[0].CLNOMA != "")
+        {
+          glGrib::SQLite::stmt st = db.prepare ("INSERT OR REPLACE INTO CLNOMA2OPTIONS (CLNOMA, options) VALUES (?, ?);");
+          st.bindall (&meta[0].CLNOMA, &options);
+          st.execute ();
+        }
+      if ((meta[0].discipline != 255) && (meta[0].parameterCategory != 255) && (meta[0].parameterNumber != 255))
+        {
+          glGrib::SQLite::stmt st = db.prepare ("INSERT OR REPLACE INTO GRIB2OPTIONS (discipline, "
+                                               "parameterCategory, parameterNumber, options) VALUES (?, ?, ?, ?);");
+          st.bindall (&meta[0].discipline, &meta[0].parameterCategory, &meta[0].parameterNumber, &options);
+          st.execute ();
+        }
+
+      std::cout << "Saved the palette of " << key << " into " << file << " : " << (options == "" ? "(default palette)" : options) << std::endl;
     }
-  if ((meta[0].discipline != 255) && (meta[0].parameterCategory != 255) && (meta[0].parameterNumber != 255))
+  catch (const std::exception & e)
     {
-      glGrib::SQLite::stmt st = db.prepare ("INSERT OR REPLACE INTO GRIB2OPTIONS (discipline, "
-                                           "parameterCategory, parameterNumber, options) VALUES (?, ?, ?, ?);");
-      st.bindall (&meta[0].discipline, &meta[0].parameterCategory, &meta[0].parameterNumber, &options);
-      st.execute ();
+      std::cout << "Cannot save the palette into " << file << " : " << e.what () << std::endl;
     }
 
 }

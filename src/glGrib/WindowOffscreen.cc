@@ -8,9 +8,18 @@ namespace glGrib
 WindowOffscreen::WindowOffscreen (const Options & _opts) 
 {
   create (_opts);
-  auto cg = getContext ();
-  getScene ().setup (_opts);
-  reSize (getOptions ().width, getOptions ().height);
+  try
+    {
+      auto cg = getContext ();
+      getScene ().setup (_opts);
+      reSize (getOptions ().width, getOptions ().height);
+    }
+  catch (...)
+    {
+      // ~WindowOffscreen is not called
+      destroy ();
+      throw;
+    }
 }
 
 void WindowOffscreen::setHints ()

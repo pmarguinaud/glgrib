@@ -919,9 +919,18 @@ Window::Window ()
 Window::Window (const Options & _opts) : Render::Render (_opts)
 {
   create (_opts);
-  auto cg = getContext ();
-  scene.setup (_opts);
-  reSize (opts.width, opts.height);
+  try
+    {
+      auto cg = getContext ();
+      scene.setup (_opts);
+      reSize (opts.width, opts.height);
+    }
+  catch (...)
+    {
+      // ~Window is not called : free the scene in its context now
+      destroy ();
+      throw;
+    }
 }
 
 void Window::create (const Options & o)
@@ -974,6 +983,8 @@ void Window::createGFLWwindow (GLFWwindow * context)
 
   glfwSetWindowUserPointer (window, this);
 
+  glContextCreated ();
+
   auto cg = getContext ();
   glInit ();
 
@@ -990,17 +1001,24 @@ void Window::createGFLWwindow (GLFWwindow * context)
 }
 
   
+void Window::destroy ()
+{
+  if (window == nullptr)
+    return;
+  // Free the OpenGL objects of the scene while its context exists, as ~Batch does;
+  // the shared objects with the last context
+  {
+    auto cg = getContext ();
+    clear ();
+    glContextDestroyed ();
+  }
+  glfwDestroyWindow (window);
+  window = nullptr;
+}
+
 Window::~Window ()
 {
-  if (window)
-    {
-      // Free the OpenGL objects of the scene while its context exists, as ~Batch does
-      {
-        auto cg = getContext ();
-        clear ();
-      }
-      glfwDestroyWindow (window);
-    }
+  destroy ();
   if (opts.statistics.on)
     {
       double t1 = currentTime ();

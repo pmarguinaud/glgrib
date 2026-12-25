@@ -43,16 +43,27 @@ void Batch::setup (const Options & o, EGLContext c)
   context = eglCreateContext (egl->display, egl->config, c, ctxAttr); 
   context || preEGLError ();
 
-  auto cg = getContext ();
+  glContextCreated ();
 
-  // Needs a current context, as in Window::create
-  glSetupDebug (o.render);
+  try
+    {
+      auto cg = getContext ();
 
-  scene.setup (o);
+      // Needs a current context, as in Window::create
+      glSetupDebug (o.render);
 
-  reSize (opts.width, opts.height);
+      scene.setup (o);
 
-  glInit ();
+      reSize (opts.width, opts.height);
+
+      glInit ();
+    }
+  catch (...)
+    {
+      // ~Batch is not called
+      destroy ();
+      throw;
+    }
 
   id_ = idcount++;
 
@@ -99,9 +110,25 @@ class Render * Batch::clone (bool deep)
 
 Batch::~Batch ()
 {
-// Destroy the scene *before* the EGL context/display is destroyed
-  clear ();
+  destroy ();
+}
+
+void Batch::destroy ()
+{
+  if (context == nullptr)
+    return;
+// Destroy the scene *before* the EGL context/display is destroyed, in this context; 
+// the shared objects with the last context
+  {
+    auto cg = getContext ();
+    clear ();
+    glContextDestroyed ();
+  }
+  // A context stays alive while it is current
+  if (eglGetCurrentContext () == context)
+    eglMakeCurrent (egl->display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT) || preEGLError ();
   eglDestroyContext (egl->display, context) || preEGLError ();
+  context = nullptr;
 }
 
 }

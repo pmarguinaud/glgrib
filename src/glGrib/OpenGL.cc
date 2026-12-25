@@ -162,8 +162,23 @@ void glStart (const OptionsRender & opts)
 
 namespace
 {
-// Element buffers of drawElements, drawElementsInstanced, one per list of indices
-std::map<std::vector<unsigned int>,GLuint> indexBuffers;
+// Element buffers of drawElements, drawElementsInstanced, one per list of indices; never 
+// destroyed at exit, where no context is current : deleted with the last context
+std::map<std::vector<unsigned int>,GLuint> & indexBuffers = * new std::map<std::vector<unsigned int>,GLuint> ();
+
+// Contexts alive
+int contexts = 0;
+
+// Delete the shared objects; a context of the group must be current
+void deleteShared ()
+{
+  for (auto & b : indexBuffers)
+    glDeleteBuffers (1, &b.second);
+  indexBuffers.clear ();
+  Geometry::clearCache ();
+  Font::clearCache ();
+  Program::clearCache ();
+}
 
 // Bind the element buffer holding ind; return the previous binding, which
 // belongs to the vertex array object and must be restored
@@ -205,14 +220,21 @@ void drawElementsInstanced (GLenum mode, const std::vector<unsigned int> & ind, 
   glBindBuffer (GL_ELEMENT_ARRAY_BUFFER, save);
 }
 
+void glContextCreated ()
+{
+  contexts++;
+}
+
+void glContextDestroyed ()
+{
+  if (--contexts == 0)
+    deleteShared ();
+}
+
 void glStop ()
 {
-  for (auto & b : indexBuffers)
-    glDeleteBuffers (1, &b.second);
-  indexBuffers.clear ();
-  Geometry::clearCache ();
-  Font::clearCache ();
-  Program::clearCache ();
+  // The shared objects went with the last context. After an error, the windows are not 
+  // deleted (glgrib.cc) : their objects, and the shared ones, are left to the end of the process
   stopBackend ();
 }
 

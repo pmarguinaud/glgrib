@@ -218,6 +218,10 @@ public:
   void zoom (double, double);
   void zoomSchmidt (double, double);
 
+protected:
+  // Free the scene in the context of the window, then the window
+  void destroy ();
+
 private:
   bool cursorpos = false;
   int modifiers = 0; // Modifier keys held (GLFW_MOD_*)

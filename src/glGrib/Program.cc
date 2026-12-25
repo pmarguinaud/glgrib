@@ -20,7 +20,8 @@ namespace glGrib
 namespace
 {
 typedef std::map<std::string,Program> name2prog_t;
-name2prog_t name2prog;
+// Never destroyed at exit, where no context is current : cleared with the last context (glContextDestroyed)
+name2prog_t & name2prog = * new name2prog_t ();
 
 std::string slurp (const std::string & file, bool fatal = true)
 {

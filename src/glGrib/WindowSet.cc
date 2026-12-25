@@ -79,6 +79,7 @@ void WindowSet::runShell (Shell ** _shell, bool render)
 	}
       if (w->isCleared ())
         {
+          auto cg = w->getContext ();
           w->clear ();
           w->setDirty ();
         }

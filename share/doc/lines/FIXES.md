@@ -15,19 +15,19 @@ converter `glGribDBase2SQLite`.
 | # | Status | How |
 |--|------------|----------------------------------------------|
 | N1 | left: decision (NP11) | no Antarctic coastline |
-| N2 | fixed (NP1) | each bound applies on its own; default box −90..90, all longitudes; `lonmin > lonmax` crosses 180°; one restart per gap |
+| N2 | fixed (NP1) | each bound applies on its own; default box −90..90, all longitudes; `lonmin > lonmax` crosses 180°; one restart per gap; lines cut at the edge of the box (see *Items left, done*) |
 | N3 | fixed (NP9) | `--rivers.levels`; warnings for `lakes`, `countries`, `regions`, `sea`, `levels` with a shapefile, `selector` with a GSHHG file |
 | N4 | fixed (NP4) | shapefiles drawn as lines drop their points at the South Pole and their segments along 180°; `--land` keeps whole rings |
 | N5 | fixed in part (NP3) | the `.dbf` reader; the shipped `.db` are not regenerated and the cache stays where it is (decision NP10) |
 | N6 | left: decision (NP10) | `.db` cache next to the shapefile |
-| N7 | fixed (NP2) | read errors of line layers and cities are reported, the layer is switched off, glgrib goes on; GSHHG files checked; a `.shp` is read as a shapefile |
+| N7 | fixed (NP2) | read errors of line layers, cities and `--land` are reported, the layer is switched off, glgrib goes on; GSHHG files checked; a `.shp` is read as a shapefile |
 | N8 | fixed (NP5) | only arcs and polygons are accepted; a new strip at each record |
 | N9 | fixed (NP6) | the 13 `setup` functions store the options before `if (! o.on) return;` |
 | N10 | fixed (NP7) | `MONO.fs` writes the alpha of `color`; dead uniforms removed |
 | N11 | left: decision (NP12) | width and dashes |
 | N12 | left: decision (NP13) | far side of the globe |
 | N13 | fixed (NP8) | GSHHG and the `.dbf` header decoded byte by byte |
-| N14 | fixed in part (NP9) | one copy of the options, `Polygon` renamed `LineStrips`, dead code, restarts, `glGribDBase2SQLite`, help; the order of equal scales is left (it changes 3 images, see below) |
+| N14 | fixed in part (NP9) | one copy of the options, `Polygon` renamed `LineStrips`, dead code, restarts, `glGribDBase2SQLite`, help; the order of equal scales is left (it changes 3 images, see below; decided later as OP14, done on `opengl-fixes`) |
 | N15 | left: decision (NP14) | default resolutions, départements; the peak memory of `gshhs_f.b` is fixed with N14 |
 
 No problem of this report is owned by another topic in `OWNERS.md`; N9 is owned by this one and is
@@ -152,7 +152,8 @@ header from little-endian bytes: both readers give the same values on any host.
   (depth test `GL_LESS`), and `z500t850` and `stream_t1198c22` change by 92 pixels. Which object
   should win at equal scale (the first given, or the last) is a choice for the maintainer; a
   stable order where later objects win would be `std::stable_sort` with the list reversed, or
-  `GL_LEQUAL`.
+  `GL_LEQUAL`. (Decided later as OP14: stable order with `GL_LEQUAL`, implemented on
+  `opengl-fixes`.)
 - **`glGribDBase2SQLite`.** It prints a usage line without argument, overwrites the `.db`, and
   reports errors with exit status 1.
 - **Help.** `scale`, `selector`, `latmin`..`lonmax` say what they mean.
@@ -296,12 +297,65 @@ showed only these changes. The particle tests have a data race fixed on `tests-f
 master at frame 0 before the decisions and are updated, `particle_latlon` (growing differences
 from frame 1, identical frame 0) is left as noise.
 
+# Items left, done
+
+Two items of "What is left" that need no decision, one commit each.
+
+## Lines cut at the edge of the box (N2)
+
+Before, a line limited by `latmin`, `latmax`, `lonmin`, `lonmax` stopped at its last point inside
+the box, short of the edge by up to one segment (about 0.4° at resolution `h`, several degrees at
+`c`). Now each segment that crosses the edge is cut there: the class `LonLatStrips`
+(`include/glGrib/LonLatSelection.h`), used by `GSHHG::read` and `ShapeLib::read`, computes the
+parts of each segment inside the box (`LonLatSelection::clip`, an interval of the segment
+parameter for the latitudes and one for each turn of the longitude box) and adds the crossing
+points. The segment goes the short way, so a segment across 180° is cut right, and a box across
+180° (`lonmin > lonmax`) works the same way; a segment that leaves the box and comes back gives
+two pieces. Lon and lat are interpolated linearly, as the lines are drawn between their points.
+Without a box nothing changes (same points, same restarts); the seams of N4 (South Pole,
+segments along 180°) are handled before the cut. The band 30° N–60° N of `gshhs_h.b` now has
+444,128 points (186 crossing points added), none outside the box.
+
+![N2: coast and borders at resolution `c` limited to 42° N–52° N, 6° W–14° E; after, the lines reach the edges of the box.](fig/fix_n2_edge.png)
+
+## Errors of `--land` (N7)
+
+`Scene::setLandOptions` now goes through `setLayerOptions`, like the line layers and the cities:
+an error of `ShapeLib::read` (missing file, bad selector, wrong shape type) prints
+`Error: Cannot open Shapefile data : nofile.shp`, the land is set up again switched off with the
+options given, and glgrib goes on (exit status 0); in the shell, `set` with a wrong path leaves
+`--land.off` and a later `set` with a right path and `--land.on` draws it.
+
+## Checks
+
+`check.sh` has new cases: segments of a one-segment shapefile cut at the lon edges, the lat edges,
+across 180° with a box across 180°, leaving and entering the box, and unchanged inside it; for
+four boxes of `gshhs_h.b` (band, box, box across 180°, box across 0°) and a box of the shapefile
+`GSHHS_h_L1`, no point outside the box, points on the edge, and no segment longer than without a
+box; `--land` with a missing file (exit status, message) and in the shell. The probe
+`tools/checkprobe.cc` counts the points outside the box and on its edge, the longest segment, and
+has a mode `arc` that prints the points of one segment. `check.sh` now prints 105 cases; all pass.
+The figure was made with the glgrib of this branch before and after the change.
+
+## Rendering
+
+All 207 tests were rendered (`merge-render/lines-left`) and compared with the render of the
+decisions (`merge-render/lines-decisions`). No test failed and the warnings are the same. Of the
+206 tests that make images, 186 are identical; the 20 others are the noisy tests (`citylight`,
+`mpihalo`, `palette_values`, `palette_values_grad`, `particle_stream`, `ptypefixed`,
+`ssmigeopointlatlon`, `ssmigeopointspolar`, `stream_eurat01`, `stream_glob025`,
+`stream_lambert`, `streammotion`, `isofill_level`, `obstrackaircraft`, `precipfixed`) and 1
+pixel in `contourlabels`, `glob025verticaltke`, `precipeurope`, `verticalground`,
+`verticaltkelevel`. No test uses a lon/lat box or a wrong `--land` path, so no image was expected
+to change. **Reference images.** None updated.
+
 # What is left
 
-- **Later** (NP14): a `resolution` option with `auto`; cost of the line layers and lines limited
-  to a lat/lon domain, to discuss again; the départements file is not simplified.
-- **Order of equal scales** (N14): which object wins at equal scale.
-- **Not proposed in the report.** Lines stop at their last point inside the box instead of at
-  its edge (N2). Errors of `--land` (also read with `ShapeLib`) and of other objects still abort
-  glgrib: `--land` is not a line layer, and uncaught exceptions at the top level belong to the
-  windows topic (W7). The format value `shapeline` keeps its name (an option value).
+- **Later** (NP14): a `resolution` option with `auto`, the cost of the line layers, and lines
+  limited to a lat/lon domain at read time are deferred by the maintainer; the départements file
+  is not simplified.
+- **Not proposed in the report.** Uncaught exceptions of other objects (`--scene.image`, fields,
+  ...) at the top level belong to the windows topic (W7). The format value `shapeline` keeps its
+  name (an option value).
+- The order of equal scales (N14) is no longer left here: it was decided as OP14 (stable draw
+  order, `GL_LEQUAL`, last drawn wins) and is implemented on the branch `opengl-fixes`.

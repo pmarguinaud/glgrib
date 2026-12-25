@@ -61,13 +61,29 @@ pixels () { compare -metric AE $W/run-$1/TEST_0000.png $W/run-$2/TEST_0000.png /
 H=$C/gshhg/GSHHS_bin/gshhs_h.b
 
 echo "## N2 : lon/lat selection"
-check "latmin 30 latmax 60 alone : the band 30N-60N"          443942  "$(probe gshhg $H 1 30 60 0 0 points)"
-check "same band with lonmin -180 lonmax 180"                 443942  "$(probe gshhg $H 1 30 60 -180 180 points)"
+check "latmin 30 latmax 60 alone : the band 30N-60N"          444128  "$(probe gshhg $H 1 30 60 0 0 points)"
+check "same band with lonmin -180 lonmax 180"                 444128  "$(probe gshhg $H 1 30 60 -180 180 points)"
 check "latmin -60 alone is applied"                           1626414 "$(probe gshhg $H 1 -60 90 0 0 points)"
 check "box across 180 : 170 -170 = 170 190"                   "$(probe gshhg $H 1 -90 90 170 190 points)" \
                                                               "$(probe gshhg $H 1 -90 90 170 -170 points)"
 check "no doubled restart with a box"                         0       "$(probe gshhg $H 1 30 60 0 0 doubled-restarts)"
 check "default box : every point"                             1626452 "$(probe gshhg $H 1 -90 90 0 0 points)"
+
+echo "## N2 follow-up : lines cut at the edge of the box"
+arc () { $W/probe arc $W/arc "$@" | sed 's/ *$//'; }
+check "segment cut at both lon edges"                         "5,0 15,0 |"                  "$(arc 0 0 20 0 -90 90 5 15)"
+check "segment cut at both lat edges"                         "5,5 15,15 |"                 "$(arc 0 0 20 20 5 15 0 0)"
+check "segment across 180, box across 180"                    "175,10 185,10 |"             "$(arc 170 10 -170 10 -90 90 175 -175)"
+check "segment across 180, leaves and enters the box"         "170,10 175,10 | 185,10 -170,10" "$(arc 170 10 -170 10 -90 90 -175 175)"
+check "segment inside : unchanged"                            "10,0 10,30"                  "$(arc 10 0 10 30 -90 90 0 0)"
+for b in "30 60 0 0" "30 60 -10 40" "-90 90 170 -170" "0 90 300 20"
+do
+  check "GSHHG box $b : no point outside"                     0   "$(probe gshhg $H 1 $b outside)"
+  check "GSHHG box $b : points on the edge"                   yes "$([ "$(probe gshhg $H 1 $b edge)" -gt 20 ] && echo yes)"
+  check "GSHHG box $b : no segment longer than without box"   yes "$(awk -v a=$(probe gshhg $H 1 $b maxseg) -v b=$(probe gshhg $H 1 -90 90 0 0 maxseg) 'BEGIN { print (a <= b) ? "yes" : "no" }')"
+done
+check "shapefile box 30 60 -10 40 : no point outside"         0   "$(probe shp $C/shp/GSHHS_h_L1.shp 1 30 60 -10 40 outside)"
+check "shapefile box 30 60 -10 40 : points on the edge"       yes "$([ "$(probe shp $C/shp/GSHHS_h_L1.shp 1 30 60 -10 40 edge)" -gt 20 ] && echo yes)"
 
 echo "## N3 : level options"
 glgrib rivers_all --rivers.on --view.lat 46.7 --view.lon 2 --view.fov 8
@@ -122,6 +138,14 @@ check "not a GSHHG file : message"                            yes "$(grep -q 'No
 glgrib gshhgshp --departements.on --departements.lines.format gshhg --view.lat 46.7 --view.lon 2 --view.fov 8
 glgrib gshhgshp0 --departements.on --view.lat 46.7 --view.lon 2 --view.fov 8
 check ".shp read as a shapefile whatever the format"          0  "$(pixels gshhgshp gshhgshp0)"
+
+glgrib landnofile --land.on --land.layers[0].path nofile.shp
+check "--land, missing file : exit status"                    0  "$(status landnofile)"
+check "--land, missing file : message with the path"          "Error: Cannot open Shapefile data : nofile.shp" "$(output landnofile)"
+printf 'set --land.layers[0].path nofile.shp\nget --land.on\nset --land.layers[0].path coastlines/shp/GSHHS_c_L1.shp\nset --land.on\nget --land.on\nclose\n' > $W/landbadpath.cmd
+glgrib shelllandbadpath --land.on --shell.on --shell.script $W/landbadpath.cmd
+check "shell set --land with a wrong path : session goes on"  "0 --land.off --land.on" \
+      "$(status shelllandbadpath) $(grep -o -- '--land.o[nf]*' $W/run-shelllandbadpath/out.txt | tr '\n' ' ' | sed 's/ $//')"
 
 echo "## N8 : shape types"
 check "point shapefile rejected"                              yes "$($W/probe points $W/three | grep -q 'holds Point shapes' && echo yes)"

@@ -23,7 +23,7 @@
     --field[0].type VECTOR --field[0].path 
     share/glgrib/testdata/wind+temp/t0224/S105WIND.U.PHYS.grb 
     share/glgrib/testdata/wind+temp/t0224/S105WIND.V.PHYS.grb 
-    --field[0].geometry.height.on --field[0].geometry.height.scale 0.2 
+    --field[0].geometry.height.on --field[0].geometry.height.scale 42600 
     --field[0].vector.arrow.color red --field[0].palette.name summer 
 ```
 ## Height = scalar norm value -- height_scalar
@@ -32,7 +32,7 @@
 ```
     --field[0].path 
     share/glgrib/testdata/wind+temp/t0224/S105TEMPERATURE.grb 
-    --field[0].geometry.height.on --field[0].geometry.height.scale 0.2 
+    --field[0].geometry.height.on --field[0].geometry.height.scale 4000 
     --view.fov 24 
 ```
 ## Orography with height, lit (normals from the relief) -- reliefshading
@@ -41,7 +41,7 @@
 ```
     --field[0].path share/glgrib/testdata/t1798/Z.grb 
     --field[0].user_pref.off --field[0].palette.name topo 
-    --field[0].geometry.height.on --field[0].geometry.height.scale 0.03 
+    --field[0].geometry.height.on --field[0].geometry.height.scale 28 
     --view.lat 30 --view.lon 8 --view.fov 9 --render.width 800 
     --render.height 800 --scene.light.on --scene.light.lon -60 
     --scene.light.lat 20 

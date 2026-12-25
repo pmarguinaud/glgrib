@@ -7,6 +7,8 @@ layout (location = 1) in float vertexHeight;
 out 
 #include "LANDSCAPE_VS.h"
 
+out vec3 fragmentRelief; // Position with the relief, for the light
+
 uniform mat4 MVP;
 
 #include "schmidt.h"
@@ -22,6 +24,7 @@ void main()
   // Relief : on the globe only, unless the Earth is flat
   if ((proj == XYZ) && (! isflat))
     pos = pos * (1.0f + vertexHeight);
+  fragmentRelief = normedPos * (1.0f + (isflat ? 0.0f : vertexHeight));
   gl_Position =  MVP * vec4 (pos, 1.);
   landscape_vs.fragmentPos = normedPos;
 }

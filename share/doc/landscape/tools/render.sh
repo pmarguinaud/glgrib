@@ -32,7 +32,7 @@ EOF
 
 makeImages
 Z=$D/t479/Z.grb
-R="--landscape.on --landscape.grid.path $Z --landscape.geometry.height.on --landscape.geometry.height.scale 0.2 --landscape.geometry.height.path $Z"
+R="--landscape.on --landscape.grid.path $Z --landscape.geometry.height.on --landscape.geometry.height.scale 200 --landscape.geometry.height.path $Z"
 C="--coast.on --coast.lines.color red"
 WM="--landscape.projection WEBMERCATOR --landscape.path $L/WebMercator_00006_00021_00028_00037_00035.ORTHOIMAGERY.ORTHOPHOTOS.png"
 

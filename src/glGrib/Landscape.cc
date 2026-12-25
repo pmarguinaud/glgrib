@@ -274,14 +274,14 @@ void Landscape::setup (Loader * ld, const OptionsLandscape & o, const image_t & 
 
       auto height = d.heightbuffer->map ();
 
-      // A constant field gives no relief
-      const bool flat = ! (meta.valmax > meta.valmin);
-      const float dh = flat ? 1.0f : meta.valmax - meta.valmin;
-      const float scale = flat ? 0.0f : d.opts.geometry.height.scale;
+      // GP11 : height.scale is an exaggeration factor of physical heights;
+      // radius = 1 + factor * h / a, h in metres (geopotential / g), sea level at 0
+      const float tometre = heightToMetre (meta);
+      const float scale = d.opts.geometry.height.scale * tometre / 6371229.0f;
 
 #pragma omp parallel for
       for (int jglo = 0; jglo < size; jglo++)
-        height[jglo] = data[jglo] == meta.valmis ? 0.0f : scale * (data[jglo] - meta.valmin) / dh;
+        height[jglo] = data[jglo] == meta.valmis ? 0.0f : scale * data[jglo];
 
     }
 
@@ -296,6 +296,8 @@ void Landscape::render (const View & view, const OptionsLight & light) const
   view.setMVP (program);
   program->set (light);
   program->set ("isflat", d.opts.flat.on);
+  // GP11 : the relief is shaded, with normals from the height field (as reliefLight of the fields)
+  program->set ("reliefLight", light.on && d.opts.geometry.height.on && (! d.opts.flat.on));
 
   if (! d.opts.uniform.on)
     {

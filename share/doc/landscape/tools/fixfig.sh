@@ -50,7 +50,7 @@ EOF
 makeImages
 
 Z=$D/t479/Z.grb
-R="--landscape.on --landscape.grid.path $Z --landscape.geometry.height.on --landscape.geometry.height.scale 0.2 --landscape.geometry.height.path $Z --landscape.flat.off"
+R="--landscape.on --landscape.grid.path $Z --landscape.geometry.height.on --landscape.geometry.height.scale 200 --landscape.geometry.height.path $Z --landscape.flat.off"
 C="--coast.on --coast.lines.color red"
 
 # G3 : relief in LATLON

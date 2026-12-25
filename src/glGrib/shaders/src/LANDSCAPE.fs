@@ -4,6 +4,8 @@
 in 
 #include "LANDSCAPE_VS.h"
 
+in vec3 fragmentRelief;
+
 out vec4 color;
 
 const int LONLAT = 0;
@@ -17,6 +19,7 @@ uniform bool light = false;
 uniform float frac = 0.1;
 uniform vec4 color0 = vec4 (0.0f, 0.0f, 0.0f, 0.0f);
 uniform bool colored = false;
+uniform bool reliefLight = false; // Shading of the relief (GP11)
 
 // LONLAT : position of the image (radians)
 uniform float lonA = -3.1415926, lonB = +3.1415926, latA = -1.5707963, latB = +1.5707963;
@@ -32,6 +35,7 @@ uniform int IX1;
 uniform int IY1;
 
 #include "formulas.h"
+#include "relief.h"
 const float a = 6378137;
 
 // Texture lookup with mipmaps. The coordinate s may jump by one (from 1 to 0) between
@@ -146,7 +150,9 @@ void main ()
 
   if (light)
     {
-      total = frac + (1.0 - frac) * max (dot (landscape_vs.fragmentPos, lightDir), 0.0);
+      vec3 normal = reliefLight ? reliefNormal (fragmentRelief, landscape_vs.fragmentPos)
+                                : landscape_vs.fragmentPos;
+      total = frac + (1.0 - frac) * max (dot (normal, lightDir), 0.0);
     }
 
   color.r = total * col.r;

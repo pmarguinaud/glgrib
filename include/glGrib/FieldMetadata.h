@@ -45,4 +45,12 @@ private:
 };
 
 
+// Factor converting a height field to metres : geopotential / g, metres otherwise (GP11)
+inline float heightToMetre (const FieldMetadata & meta)
+{
+  if ((meta.units == "m**2 s**-2") || (meta.CLNOMA.find ("GEOPOTENTIEL") != std::string::npos))
+    return 1.0f / 9.80665f;
+  return 1.0f;
+}
+
 }

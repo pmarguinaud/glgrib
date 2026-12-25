@@ -53,7 +53,7 @@ done
 
 section "G2 : landscape.flat.on has no effect"
 Z=$D/t479/Z.grb
-R="--landscape.on --landscape.grid.path $Z --landscape.geometry.height.on --landscape.geometry.height.scale 0.2 --landscape.geometry.height.path $Z"
+R="--landscape.on --landscape.grid.path $Z --landscape.geometry.height.on --landscape.geometry.height.scale 200 --landscape.geometry.height.path $Z"
 glg flat_off $R --landscape.flat.off
 glg flat_on  $R --landscape.flat.on
 pixdiff $W/flat_off.png $W/flat_on.png

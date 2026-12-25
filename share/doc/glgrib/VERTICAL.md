@@ -256,15 +256,15 @@
     --field[0].path share/glgrib/testdata/t1798/Z.grb 
     --field[0].palette.name topo --field[0].geometry.height.on 
     --field[0].geometry.height.path share/glgrib/testdata/t1798/Z.grb 
-    --field[0].geometry.height.scale 0.03 --field[1].type VERTICAL 
+    --field[0].geometry.height.scale 28 --field[1].type VERTICAL 
     --field[1].path 
     share/glgrib/testdata/wind+temp/t1798/S105TEMPERATURE.grb 
     share/glgrib/testdata/wind+temp/t1798/S105TEMPERATURE.grb 
     --field[1].palette.name cold_hot --field[1].vertical.lon 3 14 
     --field[1].vertical.lat 45 46.5 --field[1].vertical.height.top 0.03 
     --field[1].geometry.height.on --field[1].geometry.height.path 
-    share/glgrib/testdata/t1798/Z.grb --field[1].geometry.height.scale 
-    0.03 --view.lat 28 --view.lon 8 --view.fov 9 
+    share/glgrib/testdata/t1798/Z.grb --field[1].geometry.height.scale 28 
+    --view.lat 28 --view.lon 8 --view.fov 9 
 ```
 ## Vertical section across the polar cap of a stretched grid -- verticalcap
 ![](samples/verticalcap/TEST_0000.png)

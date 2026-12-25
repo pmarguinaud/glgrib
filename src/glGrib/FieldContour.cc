@@ -302,7 +302,7 @@ void FieldContour::setup (const Field::Privatizer, Loader * ld, const OptionsFie
           const BufferPtr<float> & h = *H;
           V = (h[jgloA] == meta_height.valmis) || (h[jgloB] == meta_height.valmis) 
             ? 0.0f 
-           : ((1 - a) * h[jgloA] + a * h[jgloB] - meta_height.valmin) / (meta_height.valmax - meta_height.valmin);
+           : ((1 - a) * h[jgloA] + a * h[jgloB]) * heightToMetre (meta_height);
         }
       
       iso->push (X, Y, Z, V);
@@ -379,7 +379,8 @@ void FieldContour::render (const View & view, const OptionsLight & light) const
 
   view.setMVP (program);
   program->set ("scale0", opts.scale);
-  program->set ("height_scale", opts.geometry.height.scale);
+  // GP11 : heights in metres, radius = 1 + scale * h / a
+  program->set ("height_scale", opts.geometry.height.scale / 6371229.0f);
 
   for (const auto & is : iso)
     is.VAID.render (view, light);

@@ -59,7 +59,7 @@ message ()
 makeImages
 
 Z=$D/t479/Z.grb
-R="--landscape.on --landscape.geometry.height.on --landscape.geometry.height.scale 0.2 --landscape.geometry.height.path $Z"
+R="--landscape.on --landscape.geometry.height.on --landscape.geometry.height.scale 200 --landscape.geometry.height.path $Z"
 
 echo "## G2 : flat.on"
 run norelief --landscape.on --landscape.grid.path $Z > /dev/null
@@ -194,7 +194,8 @@ check "lon1 = lon2 : message" message "$(run lon --landscape.on --landscape.lonl
 check "lat1 = lat2 : message" message "$(run lat --landscape.on --landscape.lonlat.position.lat1 10 \
                                          --landscape.lonlat.position.lat2 10 > /dev/null; message lat 'Landscape position')"
 grib_set -s bitsPerValue=0 -d 100 $Z $W/const.grb
-run const --landscape.on --landscape.geometry.height.on --landscape.geometry.height.path $W/const.grb > /dev/null
+run const --landscape.on --landscape.geometry.height.on --landscape.geometry.height.path $W/const.grb \
+    --landscape.geometry.height.scale 0 > /dev/null
 check "constant height field : no relief, no NaN" 0 "$(ndiff const norelief)"
 check "missing grid file : exit 0" 0 "$(run nofile --landscape.on --landscape.grid.path $W/none.grb)"
 check "missing grid file : message" message "$(message nofile '')"
@@ -205,7 +206,7 @@ check "LANDSCAPE.fs : no IX, IY, PI, getColorLATLON" 0 \
       "$(grep -c -E 'int IX =|int IY =|\bPI\b|getColorLATLON' src/glGrib/shaders/src/LANDSCAPE.fs)"
 check "help of path"                           1   "$($G/bin/glgrib --help-long --landscape 2>&1 | grep -A1 'landscape.path ' | grep -c 'PNG or BMP')"
 run resolve --landscape.on --landscape.grid.path testdata/t479/Z.grb --landscape.geometry.height.on \
-    --landscape.geometry.height.scale 0.2 --landscape.geometry.height.path testdata/t479/Z.grb > /dev/null
+    --landscape.geometry.height.scale 200 --landscape.geometry.height.path testdata/t479/Z.grb > /dev/null
 check "grid.path and height.path resolved like path" 0 "$(ndiff resolve relief)"
 
 echo "## G-a : landscape.uniform.on"
@@ -219,7 +220,53 @@ check "uniform.on draws in the colour"          yes "$(yesno $(ndiff ga_uniform 
 check "color with uniform.off draws the image"  0   "$(ndiff ga_coloroff ga_image)"
 check "uniform.on with #00000000 is uniform"    yes "$(yesno $(ndiff ga_black ga_image) 'n > 10000')"
 
+echo "## GP11 : height.scale is an exaggeration factor of heights in metres"
+# Constant height fields : 0 m (sea level) and a / 1000 m
+grib_set -d 0 $Z $W/Z0.grb
+grib_set -d 6371.229 $Z $W/Zk.grb
+# radius NAME : radius in pixels of the non-black disc (half its width)
+radius ()
+{
+  python3 -c "
+import sys
+import numpy as np
+from PIL import Image
+a = np.asarray (Image.open (sys.argv[1]).convert ('RGB')).astype (int)
+x = np.nonzero ((a.max (axis = 2) > 0).any (axis = 0))[0]
+print ('%.2f' % ((x.max () - x.min () + 1) / 2))
+" $W/$1.png
+}
+# roughness NAME : mean absolute Laplacian of the brightness in the central quarter of the image
+roughness ()
+{
+  python3 -c "
+import sys
+import numpy as np
+from PIL import Image
+a = np.asarray (Image.open (sys.argv[1]).convert ('L')).astype (float)
+n = a.shape[0]
+c = a[n//4:3*n//4,n//4:3*n//4]
+l = np.abs (4 * c[1:-1,1:-1] - c[:-2,1:-1] - c[2:,1:-1] - c[1:-1,:-2] - c[1:-1,2:])
+print ('%.2f' % l.mean ())
+" $W/$1.png
+}
+U="--landscape.on --landscape.uniform.on --landscape.color white --landscape.grid.path $Z --landscape.geometry.height.on"
+run gp_flat $U --landscape.geometry.height.path $Z --landscape.flat.on --view.fov 30 > /dev/null
+run gp_sea  $U --landscape.geometry.height.path $W/Z0.grb --view.fov 30 > /dev/null
+run gp_k    $U --landscape.geometry.height.path $W/Zk.grb --landscape.geometry.height.scale 100 --view.fov 30 > /dev/null
+# r = 1 + 100 * (a / 1000) / a = 1.1 ; camera at distance 6 : apparent radius ratio tan (asin (1.1 / 6)) / tan (asin (1 / 6))
+expected=$(python3 -c "import math; print ('%.3f' % (math.tan (math.asin (1.1 / 6)) / math.tan (math.asin (1 / 6))))")
+check "sea level (h = 0) at radius 1"            0   "$(ndiff gp_sea gp_flat)"
+check "radius 1.1 for h = a / 1000, factor 100"  yes "$(python3 -c "print ('yes' if abs ($(radius gp_k) / $(radius gp_flat) - $expected) < 0.003 else 'no')")"
+F="--field[0].path $Z --field[0].palette.colors white white --field[0].palette.values -1000 10000 --view.fov 30 --field[0].geometry.height.on"
+run gp_field $F --field[0].geometry.height.path $W/Zk.grb --field[0].geometry.height.scale 100 > /dev/null
+check "a field and the landscape agree"          yes "$(python3 -c "print ('yes' if abs ($(radius gp_field) - $(radius gp_k)) <= 1.5 else 'no')")"
+run gp_light   $U --landscape.geometry.height.path $Z --scene.light.on --view.lon 80 --view.lat 30 > /dev/null
+run gp_light0  $U --landscape.geometry.height.path $W/Z0.grb --scene.light.on --view.lon 80 --view.lat 30 > /dev/null
+check "relief shading visible (roughness x 5)"   yes "$(python3 -c "print ('yes' if $(roughness gp_light) > 5 * $(roughness gp_light0) else 'no')")"
+check "default factor 50"                        1   "$($G/bin/glgrib --help-long --landscape 2>&1 | grep -A1 'landscape.geometry.height.scale' | grep -c '50')"
+
 echo
 echo "$fail failure(s)"
-rm -rf $W
+[ -z "${KEEP:-}" ] && rm -rf $W
 exit $fail

@@ -715,7 +715,7 @@ public:
     BLOC (height,             Height parameters);
     DESC (height.on,          Enable height);
     DESC (height.path,        Height field path);
-    DESC (height.scale,       Scale to apply to height field);
+    DESC (height.scale,       Exaggeration factor of heights in metres (radius = 1 + scale * h / a));
 
     BLOC (frame,              Domain frame);
     DESC (frame.on,           Draw frame around domain);
@@ -751,7 +751,7 @@ public:
   {
     bool on = false;
     OptionFieldRef path;
-    float scale = 0.05;
+    float scale = 50.0f; // GP11 : exaggeration of heights in metres; 50 * 5990 m / a = 0.047 (t479 orography; was 0.05 of the range)
   } height;
   struct 
   {

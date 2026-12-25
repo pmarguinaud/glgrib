@@ -5,6 +5,7 @@ in
 #include "LANDSCAPE_VS.h"
 
 in vec3 fragmentRelief;
+in vec3 fragmentOffset;
 
 out vec4 color;
 
@@ -24,19 +25,19 @@ uniform bool reliefLight = false; // Shading of the relief (GP11)
 // LONLAT : position of the image (radians)
 uniform float lonA = -3.1415926, lonB = +3.1415926, latA = -1.5707963, latB = +1.5707963;
 
-// WEBMERCATOR
-uniform float F;
-uniform int N;
-uniform float X0 = -20037508.3427892476320267;
-uniform float Y0 = +20037508.3427892476320267;
-uniform int IX0;
-uniform int IY0;
-uniform int IX1;
-uniform int IY1;
+// WEBMERCATOR : north-west corner of the tiles : cosine and sine of its longitude and latitude,
+// rounding error of these angles, latitude ; corner (vertex shader) rotated to its meridian (x, y),
+// z (corner) cos (lat0) - x sin (lat0) ; tiles per radian / number of tiles ; 2^L / number of tiles
+uniform vec2 lon0cs = vec2 (1., 0.);
+uniform vec2 lat0cs = vec2 (1., 0.);
+uniform float lon0lo = 0., lat0lo = 0., lat0 = 0.;
+uniform vec3 corner0 = vec3 (0., 0., 0.);
+uniform float K0 = 0.;
+uniform float kx = 1., ky = 1.;
+uniform float wrapx = 1.;
 
 #include "formulas.h"
 #include "relief.h"
-const float a = 6378137;
 
 // Texture lookup with mipmaps. The coordinate s may jump by one (from 1 to 0) between
 // two neighbouring pixels (date line); its derivatives are then taken on fract (s + 0.5),
@@ -86,28 +87,54 @@ vec4 getColorLONLAT (vec3 fragmentPos)
   return col;
 }
 
-vec4 getColorMERCATOR (vec3 fragmentPos)
+// atanh, accurate for small arguments
+float atanhs (float u)
 {
-  // All lat/lon in radians
-  float llon = atan (fragmentPos.y, fragmentPos.x);  
-  float llat = latOfPos (fragmentPos);
+  if (abs (u) < 0.1)
+    {
+      float u2 = u * u;
+      return u * (1. + u2 * (1. / 3. + u2 * (1. / 5. + u2 * (1. / 7. + u2 * (1. / 9.)))));
+    }
+  return 0.5 * log ((1. + u) / (1. - u));
+}
 
-  float X = a * llon;
-  float Y = a * mercatorY (llat);
-  
-  float Z = 256 * F / N;
-  
-  float DX = X - X0;
-  float DY = Y0 - Y;
-  
-  float IDX = 1 + IX1 - IX0;
-  float IDY = 1 + IY1 - IY0;
-  
-  X = 0 + (DX - IX0 * Z) / (Z * IDX);
-  Y = 1 - (DY - IY0 * Z) / (Z * IDY);
-  
-  float XP1 = X + float (N) / float (IDX);
-  float XM1 = X - float (N) / float (IDX);
+// sin, accurate for small arguments (the hardware sin may have an absolute error of 1e-7 and more)
+float sins (float u)
+{
+  if (abs (u) < 0.1)
+    {
+      float u2 = u * u;
+      return u * (1. - u2 * (1. / 6. - u2 * (1. / 120. - u2 * (1. / 5040.))));
+    }
+  return sin (u);
+}
+
+// Web Mercator : X = lon, Y = ln tan (pi/4 + lat/2) ; the coordinates in the tiles are computed from
+// the angles between the point and the corner (lon0, lat0), small near the tiles, rather than from
+// X and Y, whose differences lose the precision of a float beyond level 15
+vec4 getColorMERCATOR ()
+{
+  // Position = corner + offset ; only small terms are added to the constants of the corner
+  vec3 v = fragmentOffset;
+  // Rotation to the meridian of the corner
+  float w = v.x * lon0cs.x + v.y * lon0cs.y;
+  float A = corner0.x;
+  float x = A + w;
+  float y = corner0.y + (v.y * lon0cs.x - v.x * lon0cs.y);
+  float z = corner0.z + v.z;
+  float dlon = atan (y, x) - lon0lo;
+  // Rotation to the latitude of the corner : z cos (lat0) - r sin (lat0) with r - A = (r^2 - A^2) / (r + A)
+  float r = sqrt (x * x + y * y);
+  float rmA = (w * (2. * A + w) + y * y) / (r + A);
+  float dlat = atan (K0 + v.z * lat0cs.x - rmA * lat0cs.y, r * lat0cs.x + z * lat0cs.y) - lat0lo;
+  // Y (lat) - Y (lat0) = 2 atanh (sin (dlat / 2) / cos (lat0 + dlat / 2))
+  float dY = 2. * atanhs (sins (0.5 * dlat) / cos (lat0 + 0.5 * dlat));
+
+  float X = dlon * kx;
+  float Y = 1. + dY * ky;
+
+  float XP1 = X + wrapx;
+  float XM1 = X - wrapx;
   
   if ((0 <= XM1) && (XM1 <= 1))
     X = XM1;
@@ -142,7 +169,7 @@ void main ()
         }
       else if (texproj == WEBMERCATOR)
         {
-          col = getColorMERCATOR (landscape_vs.fragmentPos);
+          col = getColorMERCATOR ();
         }
     }
 

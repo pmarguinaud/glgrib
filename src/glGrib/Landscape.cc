@@ -182,7 +182,7 @@ void Landscape::setup (Loader * ld, const OptionsLandscape & o, const image_t & 
       if (i != std::string::npos)
         name = name.substr (i + 1);
 
-      if ((sscanf (name.c_str (), "WebMercator_%5d_%5d_%5d_%5d_%5d", &d.L, &d.IY0, &d.IX0, &d.IY1, &d.IX1) != 5)
+      if ((sscanf (name.c_str (), "WebMercator_%d_%d_%d_%d_%d", &d.L, &d.IY0, &d.IX0, &d.IY1, &d.IX1) != 5)
        || (d.L < 0) || (d.L > 30) || (d.IX0 > d.IX1) || (d.IY0 > d.IY1))
         throw std::runtime_error (std::string ("Web Mercator image name is not ")
                                 + "WebMercator_LEVEL_ROW1_COL1_ROW2_COL2.* : " + d.opts.path);
@@ -330,14 +330,33 @@ void Landscape::render (const View & view, const OptionsLight & light) const
     }
   else if (d.opts.projection == "WEBMERCATOR")
     {
-      const float a = 6378137;
+      // The texture coordinates are computed from angles relative to the north-west corner
+      // of the tiles (lon0, lat0), not from metres : a float holds 2 pi a only within 2 m.
+      // The rotations to the corner are given as cosine and sine in float ; the part of the
+      // angle they lose (lon0lo, lat0lo) is computed here in double and subtracted in the shader
+      const double N = std::ldexp (1.0, d.L);
+      const double lon0 = 2.0 * M_PI * d.IX0 / N - M_PI;
+      const double lat0 = std::atan (std::sinh (M_PI * (1.0 - 2.0 * d.IY0 / N)));
+      const float clon0 = std::cos (lon0), slon0 = std::sin (lon0);
+      const float clat0 = std::cos (lat0), slat0 = std::sin (lat0);
+      const double IDX = d.IX1 - d.IX0 + 1, IDY = d.IY1 - d.IY0 + 1;
       program->set ("texproj", 1);
-      program->set ("F", twopi * a / 256);
-      program->set ("N", 1 << d.L);
-      program->set ("IX0", d.IX0);
-      program->set ("IY0", d.IY0);
-      program->set ("IX1", d.IX1);
-      program->set ("IY1", d.IY1);
+      program->set ("lon0cs", glm::vec2 (clon0, slon0));
+      program->set ("lat0cs", glm::vec2 (clat0, slat0));
+      program->set ("lon0lo", static_cast<float> (lon0 - std::atan2 (static_cast<double> (slon0), static_cast<double> (clon0))));
+      program->set ("lat0lo", static_cast<float> (lat0 - std::atan2 (static_cast<double> (slat0), static_cast<double> (clat0))));
+      program->set ("lat0", static_cast<float> (lat0));
+      // Corner on the sphere (vertex shader), and its coordinates after the rotation to lon0
+      const glm::vec3 corner (std::cos (lat0) * std::cos (lon0), std::cos (lat0) * std::sin (lon0), std::sin (lat0));
+      const double cx = corner.x, cy = corner.y, cz = corner.z;
+      const double x0 = cx * clon0 + cy * slon0, y0 = cy * clon0 - cx * slon0;
+      program->set ("corner", corner);
+      program->set ("corner0", glm::vec3 (x0, y0, cz));
+      // With x0 as the shader has it (float), so that K0 + ... is z cos (lat0) - r sin (lat0)
+      program->set ("K0", static_cast<float> (cz * clat0 - static_cast<double> (static_cast<float> (x0)) * slat0));
+      program->set ("kx", static_cast<float> (N / (2.0 * M_PI * IDX)));
+      program->set ("ky", static_cast<float> (N / (2.0 * M_PI * IDY)));
+      program->set ("wrapx", static_cast<float> (N / IDX));
     }
 
   VAID.bind ();

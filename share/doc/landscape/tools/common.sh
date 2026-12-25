@@ -8,7 +8,9 @@ L=$G/share/glgrib/landscape
 W=${TMPDIR:-/tmp}/glgrib-landscape.$$
 mkdir -p $W
 
-export GLGRIB_PREFIX=$G
+# PREFIX : another prefix (default : the tree), e.g. one whose share/glgrib/landscape holds the
+# default JPEG when the landscape directory of the tree cannot be written (see FIXES.md, GP9)
+export GLGRIB_PREFIX=${PREFIX:-$G}
 export MESA_SHADER_CACHE_DISABLE=true
 
 # glg NAME options... : one offscreen frame into $W/NAME.png ; prints exit status, time, peak RSS

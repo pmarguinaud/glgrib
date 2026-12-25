@@ -3,6 +3,7 @@
 #include "glGrib/Program.h"
 #include "glGrib/Bitmap.h"
 #include "glGrib/Png.h"
+#include "glGrib/Jpeg.h"
 #include "glGrib/Resolve.h"
 
 #include <iostream>
@@ -222,7 +223,15 @@ void Landscape::setup (Loader * ld, const OptionsLandscape & o, const image_t & 
           BufferPtr<unsigned char> data;
           int w, h;
 
-          if (endsWith (path, ".png"))
+          GLint sizemax;
+          glGetIntegerv (GL_MAX_TEXTURE_SIZE, &sizemax);
+
+          if (endsWith (path, ".jpg") || endsWith (path, ".jpeg") || endsWith (path, ".JPG") || IsJpeg (path))
+            {
+              // The size is checked before decoding : a large image costs time and memory
+              ReadJpeg (path, &w, &h, data, sizemax);
+            }
+          else if (endsWith (path, ".png"))
             {
               if (d.opts.format == "RGBA")
                 format = GL_RGBA;
@@ -234,11 +243,9 @@ void Landscape::setup (Loader * ld, const OptionsLandscape & o, const image_t & 
             }
           else
             {
-              throw std::runtime_error (std::string ("Unknown image format (PNG or BMP expected) : ") + d.opts.path);
+              throw std::runtime_error (std::string ("Unknown image format (JPEG, PNG or BMP expected) : ") + d.opts.path);
             }
 
-          GLint sizemax;
-          glGetIntegerv (GL_MAX_TEXTURE_SIZE, &sizemax);
           if ((sizemax < w) || (sizemax < h))
             throw std::runtime_error (std::string ("Image is too large to be used as a texture : ") + d.opts.path);
 

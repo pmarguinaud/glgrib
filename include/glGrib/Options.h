@@ -1592,7 +1592,7 @@ public:
     DESC (visible.on,          Landscape is visible);
     DESC_C (projection, "LONLAT WEBMERCATOR", Projection of the landscape image);
     DESC (flat.on,             Make Earth flat (no relief));
-    DESC (path,                Path to landscape image (PNG or BMP));
+    DESC (path,                Path to landscape image (JPEG, PNG or BMP));
  
     BLOC (grid,                Landscape geometry);
     DESC (grid.path,           Take geometry from this file);
@@ -1611,7 +1611,7 @@ public:
     bool on = true;
   } visible;
   OptionLandscapeProjection projection = "LONLAT";
-  std::string path  = "landscape/Whole_world_-_land_and_oceans_08000.png";
+  std::string path  = "landscape/Whole_world_-_land_and_oceans_08000.jpg";
   struct
   {
     std::string path = "";

@@ -149,7 +149,7 @@ Image.fromarray (np.roll (a, a.shape[1] // 2, axis = 1)).save (sys.argv[2])
 " $L/Whole_world_-_land_and_oceans_08000.png $W/rolled.png
 run seam --landscape.on --landscape.path $W/rolled.png --landscape.lonlat.position.lon1 0 \
     --landscape.lonlat.position.lon2 360 --view.lon 0 --view.lat 10 > /dev/null
-run noseam --landscape.on --view.lon 0 --view.lat 10 > /dev/null
+run noseam --landscape.on --landscape.path $L/Whole_world_-_land_and_oceans_08000.png --view.lon 0 --view.lat 10 > /dev/null
 seam=$(python3 -c "
 import sys
 import numpy as np
@@ -172,7 +172,7 @@ set --landscape.lonlat.position.lon1 -179
 close
 EOF
 n=$(cd $W && strace -f -e trace=openat -o $W/strace.txt $G/bin/glgrib $W/reload.in > /dev/null 2>&1; \
-    grep -c "Whole_world_-_land_and_oceans_08000.png" $W/strace.txt)
+    grep -c "Whole_world_-_land_and_oceans_08000.jpg" $W/strace.txt)
 check "shell : 4 set --landscape..., image read once" 1 "$n"
 
 echo "## G8 : checks"
@@ -186,7 +186,7 @@ run upper --landscape.on --landscape.path $W/WHITE.PNG > /dev/null
 run lower --landscape.on --landscape.path $L/white.png > /dev/null
 check "WHITE.PNG read like white.png" 0 "$(ndiff upper lower)"
 check "JPEG : exit 0" 0 "$(run jpeg --landscape.on --landscape.path $L/Whole_world_-_land_and_oceans_24000.jpg)"
-check "JPEG : message" message "$(message jpeg 'Unknown image format')"
+check "JPEG : message" message "$(message jpeg "Image is too large to be used as a texture")"
 check "WEBMERCATOR, bad file name : exit 0" 0 "$(run wmname --landscape.on --landscape.projection WEBMERCATOR)"
 check "WEBMERCATOR, bad file name : message" message "$(message wmname 'Web Mercator image name')"
 check "lon1 = lon2 : message" message "$(run lon --landscape.on --landscape.lonlat.position.lon1 10 \
@@ -265,6 +265,42 @@ run gp_light   $U --landscape.geometry.height.path $Z --scene.light.on --view.lo
 run gp_light0  $U --landscape.geometry.height.path $W/Z0.grb --scene.light.on --view.lon 80 --view.lat 30 > /dev/null
 check "relief shading visible (roughness x 5)"   yes "$(python3 -c "print ('yes' if $(roughness gp_light) > 5 * $(roughness gp_light0) else 'no')")"
 check "default factor 50"                        1   "$($G/bin/glgrib --help-long --landscape 2>&1 | grep -A1 'landscape.geometry.height.scale' | grep -c '50')"
+
+echo "## GP9 : JPEG images"
+# The default JPEG is not in the main tree's landscape directory (symlink) : JPG gives its path
+JPG=${JPG:-$GLGRIB_PREFIX/share/glgrib/landscape/Whole_world_-_land_and_oceans_08000.jpg}
+PNG=$L/Whole_world_-_land_and_oceans_08000.png
+check "default path is the JPEG"                 1   "$($G/bin/glgrib --help-long --landscape 2>&1 | grep -A1 'landscape.path ' | grep -c 'Whole_world_-_land_and_oceans_08000.jpg')"
+check "help of path mentions JPEG"               1   "$($G/bin/glgrib --help-long --landscape 2>&1 | grep -A1 'landscape.path ' | grep -c 'JPEG, PNG or BMP')"
+check "JPEG file : 8000x4000"                    "8000x4000" "$(identify -format '%wx%h' $JPG)"
+# Same picture with the PNG and the JPEG : pixels within JPEG tolerance
+run gp9_png --landscape.on --landscape.path $PNG > /dev/null
+run gp9_jpg --landscape.on --landscape.path $JPG > /dev/null
+check "PNG and JPEG images close (mean < 3, 99th percentile < 20)" yes "$(python3 -c "
+import numpy as np
+from PIL import Image
+a = np.asarray (Image.open ('$W/gp9_png.png').convert ('RGB')).astype (int)
+b = np.asarray (Image.open ('$W/gp9_jpg.png').convert ('RGB')).astype (int)
+d = np.abs (a - b).max (axis = 2)
+print ('yes' if (d.mean () < 3) and (np.percentile (d, 99) < 20) else 'no')
+")"
+# A JPEG with another extension is recognized by its magic number
+cp $JPG $W/world.img
+run gp9_magic --landscape.on --landscape.path $W/world.img > /dev/null
+check "JPEG recognized by its magic number"      0   "$(ndiff gp9_magic gp9_jpg)"
+# Decoded pixels against the PNG : a few points of a small image
+convert $PNG -resize 400x200 $W/small.png
+convert $W/small.png -quality 92 $W/small.jpg
+run gp9_small --landscape.on --landscape.path $W/small.jpg > /dev/null
+check "small JPEG drawn"                          yes "$(yesno $(ndiff gp9_small gp9_jpg) 'n < 400000')"
+check "24000.jpg : clear error message"          message "$(run big --landscape.on --landscape.path $L/Whole_world_-_land_and_oceans_24000.jpg > /dev/null; grep -q 'too large to be used as a texture (24000x12000' $W/big/out.txt && echo message || echo 'no message')"
+check "24000.jpg : refused before decoding (< 2 s)" yes "$(s=$(date +%s.%N); run big2 --landscape.on --landscape.path $L/Whole_world_-_land_and_oceans_24000.jpg > /dev/null; python3 -c "print ('yes' if $(date +%s.%N) - $s < 2 else 'no')")"
+check "corrupted JPEG : error, no crash"         message "$(head -c 100000 $JPG > $W/cut.jpg; run cut --landscape.on --landscape.path $W/cut.jpg > /dev/null; grep -q -E 'JPEG|Premature' $W/cut/out.txt && echo message || echo 'no message')"
+# Load time : JPEG faster than PNG
+t_png=$(cd $W && /usr/bin/time -f %e $G/bin/glgrib --render.backend egl --render.offscreen.on --render.offscreen.format tp.png --landscape.on --landscape.path $PNG 2>&1 >/dev/null | tail -1)
+t_jpg=$(cd $W && /usr/bin/time -f %e $G/bin/glgrib --render.backend egl --render.offscreen.on --render.offscreen.format tj.png --landscape.on --landscape.path $JPG 2>&1 >/dev/null | tail -1)
+echo "       run time : PNG $t_png s, JPEG $t_jpg s"
+check "JPEG loads faster than PNG"               yes "$(python3 -c "print ('yes' if $t_jpg < $t_png else 'no')")"
 
 echo
 echo "$fail failure(s)"

@@ -4,6 +4,9 @@
 #include "glGrib/OpenGL.h"
 #include "glGrib/View.h"
 
+#include <string>
+#include <vector>
+
 namespace glGrib
 {
 
@@ -19,16 +22,32 @@ public:
   }
   int getNumberOfIndices () const
   {
-    return elementbuffer->size ();
+    return elementbuffer != nullptr ? elementbuffer->size () : 0;
   }
-  void setup (const std::vector <float> & lonlat, const std::vector <unsigned int> & ind)
+  // Width in pixels (0 : 1-pixel lines), dash pattern (a character equal to the
+  // first one is drawn), dash length in pixels
+  class style_t
   {
-    vertexbuffer = glGrib::OpenGLBufferPtr<float> (lonlat);
-    elementbuffer = glGrib::OpenGLBufferPtr<unsigned int> (ind);
-  }
+  public:
+    float width = 0.0f;
+    std::string pattern;
+    float length = 0.0f;
+  };
+  // Thin lines without dashes : (lon, lat) points and indices of strips separated by OpenGL::restart;
+  // otherwise one sequence of points with separators, drawn by the contour program
+  void setup (const std::vector <float> & lonlat, const std::vector <unsigned int> & ind,
+              const style_t &);
+  // The program used by render
+  const char * getProgramName () const { return styled () ? "CONTOUR" : "MONO"; }
 private:
+  bool styled () const { return wide || dash; }
   OpenGLBufferPtr<float> vertexbuffer;
   OpenGLBufferPtr<unsigned int> elementbuffer;
+  OpenGLBufferPtr<float> distancebuffer;
+  bool wide = false, dash = false;
+  float width = 0.0f, length = 0.0f;
+  std::vector<int> pattern;
+  GLsizei size = 0;
   OpenGLVertexArray<LineStrips> VAID;
 };
 

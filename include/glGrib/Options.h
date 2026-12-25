@@ -1652,6 +1652,9 @@ public:
     DESC (latmax,             Keep the points south of this latitude);
     DESC (lonmin,             Keep the points east of this longitude (lonmin = lonmax : all longitudes));
     DESC (lonmax,             Keep the points west of this longitude (lonmin > lonmax : box across 180));
+    DESC (width,              Line width in pixels (0 : thin lines));
+    DESC (dash.patterns,      Dash pattern : a character equal to the first one is drawn (as --field[i].contour.patterns));
+    DESC (dash.length,        Length of the dash pattern in pixels);
   }
   struct
   {
@@ -1663,6 +1666,12 @@ public:
   OptionColor color;
   OptionScale scale = 1.005;
   float latmin = -90.0f, latmax = 90.0f, lonmin = 0.0f, lonmax = 0.0f;
+  float width = 0.0f;
+  struct
+  {
+    std::string patterns;
+    float length = 10.0f;
+  } dash;
 };
 
 class OptionsOffscreen : public OptionsBase

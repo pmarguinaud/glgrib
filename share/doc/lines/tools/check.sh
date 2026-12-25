@@ -235,6 +235,26 @@ check "default path of the borders"                           yes "$($G/bin/glgr
 check "default path of the rivers"                            yes "$($G/bin/glgrib --pod 2>/dev/null | grep -A5 -- '--rivers.lines.path' | grep -q 'wdb_rivers_h.b' && echo yes)"
 check "default path of the coast (unchanged)"                 yes "$($G/bin/glgrib --pod 2>/dev/null | grep -A5 -- '--coast.lines.path' | grep -q 'gshhs_h.b' && echo yes)"
 
+echo "## NP12 : width and dashes"
+V="--view.lat 46.7 --view.lon 2 --view.fov 8 --coast.on --border.on --rivers.on"
+glgrib w_default $V
+glgrib w_0 $V --coast.lines.width 0 --border.lines.width 0 --rivers.lines.width 0
+glgrib w_3 $V --coast.lines.width 3 --border.lines.width 3 --rivers.lines.width 3
+glgrib d_0 $V --border.lines.dash.patterns XXXX---- --border.lines.dash.length 20
+glgrib d_3 $V --border.lines.width 3 --border.lines.dash.patterns XXXX---- --border.lines.dash.length 20
+glgrib b_3 $V --border.lines.width 3
+check "width 0 identical to the default"                      0   "$(pixels w_default w_0)"
+check "width 3 : wider lines"                                 yes "$([ "$(nonblack w_3)" -gt $((2 * $(nonblack w_0))) ] && echo yes)"
+check "dashes, thin lines : fewer pixels"                     yes "$([ "$(nonblack d_0)" -lt "$(nonblack w_0)" ] && echo yes)"
+check "dashes, width 3 : fewer pixels than solid"             yes "$([ "$(nonblack d_3)" -lt "$(nonblack b_3)" ] && echo yes)"
+glgrib wfar --coast.on $F --coast.lines.width 3 --view.lon 180
+glgrib dfar --coast.on $F --coast.lines.dash.patterns XX-- --view.lon 180
+check "wide lines : far side hidden"                          0   "$(nonblack wfar)"
+check "dashed lines : far side hidden"                        0   "$(nonblack dfar)"
+glgrib dep_w --departements.on --departements.lines.width 2 --view.lat 46.7 --view.lon 2 --view.fov 8
+check "departements with a width"                             yes "$([ "$(nonblack dep_w)" -gt 1000 ] && echo yes)"
+check "options of every line layer"                           12  "$($G/bin/glgrib --pod 2>/dev/null | grep -c -E -- '--(coast|border|rivers|departements)\.lines\.(width|dash\.patterns|dash\.length)>')"
+
 rm -rf $W
 
 echo

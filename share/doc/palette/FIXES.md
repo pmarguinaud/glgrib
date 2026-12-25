@@ -16,7 +16,9 @@ while testing, and are fixed too:
   another. Two are left for later
 because they need a decision:
 
-- **C4.** `cold_hot_temp` and `cloud` still behave like `cold_hot` and `cloud_auto`.
+- **C4.** `cold_hot_temp` and `cloud` still behave like `cold_hot` and `cloud_auto`. Settled
+  since by decision P4: both names are removed, and there are no built-in palettes left (section
+  "Decision P4").
 - **C11.** Short stored palettes are still drawn as gradients.
 
 `tools/check.sh` checks each fix (41 cases, all passing). It uses `tools/probe.cc`, updated to the
@@ -213,3 +215,88 @@ by more than 3 % are updated: 72 PNG files, plus the animated GIFs of 3 particle
 that vary on master (`mpihalo`, `particle_stream`, `streammotion`, `ssmigeopoint*`) keep their
 references. The 175 images that differ by less than 3 % keep theirs: updating them would add 84
 MB for shifts of one level.
+
+# Decision P4
+
+The maintainer chose to remove the built-in palettes (2026-12-25). Three changes follow.
+
+## `cold_hot_temp` and `cloud` removed
+
+Because of C4, `cold_hot_temp` and `cloud` drew exactly like `cold_hot` and `cloud_auto`: the
+same colours, spread over the range of the field or over the range given by the user. The two
+names are gone, and every use is switched to `cold_hot` or `cloud_auto`:
+
+- `scripts/runtest.pl`: 12 lines with `cold_hot_temp` (15 uses), 2 lines with `cloud` (6 uses);
+- the preferences of `glGrib.db`: `SURFNEBUL.TOTALE` and `SURFTEMPERATURE` in `CLNOMA2OPTIONS`,
+  and four rows of `GRIB2OPTIONS` (total cloud cover 0 6 1, temperature 0 0 0, 192 128 235 and
+  2 3 18), with their ranges unchanged;
+- `README.md`, the test pages of `share/doc/glgrib` (`CLOUD.md`, `GLGRIB.md`, `ISOFILL.md`,
+  `MISC.md`, `MPI.md`, `SCALAR.md`), `scripts/graphics/halo2.sh`, and the tools of the isofill and
+  scalar reports.
+
+The reports themselves (`PALETTE.md`, `OPTIONS.md`, `run.out`) keep the old names, since they
+describe the code of their time. `attic/glgribdb.sql` is left as it is. The Tk palette picker
+reads table `PALETTES`, so it now lists `cold_hot`, `cloud_auto` and `default` too.
+
+An unknown name stops glgrib with the message of the option parser (exit status 1):
+
+```
+Failed to parse options : Option --field[0].palette.name : `cold_hot_temp' is not a valid
+PALETTE-NAME (unknown palette cold_hot_temp : not in table PALETTES of glGrib.db)
+```
+
+A name that gets past the parser but is missing from `glGrib.db` (the default `default`, the
+palette of the diff mode, or a database without the row) stops the loading of the field with
+`Cannot load field : Unknown palette NAME : not in table PALETTES of glGrib.db`. There is no
+silent fallback any more: before, any unknown name gave black to white.
+
+## `default`, `cold_hot` and `cloud_auto` in `glGrib.db`
+
+The three palettes are now ordinary rows of table `PALETTES`, with the missing colour first like
+the other rows:
+
+| Name | `hexa` | Colours |
+|---|---|---|
+| `default` | `00000000 000000ff ffffffff` | black, white |
+| `cold_hot` | `00000000 0000ffff ffffffff ff0000ff` | blue, white, red |
+| `cloud_auto` | `00000000 ffffff00 ffffffff` | transparent white, white |
+
+(spaces added here for reading). `namedColors` (`Palette.cc`) has lost its built-in lists, and
+`OptionPaletteName::check` (`Options.cc`) its list of built-in names: only `none`, which means no
+palette (points of one colour), is accepted without the database; it takes the colours of
+`default`, as before. `default` stays the palette of a field that has none, and `cold_hot` that
+of the diff mode (`Batch.cc`, `WindowDiffSet.cc`). `share/glgrib/glGrib.db` is a tracked file,
+not a link; the change of its dump is in `glGrib.db.p4.diff`.
+
+## Thresholds on i / (n − 1)
+
+C4 ended on `defp`, which placed the colours of a built-in palette at `min + (max − min) i / n`.
+`defp` and the nested palette went away with the rewrite of `Palette.cc` (section "Code"): the
+colours of every named palette are placed by `createTable (true)`, where entry k takes the
+position (k − 1)/(n − 2) of the colours, so the colour i of nc sits at i / (nc − 1) of the range,
+the first and the last exactly at both ends. Nothing is left to change, and no image changes:
+white falls in the middle of `cold_hot` (entry 128 of 256, and 280 K on 270..290 K in the probe).
+
+## Checks and images
+
+`tools/check.sh` has 12 new checks (50 in all, all passing):
+
+- `cold_hot_temp` and `cloud` are rejected by the probe and by glgrib (status 1, message);
+- no option of `glGrib.db` uses them any more; `glGrib.db` is a file;
+- the tables of `default`, `cold_hot` and `cloud_auto` (256 and 5 entries, reversed or not, and
+  `getColor` at 7 values) are identical to `tools/p4-tables.ref`, made with the built-in
+  colours before the change;
+- with a copy of `glGrib.db` without the row, in the current directory (searched first),
+  each of the three palettes gives the error;
+- the diff mode (`--diff.path`) gives the same image as the difference drawn with `cold_hot`,
+  and the error when `cold_hot` is not in the database.
+
+All 207 tests were rendered again and compared with the render of the branch before P4. No test
+failed. 191 of the 206 tests that make images are identical, among them 16 of the 17 tests whose
+command line changed (`glob01`, `guyane`, `interpolation`, `isofill`, `isofillwire`,
+`isofilltemp`, `isofilllambert`, `isofill_light`, `myproc`, `myproc22`, `myprocpoints`,
+`mpitrans`, `mpihalo1`, `mpihalo2`, `t1198_3l`, `t1798_3l`) and the diff tests; the 17th is `mpihalo`. The 15 others are
+the known noise: `mpihalo` (random partition) and `streammotion`, `citylight`, `ptypefixed` (48
+pixels), `palette_values`, `palette_values_grad`, and 9 tests by 1 to 7 pixels.
+`particle_latlon` differed in frames 1 to 19 in the full render; rendered again alone, it is
+identical to the render before P4. No reference image is updated.

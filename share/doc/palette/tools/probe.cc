@@ -123,21 +123,34 @@ int main (int argc, const char * argv[])
     show ("cold_hot on a symmetric range: white should be at 0", {"--palette.name", "cold_hot"},
           -10.0f, 10.0f, {-10, -6.67, -3.33, 0, 3.33, 6.67, 10});
 
+  // Decision P4 : cold_hot_temp and cloud are no longer palette names
   if (want ("cold_hot_temp"))
-    {
-      show ("cold_hot_temp: fixed range 253.15 .. 313.15 expected", {"--palette.name", "cold_hot_temp"},
-            270.0f, 290.0f, {270, 280, 283.15, 290});
-      show ("cold_hot on the same field", {"--palette.name", "cold_hot"},
-            270.0f, 290.0f, {270, 280, 283.15, 290});
-    }
+    show ("cold_hot_temp: removed, the name is rejected", {"--palette.name", "cold_hot_temp"},
+          270.0f, 290.0f, {270, 280, 283.15, 290});
 
   if (want ("cloud"))
-    {
-      show ("cloud: fixed range 0 .. 100 expected (cloud cover in %)", {"--palette.name", "cloud"},
-            0.0f, 1.0f, {0, 0.25, 0.5, 1});
-      show ("cloud_auto on the same field", {"--palette.name", "cloud_auto"},
-            0.0f, 1.0f, {0, 0.25, 0.5, 1});
-    }
+    show ("cloud: removed, the name is rejected", {"--palette.name", "cloud"},
+          0.0f, 1.0f, {0, 0.25, 0.5, 1});
+
+  // Decision P4 : whole tables of default, cold_hot and cloud_auto (glGrib.db
+  // rows since P4, built in before), to compare before and after
+  if (which == "tables")
+    for (const char * name : {"default", "cold_hot", "cloud_auto"})
+      for (const char * ncolors : {"256", "5"})
+        for (bool rev : {false, true})
+          {
+            std::vector<std::string> args = {"--palette.name", name, "--palette.ncolors", ncolors};
+            if (rev)
+              args.push_back ("--palette.reverse.on");
+            glGrib::Palette p (parse (args), 270.0f, 290.0f);
+            std::cout << name << " ncolors " << ncolors << (rev ? " reverse" : "")
+                      << " range " << p.getMin () << " " << p.getMax () << " size " << p.size ()
+                      << " missing " << hexa (p.rgba_mis) << std::endl;
+            for (size_t k = 0; k < p.rgba.size (); k++)
+              std::cout << "  " << k << " " << hexa (p.rgba[k]) << std::endl;
+            for (float v : {269.0f, 270.0f, 275.0f, 280.0f, 285.0f, 290.0f, 291.0f})
+              std::cout << "  getColor " << v << " " << hexa (p.getColor (v)) << std::endl;
+          }
 
   if (want ("gradient"))
     show ("gradient black -> white: the top colour should be reached at the max",

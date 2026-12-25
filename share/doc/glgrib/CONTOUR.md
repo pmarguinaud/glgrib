@@ -2,7 +2,8 @@
 ![](samples/contour_latlon4/TEST_0000.png)
 
 ```
-    --render.width 1024 --render.height 1024 --field[0].path 
+    --render.width 1024 --render.height 1024 --field[0].scale 1.0 
+    --field[0].path 
     share/glgrib/testdata/glob025/lfpw_0_0_0_pl_1000_t.grib2 
     --field[1].path 
     share/glgrib/testdata/glob025/lfpw_0_0_0_pl_1000_t.grib2 
@@ -255,11 +256,12 @@
     #00000000 #00ffff #0080ff #0000ff #da00ff #ff00ff #ff8000 #ff0000 
     --field[0].palette.values 0. 0.0005 0.002 0.004 0.010 0.025 0.050 
     0.100 0.250 --colorbar.on --field[0].palette.linear.on --field[0].type 
-    ISOFILL --render.width 1200 --field[0].isofill.levels 0. 0.0005 0.002 
-    0.004 0.010 0.025 0.050 0.100 0.250 --field[1].type CONTOUR 
-    --field[1].path share/glgrib/testdata/total_precipitation.grib 
-    --field[1].scale 1.001 --field[1].contour.levels 0. 0.0005 0.002 0.004 
-    0.010 0.025 0.050 0.100 0.250 --field[1].palette.colors black 
+    ISOFILL --field[0].scale 1.0 --render.width 1200 
+    --field[0].isofill.levels 0. 0.0005 0.002 0.004 0.010 0.025 0.050 
+    0.100 0.250 --field[1].type CONTOUR --field[1].path 
+    share/glgrib/testdata/total_precipitation.grib --field[1].scale 1.001 
+    --field[1].contour.levels 0. 0.0005 0.002 0.004 0.010 0.025 0.050 
+    0.100 0.250 --field[1].palette.colors black 
     --colorbar.font.color.foreground white --view.lon 2 --view.lat 46.2 
     --view.fov 10.3 --view.projection POLAR_NORTH --grid.on --grid.color 
     black --grid.labels.on --grid.labels.font.color.foreground black 
@@ -275,9 +277,9 @@
     --field[0].palette.colors #00000000 #bbffff #00ffff #0080ff #0000ff 
     #da00ff #ff00ff #ff8000 #ff0000 --field[0].palette.values 0. 0.0001 
     0.0005 0.002 0.004 0.010 0.025 0.050 0.100 0.250 
-    --field[0].palette.linear.on --field[0].type ISOFILL 
-    --field[0].palette.fixed.on --field[0].isofill.levels 0. 0.0001 0.0005 
-    0.002 0.004 0.010 0.025 0.050 0.100 0.250 --coast.on 
+    --field[0].palette.linear.on --field[0].type ISOFILL --field[0].scale 
+    1.0 --field[0].palette.fixed.on --field[0].isofill.levels 0. 0.0001 
+    0.0005 0.002 0.004 0.010 0.025 0.050 0.100 0.250 --coast.on 
     --coast.lines.color black --landscape.color white --landscape.scale 
     0.999 --landscape.on --render.width 1200 --grid.labels.on 
     --grid.labels.font.color.foreground black 

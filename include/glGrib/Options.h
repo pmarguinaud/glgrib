@@ -1353,7 +1353,7 @@ public:
     bool on = true;
   } user_pref;
   std::vector<OptionFieldRef> path;
-  OptionScale scale = 1.0f;
+  OptionScale scale = 1.001f;  // Above the landscape (1.0)
   struct
   {
     bool on = false;

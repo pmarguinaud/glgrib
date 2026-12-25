@@ -146,8 +146,10 @@ void Scene::render () const
   obj_list.push_back (&d.land);
 
 
-  // Sort 3D objects : render farther first
-  std::sort (obj_list.begin (), obj_list.end (), 
+  // Sort 3D objects : render farther first; objects of equal scale keep the
+  // order of the list (fields after the landscape, in the order given), and the
+  // last one drawn wins (GL_LEQUAL)
+  std::stable_sort (obj_list.begin (), obj_list.end (), 
              [] (const Object3D * a, 
                  const Object3D * b) 
              { return a->getScale () < b->getScale (); });

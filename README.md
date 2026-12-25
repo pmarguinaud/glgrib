@@ -88,7 +88,8 @@ Tested on :
 ![](./share/doc/glgrib/samples/contour_latlon4/TEST_0000.png)
 
 ```
-    --render.width 1024 --render.height 1024 --field[0].path 
+    --render.width 1024 --render.height 1024 --field[0].scale 1.0 
+    --field[0].path 
     share/glgrib/testdata/glob025/lfpw_0_0_0_pl_1000_t.grib2 
     --field[1].path 
     share/glgrib/testdata/glob025/lfpw_0_0_0_pl_1000_t.grib2 

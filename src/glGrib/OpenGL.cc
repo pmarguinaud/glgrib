@@ -22,7 +22,8 @@ void glInit ()
   glCullFace (GL_BACK);
   glFrontFace (GL_CCW);
   glEnable (GL_CULL_FACE);
-  glDepthFunc (GL_LESS); 
+  // At equal depth, the last object drawn wins (Scene::render draws in a stable order)
+  glDepthFunc (GL_LEQUAL);
   glEnable (GL_MULTISAMPLE);
   // Rows of images are packed (eg 3 * width bytes for RGB), not aligned on 4 bytes
   glPixelStorei (GL_UNPACK_ALIGNMENT, 1);

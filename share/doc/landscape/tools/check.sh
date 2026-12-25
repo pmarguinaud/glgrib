@@ -208,6 +208,17 @@ run resolve --landscape.on --landscape.grid.path testdata/t479/Z.grb --landscape
     --landscape.geometry.height.scale 0.2 --landscape.geometry.height.path testdata/t479/Z.grb > /dev/null
 check "grid.path and height.path resolved like path" 0 "$(ndiff resolve relief)"
 
+echo "## G-a : landscape.uniform.on"
+run ga_image --landscape.on > /dev/null
+run ga_color --landscape.on --landscape.color red > /dev/null
+run ga_uniform --landscape.on --landscape.color red --landscape.uniform.on > /dev/null
+run ga_coloroff --landscape.on --landscape.color red --landscape.uniform.off > /dev/null
+run ga_black --landscape.on --landscape.uniform.on > /dev/null
+check "color alone implies uniform.on"          0   "$(ndiff ga_color ga_uniform)"
+check "uniform.on draws in the colour"          yes "$(yesno $(ndiff ga_uniform ga_image) 'n > 10000')"
+check "color with uniform.off draws the image"  0   "$(ndiff ga_coloroff ga_image)"
+check "uniform.on with #00000000 is uniform"    yes "$(yesno $(ndiff ga_black ga_image) 'n > 10000')"
+
 echo
 echo "$fail failure(s)"
 rm -rf $W

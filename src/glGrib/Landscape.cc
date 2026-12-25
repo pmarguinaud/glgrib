@@ -172,7 +172,7 @@ void Landscape::setup (Loader * ld, const OptionsLandscape & o, const image_t & 
   if ((pos.lon1 == pos.lon2) || (pos.lat1 == pos.lat2))
     throw std::runtime_error ("Landscape position : lon1 = lon2 or lat1 = lat2");
 
-  if ((d.opts.projection == "WEBMERCATOR") && (d.opts.color == OptionColor ("#00000000")))
+  if ((d.opts.projection == "WEBMERCATOR") && (! d.opts.uniform.on))
     {
       // File name : WebMercator_L_IY0_IX0_IY1_IX1.*
       std::string name = d.opts.path;
@@ -208,7 +208,7 @@ void Landscape::setup (Loader * ld, const OptionsLandscape & o, const image_t & 
   else
     setGeometry (Geometry::load (ld, grid_path, d.opts.geometry));
 
-  if (d.opts.color == OptionColor ("#00000000"))
+  if (! d.opts.uniform.on)
     {
       const std::string path = Resolve (d.opts.path);
 
@@ -297,7 +297,7 @@ void Landscape::render (const View & view, const OptionsLight & light) const
   program->set (light);
   program->set ("isflat", d.opts.flat.on);
 
-  if (d.opts.color == OptionColor ("#00000000"))
+  if (! d.opts.uniform.on)
     {
       d.image.texture->bind (0);
       program->set ("tex", 0);

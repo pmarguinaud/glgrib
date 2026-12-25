@@ -1599,7 +1599,8 @@ public:
     DESC (grid.number_of_latitudes, Number of latitudes);
     DESC (wireframe.on,        Draw landscape in wireframe mode);
     DESC (scale,               Scale);
-    DESC (color,               Color);
+    DESC (color,               Color of the landscape when uniform.on is set);
+    DESC (uniform.on,          Draw the landscape in landscape.color instead of the image (implied by landscape.color));
     INCLUDE (lonlat.position);
     INCLUDE (geometry);
     DESC_C (format, "RGB RGBA", Format of the landscape image);
@@ -1632,6 +1633,10 @@ public:
   OptionsGeometry geometry;
   OptionScale scale = 1.0f;
   OptionColor color = OptionColor ("#00000000");
+  struct
+  {
+    bool on = false;
+  } uniform;
   std::string format = "RGB";
 };
 

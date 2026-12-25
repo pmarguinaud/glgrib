@@ -2158,7 +2158,7 @@ public:
   }
   bool on = false;
   std::vector<int> levels;
-  OptionsLines lines = OptionsLines ("coastlines/gshhg/WDBII_bin/wdb_rivers_f.b", "gshhg");
+  OptionsLines lines = OptionsLines ("coastlines/gshhg/WDBII_bin/wdb_rivers_h.b", "gshhg");
 };
 
 class OptionsBorder : public OptionsBase
@@ -2185,7 +2185,7 @@ public:
   {
     bool on = false;
   } sea;
-  OptionsLines lines = OptionsLines ("coastlines/gshhg/WDBII_bin/wdb_borders_f.b", "gshhg");
+  OptionsLines lines = OptionsLines ("coastlines/gshhg/WDBII_bin/wdb_borders_h.b", "gshhg");
 };
 
 class OptionsPoints : public OptionsBase

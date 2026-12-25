@@ -230,6 +230,11 @@ check "none : no Antarctica (shapefile ; a few islands)"     yes "$([ "$(nonblac
 glgrib ant_bad --coast.on --coast.antarctica foo
 check "other values rejected"                                 yes "$(grep -q 'ice_front grounding_line none' $W/run-ant_bad/out.txt && echo yes)"
 
+echo "## NP14 : borders and rivers at resolution h"
+check "default path of the borders"                           yes "$($G/bin/glgrib --pod 2>/dev/null | grep -A5 -- '--border.lines.path' | grep -q 'wdb_borders_h.b' && echo yes)"
+check "default path of the rivers"                            yes "$($G/bin/glgrib --pod 2>/dev/null | grep -A5 -- '--rivers.lines.path' | grep -q 'wdb_rivers_h.b' && echo yes)"
+check "default path of the coast (unchanged)"                 yes "$($G/bin/glgrib --pod 2>/dev/null | grep -A5 -- '--coast.lines.path' | grep -q 'gshhs_h.b' && echo yes)"
+
 rm -rf $W
 
 echo

@@ -19,7 +19,8 @@ sub Apply
 
   my @diff = &Tk::glGrib::diffOptions 
                ($opts, $self->{glGrib}{opts});
-  'glGrib::glfw'->set (@diff);
+  # Refused : a message, and Reload puts back the values of glgrib
+  &Tk::glGrib::set ($self, @diff);
   $self->Reload ();
   $self->saveOpts ();
 }
@@ -94,7 +95,7 @@ sub Text_
 
   use Tk::glGribTextOptions;
   'Tk::glGribTextOptions'->new (-opts => \@diff, -command => sub
-     { 'glGrib::glfw'->set (@_); $self->Reload () if (&Exists ($self)); },
+     { &Tk::glGrib::set ($self, @_); $self->Reload () if (&Exists ($self)); },
      -title => "$self->{glGrib}{name} options");
 }
 

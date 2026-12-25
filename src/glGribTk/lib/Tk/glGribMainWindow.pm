@@ -15,6 +15,8 @@ sub populate
   my $opts = delete $args->{'-opts'};
 
   'glGrib::glfw'->start (@$opts);
+  # Parent of the dialogs
+  &Tk::glGrib::setMain ($self);
 
   $self->{glGrib}{base} = my $base = &Tk::glGrib::base ('--');
 

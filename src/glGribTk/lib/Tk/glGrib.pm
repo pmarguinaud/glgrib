@@ -9,6 +9,7 @@ use Data::Dumper;
 use FileHandle;
 use Tk;
 use Tk::Pane;
+use Tk::Dialog;
 
 use Tk::glGrib_Frame;
 use Tk::glGrib_Entry;
@@ -204,6 +205,36 @@ sub base
   my $tree = &json2tree (&decode_json ('glGrib::glfw'->json ('+base', $_[0])));
 # 'FileHandle'->new ('>glgrib.pl')->print (&Data::Dumper::Dumper ($tree));
   return $tree;
+}
+
+my $main;
+
+# Show an error in a dialog
+sub error
+{
+  my ($w, $message) = @_;
+  $w = $main unless ($w && &Exists ($w));
+  my $d = $w->Dialog (-title => 'glgrib', -bitmap => 'error', -text => $message, 
+                      -buttons => ['OK'], -wraplength => '5i');
+  $d->Show ();
+  $d->destroy () if (&Exists ($d));
+}
+
+# Send options to glgrib (shell command set); when glgrib refuses them, nothing
+# is changed : show its message and return false
+sub set
+{
+  my ($w, @opts) = @_;
+  my ($error) = 'glGrib::glfw'->set (@opts);
+  return 1 unless (defined ($error));
+  &error ($w, "glgrib refused the options, nothing was changed:\n\n$error");
+  return 0;
+}
+
+# The main window : parent of the dialogs when the panel is gone
+sub setMain
+{
+  ($main) = @_;
 }
 
 sub exists 

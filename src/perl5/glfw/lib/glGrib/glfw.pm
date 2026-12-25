@@ -21,7 +21,8 @@ sub import
     return if (${"$class\::DONE"}++);
   }
 
-  my %method = qw (start 0 snapshot 0 get 1 set 0 stop 0 json 1 window 1 list 1 resolve 1 clone 0);
+  # 1 : the method returns the result of the command (set : the error when glgrib refuses the options)
+  my %method = qw (start 0 snapshot 0 get 1 set 1 stop 0 json 1 window 1 list 1 resolve 1 clone 0);
 
   while (my ($method, $return) = each (%method))
     {
@@ -59,6 +60,15 @@ glGrib::glfw - Perl extension for glGrib visualization
   'glGrib::glfw'->stop ();
 
 =head1 DESCRIPTION
+
+C<set> returns nothing when glgrib accepts the options. When glgrib refuses
+them (unknown option, wrong value), nothing is changed, the message is printed
+on stderr as before, and C<set> returns it:
+
+  my ($error) = 'glGrib::glfw'->set ('--view.fov', 'abc');
+  warn ($error) if (defined ($error));
+
+A script that ignores the result of C<set> behaves as before.
 
 =head1 SEE ALSO
 

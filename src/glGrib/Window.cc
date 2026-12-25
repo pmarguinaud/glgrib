@@ -915,6 +915,9 @@ void Window::createGFLWwindow (GLFWwindow * context)
 
   auto cg = getContext ();
   glInit ();
+
+  // At most one frame per screen refresh (decision WP17)
+  glfwSwapInterval (1);
   
   glfwSetInputMode (window, GLFW_STICKY_KEYS, GL_TRUE);
   glfwSetKeyCallback (window, keyCallback);

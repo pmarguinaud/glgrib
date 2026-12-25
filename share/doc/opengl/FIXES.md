@@ -8,12 +8,13 @@ date: 2026-12-25
 
 This branch fixes the problems of `OPENGL.pdf` that need no decision: O1 to O3, O6 to O16, and
 the parts of O17 that the report says need no decision. It follows proposals OP1 to OP9, OP11
-and OP12, and the `glUseProgram` part of OP10. Four problems are left for the maintainer (O4, O5,
-O17 for the `Test` object, O18), and one proposal is left undone (OP10, the per-object element
-buffers). The maintainer then decided X2, OP13, OP14 and OP15; they are implemented at the end
-of this document ("Decisions X2, OP13, OP14, OP15").
+and OP12, and the `glUseProgram` part of OP10. Four problems were left for the maintainer (O4, O5,
+O17 for the `Test` object, O18), and one proposal was left undone (OP10, the per-object element
+buffers). The maintainer then decided X2, OP13, OP14 and OP15; they are implemented in
+"Decisions X2, OP13, OP14, OP15". The relief light of scalar points (O15) and the element buffers
+(OP10) are done in the last section ("Last items: O15, OP10").
 
-`tools/check.sh` checks each fix (47 cases, all passing; 68 with the decisions). It uses `tools/probe.cc` and
+`tools/check.sh` checks each fix (47 cases, all passing; 68 with the decisions, 75 with the last items). It uses `tools/probe.cc` and
 `tools/gltrace.cc` of the report, unchanged, and `tools/fixprobe.cc` for three new cases.
 
 | # | Problem | Status | How |
@@ -30,9 +31,9 @@ of this document ("Decisions X2, OP13, OP14, OP15").
 | O10 | `Container` | fixed | empty index, `clear`, first match, handles freed, move-only iterator |
 | O11 | `expand.pl` | fixed | stale files removed, cycle detected, implicit guard, `#line`, no rewrite |
 | O12 | framebuffer per frame | fixed | kept by the `Render` until its size or antialiasing change |
-| O13 | redundant calls | partly | one `glUseProgram` per `use`; `drawElements` unchanged (OP10) |
+| O13 | redundant calls | fixed | one `glUseProgram` per `use`; an element buffer in each vertex array (OP10) |
 | O14 | no GL error check | fixed | `glCheck` with `--render.debug.on`; debug output on `stderr`; isoline of 0 points skipped; `Mapping` checks |
-| O15 | uniform names not checked | fixed | warning with `--render.debug.on`; dead uniforms removed; `reliefLight` left (decision) |
+| O15 | uniform names not checked | fixed | warning with `--render.debug.on`; dead uniforms removed; scalar points lit by the relief |
 | O16 | `GL_EXTENSIONS` in a core profile | fixed | `glGetStringi` |
 | O17 | dead code | fixed | `if (0)`, unused members, `bind (unit)`, `Clear.h`; the `Test` object behind `--scene.test.on` (OP15) |
 | O18 | metadata of the snapshots | decided, done | X2 (OP16): `--render.offscreen.metadata.on` |
@@ -172,7 +173,8 @@ without) are kept: choosing one belongs to the depth decision (OP14).
 `Program::use` calls `glUseProgram` once: 6 calls per frame instead of 12 for the field, coast,
 grid and colour bar case, none redundant. `drawElements` still looks up its index buffer and saves
 the binding of the vertex array: replacing it by an element buffer in each vertex array (OP10)
-changes 16 calls in 10 files, for a cost the report measures as small. It is left for later.
+changes 16 calls in 10 files, for a cost the report measures as small. It was left for later,
+and is done in the last section (OP10).
 
 ## O14: GL errors
 
@@ -195,8 +197,8 @@ With `--render.debug.on`, `Program` warns once for each uniform looked up and ab
 program, except the uniforms that generic code sets on every program (those of `View::setMVP`
 and of the light). The `set ("texture", 0)` of `String.cc`, the `valmin` uniforms of `POINTS.vs`
 and `STREAM.fs` and `Nz` of `VERTICAL.vs` are removed, with the calls that set them. The warning
-left on the tests is `reliefLight` of `SCALAR_POINTS`: whether scalar points should get the relief
-light is a choice (OP12), not made here.
+left on the tests was `reliefLight` of `SCALAR_POINTS`; scalar points are lit by the relief in the
+last section (O15), and the warning is gone.
 
 ## O16, O17
 
@@ -235,16 +237,18 @@ no instance to draw.
 
 **Reference images.** None is updated: no image changes beyond the noise of the tests.
 
-# Left for the maintainer
+# What is left
 
-O4, O5, O17 and O18 were decided on 2026-12-25 (see the last section). Left:
+Nothing of `OPENGL.pdf`: O4, O5, O17 and O18 were decided on 2026-12-25 (section "Decisions X2,
+OP13, OP14, OP15"), O15 and OP10 are done in the last section.
 
-- **O15**: `reliefLight` for `SCALAR_POINTS`.
-- **OP10**: an element buffer per vertex array instead of the map of `drawElements`.
+Seen while fixing, fixed on other branches:
 
-Seen while fixing, not changed: `WindowSet` does not delete its windows in its destructor, so the
-offscreen Perl shell (`ShellInterpreter::stop`) leaves them to `stopBackend`; an exception thrown
-during a frame (now also by `glCheck`) still ends glgrib with `terminate` (windows W7).
+- `WindowSet` did not delete its windows in its destructor, so the offscreen Perl shell
+  (`ShellInterpreter::stop`) left them to `stopBackend`: `~WindowSet` deletes its windows on
+  `shell-fixes` (H5, b6b9d14d).
+- An exception thrown during a frame (now also by `glCheck`) ended glgrib with `terminate`:
+  `main` catches the exceptions of the main loop and returns 1 on `windows-fixes` (W7).
 
 # Decisions X2, OP13, OP14, OP15
 
@@ -451,3 +455,81 @@ changed in between), in the render without the scale: they are not noise.
 `share/doc/glgrib/samples` (141 PNG files), and their `TEST.gif` rebuilt (`convert -delay 20
 -loop 0`, 12 GIFs, 5 of them for tests that keep only a GIF: `citylight`, `mpitrans`,
 `particle_glob025`, `particle_lambert`, `particle_t1198c22`).
+
+# Last items: O15, OP10
+
+Two commits, one per item; no reference image changes.
+
+## O15: relief light for scalar points
+
+With `geometry.height.on` and the light on, `FieldScalar` set `reliefLight` on the three scalar
+programs, but `SCALAR_POINTS` lit each point with the normal of the sphere. The triangles of
+`SCALAR` get the normal of the relief from the screen derivatives of the raised position, which a
+point (a flat quad) does not have. Now, when the points are on and a height is given,
+`FieldScalar::setupHeightGradient` computes at setup the gradient $g$ of the height on the unit
+sphere at each grid point: a least squares fit, in the tangent plane, of the height differences
+to the neighbours (`getPointNeighbours`), with the heights the shader sees (normalized packed
+values). It goes to the new attribute `vertexGrad` (3 floats per point). `SCALAR_POINTS.vs`
+makes the normal of the surface $(1 + s\,h)\,\hat{x}$ ($s$ = `height_scale`):
+
+$$n = \mathrm{normalize}\left(\hat{x} - \frac{s\,g}{1 + s\,h}\right)$$
+
+and `SCALAR_POINTS.fs` lights with it instead of the position. Without height or without light the
+fragment shader gets the position, as before, so no test image changes (no test combines points,
+height and light). The height scale stays a uniform: changing it in the shell changes the
+normals too. The cost is one pass over the points at setup, and 12 bytes per point.
+
+![Orography of t1798, `--field[0].geometry.height.on --field[0].geometry.height.scale 0.03 --scene.light.on`: points with height scale 0 (normal of the sphere, as before), points lit by the relief (new), triangles (`SCALAR`, for comparison).](fig/fixes/relief-points.png){width=100%}
+
+## OP10: an element buffer in each vertex array
+
+`drawElements` and `drawElementsInstanced` looked up a global `std::map` keyed by the index list,
+saved the element buffer binding with `glGetIntegerv`, bound, drew and restored, at each call.
+`OpenGLElements` (in `OpenGL.h`) holds the small constant index lists of an object one after the
+other in one element buffer; `bind` attaches it to the vertex array in `setupVertexAttributes`
+(once, when the vertex array is made), and `draw (mode, k)` / `drawInstanced (mode, count, k,
+baseInstance)` draw list `k` with one `glDrawElements*` call at the offset of the list. Objects
+whose index list depends on an option have all their lists in the buffer: `Ticks` (lines,
+squares, triangles), the filled arrows of `FieldVector` and `GeoWinds` (two head shapes). The
+buffers belong to the objects and are deleted with them, in their context, instead of in the
+cache that `glStop` cleared. 16 calls in 10 files (and `OpenGL.cc`); the unused `GL_LINES` element path of
+`FieldVector`'s `arrow_t` is removed.
+
+CPU time, 200 isolines of t1798 + points of t850 + grid, 800 × 800, 3 runs of 1 and of 201 frames
+each, frame cost = (time of 201 frames − time of 1 frame) / 200:
+
+| | user CPU per frame | elapsed per frame |
+|---|---|---|
+| before (7f5cfd00) | 87 ms | 145 ms |
+| after | 80 ms | 137 ms |
+
+The difference is within the spread of the runs (about ±5 ms per frame); the frame is dominated
+by the driver and the PNG writing. The change removes, per draw, a map lookup, a `glGetIntegerv`
+and two `glBindBuffer`: in a 3-frame trace with points, grid labels and colour bar, frames 2 and 3
+make no `glGetIntegerv` call at all.
+
+## Checks
+
+`tools/check.sh` has 7 new cases and one changed (75 in all, all passing):
+
+- O15: scalar points with `--render.debug.on` give no uniform warning; points, height and light
+  give no warning and no GL error; they differ from the same points with height scale 0 (67,289
+  pixels beyond 3 %); the detail of their shading (grey image minus its blur) correlates better
+  with the lit triangles (0.28) than with the points lit by the sphere normal (0.18);
+- OP10: no `indexBuffers`, free `drawElements` or `GL_ELEMENT_ARRAY_BUFFER_BINDING` left in the
+  sources; no `glGetIntegerv` in frames 2 and 3 and no buffer left at exit in the trace; points,
+  points with relief light, ticks (lines, frame, labels) and filled arrows give no GL error with
+  `--render.debug.on`.
+
+## Rendering
+
+All 207 tests were rendered (`/home/marguina/glgrib/merge-render/opengl-left`) and compared with
+the render of the decisions (`opengl-decisions`), frame by frame. No test failed and none printed
+a warning. 191 tests give identical images, `shell_batch` writes no frame, and 15 differ by noise
+only: `streammotion`, `mpihalo` (animated, thousands of pixels, as on master), `ptypefixed` (43),
+`stream_lambert`, `stream_eurat01`, `palette_values_grad`, `isofill_level`, `precipeurope`,
+`stream_glob025`, `citylight`, `joachim`, `palette_values`, `precipfixed`, `obsqcflag`,
+`verticaltkelevel` (1 to 16 pixels, at most 6 beyond 3 %). Neither item is meant to change an
+image of the tests.
+
+**Reference images.** None is updated.

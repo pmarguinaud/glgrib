@@ -167,7 +167,7 @@ echo "## O15 : uniform names"
 check "field, coast, grid, colour bar, title : no warning" 0 "$(grep -c 'Warning : uniform' $W/u.txt)"
 (cd $W && $GLGRIB --render.offscreen.format U_%N.png --field[0].path $D/discrete/SURFTEMPERATURE.grb \
    --field[0].scalar.points.on --render.debug.on > u.txt 2>&1)
-check "scalar points : reliefLight reported (left as a decision)" 1 "$(grep -c 'Warning : uniform reliefLight is not active in program SCALAR_POINTS' $W/u.txt)"
+check "scalar points : no warning (reliefLight used by SCALAR_POINTS)" 0 "$(grep -c 'Warning : uniform' $W/u.txt)"
 check "no dead uniform declaration (valmin, Nz)" 0 \
       "$(cat $G/share/glgrib/shaders/POINTS.vs $G/share/glgrib/shaders/STREAM.fs | grep -c "^uniform float valmin;")"
 check "VERTICAL.vs declares no Nz" 0 "$(grep -c 'Nz' $G/src/glGrib/shaders/src/VERTICAL.vs)"
@@ -255,6 +255,47 @@ n=$(convert $W/T3.png -fx '(r>0.9)&&(g<0.1)&&(b<0.1)' -format '%[fx:round(mean*w
 check "--scene.test.on : red triangle drawn (more than 5000 red pixels, $n)" 1 "$([ $n -gt 5000 ] && echo 1)"
 check "--scene.test.on : no GL error" 0 "$(grep -c 'ERROR\|OpenGL error' $W/t3.txt)"
 check "no early return in Test.cc" 0 "$(grep -c '^  return;' $G/src/glGrib/Test.cc)"
+
+echo "## O15 : relief light for scalar points"
+RL="--render.width 400 --render.height 400 --field[0].path $D/t1798/Z.grb --field[0].user_pref.off --field[0].palette.name topo
+    --field[0].geometry.height.on --field[0].geometry.height.scale 0.03 --view.lat 30 --view.lon 8 --view.fov 9
+    --scene.light.on --scene.light.lon -60 --scene.light.lat 20"
+(cd $W && $GLGRIB --render.offscreen.format R1.png $RL > /dev/null 2>&1)
+(cd $W && $GLGRIB --render.offscreen.format R2.png $RL --field[0].scalar.points.on --field[0].scalar.points.size.value 0.5 \
+   --render.debug.on > $W/r2.txt 2>&1)
+(cd $W && $GLGRIB --render.offscreen.format R3.png $RL --field[0].scalar.points.on --field[0].scalar.points.size.value 0.5 \
+   --field[0].geometry.height.scale 0 > /dev/null 2>&1)
+check "points, height, light : no warning, no GL error" 0 "$(grep -c 'Warning : uniform\|ERROR\|OpenGL error' $W/r2.txt)"
+n=$(compare -metric AE -fuzz 3% $W/R2.png $W/R3.png null: 2>&1 | cut -d' ' -f1)
+check "points lit by the relief : differ from the sphere normal (height scale 0) (more than 20000 pixels, $n)" 1 \
+      "$([ $n -gt 20000 ] && echo 1)"
+# Detail of the shading (image minus its blur, in grey) : correlation with the lit triangles
+for r in R1 R2 R3
+do
+  convert $W/$r.png -colorspace gray \( +clone -blur 0x4 \) -compose minus -composite -normalize $W/H$r.png
+done
+c2=$(compare -metric NCC $W/HR2.png $W/HR1.png null: 2>&1 | cut -d' ' -f1)
+c3=$(compare -metric NCC $W/HR3.png $W/HR1.png null: 2>&1 | cut -d' ' -f1)
+check "points lit by the relief : shading detail nearer to the lit triangles than with the sphere normal ($c2 > $c3)" 1 \
+      "$(awk -v a=$c2 -v b=$c3 'BEGIN { print (a > b + 0.05) ? 1 : 0 }')"
+
+echo "## OP10 : an element buffer in each vertex array"
+check "no free drawElements, no element buffer map" 0 \
+      "$(cat $G/src/glGrib/*.cc $G/include/glGrib/*.h | grep -c 'indexBuffers\|[^.]drawElements\(Instanced\)\? (\|GL_ELEMENT_ARRAY_BUFFER_BINDING')"
+trace pts.trace $GLGRIB --render.offscreen.format P_%N.png --render.offscreen.frames 3 --field[0].path $D/t850.grb \
+      --field[0].scalar.points.on --grid.on --grid.labels.on --colorbar.on
+check "points, grid labels : no glGetIntegerv in frames 2 and 3" "0 0" \
+      "$(grep '^FRAME' $W/pts.trace | sed -n '2,3p' | grep -o 'getIntegerv=[0-9]*' | cut -d= -f2 | tr '\n' ' ' | sed 's/ $//')"
+check "points, grid labels : no buffer left at exit" "liveBuffers=0" "$(grep '^EXIT' $W/pts.trace | grep -o 'liveBuffers=[0-9]*')"
+n=0
+for o in "--field[0].scalar.points.on" "--field[0].path $D/t850.grb --field[0].scalar.points.on --field[0].geometry.height.on --scene.light.on" \
+         "--grid.on --ticks.lines.on --ticks.lines.width 0.03 --ticks.frame.on --ticks.labels.on --view.projection LATLON" "--field[0].type VECTOR --field[0].path $D/wind+temp/t0224/S105WIND.U.PHYS.grb $D/wind+temp/t0224/S105WIND.V.PHYS.grb --field[0].vector.arrow.kind 1 --field[0].vector.arrow.fill.on"
+do
+  [ "$o" == "--field[0].scalar.points.on" ] && o="--field[0].path $D/t850.grb $o"
+  out=$(cd $W && $GLGRIB --render.offscreen.format E.png $o --render.debug.on 2>&1 | grep -c 'ERROR\|OpenGL error\|terminate')
+  n=$((n+out))
+done
+check "points, points with relief light, ticks, filled arrows : no GL error" 0 $n
 
 rm -rf $W
 

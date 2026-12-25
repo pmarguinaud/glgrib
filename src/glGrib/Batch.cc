@@ -140,7 +140,9 @@ void Batch::run (Shell * shell)
     }
   else
     {
-      for (int i = 0; i < opts.offscreen.frames; i++)
+      // 0 : the whole timeline
+      const int frames = opts.offscreen.frames > 0 ? opts.offscreen.frames : scene.getTimelineFrames ();
+      for (int i = 0; i < frames; i++)
         {
           scene.update ();
           framebuffer (opts.offscreen.format, i);

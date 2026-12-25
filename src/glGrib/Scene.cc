@@ -479,6 +479,28 @@ void Scene::updateFields ()
       fld->update ();
 }
 
+// Length of the timeline in frames : the travelling and the interpolation from start to end
+
+int Scene::getTimelineFrames () const
+{
+  int frames = 1;
+
+  if (d.opts.scene.travelling.on)
+    frames = std::max (frames, d.opts.scene.travelling.frames + 1);
+
+  if (d.opts.scene.interpolation.on)
+    {
+      int slotmax = 0;
+      for (auto f : fieldlist)
+        if (f != nullptr)
+          slotmax = std::max (slotmax, f->getSlotMax ());
+      if (slotmax > 1)
+        frames = std::max (frames, (slotmax - 1) * d.opts.scene.interpolation.frames + 1);
+    }
+
+  return frames;
+}
+
 void Scene::update ()
 {
 

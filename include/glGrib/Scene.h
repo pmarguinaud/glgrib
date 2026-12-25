@@ -90,6 +90,7 @@ public:
   void unsetLight () { d.opts.scene.light.on = false; }
   bool hasLight () const { return d.opts.scene.light.on; }
   void update ();
+  int getTimelineFrames () const;
   void updateColorbar ();
   void updateArrowKey ();
   void updateLight ();

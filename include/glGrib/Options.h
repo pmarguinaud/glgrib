@@ -1676,7 +1676,7 @@ public:
   DEFINE
   {
     DESC (on,       Run in offline mode);
-    DESC_R (frames, 0, 1e9, Number of frames to issue in offline mode);
+    DESC_R (frames, 0, 1e9, Number of frames to issue in offline mode (0 : the whole timeline of the travelling and the interpolation));
     DESC (format,   PNG format output);
   }
   bool on  = false;

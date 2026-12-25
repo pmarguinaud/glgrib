@@ -148,8 +148,27 @@ void glGrib::Field::setupHilo (glGrib::BufferPtr<float> data)
 
 }
 
+namespace
+{
+
+bool hasParamIdTable (glGrib::SQLite & db)
+{
+  int count = 0;
+  glGrib::SQLite::stmt st = db.prepare ("SELECT COUNT (*) FROM sqlite_master WHERE type = 'table' "
+                                       "AND name = 'PARAMID2OPTIONS';");
+  st.fetchRow (&count);
+  return count > 0;
+}
+
+}
+
 void glGrib::Field::getUserPref (glGrib::OptionsField * opts, glGrib::Loader * ld, int slot)
 {
+  // Colours or values given (a colour table of the user) : the preference is not applied, it
+  // would mix its name and range with them
+  if ((opts->seen.count ("--palette.colors") > 0) || (opts->seen.count ("--palette.values") > 0))
+    return;
+
   glGrib::OptionsField opts_sql = *opts;
   glGrib::OptionsField opts_ref;
   
@@ -173,6 +192,16 @@ void glGrib::Field::getUserPref (glGrib::OptionsField * opts, glGrib::Loader * l
       glGrib::SQLite::stmt st = db.prepare ("SELECT options FROM GRIB2OPTIONS WHERE discipline = ? "
 		                           "AND parameterCategory = ? AND parameterNumber = ?;");
       st.bindall (&meta.discipline, &meta.parameterCategory, &meta.parameterNumber);
+      if (st.fetchRow (&options))
+        goto found;
+    }
+
+  // paramId of ecCodes (GRIB1 and GRIB2); a user database made by an older glgrib may not
+  // have the table
+  if ((meta.paramId != 0) && hasParamIdTable (db))
+    {
+      glGrib::SQLite::stmt st = db.prepare ("SELECT options FROM PARAMID2OPTIONS WHERE paramId = ?;");
+      st.bindall (&meta.paramId);
       if (st.fetchRow (&options))
         goto found;
     }
@@ -292,14 +321,22 @@ void glGrib::Field::saveOptions () const
       if (opts.diff.on)
         throw std::runtime_error ("the palette of a difference is not saved");
 
+      // Keys : CLNOMA, GRIB2 parameter, and paramId when there is no CLNOMA (the GRIB2 entry,
+      // read before the paramId, is written too, so that the palette saved comes back)
+      const bool lclnoma = meta[0].CLNOMA != "";
+      const bool lgrib2 = (meta[0].discipline != 255) && (meta[0].parameterCategory != 255) && (meta[0].parameterNumber != 255);
+      const bool lparamid = (! lclnoma) && (meta[0].paramId != 0);
+
       std::string key;
-      if (meta[0].CLNOMA != "")
+      if (lclnoma)
         key = meta[0].CLNOMA;
-      else if ((meta[0].discipline != 255) && (meta[0].parameterCategory != 255) && (meta[0].parameterNumber != 255))
+      else if (lgrib2)
         key = "GRIB2 " + std::to_string (meta[0].discipline) + "/" + std::to_string (meta[0].parameterCategory)
             + "/" + std::to_string (meta[0].parameterNumber);
-      else
-        throw std::runtime_error ("the field has neither a CLNOMA nor a GRIB2 parameter");
+      if (lparamid)
+        key = key + (key == "" ? "" : " and ") + "paramId " + std::to_string (meta[0].paramId);
+      if (key == "")
+        throw std::runtime_error ("the field has neither a CLNOMA, a GRIB2 parameter nor a paramId");
 
       struct stat st;
       if (stat (file.c_str (), &st) != 0)
@@ -321,17 +358,25 @@ void glGrib::Field::saveOptions () const
 
       glGrib::SQLite db (file);
 
-      if (meta[0].CLNOMA != "")
+      if (lclnoma)
         {
           glGrib::SQLite::stmt st = db.prepare ("INSERT OR REPLACE INTO CLNOMA2OPTIONS (CLNOMA, options) VALUES (?, ?);");
           st.bindall (&meta[0].CLNOMA, &options);
           st.execute ();
         }
-      if ((meta[0].discipline != 255) && (meta[0].parameterCategory != 255) && (meta[0].parameterNumber != 255))
+      if (lgrib2)
         {
           glGrib::SQLite::stmt st = db.prepare ("INSERT OR REPLACE INTO GRIB2OPTIONS (discipline, "
                                                "parameterCategory, parameterNumber, options) VALUES (?, ?, ?, ?);");
           st.bindall (&meta[0].discipline, &meta[0].parameterCategory, &meta[0].parameterNumber, &options);
+          st.execute ();
+        }
+      if (lparamid)
+        {
+          // A user database made by an older glgrib has no table PARAMID2OPTIONS
+          db.execute ("CREATE TABLE IF NOT EXISTS PARAMID2OPTIONS (paramId INTEGER PRIMARY KEY, OPTIONS VARCHAR (500));");
+          glGrib::SQLite::stmt st = db.prepare ("INSERT OR REPLACE INTO PARAMID2OPTIONS (paramId, options) VALUES (?, ?);");
+          st.bindall (&meta[0].paramId, &options);
           st.execute ();
         }
 

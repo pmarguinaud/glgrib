@@ -30,7 +30,7 @@ void Mapscale::setup (const OptionsMapscale & o)
   
   FontPtr font = getGlGribFontPtr (opts.font);
 
-  label.setup (font, std::string (15, ' '), opts.position.xmin, opts.position.ymax + 0.01, opts.font.bitmap.scale, StringTypes::SW);
+  label.setup (font, std::string (24, ' '), opts.position.xmin, opts.position.ymax + 0.01, opts.font.bitmap.scale, StringTypes::SW);
   label.setForegroundColor (opts.font.color.foreground);
   label.setBackgroundColor (opts.font.color.background);
   label.setHalo (opts.font.halo.width);
@@ -100,7 +100,12 @@ void Mapscale::reSize (const View & view)
   else
     str = std::to_string (static_cast<int>(dist1)) + " m";
 
-  str = str.substr (0, 15);
+  // Plane projections : the scale is valid at the centre of the view, whose latitude is given
+  if (view.isPlane ())
+    {
+      int lat = static_cast<int> (std::lround (view.getOptions ().lat));
+      str = str + " at " + std::to_string (std::abs (lat)) + "°" + (lat > 0 ? "N" : (lat < 0 ? "S" : ""));
+    }
   
   if (label_str != str)
     {

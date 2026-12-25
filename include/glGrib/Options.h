@@ -1787,8 +1787,8 @@ public:
     DESC_R (night, 0, 1,     Fraction of light during the night);
     DESC_R (twilight, 0, 180, Width of the day/night boundary in degrees (0 : Lambert shading));
    
-    BLOC (rotate,            Control light rotation);
-    DESC (rotate.on,         Make sunlight move);
+    BLOC (rotate,            Control light rotation (a date of the light overrides it));
+    DESC (rotate.on,         Make sunlight move westward (overridden by date and date_from_grib));
     DESC (rotate.rate,       Rate of rotation : angle/frame);
   }
   OptionDate date;
@@ -1941,10 +1941,10 @@ class OptionsScene : public OptionsBase
 public:
   DEFINE
   {
-    DESC_R (lon_at_hour, -1, 24, Set longitude at solar time (-1 : off));
+    DESC_R (lon_at_hour, -1, 24, Set longitude at solar time (-1 : off; overridden by travelling; overrides rotate_earth));
 
     BLOC (rotate_earth,        Earth rotation control);
-    DESC (rotate_earth.on,     Make earth rotate);
+    DESC (rotate_earth.on,     Make earth rotate eastward (overridden by travelling and lon_at_hour));
     DESC (rotate_earth.rate,   Rate of rotation : angle/frame);
 
     DESC_R (fps, 0, 1000,      In a window : frames of the animations per second (0 : one per frame displayed));

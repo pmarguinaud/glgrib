@@ -641,6 +641,8 @@ void Scene::setup (const Options & o)
 
   d.currentFieldRank = d.opts.scene.select.field_rank;
 
+  warnAnimations ();
+
 
   if (d.opts.scene.center.on)
     centerOnCurrentField ();
@@ -689,6 +691,24 @@ void Scene::setInterpolationRange (OptionsField * o)
     o->palette.min = min;
   if (dmax)
     o->palette.max = max;
+}
+
+// Animations that drive the same value : one warning at setup
+
+void Scene::warnAnimations () const
+{
+  const auto & s = d.opts.scene;
+  const bool lon_at_hour = (s.lon_at_hour >= 0.0f) && (s.lon_at_hour <= 24.0f);
+  const bool date = s.light.date_from_grib.on || (s.light.date.year != 0);
+
+  if (s.travelling.on && lon_at_hour)
+    std::cerr << "Warning: --scene.travelling overrides --scene.lon_at_hour while it runs" << std::endl;
+  if (s.travelling.on && s.rotate_earth.on)
+    std::cerr << "Warning: --scene.travelling overrides --scene.rotate_earth while it runs" << std::endl;
+  if (lon_at_hour && s.rotate_earth.on)
+    std::cerr << "Warning: --scene.lon_at_hour overrides --scene.rotate_earth" << std::endl;
+  if (s.light.on && date && s.light.rotate.on)
+    std::cerr << "Warning: the date of the light (--scene.light.date or date_from_grib) overrides --scene.light.rotate" << std::endl;
 }
 
 void Scene::centerOnCurrentField ()

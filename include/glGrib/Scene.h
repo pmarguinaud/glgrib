@@ -306,6 +306,7 @@ public:
 
   void centerOnCurrentField ();
   void setInterpolationRange (OptionsField *);
+  void warnAnimations () const;
 
 private:
   std::vector<Field*> fieldlist;

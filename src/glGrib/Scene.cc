@@ -895,6 +895,8 @@ void Scene::setFieldPaletteOptions (int j, const OptionsPalette & opts)
   Field * fld = fieldlist[j];
   if (fld == nullptr)
     return;
+  // Keep the palette : the field is created again when the slot of an interpolation changes
+  d.opts.field[j].palette = opts;
   fld->setPaletteOptions (opts);
 }
 

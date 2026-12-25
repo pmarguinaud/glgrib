@@ -104,7 +104,13 @@ void ReadPng (const std::string & filename, int * pwidth, int * pheight,
     color_type = png_get_color_type   (png, info);
     bit_depth  = png_get_bit_depth    (png, info);
    
-    // Read any color_type into 8bit depth, RGBA format.
+    if ((format != GL_RGB) && (format != GL_RGBA))
+      {
+        mess = "Unexpected format";
+        goto fail;
+      }
+
+    // Read any color_type into 8bit depth, RGB or RGBA format.
     // See http://www.libpng.org/pub/png/libpng-manual.txt
    
     if(bit_depth == 16)
@@ -120,11 +126,18 @@ void ReadPng (const std::string & filename, int * pwidth, int * pheight,
     if (png_get_valid (png, info, PNG_INFO_tRNS))
       png_set_tRNS_to_alpha (png);
    
-    // These color_type don't have an alpha channel then fill it with 0xff.
-    if(color_type == PNG_COLOR_TYPE_RGB  ||
-       color_type == PNG_COLOR_TYPE_GRAY ||
-       color_type == PNG_COLOR_TYPE_PALETTE)
-      png_set_filler (png, 0xFF, PNG_FILLER_AFTER);
+    if (format == GL_RGBA)
+      {
+        // These color_type don't have an alpha channel then fill it with 0xff.
+        if(color_type == PNG_COLOR_TYPE_RGB  ||
+           color_type == PNG_COLOR_TYPE_GRAY ||
+           color_type == PNG_COLOR_TYPE_PALETTE)
+          png_set_filler (png, 0xFF, PNG_FILLER_AFTER);
+      }
+    else
+      {
+        png_set_strip_alpha (png);
+      }
    
     if(color_type == PNG_COLOR_TYPE_GRAY ||
        color_type == PNG_COLOR_TYPE_GRAY_ALPHA)
@@ -132,12 +145,22 @@ void ReadPng (const std::string & filename, int * pwidth, int * pheight,
    
     png_read_update_info (png, info);
    
-    size_t rowsize = png_get_rowbytes (png, info);
+    // Rows are decoded in place, bottom-up, into the final buffer
+    const size_t t = format == GL_RGBA ? 4 : 3;
+    const size_t rowsize = t * width;
+
+    if (png_get_rowbytes (png, info) != rowsize)
+      {
+        mess = "Unexpected PNG row size";
+        goto fail;
+      }
+
+    pixels = BufferPtr<unsigned char> (rowsize * height);
+
     Buffer<png_bytep> png_rows (height);
-    Buffer<png_byte> png_bytes (rowsize * height);
    
-    for(int j = 0; j < height; j++) 
-      png_rows[j] = &png_bytes[0] + j * rowsize;
+    for (int j = 0; j < height; j++) 
+      png_rows[j] = &pixels[0] + (height - 1 - j) * rowsize;
    
     png_read_image (png, &png_rows[0]);
    
@@ -146,36 +169,6 @@ void ReadPng (const std::string & filename, int * pwidth, int * pheight,
         mess = "Cannot close file";
         fp = nullptr;
         goto fail;
-      }
-   
-    if (format == GL_RGB)
-      {
-        pixels = BufferPtr<unsigned char>(width * height * 3);
-       
-        for (int j = 0; j < height; j++)
-          for (int i = 0; i < width; i++)
-            {
-              pixels[3*(width*j+i)+0] = png_rows[height-j-1][4*i+0];
-              pixels[3*(width*j+i)+1] = png_rows[height-j-1][4*i+1];
-              pixels[3*(width*j+i)+2] = png_rows[height-j-1][4*i+2];
-            }
-      }
-    else if (format == GL_RGBA)
-      {
-        pixels = BufferPtr<unsigned char>(width * height * 4);
-       
-        for (int j = 0; j < height; j++)
-          for (int i = 0; i < width; i++)
-            {
-              pixels[4*(width*j+i)+0] = png_rows[height-j-1][4*i+0];
-              pixels[4*(width*j+i)+1] = png_rows[height-j-1][4*i+1];
-              pixels[4*(width*j+i)+2] = png_rows[height-j-1][4*i+2];
-              pixels[4*(width*j+i)+3] = png_rows[height-j-1][4*i+3];
-            }
-      }
-    else
-      {
-        throw std::runtime_error ("Unexpected format");
       }
    
     png_destroy_read_struct (&png, &info, nullptr);

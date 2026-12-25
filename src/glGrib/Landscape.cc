@@ -1,0 +1,353 @@
+#include "glGrib/Landscape.h"
+#include "glGrib/Trigonometry.h"
+#include "glGrib/Program.h"
+#include "glGrib/Bitmap.h"
+#include "glGrib/Png.h"
+#include "glGrib/Resolve.h"
+
+#include <iostream>
+#include <algorithm>
+#include <exception>
+#include <vector>
+
+#include <cmath>
+#include <cctype>
+
+namespace glGrib
+{
+
+void Landscape::setupVertexAttributes () const
+{
+  Program * program = Program::load ("LANDSCAPE");
+
+  const auto & geometry = getGeometry ();
+
+  auto attr_lonlat = program->getAttributeLocation ("vertexLonLat");
+
+  if (geometry)
+    {
+      geometry->bindCoordinates (attr_lonlat);
+    }
+  else
+    {
+      d.mesh.lonlat->bind (GL_ARRAY_BUFFER);
+      glEnableVertexAttribArray (attr_lonlat);
+      glVertexAttribPointer (attr_lonlat, 2, GL_FLOAT, GL_FALSE, 0, nullptr);
+    }
+
+  auto attr = program->getAttributeLocation ("vertexHeight");
+  if (d.heightbuffer)
+    {
+      d.heightbuffer->bind (GL_ARRAY_BUFFER);
+      glEnableVertexAttribArray (attr);
+      glVertexAttribPointer (attr, 1, GL_FLOAT, GL_FALSE, 0, nullptr);
+    }
+  else
+    {
+      glDisableVertexAttribArray (attr);
+      glVertexAttrib1f (attr, 0.0f);
+    }
+
+  if (geometry)
+    geometry->bindTriangles ();
+  else
+    d.mesh.triangles->bind (GL_ELEMENT_ARRAY_BUFFER);
+}
+
+namespace
+{
+
+// Case-insensitive
+bool endsWith (const std::string & str, const std::string & end)
+{
+  if (str.length () < end.length ())
+    return false;
+  std::string tail = str.substr (str.length () - end.length ());
+  for (auto & c : tail)
+    c = std::tolower (static_cast<unsigned char> (c));
+  return tail == end;
+}
+
+}
+
+void Landscape::setupMesh (int Nj)
+{
+  // Rows from pole to pole : Nj rows at regular latitudes, about 2 Nj cos (lat) points
+  // per row (at least one per degree), and one row at +/-(90 - 1e-4) degrees on each side,
+  // with one point per longitude, so that the mesh covers the poles and the longitude
+  // stays defined in LATLON and MERCATOR
+  Nj = std::max (Nj, 2);
+
+  const int nrow = Nj + 2;
+  const int plmin = std::min (2 * Nj, 360);
+  std::vector<float> lat (nrow);
+  std::vector<int> pl (nrow), off (nrow + 1);
+
+  for (int j = 1; j <= Nj; j++)
+    {
+      lat[j] = halfpi - pi * static_cast<float> (j) / static_cast<float> (Nj + 1);
+      pl[j] = std::max (plmin, static_cast<int> (2.0f * Nj * std::cos (lat[j])));
+    }
+
+  lat[0] = +(halfpi - 1.0e-4f * deg2rad); pl[0] = pl[1];
+  lat[nrow-1] = -(halfpi - 1.0e-4f * deg2rad); pl[nrow-1] = pl[nrow-2];
+
+  off[0] = 0;
+  for (int j = 0; j < nrow; j++)
+    off[j+1] = off[j] + pl[j];
+
+  const int np = off[nrow];
+
+  std::vector<float> lonlat (2 * np);
+  for (int j = 0; j < nrow; j++)
+    for (int i = 0; i < pl[j]; i++)
+      {
+        lonlat[2*(off[j]+i)+0] = twopi * static_cast<float> (i) / static_cast<float> (pl[j]);
+        lonlat[2*(off[j]+i)+1] = lat[j];
+      }
+
+  // Triangles between two rows : walk along both rows, and advance on the row
+  // whose next point has the smaller longitude
+  std::vector<unsigned int> ind;
+  ind.reserve (3 * 2 * np);
+
+  for (int j = 0; j < nrow - 1; j++)
+    {
+      const int na = pl[j], nb = pl[j+1];
+      int ia = 0, ib = 0;
+      while ((ia < na) || (ib < nb))
+        {
+          bool advance_a = (ia < na) && ((ib == nb) || ((ia + 1) * nb <= (ib + 1) * na));
+          ind.push_back (off[j+0] + ia % na);
+          ind.push_back (off[j+1] + ib % nb);
+          if (advance_a)
+            {
+              ind.push_back (off[j+0] + (ia + 1) % na);
+              ia++;
+            }
+          else
+            {
+              ind.push_back (off[j+1] + (ib + 1) % nb);
+              ib++;
+            }
+        }
+    }
+
+  d.mesh.lonlat = OpenGLBufferPtr<float> (lonlat);
+  d.mesh.triangles = OpenGLBufferPtr<unsigned int> (ind);
+  d.mesh.numberOfTriangles = ind.size () / 3;
+}
+
+void Landscape::setWrap ()
+{
+  if (! d.image.texture)
+    return;
+
+  // Repeat in longitude only when the image goes round the Earth
+  bool repeat = false;
+
+  if (d.opts.projection == "LONLAT")
+    {
+      float lon1 = d.opts.lonlat.position.lon1, lon2 = d.opts.lonlat.position.lon2;
+      while (lon2 < lon1)
+        lon2 += 360.0f;
+      repeat = std::abs (lon2 - lon1 - 360.0f) < 1.0e-3f;
+    }
+  else if (d.opts.projection == "WEBMERCATOR")
+    {
+      repeat = (d.IX1 - d.IX0 + 1) == (1 << d.L);
+    }
+
+  d.image.texture->setWrap (repeat ? GL_REPEAT : GL_CLAMP_TO_EDGE, GL_CLAMP_TO_EDGE);
+}
+
+void Landscape::setup (Loader * ld, const OptionsLandscape & o, const image_t & image)
+{
+  if (! o.on)
+    return;
+
+  d.opts = o;
+
+  const auto & pos = d.opts.lonlat.position;
+  if ((pos.lon1 == pos.lon2) || (pos.lat1 == pos.lat2))
+    throw std::runtime_error ("Landscape position : lon1 = lon2 or lat1 = lat2");
+
+  if ((d.opts.projection == "WEBMERCATOR") && (d.opts.color == OptionColor ("#00000000")))
+    {
+      // File name : WebMercator_L_IY0_IX0_IY1_IX1.*
+      std::string name = d.opts.path;
+
+      size_t i = name.find_last_of ("/");
+      if (i != std::string::npos)
+        name = name.substr (i + 1);
+
+      if ((sscanf (name.c_str (), "WebMercator_%5d_%5d_%5d_%5d_%5d", &d.L, &d.IY0, &d.IX0, &d.IY1, &d.IX1) != 5)
+       || (d.L < 0) || (d.L > 30) || (d.IX0 > d.IX1) || (d.IY0 > d.IY1))
+        throw std::runtime_error (std::string ("Web Mercator image name is not ")
+                                + "WebMercator_LEVEL_ROW1_COL1_ROW2_COL2.* : " + d.opts.path);
+    }
+
+  const bool relief = d.opts.geometry.height.on;
+  std::string height_path = d.opts.geometry.height.path;
+  std::string grid_path = d.opts.grid.path;
+
+  if (relief && (height_path == ""))
+    throw std::runtime_error ("Landscape relief needs --landscape.geometry.height.path");
+
+  // The relief is drawn on the grid of the height field
+  if (grid_path == "")
+    grid_path = height_path;
+
+  if (grid_path != "")
+    grid_path = Resolve (grid_path);
+  if (height_path != "")
+    height_path = Resolve (height_path);
+
+  if (grid_path == "")
+    setupMesh (d.opts.grid.number_of_latitudes);
+  else
+    setGeometry (Geometry::load (ld, grid_path, d.opts.geometry));
+
+  if (d.opts.color == OptionColor ("#00000000"))
+    {
+      const std::string path = Resolve (d.opts.path);
+
+      if (image.texture && (image.path == path) && (image.format == d.opts.format))
+        {
+          d.image = image;
+        }
+      else
+        {
+          GLint format = GL_RGB;
+          BufferPtr<unsigned char> data;
+          int w, h;
+
+          if (endsWith (path, ".png"))
+            {
+              if (d.opts.format == "RGBA")
+                format = GL_RGBA;
+              ReadPng (path, &w, &h, data, format);
+            }
+          else if (endsWith (path, ".bmp"))
+            {
+              Bitmap (path, data, &w, &h);
+            }
+          else
+            {
+              throw std::runtime_error (std::string ("Unknown image format (PNG or BMP expected) : ") + d.opts.path);
+            }
+
+          GLint sizemax;
+          glGetIntegerv (GL_MAX_TEXTURE_SIZE, &sizemax);
+          if ((sizemax < w) || (sizemax < h))
+            throw std::runtime_error (std::string ("Image is too large to be used as a texture : ") + d.opts.path);
+
+          d.image.path = path;
+          d.image.format = d.opts.format;
+          d.image.texture = OpenGLTexturePtr (w, h, data, format, format);
+          d.image.texture->generateMipmap ();
+        }
+
+      setWrap ();
+    }
+
+  if (relief)
+    {
+      const auto & geometry = getGeometry ();
+
+      // The grid is loaded once when it is the grid of the height field
+      if (height_path != grid_path)
+        {
+          GeometryPtr geometry_height = Geometry::load (ld, height_path, d.opts.geometry);
+          if (! geometry_height->isEqual (*geometry))
+            throw std::runtime_error (std::string ("Landscape and height have different geometries"));
+        }
+
+      const int size = geometry->getNumberOfPoints ();
+
+      BufferPtr<float> data;
+      FieldMetadata meta;
+
+      ld->load (&data, height_path, d.opts.geometry, &meta);
+
+      d.heightbuffer = OpenGLBufferPtr<float> (size);
+
+      auto height = d.heightbuffer->map ();
+
+      // A constant field gives no relief
+      const bool flat = ! (meta.valmax > meta.valmin);
+      const float dh = flat ? 1.0f : meta.valmax - meta.valmin;
+      const float scale = flat ? 0.0f : d.opts.geometry.height.scale;
+
+#pragma omp parallel for
+      for (int jglo = 0; jglo < size; jglo++)
+        height[jglo] = data[jglo] == meta.valmis ? 0.0f : scale * (data[jglo] - meta.valmin) / dh;
+
+    }
+
+  setReady ();
+}
+
+void Landscape::render (const View & view, const OptionsLight & light) const
+{
+  Program * program = Program::load ("LANDSCAPE");
+  program->use ();
+
+  view.setMVP (program);
+  program->set (light);
+  program->set ("isflat", d.opts.flat.on);
+
+  if (d.opts.color == OptionColor ("#00000000"))
+    {
+      d.image.texture->bind (0);
+      program->set ("tex", 0);
+      program->set ("colored", 0);
+    }
+  else
+    {
+      program->set ("color0", d.opts.color);
+      program->set ("colored", 1);
+    }
+
+  program->set ("scale0", d.opts.scale);
+
+  if (d.opts.projection == "LONLAT")
+    {
+      program->set ("texproj", 0);
+      program->set ("lonA", d.opts.lonlat.position.lon1 * deg2rad);
+      program->set ("lonB", d.opts.lonlat.position.lon2 * deg2rad);
+      program->set ("latA", d.opts.lonlat.position.lat1 * deg2rad);
+      program->set ("latB", d.opts.lonlat.position.lat2 * deg2rad);
+    }
+  else if (d.opts.projection == "WEBMERCATOR")
+    {
+      const float a = 6378137;
+      program->set ("texproj", 1);
+      program->set ("F", twopi * a / 256);
+      program->set ("N", 1 << d.L);
+      program->set ("IX0", d.IX0);
+      program->set ("IY0", d.IY0);
+      program->set ("IX1", d.IX1);
+      program->set ("IY1", d.IY1);
+    }
+
+  VAID.bind ();
+
+  if (d.opts.wireframe.on)
+    glPolygonMode (GL_FRONT_AND_BACK, GL_LINE);
+
+  const auto & geometry = getGeometry ();
+  if (geometry)
+    geometry->renderTriangles ();
+  else
+    glDrawElements (GL_TRIANGLES, 3 * d.mesh.numberOfTriangles, GL_UNSIGNED_INT, nullptr);
+
+  if (d.opts.wireframe.on)
+    glPolygonMode (GL_FRONT_AND_BACK, GL_FILL);
+
+  VAID.unbind ();
+
+  view.delMVP (program);
+}
+
+}

@@ -19,7 +19,9 @@ void main()
   vec3 normedPos = compNormedPos (vertexPos);
   vec3 pos = compProjedPos (vertexPos, normedPos);
   pos = scalePosition (pos, normedPos, scale0);
-  pos = pos * (1.0f + vertexHeight);
+  // Relief : on the globe only, unless the Earth is flat
+  if ((proj == XYZ) && (! isflat))
+    pos = pos * (1.0f + vertexHeight);
   gl_Position =  MVP * vec4 (pos, 1.);
   landscape_vs.fragmentPos = normedPos;
 }

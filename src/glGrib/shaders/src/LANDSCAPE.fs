@@ -18,8 +18,8 @@ uniform float frac = 0.1;
 uniform vec4 color0 = vec4 (0.0f, 0.0f, 0.0f, 0.0f);
 uniform bool colored = false;
 
-// LONLAT
-uniform float lonA = -180.0, lonB = +180.0, latA = -90, latB = +90;
+// LONLAT : position of the image (radians)
+uniform float lonA = -3.1415926, lonB = +3.1415926, latA = -1.5707963, latB = +1.5707963;
 
 // WEBMERCATOR
 uniform float F;
@@ -31,30 +31,38 @@ uniform int IY0;
 uniform int IX1;
 uniform int IY1;
 
-const float PI = 3.141592653589793;
-
 #include "formulas.h"
 const float a = 6378137;
 
+// Texture lookup with mipmaps. The coordinate s may jump by one (from 1 to 0) between
+// two neighbouring pixels (date line); its derivatives are then taken on fract (s + 0.5),
+// which is continuous there, so that the jump does not select the coarsest level
+vec4 lookup (vec2 st)
+{
+  float s2 = fract (st.s + 0.5);
+  vec2 dsx = vec2 (dFdx (st.s), dFdx (s2)), dsy = vec2 (dFdy (st.s), dFdy (s2));
+  float dx = abs (dsx.x) < abs (dsx.y) ? dsx.x : dsx.y;
+  float dy = abs (dsy.x) < abs (dsy.y) ? dsy.x : dsy.y;
+  return textureGrad (tex, st, vec2 (dx, dFdx (st.t)), vec2 (dy, dFdy (st.t)));
+}
 
-vec4 getColorLATLON (vec3 fragmentPos)
+vec4 getColorLONLAT (vec3 fragmentPos)
 {
   // All lat/lon in radians
   float llon = atan (fragmentPos.y, fragmentPos.x);  
   float llat = latOfPos (fragmentPos);
-  
   
   float llonA = lonA, llonB = lonB; 
   float llatA = latA, llatB = latB;
   
   while (llonB < llonA)
     {
-      llonB = llonB + 2 * PI;
+      llonB = llonB + 2 * pi;
     }
   
   float s   = (llon - llonA)          / (llonB - llonA);
-  float sp1 = (llon - llonA + 2 * PI) / (llonB - llonA);
-  float sm1 = (llon - llonA - 2 * PI) / (llonB - llonA);
+  float sp1 = (llon - llonA + 2 * pi) / (llonB - llonA);
+  float sm1 = (llon - llonA - 2 * pi) / (llonB - llonA);
   float t   = (llat - llatA)          / (llatB - llatA);
   
   if ((0 <= sp1) && (sp1 <= 1))
@@ -63,12 +71,15 @@ vec4 getColorLATLON (vec3 fragmentPos)
   if ((0 <= sm1) && (sm1 <= 1))
     s = sm1;
   
+  // Derivatives before discard
+  vec4 col = lookup (vec2 (s, t));
+
   if ((s < 0.0) || (1.0 < s))
     discard;
   if ((t < 0.0) || (1.0 < t))
     discard;
   
-  return texture (tex, vec2 (s, t));
+  return col;
 }
 
 vec4 getColorMERCATOR (vec3 fragmentPos)
@@ -88,9 +99,6 @@ vec4 getColorMERCATOR (vec3 fragmentPos)
   float IDX = 1 + IX1 - IX0;
   float IDY = 1 + IY1 - IY0;
   
-  int IX = int (DX / Z); 
-  int IY = int (DY / Z); 
-  
   X = 0 + (DX - IX0 * Z) / (Z * IDX);
   Y = 1 - (DY - IY0 * Z) / (Z * IDY);
   
@@ -103,12 +111,15 @@ vec4 getColorMERCATOR (vec3 fragmentPos)
   if ((0 <= XP1) && (XP1 <= 1))
     X = XP1;
   
+  // Derivatives before discard
+  vec4 col = lookup (vec2 (X, Y));
+
   bool inl = (0 <= X) && (X <= 1) && (0 <= Y) && (Y <= 1);
   
   if (! inl)
     discard;
   
-  return texture (tex, vec2 (X, Y));
+  return col;
 }
 
 void main ()
@@ -123,7 +134,7 @@ void main ()
     {
       if (texproj == LONLAT)
         {
-          col = getColorLATLON (landscape_vs.fragmentPos);
+          col = getColorLONLAT (landscape_vs.fragmentPos);
         }
       else if (texproj == WEBMERCATOR)
         {

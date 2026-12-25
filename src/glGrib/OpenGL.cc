@@ -8,6 +8,7 @@
 #include <iostream>
 #include <stdlib.h>
 #include <map>
+#include <algorithm>
 
 namespace glGrib
 {
@@ -41,6 +42,44 @@ void OpenGLTexture::init
                 0, format, GL_UNSIGNED_BYTE, data); 
   glBindTexture (GL_TEXTURE_2D, 0); 
   allocated_ = true;
+}
+
+void OpenGLTexture::setWrap (GLint wrap_s, GLint wrap_t)
+{
+  glBindTexture (GL_TEXTURE_2D, id_);
+  glTexParameteri (GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, wrap_s);
+  glTexParameteri (GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, wrap_t);
+  glBindTexture (GL_TEXTURE_2D, 0);
+}
+
+void OpenGLTexture::generateMipmap ()
+{
+  glBindTexture (GL_TEXTURE_2D, id_);
+  glGenerateMipmap (GL_TEXTURE_2D);
+  glTexParameteri (GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+
+  // Anisotropic filtering, if available : without it, the texture is blurred
+  // where it is seen at a grazing angle (limb of the globe)
+  static int anisotropic = -1;
+  if (anisotropic < 0)
+    {
+      anisotropic = 0;
+      GLint n = 0;
+      glGetIntegerv (GL_NUM_EXTENSIONS, &n);
+      for (GLint i = 0; i < n; i++)
+        {
+          const std::string ext = reinterpret_cast<const char *> (glGetStringi (GL_EXTENSIONS, i));
+          if ((ext == "GL_EXT_texture_filter_anisotropic") || (ext == "GL_ARB_texture_filter_anisotropic"))
+            anisotropic = 1;
+        }
+    }
+  if (anisotropic)
+    {
+      GLfloat amax = 1.0f;
+      glGetFloatv (GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT, &amax);
+      glTexParameterf (GL_TEXTURE_2D, GL_TEXTURE_MAX_ANISOTROPY_EXT, std::min (amax, 16.0f));
+    }
+  glBindTexture (GL_TEXTURE_2D, 0);
 }
 
 OpenGLTexture::~OpenGLTexture ()

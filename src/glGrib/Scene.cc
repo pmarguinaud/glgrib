@@ -5,6 +5,8 @@
 #include "glGrib/FieldVector.h"
 
 #include <sys/time.h>
+#include <iostream>
+#include <exception>
 
 namespace glGrib
 {
@@ -590,8 +592,18 @@ void Scene::setViewOptions (const OptionsView & o)
 
 void Scene::setLandscapeOptions (const OptionsLandscape & o)
 {
+  // The image is not read again when its path and format do not change
+  Landscape::image_t image = d.landscape.getImage ();
   glGrib::clear (d.landscape);
-  d.landscape.setup (&ld, o);
+  try
+    {
+      d.landscape.setup (&ld, o, image);
+    }
+  catch (const std::exception & e)
+    {
+      glGrib::clear (d.landscape);
+      std::cout << "Cannot load landscape : " << e.what () << std::endl;
+    }
 }
 
 void Scene::setGeoPointsOptions (int j, const OptionsGeoPoints & o)

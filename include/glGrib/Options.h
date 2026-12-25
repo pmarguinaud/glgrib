@@ -1591,8 +1591,8 @@ public:
     DESC (on,                  Enable landscape);
     DESC (visible.on,          Landscape is visible);
     DESC_C (projection, "LONLAT WEBMERCATOR", Projection of the landscape image);
-    DESC (flat.on,             Make Earth flat);
-    DESC (path,                Path to landscape image in BMP format);
+    DESC (flat.on,             Make Earth flat (no relief));
+    DESC (path,                Path to landscape image (PNG or BMP));
  
     BLOC (grid,                Landscape geometry);
     DESC (grid.path,           Take geometry from this file);
@@ -1623,7 +1623,7 @@ public:
   bool on = false;
   struct
   {
-    bool on = true;
+    bool on = false;
   } flat;
   struct
   {

@@ -6,6 +6,9 @@
 //         probe mapscale OPTIONS... : mapscale length vs local scale
 //         probe grid     OPTIONS... : latitudes of grid lines and of grid labels
 //         probe labels   OPTIONS... : tick labels of each side
+//         probe offsets  OPTIONS... : offset of the tick labels of each side (DP13)
+//         probe gridlines OPTIONS... : parallels, meridians and their labels (DP14)
+//         probe polar    OPTIONS... : angles of the grid labels in a polar view (DP15)
 //
 // The tick positions are computed by Ticks::createStr (the code of glgrib);
 // the exact positions by sampling each side of the window every 1/20 pixel.
@@ -65,6 +68,7 @@
 #include "glGrib/Ticks.h"
 #include "glGrib/View.h"
 #include "glGrib/Mapscale.h"
+#include "glGrib/Grid.h"
 #undef private
 #include "glGrib/Options.h"
 
@@ -327,13 +331,86 @@ int probeGrid (const glGrib::Options & opts)
   return 0;
 }
 
+
+// Offset of the tick labels of each side (Ticks::labelOffset)
+int probeOffsets (const glGrib::Options & opts)
+{
+  glGrib::Ticks ticks;
+  ticks.opts = opts.ticks;
+  for (auto a : {glGrib::StringTypes::N, glGrib::StringTypes::S, glGrib::StringTypes::W, glGrib::StringTypes::E})
+    {
+      glm::vec2 d = ticks.labelOffset (a);
+      std::cout << "  side " << sideName (a) << " : " << d.x << " " << d.y << std::endl;
+    }
+  return 0;
+}
+
+// Lines of the grid and their labels (Grid::parallels, Grid::meridians, Grid::label)
+int probeGridLines (const glGrib::Options & opts)
+{
+  std::cout << "  parallels :";
+  for (const auto & l : glGrib::Grid::parallels (opts.grid))
+    std::cout << " " << l.value;
+  std::cout << std::endl << "  meridians :";
+  for (const auto & l : glGrib::Grid::meridians (opts.grid))
+    std::cout << " " << l.value;
+  std::cout << std::endl << "  latitude labels :";
+  for (const auto & l : glGrib::Grid::parallels (opts.grid))
+    std::cout << " [" << glGrib::Grid::label (opts.grid, l.value, true) << "]";
+  std::cout << std::endl << "  longitude labels :";
+  for (const auto & l : glGrib::Grid::meridians (opts.grid))
+    std::cout << " [" << glGrib::Grid::label (opts.grid, l.value, false) << "]";
+  std::cout << std::endl;
+  return 0;
+}
+
+// Angles of the grid labels in a polar view : rule of FONT.vs (tangent to the
+// parallel, then turned by 180 degrees if the angle is in (90, 270)), computed
+// with the screen positions of the labels and of the pole
+int probePolar (const glGrib::Options & opts)
+{
+  glGrib::View view;
+  view.setup (opts.view);
+  view.setViewport (opts.render.width, opts.render.height);
+  const std::string proj = opts.view.projection;
+  const float p = proj == "POLAR_NORTH" ? +1.0f : -1.0f;
+  float xp, yp;
+  view.getScreenCoordsFromLatLon (&xp, &yp, 90.0f * p, 0.0f);
+  int n = 0, before = 0, after = 0;
+  auto angle = [&] (float lat, float lon)
+  {
+    float x, y;
+    view.getScreenCoordsFromLatLon (&x, &y, lat, lon);
+    if ((x < 0) || (y < 0) || (x > view.getWidth ()) || (y > view.getHeight ()))
+      return;
+    if (std::abs (lat) == 90.0f)
+      return;
+    float A = glm::radians (opts.grid.labels.angle) + M_PI / 2.0f + (p - 1.0f) * M_PI / 2.0f
+            + std::atan2 (y - yp, x - xp);
+    n++;
+    if (std::cos (A) < 0.0f)
+      before++;
+    if (std::cos (A) < 0.0f)
+      A = A + M_PI;
+    if (std::cos (A) < -1.0e-6f)
+      after++;
+  };
+  for (const auto & l : glGrib::Grid::parallels (opts.grid))
+    angle (l.value, opts.grid.labels.lon);
+  for (const auto & l : glGrib::Grid::meridians (opts.grid))
+    angle (opts.grid.labels.lat, l.value);
+  std::cout << "  labels in the window " << n << ", upside down without the rule " << before
+            << ", upside down " << after << std::endl;
+  return 0;
+}
+
 }
 
 int main (int argc, const char * argv[])
 {
   if (argc < 2)
     {
-      std::cerr << "Usage : probe ticks|mapscale|grid|labels OPTIONS..." << std::endl;
+      std::cerr << "Usage : probe ticks|mapscale|grid|labels|offsets|gridlines|polar OPTIONS..." << std::endl;
       return 1;
     }
   std::string what = argv[1];
@@ -351,6 +428,12 @@ int main (int argc, const char * argv[])
     return probeLabels (opts);
   if (what == "grid")
     return probeGrid (opts);
+  if (what == "offsets")
+    return probeOffsets (opts);
+  if (what == "gridlines")
+    return probeGridLines (opts);
+  if (what == "polar")
+    return probePolar (opts);
   std::cerr << "Unknown case " << what << std::endl;
   return 1;
 }

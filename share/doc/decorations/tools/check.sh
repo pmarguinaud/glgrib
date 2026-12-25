@@ -212,6 +212,95 @@ mkdir -p $W/get
 check "options of grid, mapscale, image kept when off" "--grid.color #ff0000ff --mapscale.color1 #0000ffff --scene.image.path x.bmp" \
       "$(grep -- '--grid.color' $W/get/out.txt | tail -1 | sed 's/ *$//')"
 
+echo "## DP13 : tick labels beyond the marks of kind 0"
+check "kind 0 : labels offset by lines.length"   "0 -0.025 0 0.025 0.025 0 -0.025 0" \
+      "$($W/probe offsets --ticks.lines.on | awk '{printf "%s%s %s", (NR > 1 ? " " : ""), $4, $5}')"
+check "kind 0, length 0.05 : offset 0.05"        "0 -0.05" "$($W/probe offsets --ticks.lines.on --ticks.lines.length 0.05 | awk '$2 == "N" {print $4, $5}')"
+check "kind 1 : no offset"                       "0 0 0 0 0 0 0 0" \
+      "$($W/probe offsets --ticks.lines.on --ticks.lines.kind 1 | awk '{printf "%s%s %s", (NR > 1 ? " " : ""), $4, $5}')"
+check "lines off : no offset"                    "0 0" "$($W/probe offsets | awk '$2 == "N" {print $4, $5}')"
+render dp13a --view.projection LATLON --ticks.labels.on --ticks.lines.on
+render dp13b --view.projection LATLON --ticks.labels.on --ticks.lines.on --ticks.lines.kind 1
+render dp13c --view.projection LATLON --ticks.labels.on
+check "kind 0 : labels moved (image)"            different "$(same dp13a dp13c)"
+check "default tick label format %.0f"           "[-50] [-30] [-10] [10] [30]" \
+      "$($W/probe labels --view.projection LATLON | awk '$2 == "N" {print $4, $6, $8, $10, $12}')"
+
+echo "## DP14 : grid spacing in degrees, label format, N/S/E/W"
+check "dlat 15 : parallels at multiples of 15"   "75 60 45 30 15 0 -15 -30 -45 -60 -75" \
+      "$($W/probe gridlines --grid.dlat 15 | sed -n 's/.*parallels : //p')"
+check "dlon 40 : meridians at multiples of 40"   "-160 -120 -80 -40 0 40 80 120 160" \
+      "$($W/probe gridlines --grid.dlon 40 | sed -n 's/.*meridians : //p')"
+check "dlat 7 : through the equator, poles excluded" "84 77 70 63 56 49 42 35 28 21 14 7 0 -7 -14 -21 -28 -35 -42 -49 -56 -63 -70 -77 -84" \
+      "$($W/probe gridlines --grid.dlat 7 | sed -n 's/.*parallels : //p')"
+check "labels.format %.1f"                       "[-20.0] [0.0] [20.0]" \
+      "$($W/probe gridlines --grid.dlon 20 --grid.labels.format %.1f | awk '/longitude/ {print $12, $13, $14}')"
+check "labels.nswe.on"                           "[30N] [0] [30S] [150W] [0] [30E] [180]" \
+      "$($W/probe gridlines --grid.dlat 30 --grid.dlon 30 --grid.labels.nswe.on | awk '/latitude/ {print $5, $6, $7} /longitude/ {print $5, $10, $11, $4}' | tr '\n' ' ' | sed 's/ $//')"
+check "default : resolution 9 (lines and labels)" "70 50 30 10 -10 -30 -50 -70 [ +70]" \
+      "$($W/probe gridlines | awk '/parallels/ {printf "%s ", substr ($0, index ($0, ":") + 2)} /latitude/ {print $4, $5}')"
+check "--grid.dlat -5 rejected"                    1 "$(render gneg --grid.on --grid.dlat -5; status gneg)"
+render gdef --landscape.on --grid.on --grid.labels.on --render.width 800 --render.height 800
+check "default grid = reference of grid_labels"  0 \
+      "$(compare -metric AE $W/gdef.png $G/share/doc/glgrib/samples/grid_labels/TEST_0000.png null: 2>&1)"
+render g18 --landscape.on --grid.on --grid.labels.on --grid.resolution 18 --view.projection LATLON
+render g10 --landscape.on --grid.on --grid.labels.on --grid.dlat 10 --grid.dlon 10 --view.projection LATLON
+check "dlat 10 dlon 10 = resolution 18 (image)"  0 "$(compare -metric AE -fuzz 3% $W/g18.png $W/g10.png null: 2>&1)"
+render geq --view.projection LATLON --grid.on --grid.dlat 10 --grid.color red
+check "dlat 10 : equator drawn (red rows at the centre)" yes \
+      "$([ $(convert $W/geq.png -crop 400x2+0+199 +repage txt:- | grep -cE '\((1[0-9]{2}|2[0-9]{2}),0,0\)') -gt 600 ] && echo yes || echo no)"
+
+echo "## DP15 : labels in polar projections never upside down"
+check "POLAR_SOUTH : no label upside down"       0 \
+      "$($W/probe polar --view.projection POLAR_SOUTH --view.lat -70 --view.fov 40 | sed 's/.*upside down //')"
+for p in "POLAR_SOUTH --view.lat -70" "POLAR_NORTH --view.lat 70"
+do
+  n=$(echo $p | cut -c1-11)
+  render a0_$n --grid.on --grid.labels.on --view.fov 40 --view.projection $p
+  render a180_$n --grid.on --grid.labels.on --view.fov 40 --view.projection $p --grid.labels.angle 180
+  check "$n : labels.angle 180 gives the same picture as 0" same "$(same a0_$n a180_$n)"
+done
+
+echo "## DP16 : map scale with the latitude of the centre"
+scalelabel ()
+{
+  convert $W/$1.png -crop 160x14+15+352 +repage $W/$1_lab.png
+}
+for p in "LATLON" "MERCATOR" "XYZ"
+do
+  render ms_${p}_n --mapscale.on --view.projection $p --view.lat 60 --view.fov 10
+  render ms_${p}_s --mapscale.on --view.projection $p --view.lat -60 --view.fov 10
+  scalelabel ms_${p}_n; scalelabel ms_${p}_s
+done
+check "LATLON : labels at 60N and 60S differ"   different "$(same ms_LATLON_n_lab ms_LATLON_s_lab)"
+check "MERCATOR : labels at 60N and 60S differ" different "$(same ms_MERCATOR_n_lab ms_MERCATOR_s_lab)"
+check "XYZ : same label at 60N and 60S"         same "$(same ms_XYZ_n_lab ms_XYZ_s_lab)"
+render ms_xyz --landscape.on --mapscale.on --render.width 800 --render.height 800
+check "XYZ : mapscale test unchanged"            0 \
+      "$(compare -metric AE $W/ms_xyz.png $G/share/doc/glgrib/samples/mapscale/TEST_0000.png null: 2>&1)"
+
+echo "## DP17 : scene.image.align"
+IM="--scene.image.on --scene.image.path testdata/image/B.bmp --scene.image.x0 0.1 --scene.image.y0 0.1 --scene.image.x1 0.9 --scene.image.y1 0.5"
+trim ()
+{
+  convert $W/$1.png -trim info: | awk '{print $3, $4}'
+}
+render ia_none $IM
+check "no align : stretched over the box"        "320x160 400x400+40+200" "$(trim ia_none)"
+for a in "NE 160x160 400x400+200+200" "SW 160x160 400x400+40+200" "C 160x160 400x400+120+200" "N 160x160 400x400+120+200"
+do
+  set -- $a
+  render ia_$1 $IM --scene.image.align $1
+  check "align $1 : aspect ratio kept, placed at $1" "$2 $3" "$(trim ia_$1)"
+done
+IMV="--scene.image.on --scene.image.path testdata/image/B.bmp --scene.image.x0 0.1 --scene.image.y0 0.1 --scene.image.x1 0.3 --scene.image.y1 0.9"
+for a in "N 80x80 400x400+40+40" "S 80x80 400x400+40+280" "C 80x80 400x400+40+160"
+do
+  set -- $a
+  render iv_$1 $IMV --scene.image.align $1
+  check "tall box, align $1"                       "$2 $3" "$(trim iv_$1)"
+done
+
 rm -rf $W
 
 echo

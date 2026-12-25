@@ -19,7 +19,8 @@ bool Lines::isShapefile () const
 }
 
 void Lines::setup (const std::vector<unsigned int> & mask, 
-                   const std::vector<unsigned int> & code)
+                   const std::vector<unsigned int> & code,
+                   const std::vector<std::string> & extra)
 {
   const OptionsLines & opts = getLinesOptions ();
 
@@ -29,6 +30,12 @@ void Lines::setup (const std::vector<unsigned int> & mask,
   if (isShapefile ())
     {
       ShapeLib::read (opts, &lonlat, &ind, opts.selector, true);
+      for (const auto & path : extra)
+        {
+          OptionsLines o = opts;
+          o.path = path;
+          ShapeLib::read (o, &lonlat, &ind, "", true);
+        }
     }
   else
     {

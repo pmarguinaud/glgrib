@@ -17,9 +17,11 @@ public:
   void reSize (const View &) override {}
   float getScale () const override { return getLinesOptions ().scale; }
 protected:
-  // Read the lines of getLinesOptions (); GSHHG records are kept if (flag & mask[i]) == code[i] for some i
+  // Read the lines of getLinesOptions (); GSHHG records are kept if (flag & mask[i]) == code[i] for some i;
+  // shapefiles : the shapes of the files of extra are added (same options, no selector)
   void setup (const std::vector<unsigned int> & = {0x00000000}, 
-              const std::vector<unsigned int> & = {0x00000000});
+              const std::vector<unsigned int> & = {0x00000000},
+              const std::vector<std::string> & extra = {});
   virtual const OptionsLines & getLinesOptions () const = 0;
   bool isShapefile () const;
 private:

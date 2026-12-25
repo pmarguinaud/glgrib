@@ -2522,12 +2522,15 @@ public:
     DESC (on, Display coastlines);
     INCLUDE (lines);
     DESC (lakes.on, Display lakes coastlines);
+    DESC_C (antarctica, "ice_front grounding_line none", 
+            Coast of Antarctica : edge of the ice shelves (GSHHG level 5) or grounding line (level 6) or none);
   }
   bool on = false;
   struct
   {
     bool on = false;
   } lakes;
+  std::string antarctica = "ice_front";
   OptionsLines lines = OptionsLines ("coastlines/gshhg/GSHHS_bin/gshhs_h.b", "gshhg");
 };
 

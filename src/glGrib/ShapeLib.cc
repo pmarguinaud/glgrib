@@ -88,7 +88,7 @@ void ShapeLib::read
   auto onPole = [] (double lat) { return lat <= -90.0 + 1e-6; };
   auto onDateLine = [] (double lon) { return std::abs (std::abs (lon) - 180.0) < 1e-5; };
 
-  int ip = 0;
+  int ip = lonlat->size () / 2;
   for (size_t k = 0; k < list.size (); k++)
     {
       int i = list[k];

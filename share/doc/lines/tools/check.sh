@@ -213,6 +213,23 @@ check "plane projection unchanged : Europe and Africa drawn"  yes "$([ "$(nonbla
 check "globe centred on 0 : Europe and Africa drawn"          yes "$([ "$(nonblack near_persp)" -gt 1000 ] && echo yes)"
 check "no option lines.far"                                   0   "$($G/bin/glgrib --pod 2>/dev/null | grep -c 'lines\.far')"
 
+echo "## NP11 : Antarctica in the coast"
+for a in ice_front grounding_line none
+do
+  glgrib ant_$a --coast.on --coast.antarctica $a --view.lat -90 --view.fov 9
+  glgrib antshp_$a --coast.on --coast.antarctica $a --coast.lines.path coastlines/shp/GSHHS_i_L1.shp --view.lat -90 --view.fov 9
+done
+glgrib ant_default --coast.on --view.lat -90 --view.fov 9
+check "default is ice_front"                                  0   "$(pixels ant_default ant_ice_front)"
+check "ice_front draws Antarctica (GSHHG)"                    yes "$([ "$(nonblack ant_ice_front)" -gt 1000 ] && echo yes)"
+check "grounding_line draws another line (GSHHG)"             yes "$([ "$(pixels ant_ice_front ant_grounding_line)" -gt 1000 ] && echo yes)"
+check "none : no Antarctica (GSHHG ; a few islands)"         yes "$([ "$(nonblack ant_none)" -lt 100 ] && echo yes)"
+check "ice_front draws Antarctica (shapefile GSHHS_i_L1)"     yes "$([ "$(nonblack antshp_ice_front)" -gt 1000 ] && echo yes)"
+check "grounding_line draws another line (shapefile)"         yes "$([ "$(pixels antshp_ice_front antshp_grounding_line)" -gt 1000 ] && echo yes)"
+check "none : no Antarctica (shapefile ; a few islands)"     yes "$([ "$(nonblack antshp_none)" -lt 100 ] && echo yes)"
+glgrib ant_bad --coast.on --coast.antarctica foo
+check "other values rejected"                                 yes "$(grep -q 'ice_front grounding_line none' $W/run-ant_bad/out.txt && echo yes)"
+
 rm -rf $W
 
 echo

@@ -146,7 +146,7 @@ void glGrib::Field::getUserPref (glGrib::OptionsField * opts, glGrib::Loader * l
   std::transform (type.begin (), type.end (), type.begin (), ::toupper);
   const int mult = ((type == "VECTOR") || (type == "STREAM") || (type == "PARTICLE")) ? 2 : 1;
 
-  ld->load (nullptr, opts_sql.path, opts->geometry, slot, &meta, mult, 0);
+  ld->load (nullptr, glGrib::Loader::Request (opts_sql.path, slot).setComponent (0, mult), opts->geometry, &meta);
 
   glGrib::SQLite db (glGrib::Resolve ("glGrib.db"));
   

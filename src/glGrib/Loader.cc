@@ -89,9 +89,15 @@ float missingAbove (float valmin, float valmax)
 
 }
 
-void Loader::load (BufferPtr<float> * ptr, const std::vector<OptionFieldRef> & file, const OptionsGeometry & opts_geom, 
-		   float fslot, FieldMetadata * meta, int mult, int base, bool diff, const OptionsMissing & opts_missing)
+void Loader::load (BufferPtr<float> * ptr, const Request & req, const OptionsGeometry & opts_geom,
+                   FieldMetadata * meta)
 {
+  const std::vector<OptionFieldRef> & file = req.path;
+  const float fslot = req.slot;
+  const int mult = req.ncomp, base = req.comp;
+  const bool diff = req.diff;
+  const OptionsMissing & opts_missing = req.missing;
+
   if (! (fslot >= 0.0f))
     throw std::runtime_error (std::string ("Slot ") + slotString (fslot) + " is negative");
 

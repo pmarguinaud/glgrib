@@ -160,7 +160,7 @@ void combine (const std::string & f1, const std::string & f2, float slot, bool d
   glGrib::FieldMetadata meta;
   glGrib::BufferPtr<float> val;
   std::vector<glGrib::OptionFieldRef> path = {glGrib::OptionFieldRef (f1), glGrib::OptionFieldRef (f2)};
-  ld.load (&val, path, og, slot, &meta, 1, 0, diff);
+  ld.load (&val, glGrib::Loader::Request (path, slot).setDiff (diff), og, &meta);
   const int size = val->size ();
   int nmis = 0;
   for (int i = 0; i < size; i++)

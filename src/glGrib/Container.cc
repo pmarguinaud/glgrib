@@ -129,9 +129,12 @@ private:
   };
 
   friend class _iteratorPlain;
+  // Keys of the extensions of the index, when they are defined; the pseudo-key rank=N
+  // (position of the message in the file, from 1) is appended when two messages still collide
   std::vector<std::string> keys = {"discipline", "parameterCategory", "parameterNumber", 
                                    "level", "indicatorOfParameter", "indicatorOfTypeOfLevel",
-                                   "table2Version"};
+                                   "table2Version", "typeOfLevel", "stepRange", "number",
+                                   "dataDate", "dataTime"};
   FILE * fp = nullptr;
   index_t index;
   long offset = 0;
@@ -320,6 +323,14 @@ void containerPlain::buildIndex ()
   offset = ftell (fp);
 
   this->close ();
+
+  // Messages with the same extension get their rank
+  std::map<std::string,int> count;
+  for (const auto & e : index)
+    count[e.ext]++;
+  for (size_t rank = 0; rank < index.size (); rank++)
+    if (count[index[rank].ext] > 1)
+      index[rank].ext += ",rank=" + std::to_string (rank + 1);
 }
 
 namespace
@@ -397,9 +408,14 @@ codes_handle * containerPlain::searchHandleByExt (const std::string & ext)
 
   this->open ();
 
+  // Position of the message in the file, from 1 (pseudo-key rank)
+  long rank = 0;
+
   while ((h = codes_handle_new_from_file (0, fp, PRODUCT_GRIB, &err)))
     {
       std::string e = ext;
+
+      rank++;
 
       // Parse GRIB selector and see if current handle complies
       while (e.length ())
@@ -430,6 +446,29 @@ codes_handle * containerPlain::searchHandleByExt (const std::string & ext)
 
 	  // Key, value
 	  std::string key = m.substr (0, p), val0 = m.substr (p+1);
+
+          if (key == "rank")
+            {
+              long r = 0;
+              size_t pos = 0;
+              try
+                {
+                  r = std::stol (val0, &pos);
+                }
+              catch (...)
+                {
+                  pos = std::string::npos;
+                }
+              if (pos != val0.length ())
+                {
+                  codes_handle_delete (h);
+                  this->close ();
+                  throw std::runtime_error (std::string ("Malformed GRIB selector ") + ext);
+                }
+              if (r != rank)
+                goto next;
+              continue;
+            }
           
           if (! codes_is_defined (h, key.c_str ()))
             goto next;

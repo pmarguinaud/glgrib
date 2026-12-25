@@ -8,10 +8,10 @@ namespace glGrib
 
 void Mapscale::setup (const OptionsMapscale & o)
 {
+  opts = o;
+
   if (! o.on)
     return;
-
-  opts = o;
 
   nt = 2 * 4;
 

@@ -1,46 +1,57 @@
 #include "glGrib/Lines.h"
 #include "glGrib/Program.h"
-#include "glGrib/Resolve.h"
 #include "glGrib/GSHHG.h"
 #include "glGrib/ShapeLib.h"
 
-#include <cmath>
 #include <iostream>
-#include <stdexcept>
 
 namespace glGrib
 {
 
-void Lines::setup (const OptionsLines & o, 
-                   const std::vector<unsigned int> & mask, 
+bool Lines::isShapefile () const
+{
+  const OptionsLines & opts = getLinesOptions ();
+  const std::string & p = opts.path;
+  // A .shp file is a shapefile whatever the format
+  if ((p.length () > 4) && (p.substr (p.length () - 4) == ".shp"))
+    return true;
+  return opts.format == "shapeline";
+}
+
+void Lines::setup (const std::vector<unsigned int> & mask, 
                    const std::vector<unsigned int> & code)
 {
-  opts = o;
+  const OptionsLines & opts = getLinesOptions ();
 
   std::vector <float> lonlat;
   std::vector <unsigned int> ind;
 
-  if (opts.format == "gshhg")
-     GSHHG::read (opts, &lonlat, &ind, mask, code);
+  if (isShapefile ())
+    {
+      ShapeLib::read (opts, &lonlat, &ind, opts.selector, true);
+    }
   else
-     ShapeLib::read (opts, &lonlat, &ind, opts.selector);
+    {
+      if (opts.selector != "")
+        std::cerr << "Warning: selector ignored for the GSHHG file " << opts.path << std::endl;
+      GSHHG::read (opts, &lonlat, &ind, mask, code);
+    }
 
-  Polygon::setup (lonlat, ind);
+  LineStrips::setup (lonlat, ind);
 
   setReady ();
 }
 
 void Lines::render (const View & view, const OptionsLight & light) const
 {
+  const OptionsLines & opts = getLinesOptions ();
   Program * program = Program::load ("MONO");
   program->use ();
   view.setMVP (program);
-  program->set (light);
   program->set ("color0", opts.color);
-  program->set ("do_alpha", 1);
   program->set ("scale", opts.scale);
 
-  Polygon::render (view, light);
+  LineStrips::render (view, light);
 
   view.delMVP (program);
 

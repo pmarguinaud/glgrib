@@ -1,10 +1,10 @@
-#include "glGrib/Polygon.h"
+#include "glGrib/LineStrips.h"
 #include "glGrib/OpenGL.h"
 
 namespace glGrib
 {
 
-void Polygon::setupVertexAttributes () const
+void LineStrips::setupVertexAttributes () const
 {
   vertexbuffer->bind (GL_ARRAY_BUFFER);
   glEnableVertexAttribArray (0); 
@@ -12,12 +12,12 @@ void Polygon::setupVertexAttributes () const
   elementbuffer->bind (GL_ELEMENT_ARRAY_BUFFER);
 }
 
-void Polygon::render (const View & view, const OptionsLight & light) const
+void LineStrips::render (const View & view, const OptionsLight & light) const
 {
   VAID.bind ();
   glEnable (GL_PRIMITIVE_RESTART);
   glPrimitiveRestartIndex (OpenGL::restart);
-  glDrawElements (GL_LINE_STRIP, getNumberOfLines (), GL_UNSIGNED_INT, nullptr);
+  glDrawElements (GL_LINE_STRIP, getNumberOfIndices (), GL_UNSIGNED_INT, nullptr);
   glDisable (GL_PRIMITIVE_RESTART);
   VAID.unbind ();
 }

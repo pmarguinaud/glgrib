@@ -1645,13 +1645,13 @@ public:
     DESC (visible.on,         Lines are visible);
     DESC (path,               Path to lines file);
     DESC (color,              Line color);
-    DESC (scale,              Line scale);
+    DESC (scale,              Radius of the lines on the globe (1 = surface));
     DESC_C (format, "gshhg shapeline", Input format : GSHHG binary file or shapefile);
-    DESC (selector,           Selector);
-    DESC (latmin,             Minimum latitude);
-    DESC (latmax,             Maximum latitude);
-    DESC (lonmin,             Minimum longitude);
-    DESC (lonmax,             Maximum longitude);
+    DESC (selector,           SQL condition on the attributes of a shapefile (.dbf));
+    DESC (latmin,             Keep the points north of this latitude);
+    DESC (latmax,             Keep the points south of this latitude);
+    DESC (lonmin,             Keep the points east of this longitude (lonmin = lonmax : all longitudes));
+    DESC (lonmax,             Keep the points west of this longitude (lonmin > lonmax : box across 180));
   }
   struct
   {
@@ -1662,7 +1662,7 @@ public:
   std::string format = "gshhg";
   OptionColor color;
   OptionScale scale = 1.005;
-  float latmin = 0.0f, latmax = 0.0f, lonmin = 0.0f, lonmax = 0.0f;
+  float latmin = -90.0f, latmax = 90.0f, lonmin = 0.0f, lonmax = 0.0f;
 };
 
 class OptionsOffscreen : public OptionsBase
@@ -2153,9 +2153,11 @@ public:
   DEFINE
   {
     DESC (on, Display rivers);
+    DESC (levels, WDBII classes of the rivers to draw (empty : all));
     INCLUDE (lines);
   }
   bool on = false;
+  std::vector<int> levels;
   OptionsLines lines = OptionsLines ("coastlines/gshhg/WDBII_bin/wdb_rivers_f.b", "gshhg");
 };
 

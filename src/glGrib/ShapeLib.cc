@@ -4,13 +4,12 @@
 #include "glGrib/Resolve.h"
 #include "glGrib/SQLite.h"
 #include "glGrib/OpenGL.h"
+#include "glGrib/LonLatSelection.h"
 
 #include <cmath>
 #include <shapefil.h>
 
-
 #include <stdexcept>
-#include <iostream>
 
 
 namespace glGrib
@@ -18,12 +17,9 @@ namespace glGrib
 
 void ShapeLib::read 
   (const OptionsLines & opts, std::vector<float> * lonlat,
-   std::vector<unsigned int> * ind, const std::string & selector)
+   std::vector<unsigned int> * ind, const std::string & selector, bool lines)
 {
-  bool lonlatsel = (opts.lonmin != 0.0f) 
-                || (opts.lonmax != 0.0f)
-                || (opts.latmax != 0.0f)
-                || (opts.latmax != 0.0f);
+  const LonLatSelection box (opts);
 
   std::string path = Resolve (opts.path);
   if (path.length () > 4)
@@ -31,34 +27,53 @@ void ShapeLib::read
 
   SHPHandle fp = SHPOpen (path.c_str (), "r");
 
-  DBase d;
-  d.convert2sqlite (path);
-
   if (fp == nullptr)
-    throw std::runtime_error (std::string ("Cannot open Shapefile data : ") + path);
+    throw std::runtime_error (std::string ("Cannot open Shapefile data : ") + opts.path);
 
   double minb[4], maxb[4];
   int ntype, nentities;
   SHPGetInfo (fp, &nentities, &ntype, minb, maxb);
 
+  switch (ntype)
+    {
+      case SHPT_ARC: case SHPT_ARCZ: case SHPT_ARCM:
+      case SHPT_POLYGON: case SHPT_POLYGONZ: case SHPT_POLYGONM:
+        break;
+      default:
+        SHPClose (fp);
+        throw std::runtime_error (std::string ("Shapefile ") + opts.path + " holds " 
+                                + SHPTypeName (ntype) + " shapes, not lines or polygons");
+    }
+
   std::vector<int> list;
 
-  if (selector != "")
+  try
     {
-      std::string sql = "SELECT rowid FROM dbase WHERE " + selector + ";";
+      DBase d;
+      d.convert2sqlite (path);
 
-      SQLite db (path + ".db");
-      SQLite::stmt st = db.prepare (sql);
-
-      int k;
-      while (st.fetchRow (&k))
-        list.push_back (k-1);
-
+      if (selector != "")
+        {
+          std::string sql = "SELECT rowid FROM dbase WHERE " + selector + ";";
+     
+          SQLite db (path + ".db");
+          SQLite::stmt st = db.prepare (sql);
+     
+          int k;
+          while (st.fetchRow (&k))
+            list.push_back (k-1);
+     
+        }
+      else
+        {
+          for (int i = 0; i < nentities; i++)
+            list.push_back (i);
+        }
     }
-  else
+  catch (const std::exception & e)
     {
-      for (int i = 0; i < nentities; i++)
-        list.push_back (i);
+      SHPClose (fp);
+      throw std::runtime_error (std::string ("Shapefile ") + opts.path + " : " + e.what ());
     }
 
   auto restart = [ind] 
@@ -68,64 +83,53 @@ void ShapeLib::read
       ind->push_back (OpenGL::restart);
   };
 
+  // Seams of the polygons drawn as lines : points at the South Pole, segments along 180 degrees
+  auto onPole = [] (double lat) { return lat <= -90.0 + 1e-6; };
+  auto onDateLine = [] (double lon) { return std::abs (std::abs (lon) - 180.0) < 1e-5; };
+
   int ip = 0;
   for (size_t k = 0; k < list.size (); k++)
     {
       int i = list[k];
 
-      SHPObject * shape = SHPReadObject(fp, i);
+      if ((i < 0) || (i >= nentities))
+        continue;
+
+      SHPObject * shape = SHPReadObject (fp, i);
 
       if (shape == nullptr)
-        throw std::runtime_error (std::string ("Cannot read record Shapefile data : ") + path);
+        {
+          SHPClose (fp);
+          throw std::runtime_error (std::string ("Cannot read record Shapefile data : ") + opts.path);
+        }
       
+      // Each record starts a new strip
+      restart ();
 
       for (int j = 0, ipart = 0; j < shape->nVertices; j++)
         {
-          bool newpart = false;
-
-          if (j == 0 && shape->nParts > 0)
-            {
-              SHPPartTypeName (shape->panPartType[ipart]);
-              ipart++;
-              newpart = true;
-            }
-          
           if ((ipart < shape->nParts) && (shape->panPartStart[ipart] == j))
             {
-              SHPPartTypeName (shape->panPartType[ipart]);
               ipart++;
-              newpart = true;
+              restart ();
             }
 
-          if (newpart)
-            restart ();
+          const double lon = shape->padfX[j], lat = shape->padfY[j];
 
-          bool add = true;
+          bool add = (! box.isOn ()) || box.contains (lon, lat);
 
-          if (lonlatsel)
+          if (lines && add)
             {
-              float lon = shape->padfX[j];
-              float lat = shape->padfY[j];
-              bool inlat = (opts.latmin <= lat) && (lat <= opts.latmax);
-              bool inlon = false;
-              if (inlat)
-                {
-                  for (int i = -1; i <= 1; i++)
-                    {
-                      inlon = inlon || ((opts.lonmin <= (lon + i * 360.0f)) 
-                                    && ((lon + i * 360.0f) <= opts.lonmax));
-                    }
-                }
-              add = inlat && inlon;
+              if (onPole (lat))
+                add = false;
+              else if ((j > 0) && onDateLine (lon) && onDateLine (shape->padfX[j-1]))
+                restart ();
             }
 
           if (add)
             {
-              float lon = shape->padfX[j] * deg2rad; 
-              float lat = shape->padfY[j] * deg2rad;
-
-              lonlat->push_back (lon);
-              lonlat->push_back (lat);
+              lonlat->push_back (lon * deg2rad);
+              lonlat->push_back (lat * deg2rad);
               ind->push_back (ip);
 
               ip++;
@@ -139,7 +143,6 @@ void ShapeLib::read
     
 
       SHPDestroyObject (shape);
-
 
     }
 

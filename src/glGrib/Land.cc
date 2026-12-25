@@ -297,10 +297,10 @@ void Land::layer_t::setup (const OptionsLandLayer & opts)
 
 void Land::setup (const OptionsLand & o)
 {
+  opts = o;
+
   if (! o.on)
     return;
-
-  opts = o;
 
   layers.resize (opts.layers.size ());
 

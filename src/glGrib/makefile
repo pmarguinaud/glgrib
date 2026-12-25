@@ -24,7 +24,7 @@ OBJECTS=$(O)/Grok.o $(O)/DBase.o $(O)/ShellInterpreter.o $(O)/ShellRegular.o $(O
 	$(O)/FieldVector.o $(O)/FieldScalar.o $(O)/GeometryLambert.o $(O)/Projection.o $(O)/Colorbar.o $(O)/Font.o \
 	$(O)/String.o $(O)/GeometryLatLon.o $(O)/Geometry.o $(O)/GeometryGaussian.o \
 	$(O)/Options.o $(O)/Shell.o $(O)/Bitmap.o $(O)/LandScape.o $(O)/Palette.o $(O)/Field.o $(O)/Loader.o \
-	$(O)/Polygon.o $(O)/Program.o $(O)/View.o $(O)/OpenGL.o $(O)/Png.o $(O)/Scene.o $(O)/Coast.o $(O)/Grid.o \
+	$(O)/LineStrips.o $(O)/Program.o $(O)/View.o $(O)/OpenGL.o $(O)/Png.o $(O)/Scene.o $(O)/Coast.o $(O)/Grid.o \
 	$(O)/Shader.o $(O)/FieldStream.o $(O)/FieldParticle.o $(O)/WindowReviewSet.o $(O)/GeoPoints.o $(O)/Render.o $(O)/MD5.o \
 	$(O)/KdTree.o $(O)/FieldVertical.o $(O)/Backend.o
 

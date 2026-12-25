@@ -7,8 +7,8 @@ set (GLGRIB_SOURCES
   FieldVector.cc
   FieldVertical.cc FitPolynomial.cc Font.cc GSHHG.cc GeoPoints.cc Geometry.cc
   GeometryGaussian.cc GeometryLambert.cc GeometryLatLon.cc Grid.cc Grok.cc
-  Image.cc KdTree.cc Land.cc LandScape.cc Lines.cc Loader.cc MD5.cc Mapscale.cc
-  OpenGL.cc Options.cc Palette.cc Png.cc Points.cc Polygon.cc Program.cc
+  Image.cc KdTree.cc Land.cc LandScape.cc LineStrips.cc Lines.cc Loader.cc MD5.cc Mapscale.cc
+  OpenGL.cc Options.cc Palette.cc Png.cc Points.cc Program.cc
   Projection.cc Render.cc Resolve.cc Rivers.cc SQLite.cc Scene.cc Shader.cc
   ShapeLib.cc Shell.cc ShellInterpreter.cc ShellRegular.cc String.cc
   Subdivide.cc Test.cc Ticks.cc View.cc WindowDiffSet.cc

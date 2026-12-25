@@ -52,10 +52,10 @@ bool endsWith (const std::string & str, const std::string & end)
 
 void Landscape::setup (Loader * ld, const OptionsLandscape & o)
 {
+  d.opts = o;
+
   if (! o.on)
     return;
-
-  d.opts = o;
 
   setGeometry (Geometry::load (ld, d.opts.grid.path, d.opts.geometry,
                                d.opts.grid.number_of_latitudes));

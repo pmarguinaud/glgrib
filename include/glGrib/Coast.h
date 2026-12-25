@@ -11,8 +11,8 @@ class Coast : public Lines
 public:
   void setup (const OptionsCoast &);
   const OptionsCoast & getOptions () const { return opts; }
-  float getScale () const override { return opts.lines.scale; }
 private:
+  const OptionsLines & getLinesOptions () const override { return opts.lines; }
   OptionsCoast opts;
 };
 

@@ -7,17 +7,17 @@
 namespace glGrib
 {
 
-class Polygon : public Object3D
+class LineStrips : public Object3D
 {
 public:
-  Polygon () : VAID (this) {}
+  LineStrips () : VAID (this) {}
   void setupVertexAttributes () const;
   void render (const View &, const OptionsLight &) const override;
   int getNumberOfPoints () const
   {
     return vertexbuffer->size () / 2;
   }
-  int getNumberOfLines () const
+  int getNumberOfIndices () const
   {
     return elementbuffer->size ();
   }
@@ -29,7 +29,7 @@ public:
 private:
   OpenGLBufferPtr<float> vertexbuffer;
   OpenGLBufferPtr<unsigned int> elementbuffer;
-  OpenGLVertexArray<Polygon> VAID;
+  OpenGLVertexArray<LineStrips> VAID;
 };
 
 

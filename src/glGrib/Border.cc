@@ -1,14 +1,17 @@
 #include "glGrib/Border.h"
 
+#include <iostream>
+
 namespace glGrib
 {
 
 void Border::setup (const OptionsBorder & o)
 {
+  opts = o;
+
   if (! o.on)
     return;
 
-  opts = o;
   std::vector<unsigned int> mask, code;
 
   if (opts.countries.on)
@@ -23,7 +26,12 @@ void Border::setup (const OptionsBorder & o)
     {
       mask.push_back (0x000000ff); code.push_back (0x00000003);
     }
-  Lines::setup (opts.lines, mask, code);
+
+  if (isShapefile () && ((! opts.countries.on) || opts.regions.on || opts.sea.on))
+    std::cerr << "Warning: --border.countries, regions and sea ignored for the shapefile " 
+              << opts.lines.path << std::endl;
+
+  Lines::setup (mask, code);
 }
 
 }

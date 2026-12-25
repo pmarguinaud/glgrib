@@ -327,8 +327,8 @@ const std::string Window::getHelp (bool localNames)
   add ("Left click",      "", "Center view at cursor position");
   add ("Ctrl-Left click", "", "Put the light above cursor position");
   add ("Alt-Left click",  "", "Print the triangle under the cursor");
-  add ("Scroll",          "", "Change field of view (scroll up : wider)");
-  add ("Ctrl-Scroll",     "", "Change the Schmidt stretch (view.zoom) at the view center");
+  add ("Scroll",          "", "Zoom (scroll up : zoom in, narrower field of view)");
+  add ("Ctrl-Scroll",     "", "Schmidt zoom (view.zoom) at the view center (scroll up : zoom in)");
 
   return help;
 }
@@ -738,8 +738,9 @@ void Window::zoom (double xoffset, double yoffset)
 
   OptionsView o = scene.getViewOptions ();
 
-  // Constant ratio per step; a touchpad gives fractional steps
-  float fov = float (o.fov) * std::pow (fovFactor, float (yoffset));
+  // Constant ratio per step; a touchpad gives fractional steps; scroll up (yoffset > 0) 
+  // zooms in, as in map programs (decision WP15)
+  float fov = float (o.fov) * std::pow (fovFactor, - float (yoffset));
   o.fov = std::max (fovMin, std::min (fov, fovMax));
 
   scene.setViewOptions (o);
@@ -760,7 +761,8 @@ void Window::zoomSchmidt (double xoffset, double yoffset)
   o.zoom.lon = o.lon;
   o.zoom.lat = o.lat;
 
-  o.zoom.stretch *= std::pow (1.01f, float (yoffset));
+  // A larger stretch shrinks the area at the center : scroll up zooms in (WP15)
+  o.zoom.stretch *= std::pow (1.01f, - float (yoffset));
 
   scene.setViewOptions (o);
 }

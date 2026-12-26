@@ -142,6 +142,17 @@ public:
     object.reSize (d.view);
   }
 
+  // Line layers : with --*.lines.fit.on, the lines are read in the box of the fields
+  template <typename T, typename O>
+  void setLinesOptions (T & object, const O & o)
+  {
+    glGrib::clear (object);
+    if (o.on && o.lines.fit.on && (! LonLatDomain (o.lines).isOn ()))
+      object.setFieldBox (getFieldBox ());
+    object.setup (o);
+    object.reSize (d.view);
+  }
+
   void hideAllFields ()
   {
     for (auto f : fieldlist)
@@ -194,19 +205,19 @@ public:
   }
   void setCoastOptions (const OptionsCoast & o)
   {
-    setObjectOptions (d.coast, o);
+    setLinesOptions (d.coast, o);
   }
   void setBorderOptions (const OptionsBorder & o)
   {
-    setObjectOptions (d.border, o);
+    setLinesOptions (d.border, o);
   }
   void setRiversOptions (const OptionsRivers & o)
   {
-    setObjectOptions (d.rivers, o);
+    setLinesOptions (d.rivers, o);
   }
   void setDepartementsOptions (const OptionsDepartements & o)
   {
-    setObjectOptions (d.departements, o);
+    setLinesOptions (d.departements, o);
   }
   void setMapScaleOptions (const OptionsMapscale & o)
   {
@@ -311,6 +322,8 @@ public:
   void centerOnCurrentField ();
 
 private:
+  const LonLatBox & getFieldBox ();
+  void updateLinesDomain ();
   std::vector<Field*> fieldlist;
   std::vector<GeoPoints*> geopointslist;
 
@@ -339,6 +352,10 @@ private:
       String2D<0,1> strtitle;
       std::vector<String2D<0,1>> str;
       int nupdate = 0;
+      // Box of the fields, for the line layers; computed when needed
+      LonLatBox fieldbox;
+      bool fieldboxdone = false;
+      bool setupdone = false;
       int currentFieldRank = 0;
       int currentGeoPointsRank = 0;
       glm::mat4 MVP_R, MVP_L;

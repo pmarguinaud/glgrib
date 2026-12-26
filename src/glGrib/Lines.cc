@@ -20,10 +20,15 @@ void Lines::setup (const OptionsLines & o,
   std::vector <float> lonlat;
   std::vector <unsigned int> ind;
 
+  // Options of the readers : the domain of the fields, unless bounds are given
+  OptionsLines ropts = opts;
+  if (fitsFieldBox ())
+    fieldbox.apply (&ropts, opts.fit.margin);
+
   if (opts.format == "gshhg")
-     GSHHG::read (opts, &lonlat, &ind, mask, code);
+     GSHHG::read (ropts, &lonlat, &ind, mask, code);
   else
-     ShapeLib::read (opts, &lonlat, &ind, opts.selector);
+     ShapeLib::read (ropts, &lonlat, &ind, opts.selector);
 
   Polygon::setup (lonlat, ind);
 

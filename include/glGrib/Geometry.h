@@ -6,6 +6,7 @@
 #include "glGrib/View.h"
 #include "glGrib/Program.h"
 #include "glGrib/Buffer.h"
+#include "glGrib/LonLatDomain.h"
 
 #include <glm/glm.hpp>
 #include <eccodes.h>
@@ -73,6 +74,17 @@ public:
 
   virtual void getView (View *) const = 0;
 
+  // Lat/lon box of the grid points, computed once
+  const LonLatBox & getLonLatBox () const
+  {
+    if (! lonlatbox.done)
+      {
+        lonlatbox.box = computeLonLatBox ();
+        lonlatbox.done = true;
+      }
+    return lonlatbox.box;
+  }
+
   void bindCoordinates (int) const;
 
   bool hasFrame () const
@@ -125,8 +137,19 @@ public:
 private:
   const std::string md5string (const unsigned char []) const;
   virtual const std::string md5 () const = 0;
+  // Default : no restriction (global grids)
+  virtual LonLatBox computeLonLatBox () const
+  {
+    return LonLatBox ();
+  }
 private:
   OptionsGeometry opts;
+
+  mutable struct
+  {
+    bool done = false;
+    LonLatBox box;
+  } lonlatbox;
 
   class Geometry * subgrid = nullptr;
 

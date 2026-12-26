@@ -466,16 +466,18 @@ void Scene::setup (const Options & o)
   setGridOptions (d.opts.grid);
   setTicksOptions (d.opts.ticks);
   setLandOptions (d.opts.land);
-  setCoastOptions (d.opts.coast);
-  setBorderOptions (d.opts.border);
-  setRiversOptions (d.opts.rivers);
-  setDepartementsOptions (d.opts.departements);
 
   for (auto f : d.opts.field)
     fieldlist.push_back ((Field *)nullptr);
 
   for (size_t i = 0; i < d.opts.field.size (); i++)
     setFieldOptions (i, d.opts.field[i]);
+
+  // After the fields : the lines may be restricted to their domain
+  setCoastOptions (d.opts.coast);
+  setBorderOptions (d.opts.border);
+  setRiversOptions (d.opts.rivers);
+  setDepartementsOptions (d.opts.departements);
 
   setDateOptions (d.opts.scene.date);
   setTitleOptions (d.opts.scene.title);
@@ -493,6 +495,8 @@ void Scene::setup (const Options & o)
   setColorBarOptions (d.opts.colorbar);
 
   d.currentFieldRank = d.opts.scene.select.field_rank;
+
+  d.setupdone = true;
 
 
   if (d.opts.scene.center.on)
@@ -612,6 +616,57 @@ void Scene::setFieldOptions (int j, const OptionsField & o)
 
   if (d.opts.scene.center.on)
     centerOnCurrentField ();
+
+  d.fieldboxdone = false;
+  if (d.setupdone)
+    updateLinesDomain ();
+}
+
+// Union of the boxes of the fields loaded (each box is computed once per geometry)
+const LonLatBox & Scene::getFieldBox ()
+{
+  if (! d.fieldboxdone)
+    {
+      LonLatBox box;
+      bool first = true;
+      for (auto fld : fieldlist)
+        {
+          if (fld == nullptr)
+            continue;
+          const_GeometryPtr geometry = fld->getGeometry ();
+          if (geometry == nullptr)
+            continue;
+          if (first)
+            box = geometry->getLonLatBox ();
+          else
+            box.merge (geometry->getLonLatBox ());
+          first = false;
+        }
+      d.fieldbox = box;
+      d.fieldboxdone = true;
+    }
+  return d.fieldbox;
+}
+
+// Read again the line layers fitted to the fields if the box of the fields has changed
+void Scene::updateLinesDomain ()
+{
+  bool fit = d.coast.fitsFieldBox () || d.border.fitsFieldBox ()
+          || d.rivers.fitsFieldBox () || d.departements.fitsFieldBox ();
+  if (! fit)
+    return;
+
+  const LonLatBox & box = getFieldBox ();
+
+  // Copies of the options : the setters clear the objects first
+  if (d.coast.fitsFieldBox () && (d.coast.getFieldBox () != box))
+    setCoastOptions (OptionsCoast (d.coast.getOptions ()));
+  if (d.border.fitsFieldBox () && (d.border.getFieldBox () != box))
+    setBorderOptions (OptionsBorder (d.border.getOptions ()));
+  if (d.rivers.fitsFieldBox () && (d.rivers.getFieldBox () != box))
+    setRiversOptions (OptionsRivers (d.rivers.getOptions ()));
+  if (d.departements.fitsFieldBox () && (d.departements.getFieldBox () != box))
+    setDepartementsOptions (OptionsDepartements (d.departements.getOptions ()));
 }
 
 void Scene::setColorBarOptions (const OptionsColorbar & o)

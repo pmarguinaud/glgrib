@@ -209,7 +209,7 @@ Description: Display GRIB2 fields using OpenGL (glgrib Perl bindings)
  former name, is kept for one release with its former behaviour.
 
 Package: glgrib-tk
-Architecture: any
+Architecture: all
 Depends: ${misc:Depends},
          ${perl:Depends},
          libglgrib-glfw-perl,

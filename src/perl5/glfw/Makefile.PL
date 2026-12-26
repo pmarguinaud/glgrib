@@ -63,6 +63,9 @@ if ($debian)
   DEFINE            => "-DGLGRIB_PREFIX='\"$prefix\"'", 
   INC               => "-I. -I$TOP/include", 
   OBJECT            => 'shell.o',
+  # shell.xs uses classes of glgrib inline (Shell, ShellInterpreter) : rebuild
+  # shell.o when a header of glgrib changes (KP6)
+  depend            => {'shell.o' => "shell.c \$(wildcard $TOP/include/glGrib/*.h)"},
   LIBS              => "-L$libdir/lib $rpath -lglGrib",
   $debian 
 ?(PREFIX            => "$TOP/debian/tmp/usr",

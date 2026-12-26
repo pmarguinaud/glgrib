@@ -3,6 +3,7 @@
 #include "glGrib/Palette.h"
 #include "glGrib/SQLite.h"
 #include "glGrib/Grok.h"
+#include "glGrib/Shell.h"
 
 #include <cstring>
 #include <cctype>
@@ -520,6 +521,8 @@ bool OptionsParser::parse (int _argc, const char * _argv[],
   int argc = _argc;
   bool do_skip = false;
 
+  error = "";
+
   std::list<std::string> argv;
   for (int i = 1; i < argc; i++)
     argv.push_back (_argv[i]);
@@ -678,6 +681,7 @@ bool OptionsParser::parse (int _argc, const char * _argv[],
   catch (const std::exception & e)
     {
       std::cerr << "Failed to parse options : " << e.what () << std::endl;
+      error = e.what ();
       return false;
     }
 
@@ -786,6 +790,10 @@ bool Options::parse (int argc, const char * argv[], const std::set<std::string> 
         if (s.substr (0, prefix.length ()) == prefix)
           field[i].seen.insert ("--" + s.substr (prefix.length ()));
     }
+
+  // A script is run by the shell
+  if (shell.script != "")
+    shell.on = true;
 
   return true;
 }
@@ -902,7 +910,11 @@ Description : %s
   pod += R"POD(
 
 =back
+)POD";
 
+  pod += Shell::getCommandsPOD ();
+
+  pod += R"POD(
 =head1 SEE ALSO
 
 glgrib page on github.com :
@@ -1125,6 +1137,11 @@ const std::string OptionsParser::getJSON
 
       if (json_opt.length () > 0)
         json += "," + json_opt;
+
+      // The group of a block of the top level, for glgrib-tk
+      const auto * block = dynamic_cast<const OptionsParserDetail::optionBlock*> (opt);
+      if ((block != nullptr) && (block->group != ""))
+        json += "," + OptionsUtil::escape (block->group);
 
       json += "]";
     }

@@ -68,6 +68,8 @@ sub regrid
         }
     }
 
+  &Tk::glGrib::wheelIn ($self);
+
 }
 
 sub splice : method
@@ -171,8 +173,7 @@ sub set
     {
       my $e = $c[$i];
       (undef, $e) = $e->children ();
-      my $text = $e->cget ('-textvariable');
-      $$text = $value->[$i];
+      $e->set ($value->[$i]);
     }
 }
 

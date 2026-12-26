@@ -2,8 +2,10 @@ ppport.h
 MANIFEST
 Changes
 lib/glGrib/glfw.pm
+lib/glGrib/shell.pm
 Makefile.PL
-glfw.xs
+shell.xs
 t/offline.t
 t/window.t
+t/shell.t
 README

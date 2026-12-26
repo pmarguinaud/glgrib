@@ -48,19 +48,24 @@ if ($debian)
   }
 
 # libglGrib loads its backends (GLFW, EGL) as plugins, chosen at run time
+# glGrib::shell (shell.xs, lib/glGrib/shell.pm) and glGrib::glfw (lib/glGrib/glfw.pm,
+# deprecated alias in pure Perl, on top of glGrib::shell)
 
 &WriteMakefile
 (
   LD                => "g++ -std=c++11 $LDFLAGS",
   CC                => "g++ -std=c++11 $CXXFLAGS",
-  NAME              => 'glGrib::glfw',
-  VERSION_FROM      => 'lib/glGrib/glfw.pm', 
-  PREREQ_PM         => {}, 
-  ABSTRACT_FROM     => 'lib/glGrib/glfw.pm', 
+  NAME              => 'glGrib::shell',
+  VERSION_FROM      => 'lib/glGrib/shell.pm', 
+  PREREQ_PM         => {'JSON::PP' => 0}, 
+  ABSTRACT_FROM     => 'lib/glGrib/shell.pm', 
   AUTHOR            => 'Philippe Marguinaud <pmarguinaud@hotmail.com>',
   DEFINE            => "-DGLGRIB_PREFIX='\"$prefix\"'", 
   INC               => "-I. -I$TOP/include", 
-  OBJECT            => 'glfw.o',
+  OBJECT            => 'shell.o',
+  # shell.xs uses classes of glgrib inline (Shell, ShellInterpreter) : rebuild
+  # shell.o when a header of glgrib changes (KP6)
+  depend            => {'shell.o' => "shell.c \$(wildcard $TOP/include/glGrib/*.h)"},
   LIBS              => "-L$libdir/lib $rpath -lglGrib",
   $debian 
 ?(PREFIX            => "$TOP/debian/tmp/usr",

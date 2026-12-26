@@ -6,7 +6,7 @@ use warnings;
 use Tk;
 use Tk::glGribMainWindow;
 
-$ENV{GLGRIB_PREFIX} ||= "/usr";
+# The data of glgrib : GLGRIB_PREFIX when set, otherwise the prefix glGrib::shell was built with
 
 my $main = 'Tk::glGribMainWindow'->new (-opts => \@ARGV);
 

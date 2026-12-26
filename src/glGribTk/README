@@ -1,40 +1,51 @@
-glGribTk version 0.01
-=====================
+glGribTk
+========
 
-The README is used to introduce the module and provide instructions on
-how to install the module, any machine dependencies it may have (for
-example C compilers and installed libraries) and any other information
-that should be provided before the module is installed.
+glgrib-tk is a Perl/Tk graphical interface to glgrib. It starts glgrib with the options given on
+its command line, through the Perl module glGrib::shell, and shows one button per block of options
+(field[0], coast, grid, view...). A button opens a panel with the options of the block; "Apply"
+sends the options changed with the shell command set, "Reload" reads them again, "Select" chooses
+the window.
 
-A README file is required for CPAN modules since CPAN extracts the
-README file from a module distribution so that people browsing the
-archive can use it get an idea of the modules uses. It is usually a
-good idea to provide version information here so that people can
-decide whether fixes for the module are worth downloading.
+  glgrib-tk --field[0].path share/glgrib/testdata/t1798/Z.grb --colorbar.on
+
+From the source tree, after the build (make at the top of the tree) :
+
+  cd src/glGribTk
+  ./tk.sh --field[0].path ../../share/glgrib/testdata/t1798/Z.grb
+
+or from anywhere, with the modules of the tree ($SRC is the top of the source tree):
+
+  perl -I$SRC/src/perl5/glfw/blib/lib -I$SRC/src/perl5/glfw/blib/arch -I$SRC/src/glGribTk/lib \
+    $SRC/src/glGribTk/bin/glgrib-tk --field[0].path $SRC/share/glgrib/testdata/t1798/Z.grb
+
+glgrib-tk finds the data of glgrib (shaders, glGrib.db...) under GLGRIB_PREFIX when it is set,
+otherwise under the prefix glGrib::shell was built with (the source tree for make, the install
+prefix for CMake).
 
 INSTALLATION
 
-To install this module type the following:
+glgrib-tk is built and installed with glgrib (CMake, or make at the top of the tree). By hand :
 
    perl Makefile.PL
    make
-   make test
    make install
+
+With a CMake install in a prefix other than /usr, the Perl modules (Tk::glGrib*, glGrib::shell)
+go to <prefix>/lib/perl5, which Perl does not search: set PERL5LIB, for instance
+
+   export PERL5LIB=/opt/glgrib/lib/perl5
+   /opt/glgrib/bin/glgrib-tk
 
 DEPENDENCIES
 
-This module requires these other modules and libraries:
-
-  blah blah blah
+glGrib::shell (src/perl5/glfw), Tk, Image::Magick, DBI and DBD::SQLite (palettes and
+colours of glGrib.db).
 
 COPYRIGHT AND LICENCE
-
-Put the correct copyright and licence information here.
 
 Copyright (C) 2020 by MARGUINAUD Philippe
 
 This library is free software; you can redistribute it and/or modify
 it under the same terms as Perl itself, either Perl version 5.32.0 or,
 at your option, any later version of Perl 5 you may have available.
-
-

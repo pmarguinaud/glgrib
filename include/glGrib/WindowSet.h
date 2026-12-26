@@ -11,7 +11,9 @@ class WindowSet : public std::set<Render*>
 {
 public:
   explicit WindowSet (const Options &, bool = true);
-  virtual ~WindowSet () {}
+  WindowSet (const WindowSet &) = delete;
+  WindowSet & operator= (const WindowSet &) = delete;
+  virtual ~WindowSet ();
   virtual void run (Shell * = nullptr);
   virtual void updateWindows ();
   Render * getWindowById (int);

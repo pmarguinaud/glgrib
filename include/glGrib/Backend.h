@@ -34,6 +34,8 @@ public:
   virtual void makeRootCurrent () = 0;
   // Help of the keys and mouse of interactive renders (glgrib --help-keys)
   virtual std::string getKeysHelp () { return ""; }
+  // Wake up the main loop waiting for events (a command of the shell is queued)
+  virtual void postEmptyEvent () {}
 };
 
 // The backend started by glStart; nullptr before glStart and after glStop

@@ -3,12 +3,13 @@ package Tk::glGrib;
 our $VERSION = 1.0;
 
 use strict;
-use JSON;
 use Storable;
 use Data::Dumper;
 use FileHandle;
 use Tk;
 use Tk::Pane;
+use Tk::Dialog;
+use Tk::Balloon;
 
 use Tk::glGrib_Frame;
 use Tk::glGrib_Entry;
@@ -92,6 +93,13 @@ sub optionsToList
   return @list;
 }
 
+# Class of the widget of an option type the GUI does not know (type without its non-letters)
+sub unknownType
+{
+  my $type = shift;
+  return ($type =~ m/LIST$/o) ? 'glGribSTRINGLIST' : 'glGribSTRING';
+}
+
 sub eqOptions
 {
   my ($o1, $o2) = @_;
@@ -108,6 +116,8 @@ sub eqOptions
   my $v2 = $o2->[3];
 
   my $class = "Tk::glGrib$type";
+  # A type unknown to the GUI : compared as a string, or a list of strings
+  $class = 'Tk::' . &unknownType ($type) unless (&exists ($class));
 
   return $class->eq ($v1, $v2);
 }
@@ -190,11 +200,87 @@ sub json2tree
   return $v;
 }
 
+# Blocks of the top level declared with a group (INCLUDE_G in Options.h) : [name, group, description],
+# in the order of Options.h; filled by base
+our @BLOCKS;
+
 sub base
 {
-  my $tree = &json2tree (&decode_json ('glGrib::glfw'->json ('+base', $_[0])));
+  my ($list) = 'glGrib::shell'->json ('+base', $_[0]);
+  @BLOCKS = map { [substr ($_->[0], 2), $_->[4], $_->[2]] }
+            grep { ($_->[1] eq 'BLOCK') && (scalar (@$_) > 4) } @$list;
+  my $tree = &json2tree ($list);
 # 'FileHandle'->new ('>glgrib.pl')->print (&Data::Dumper::Dumper ($tree));
   return $tree;
+}
+
+my ($main, @start);
+
+# Show an error in a dialog
+sub error
+{
+  my ($w, $message) = @_;
+  $w = $main unless ($w && &Exists ($w));
+  my $d = $w->Dialog (-title => 'glgrib', -bitmap => 'error', -text => $message, 
+                      -buttons => ['OK'], -wraplength => '5i');
+  $d->Show ();
+  $d->destroy () if (&Exists ($d));
+}
+
+# Send options to glgrib (shell command set); when glgrib refuses them, set dies
+# and nothing is changed : show its message and return false
+sub set
+{
+  my ($w, @opts) = @_;
+  my $ok = eval { 'glGrib::shell'->set (@opts); 1 };
+  my $error = $@;
+  # The main window shows the files of the fields and geopoints
+  $main->refresh () if ($main && &Exists ($main) && $main->can ('refresh'));
+  return 1 if ($ok);
+  chomp ($error);
+  &error ($w, "glgrib refused the options, nothing was changed:\n\n$error");
+  return 0;
+}
+
+# The main window and the options of glgrib, to start it again
+sub setMain
+{
+  ($main, @start) = @_;
+}
+
+# The glgrib window was closed (Escape, window manager) : the user chooses
+# between starting it again (the panels are closed) and quitting
+sub closed
+{
+  my ($w) = @_;
+  $w = $main unless ($w && &Exists ($w));
+  my $d = $w->Dialog (-title => 'glgrib', -bitmap => 'warning', 
+                      -text => 'The glgrib window was closed.', 
+                      -buttons => ['Restart', 'Quit'], -default_button => 'Restart');
+  my $answer = $d->Show () // '';
+  $d->destroy () if (&Exists ($d));
+
+  if ($answer eq 'Quit')
+    {
+      $main->quit ();
+    }
+  elsif ($answer eq 'Restart')
+    {
+      &destroyToplevel ();
+      eval { 'glGrib::shell'->start (@start) };
+      &error ($main, "glgrib could not start again:\n\n$@") if ($@);
+    }
+
+  return;
+}
+
+# Options from glgrib (shell command json), decoded; nothing when the glgrib window was closed
+sub getJson
+{
+  my ($w, @args) = @_;
+  my ($json) = 'glGrib::shell'->json (@args);
+  return $json if (defined ($json));
+  return &closed ($w);
 }
 
 sub exists 
@@ -250,7 +336,7 @@ sub create
 {
   my ($win, $name, $opts, $default, @args) = @_;
 
-  my $class = 'glGrib::glfw' . ucfirst ($name);
+  my $class = 'glGrib' . ucfirst ($name);
   $class =~ s/[^a-z]+$//io;
   $class =~ s{_(\w)}{uc ($1)}egoms;
 
@@ -262,11 +348,16 @@ sub create
     {
       my $type = $opts->[1];
       $type =~ s/[^A-Z]//go;
-      $default = "glGrib$type" if (&exists ("Tk::glGrib$type"));
+      # A type unknown to the GUI : a string entry, or a list of strings
+      $default = &exists ("Tk::glGrib$type") ? "glGrib$type" : &unknownType ($type);
     }
 
+  # Only a panel (createPanel) has a class named after its block (Tk::glGribField for
+  # field[i]); not a leaf or a sub-block with the same name (--geopoints[i].field)
+  my $panel = defined ($default) && ($default eq 'glGrib_Panel');
+
   $class = $default 
-    unless (&exists ("Tk::$class"));
+    unless ($panel && &exists ("Tk::$class"));
 
   $class ||= 'glGrib_Frame';
 
@@ -284,7 +375,112 @@ sub create
       $map{$opts->[0]} = $w;
     }
 
+  # The option name (or the block name) as a tooltip of the label of the widget
+  if ((! $main) && ($opts->[0] =~ m/^--/o))
+    {
+      my ($label) = grep { $_->isa ('Tk::Label') } &descendants ($w);
+      &tooltip ($label, $opts->[0]) if ($label);
+    }
+
   return $w;
+}
+
+# A widget and all the widgets inside it, breadth first
+sub descendants
+{
+  my @w = @_;
+  my @d;
+  while (my $w = shift (@w))
+    {
+      push (@d, $w);
+      push (@w, $w->children ());
+    }
+  return @d;
+}
+
+# The wheel in the widgets added to a pane (list elements)
+sub wheelIn
+{
+  my ($w) = @_;
+  for (my $p = $w->parent (); $p; $p = $p->parent ())
+    {
+      return &wheel ($w, $p) if ($p->isa ('Tk::Pane'));
+    }
+}
+
+our $balloon;
+
+# Tooltip of a widget; one balloon for the whole application
+sub tooltip
+{
+  my ($w, $text) = @_;
+  $balloon = $main->Balloon (-initwait => 300) unless ($balloon && &Exists ($balloon));
+  $balloon->attach ($w, -balloonmsg => $text);
+}
+
+# Bind the mouse wheel (X11 buttons 4 and 5, MouseWheel elsewhere) to the vertical scroll of
+# a pane, in all the widgets of a window except the sliders, which use the wheel for their value;
+# called again when widgets are added (list elements)
+sub wheel
+{
+  my ($top, $pane) = @_;
+  for my $w (&descendants ($top))
+    {
+      next if ($w->isa ('Tk::Scale') || $w->isa ('Tk::Scrollbar'));
+      $w->bind ('<4>'          => sub { $pane->yview (scroll => -3, 'units') });
+      $w->bind ('<5>'          => sub { $pane->yview (scroll =>  3, 'units') });
+      $w->bind ('<MouseWheel>' => [sub { $pane->yview (scroll => - $_[1] / 40, 'units') }, &Ev ('D')]);
+    }
+}
+
+# Size the scrolled area of a panel to its contents, within the height of the screen
+# (room left for the buttons and the title), and bind the wheel to it
+sub fitPane
+{
+  my ($top, $scrolled, $minwidth) = @_;
+  my $pane = $scrolled->Subwidget ('scrolled');
+  $top->idletasks ();
+  my $frame = $pane->Subwidget ('frame');
+  my $w = &max ($frame->reqwidth () + 4, $minwidth // 450);
+  my $h = &min ($frame->reqheight () + 4, $top->screenheight () - 160);
+  $scrolled->configure (-width => $w, -height => $h);
+  &wheel ($top, $pane);
+  return $pane;
+}
+
+sub min
+{
+  return $_[0] < $_[1] ? $_[0] : $_[1];
+}
+
+sub max
+{
+  return $_[0] > $_[1] ? $_[0] : $_[1];
+}
+
+# Show a widget of a panel : bring the panel to the front, scroll its pane to the widget,
+# light the widget for a moment; false when the widget is hidden (block off, other type)
+sub showWidget
+{
+  my ($w) = @_;
+  my $top = $w->toplevel ();
+  $top->deiconify ();
+  $top->raise ();
+  $top->idletasks ();
+  return 0 unless ($w->viewable ());
+  for (my $p = $w->parent (); $p; $p = $p->parent ())
+    {
+      if ($p->isa ('Tk::Pane'))
+        {
+          $p->see ($w);
+          last;
+        }
+    }
+  my @w = grep { $_->isa ('Tk::Label') || $_->isa ('Tk::Frame') } &descendants ($w);
+  my @bg = map { $_->cget ('-background') } @w;
+  $_->configure (-background => 'yellow') for (@w);
+  $w->after (2000, sub { for my $i (0 .. $#w) { $w[$i]->configure (-background => $bg[$i]) if (&Exists ($w[$i])); } });
+  return 1;
 }
 
 sub Tk::Separator

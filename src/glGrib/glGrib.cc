@@ -91,7 +91,8 @@ int main (int argc, const char * argv[])
 
   glGrib::glStop ();
 
-  return status;
+  // 1 after an uncaught error (W7), after a failed command of a script, or a field that cannot be loaded (HD3)
+  return status != 0 ? status : glGrib::getExitStatus ();
 }
 
 

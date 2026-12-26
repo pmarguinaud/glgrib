@@ -1,5 +1,12 @@
 Revision history for Perl extension glGrib.
 
+0.02  Sat Dec 26 2026
+	- glGrib::shell : all the commands of the shell of glgrib, made from
+	  Shell::getCommands when the module is loaded; json decoded, help as
+	  text, set dies when glgrib refuses the options, UTF-8 in and out
+	- glGrib::glfw : deprecated alias of glGrib::shell with its former
+	  behaviour, kept for one release
+
 0.01  Fri Mar  6 17:31:59 2020
 	- original version; created by h2xs 1.23 with options
 		-A -n glGrib

@@ -522,11 +522,15 @@ namespace OptionsParserDetail
     }
   };
 
-  // A group of options (BLOC and INCLUDE_N) : for the help and the JSON tree; no value
+  // A group of options (BLOC and INCLUDE_N) : for the help and the JSON tree; no value.
+  // The blocks of the top level have a group (INCLUDE_G, BLOC_G), which glgrib-tk uses to
+  // arrange its panels; it is the fifth element of their entry in the JSON.
   class optionBlock : public optionBase
   {
   public:
-    optionBlock (const std::string & n, const std::string & d) : optionBase (n, d) {}
+    optionBlock (const std::string & n, const std::string & d, const std::string & g = "")
+      : optionBase (n, d), group (g) {}
+    const std::string group;
     bool hasArg () const override { return false; }
     bool isBlock () const override { return true; }
     void set () override
@@ -601,6 +605,8 @@ public:
   // false on error, or if help was printed (then helpShown () is true)
   bool parse (int, const char * [], const std::set<std::string> * = nullptr);
   bool helpShown () const { return help; }
+  // The message of the error that made parse fail ("" when it did not fail, or showed help)
+  const std::string & getError () const { return error; }
 
   void showHelpShort ();
   void showHelpLong (const std::string & = "--");
@@ -644,6 +650,7 @@ private:
   std::vector<std::string> ctx;
   std::set<std::string> seen;
   bool help = false;
+  std::string error;
 
   typedef std::map<std::string,OptionsParserDetail::optionBase*> name2option_t;
 
@@ -701,6 +708,27 @@ public:
   do { \
     const std::string pp = p + ( p == "" ? "" : ".") + #name; \
     cb->add (new OptionsParserDetail::optionBlock ("--" + pp, #desc), o); \
+  } while (0)
+
+// Blocks of the top level, with the group of panels of glgrib-tk they belong to
+#define INCLUDE_G(name,group,desc) \
+  do { \
+    const std::string pp = p + ( p == "" ? "" : ".") + #name; \
+    cb->add (new OptionsParserDetail::optionBlock ("--" + pp, #desc, #group), o); \
+    name.traverse (pp, cb, o); \
+  } while (0)
+
+#define INCLUDE_GH(name,group,desc) \
+  do { OptionsCallback::opt h; h.hidden = true; \
+    const std::string pp = p + ( p == "" ? "" : ".") + #name; \
+    cb->add (new OptionsParserDetail::optionBlock ("--" + pp, #desc, #group), &h); \
+    name.traverse (pp, cb, &h); \
+  } while (0)
+
+#define BLOC_G(name,group,desc) \
+  do { \
+    const std::string pp = p + ( p == "" ? "" : ".") + #name; \
+    cb->add (new OptionsParserDetail::optionBlock ("--" + pp, #desc, #group), o); \
   } while (0)
 
 #define INCLUDE(name) do { name.traverse (p + ( p == "" ? "" : ".") + #name, cb, o); } while (0)
@@ -2619,8 +2647,9 @@ public:
   DEFINE
   {
     DESC (on, Run command line);
-    DESC_H (script, Script to execute);
+    DESC (script, Script of shell commands to execute (implies --shell.on));
     DESC (prompt.on, Start interactive session after batch script completion);
+    DESC (errexit.on, Stop a script or the commands read from a pipe at the first failed command (exit status 1));
   }
   bool on = false; 
   std::string script;
@@ -2628,6 +2657,10 @@ public:
   {
     bool on = false;
   } prompt;
+  struct
+  {
+    bool on = false;
+  } errexit;
 };
 
 class Options : public OptionsBase
@@ -2635,36 +2668,45 @@ class Options : public OptionsBase
 public:
   DEFINE
   {
-    INCLUDE   (field[0]); INCLUDE_H (field[1]); 
-    INCLUDE_H (field[2]); INCLUDE_H (field[3]); 
-    INCLUDE_H (field[4]); INCLUDE_H (field[5]); 
-    INCLUDE_H (field[6]); INCLUDE_H (field[7]); 
-    INCLUDE_H (field[8]); INCLUDE_H (field[9]); 
+    // The groups of panels of glgrib-tk, in this order; the order of the blocks within a group
+    // is the order of their buttons. A block without a group goes to the group Other.
+    INCLUDE_G  (field[0], Data, Field);
+    INCLUDE_GH (field[1], Data, Field); INCLUDE_GH (field[2], Data, Field);
+    INCLUDE_GH (field[3], Data, Field); INCLUDE_GH (field[4], Data, Field);
+    INCLUDE_GH (field[5], Data, Field); INCLUDE_GH (field[6], Data, Field);
+    INCLUDE_GH (field[7], Data, Field); INCLUDE_GH (field[8], Data, Field);
+    INCLUDE_GH (field[9], Data, Field);
 
-    INCLUDE   (geopoints[0]); INCLUDE_H (geopoints[1]); 
-    INCLUDE_H (geopoints[2]); INCLUDE_H (geopoints[3]); 
-    INCLUDE_H (geopoints[4]); INCLUDE_H (geopoints[5]); 
-    INCLUDE_H (geopoints[6]); INCLUDE_H (geopoints[7]); 
-    INCLUDE_H (geopoints[8]); INCLUDE_H (geopoints[9]); 
+    INCLUDE_G  (geopoints[0], Data, Points from a file);
+    INCLUDE_GH (geopoints[1], Data, Points from a file); INCLUDE_GH (geopoints[2], Data, Points from a file);
+    INCLUDE_GH (geopoints[3], Data, Points from a file); INCLUDE_GH (geopoints[4], Data, Points from a file);
+    INCLUDE_GH (geopoints[5], Data, Points from a file); INCLUDE_GH (geopoints[6], Data, Points from a file);
+    INCLUDE_GH (geopoints[7], Data, Points from a file); INCLUDE_GH (geopoints[8], Data, Points from a file);
+    INCLUDE_GH (geopoints[9], Data, Points from a file);
 
-    INCLUDE (coast);
-    INCLUDE (cities);
-    INCLUDE (border);
-    INCLUDE (rivers);
-    INCLUDE (render);
-    INCLUDE (landscape);
-    INCLUDE (grid);
-    INCLUDE (ticks);
-    INCLUDE (scene);
-    INCLUDE (view);
-    INCLUDE (colorbar);
-    INCLUDE (mapscale);
-    INCLUDE (arrowkey);
-    INCLUDE (departements);
-    INCLUDE (shell);
-    INCLUDE (land);
+    INCLUDE_G (view,         View,        Projection and point of view);
+    INCLUDE_G (scene,        View,        Scene: light; title; date; image; text);
+    INCLUDE_G (landscape,    View,        Background image of the Earth);
+    INCLUDE_G (land,         View,        Land surface);
+
+    INCLUDE_G (coast,        Map layers,  Coastlines);
+    INCLUDE_G (border,       Map layers,  Borders);
+    INCLUDE_G (rivers,       Map layers,  Rivers);
+    INCLUDE_G (departements, Map layers,  French departements);
+    INCLUDE_G (cities,       Map layers,  Cities);
+    INCLUDE_G (grid,         Map layers,  Grid of meridians and parallels);
+    INCLUDE_G (ticks,        Map layers,  Ticks and labels of longitude and latitude);
+
+    INCLUDE_G (colorbar,     Decorations, Colour bar);
+    INCLUDE_G (mapscale,     Decorations, Map scale);
+    INCLUDE_G (arrowkey,     Decorations, Arrow key of vector fields);
+
+    INCLUDE_G (render,       Advanced,    Window and rendering: read when glgrib starts);
+    INCLUDE_G (shell,        Advanced,    Shell);
+    BLOC_G    (review,       Advanced,    Review mode: the fields of a file one after the other);
     DESC (review.on, Enable review mode);
     DESC (review.path, File to review);
+    BLOC_G    (diff,         Advanced,    Difference mode: two files compared);
     DESC (diff.on, Enable difference mode : first file of diff.path minus second);
     DESC (diff.path, Files to show in diff mode);
   }
@@ -2710,5 +2752,8 @@ public:
 #undef DESC_R
 #undef INCLUDE
 #undef INCLUDE_H
+#undef INCLUDE_G
+#undef INCLUDE_GH
+#undef BLOC_G
 
 }

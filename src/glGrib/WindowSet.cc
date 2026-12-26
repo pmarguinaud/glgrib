@@ -56,9 +56,6 @@ void WindowSet::runShell (Shell ** _shell, bool render)
           shell = &ShellRegular::getInstance ();
           shell->setup (w->getScene ().getOptions ().shell);
           shell->start (this);
-          // Held until the end of the pass, as if the shell had been started before (run)
-          if (render && shell->started ())
-            shell->lock ();
         }
   
       if (render)
@@ -128,25 +125,27 @@ void WindowSet::run (Shell * shell)
 {
   while (! empty ())
     {
-      // One lock for the main thread : the shell thread runs its commands between two passes
-      // (and during the swaps, see Window::run)
-      if (shell && shell->started ())
-        shell->lock ();
+      // No lock : the shell thread queues its commands, run here between two passes
+      // (Shell::runQueue); the lock of WP17 would deadlock with a command waiting for its result
       handleMasterWindow ();
       updateWindows ();
+      // The commands queued by the shell, between two frames
+      if (shell)
+        shell->runQueue ();
       runShell (&shell);
       // Render on demand (WP17) : no window has anything new to draw
       bool idle = true;
       for (auto w : *this)
         if (w->needsFrame ())
           idle = false;
-      if (shell && shell->started ())
-        shell->unlock ();
-      // Wait for an event, at most 0.1 s; the shell thread may run its commands meanwhile, 
-      // and wakes the main thread after each one
+      // Wait for an event, at most 0.1 s; a command queued by the shell thread wakes the 
+      // main thread (Backend::postEmptyEvent)
       if (idle && (! empty ()))
         (*begin ())->waitEvents (shell, 0.1);
     }
+  // The commands still queued, and those that follow, return nothing
+  if (shell)
+    shell->closeQueue ();
 }
 
 Render * WindowSet::getWindowById (int id)
@@ -184,6 +183,14 @@ WindowSet::WindowSet (const Options & o, bool newwin)
   opts = o;
   if (newwin)
     createWindow (opts);
+}
+
+WindowSet::~WindowSet ()
+{
+  // The windows left (bindings stop, synchronous shell)
+  for (auto w : *this)
+    delete w;
+  clear ();
 }
 
 WindowSet * WindowSet::create (const Options & opts)

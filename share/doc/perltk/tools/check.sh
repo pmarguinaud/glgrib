@@ -1,6 +1,7 @@
 #!/bin/bash
 # Check the fixes K1-K6 of FIXES.md and the main window of KD1.md: runs the scenarios of
-# tkdrive.pl (run.sh) and greps their logs, and calls glGrib::glfw directly for the result of set.
+# tkdrive.pl (run.sh) and greps their logs, and calls glGrib::glfw directly for the result of set;
+# KD2 : kd2.pl and kd2.py check glGrib::shell, glGrib.shell and the aliases.
 # Run from the top of the source tree after the build (make, then make in src/perl5/glfw):
 #   share/doc/perltk/tools/check.sh OUTDIR
 # Environment (passed to run.sh):
@@ -228,6 +229,34 @@ then
   ko 'KD1 no list of blocks in glGribMainWindow.pm'
 else
   ok 'KD1 no list of blocks in glGribMainWindow.pm'
+fi
+
+# KD2 : glGrib::shell and glGrib.shell, and the aliases glGrib::glfw and glGrib.glfw (kd2.pl, kd2.py),
+# offscreen; Python : the module built by src/python3/glfw/makefile (PYDIR to give another one)
+kd2 ()
+{
+  local out=$1; shift
+  (cd $O && env -u DISPLAY GLGRIB_PREFIX=$G LD_LIBRARY_PATH=$G/lib MESA_SHADER_CACHE_DISABLE=true timeout 120 "$@" > $out.txt 2> $out.err)
+  if ! grep -q '^ok \|^FAILED ' $out.txt
+  then
+    ko "KD2 $(basename $out) : no result ($out.err)"
+  fi
+  cat $out.txt
+  fail=$((fail+$(grep -c '^FAILED ' $out.txt)))
+}
+kd2 $O/kd2_perl perl -I$GLFWDIR/blib/lib -I$GLFWDIR/blib/arch $T/kd2.pl
+PYDIR=${PYDIR:-$(ls -d $G/src/python3/glfw/build/lib.* 2> /dev/null | head -1)}
+if [ -n "$PYDIR" ] && ls $PYDIR/glGrib/_shell*.so > /dev/null 2>&1
+then
+  kd2 $O/kd2_python python3 -I $T/kd2.py $PYDIR
+else
+  echo "skip   KD2 Python (no glGrib._shell built in src/python3/glfw/build: make in src/python3/glfw)"
+fi
+if grep -q "glGrib::glfw" $G/src/glGribTk/lib/Tk/*.pm $G/src/glGribTk/bin/glgrib-tk
+then
+  ko 'KD2 the GUI uses glGrib::shell only'
+else
+  ok 'KD2 the GUI uses glGrib::shell only'
 fi
 
 echo "$fail failure(s)"

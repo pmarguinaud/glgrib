@@ -29,7 +29,11 @@ void read (const OptionsLines &, std::vector<float> *, std::vector<unsigned int>
 }
 namespace ShapeLib_old
 {
+#ifdef SHAPELIB_LINES
+void read (const OptionsLines &, std::vector<float> *, std::vector<unsigned int> *, const std::string &, bool);
+#else
 void read (const OptionsLines &, std::vector<float> *, std::vector<unsigned int> *, const std::string &);
+#endif
 }
 }
 
@@ -114,9 +118,15 @@ int main (int argc, char * argv[])
   else
     {
       if (version == "old")
+#ifdef SHAPELIB_LINES
+        glGrib::ShapeLib_old::read (opts, &lonlat, &ind, opts.selector, true);
+      else
+        glGrib::ShapeLib::read (opts, &lonlat, &ind, opts.selector, true);
+#else
         glGrib::ShapeLib_old::read (opts, &lonlat, &ind, opts.selector);
       else
         glGrib::ShapeLib::read (opts, &lonlat, &ind, opts.selector);
+#endif
     }
 
   auto t1 = std::chrono::steady_clock::now ();

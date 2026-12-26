@@ -1645,15 +1645,18 @@ public:
     DESC (visible.on,         Lines are visible);
     DESC (path,               Path to lines file);
     DESC (color,              Line color);
-    DESC (scale,              Line scale);
+    DESC (scale,              Radius of the lines on the globe (1 = surface));
     DESC_C (format, "gshhg shapeline", Input format : GSHHG binary file or shapefile);
-    DESC (selector,           Selector);
-    DESC (latmin,             Minimum latitude);
-    DESC (latmax,             Maximum latitude);
-    DESC (lonmin,             Minimum longitude);
-    DESC (lonmax,             Maximum longitude);
+    DESC (selector,           SQL condition on the attributes of a shapefile (.dbf));
+    DESC (latmin,             Keep the points north of this latitude);
+    DESC (latmax,             Keep the points south of this latitude);
+    DESC (lonmin,             Keep the points east of this longitude (lonmin = lonmax : all longitudes));
+    DESC (lonmax,             Keep the points west of this longitude (lonmin > lonmax : box across 180));
     DESC (fit.on,             Restrict the lines to the lat/lon domain of the fields displayed);
     DESC_R (fit.margin, 0, 90, Margin around the domain of the fields in degrees);
+    DESC (width,              Line width in pixels (0 : thin lines));
+    DESC (dash.patterns,      Dash pattern : a character equal to the first one is drawn (as --field[i].contour.patterns));
+    DESC (dash.length,        Length of the dash pattern in pixels);
   }
   struct
   {
@@ -1669,7 +1672,13 @@ public:
   std::string format = "gshhg";
   OptionColor color;
   OptionScale scale = 1.005;
-  float latmin = 0.0f, latmax = 0.0f, lonmin = 0.0f, lonmax = 0.0f;
+  float latmin = -90.0f, latmax = 90.0f, lonmin = 0.0f, lonmax = 0.0f;
+  float width = 0.0f;
+  struct
+  {
+    std::string patterns;
+    float length = 10.0f;
+  } dash;
 };
 
 class OptionsOffscreen : public OptionsBase
@@ -2160,10 +2169,12 @@ public:
   DEFINE
   {
     DESC (on, Display rivers);
+    DESC (levels, WDBII classes of the rivers to draw (empty : all));
     INCLUDE (lines);
   }
   bool on = false;
-  OptionsLines lines = OptionsLines ("coastlines/gshhg/WDBII_bin/wdb_rivers_f.b", "gshhg");
+  std::vector<int> levels;
+  OptionsLines lines = OptionsLines ("coastlines/gshhg/WDBII_bin/wdb_rivers_h.b", "gshhg");
 };
 
 class OptionsBorder : public OptionsBase
@@ -2190,7 +2201,7 @@ public:
   {
     bool on = false;
   } sea;
-  OptionsLines lines = OptionsLines ("coastlines/gshhg/WDBII_bin/wdb_borders_f.b", "gshhg");
+  OptionsLines lines = OptionsLines ("coastlines/gshhg/WDBII_bin/wdb_borders_h.b", "gshhg");
 };
 
 class OptionsPoints : public OptionsBase
@@ -2527,12 +2538,15 @@ public:
     DESC (on, Display coastlines);
     INCLUDE (lines);
     DESC (lakes.on, Display lakes coastlines);
+    DESC_C (antarctica, "ice_front grounding_line none", 
+            Coast of Antarctica : edge of the ice shelves (GSHHG level 5) or grounding line (level 6) or none);
   }
   bool on = false;
   struct
   {
     bool on = false;
   } lakes;
+  std::string antarctica = "ice_front";
   OptionsLines lines = OptionsLines ("coastlines/gshhg/GSHHS_bin/gshhs_h.b", "gshhg");
 };
 

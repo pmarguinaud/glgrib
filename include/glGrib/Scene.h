@@ -2,6 +2,8 @@
 
 #include <vector>
 #include <set>
+#include <iostream>
+#include <stdexcept>
 
 #include "glGrib/Font.h"
 #include "glGrib/Image.h"
@@ -28,6 +30,8 @@
 #include "glGrib/Clear.h"
 
 #include <set>
+#include <iostream>
+#include <stdexcept>
 
 namespace glGrib
 {
@@ -142,15 +146,46 @@ public:
     object.reSize (d.view);
   }
 
+  // Line layers, cities and land : a read error (missing file, bad selector) is reported,
+  // the layer is switched off with the options given, and glgrib goes on
+  template <typename T, typename O>
+  void setLayerOptions (T & object, const O & o)
+  {
+    try
+      {
+        setObjectOptions (object, o);
+      }
+    catch (const std::runtime_error & e)
+      {
+        std::cerr << "Error: " << e.what () << std::endl;
+        O off = o;
+        off.on = false;
+        setObjectOptions (object, off);
+      }
+  }
+
   // Line layers : with --*.lines.fit.on, the lines are read in the box of the fields
+  // (set after glGrib::clear, before setup); a read error as in setLayerOptions
   template <typename T, typename O>
   void setLinesOptions (T & object, const O & o)
   {
-    glGrib::clear (object);
-    if (o.on && o.lines.fit.on && (! LonLatDomain (o.lines).isOn ()))
-      object.setFieldBox (getFieldBox ());
-    object.setup (o);
-    object.reSize (d.view);
+    LonLatBox box;
+    if (o.on && o.lines.fit.on && (! LonLatSelection (o.lines).isOn ()))
+      box = getFieldBox ();
+    try
+      {
+        glGrib::clear (object);
+        object.setFieldBox (box);
+        object.setup (o);
+        object.reSize (d.view);
+      }
+    catch (const std::runtime_error & e)
+      {
+        std::cerr << "Error: " << e.what () << std::endl;
+        O off = o;
+        off.on = false;
+        setObjectOptions (object, off);
+      }
   }
 
   void hideAllFields ()
@@ -201,7 +236,7 @@ public:
   }
   void setLandOptions (const OptionsLand & o)
   {
-    setObjectOptions (d.land, o);
+    setLayerOptions (d.land, o);
   }
   void setCoastOptions (const OptionsCoast & o)
   {
@@ -234,7 +269,7 @@ public:
   }
   void setCitiesOptions (const OptionsCities & o)
   {
-    setObjectOptions (d.cities, o);
+    setLayerOptions (d.cities, o);
   }
   void setGeoPointsOptions (int, const OptionsGeoPoints &);
 

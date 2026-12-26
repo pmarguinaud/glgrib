@@ -7,8 +7,8 @@ set (GLGRIB_SOURCES
   FieldVector.cc
   FieldVertical.cc FitPolynomial.cc Font.cc GSHHG.cc GeoPoints.cc Geometry.cc
   GeometryGaussian.cc GeometryLambert.cc GeometryLatLon.cc Grid.cc Grok.cc
-  Image.cc KdTree.cc Land.cc LandScape.cc Lines.cc Loader.cc MD5.cc Mapscale.cc
-  OpenGL.cc Options.cc Palette.cc Png.cc Points.cc Polygon.cc Program.cc
+  Image.cc KdTree.cc Land.cc LandScape.cc LineStrips.cc Lines.cc Loader.cc MD5.cc Mapscale.cc
+  OpenGL.cc Options.cc Palette.cc Png.cc Points.cc Program.cc
   Projection.cc Render.cc Resolve.cc Rivers.cc SQLite.cc Scene.cc Shader.cc
   ShapeLib.cc Shell.cc ShellInterpreter.cc ShellRegular.cc String.cc
   Subdivide.cc Test.cc Ticks.cc View.cc WindowDiffSet.cc
@@ -95,12 +95,6 @@ foreach (name glfw egl)
   ")
   glgrib_add_manpage (glgrib-${name} glgrib glgrib-${name})
 endforeach ()
-
-if (GLGRIB_WITH_TOOLS)
-  # Converts DBase files to SQLite; not installed
-  add_executable (glGribDBase2SQLite glGribDBase2SQLite.cc)
-  target_link_libraries (glGribDBase2SQLite PRIVATE glGrib PkgConfig::SHAPELIB ${GLGRIB_SQLITE3})
-endif ()
 
 # Shaders: expand.pl inlines the #include directives of shaders/src/*.{vs,fs,gs}
 # into <build>/share/glgrib/shaders

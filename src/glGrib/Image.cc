@@ -9,13 +9,13 @@ namespace glGrib
 
 void Image::setup (const OptionsImage & o)
 {
+  opts = o;
+
   if (! o.on)
     return;
 
   BufferPtr<unsigned char> rgb;
   int w, h;
-
-  opts = o;
 
   Bitmap (opts.path, rgb, &w, &h);
 

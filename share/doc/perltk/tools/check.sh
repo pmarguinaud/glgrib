@@ -1,6 +1,6 @@
 #!/bin/bash
-# Check the fixes K1-K6 of FIXES.md: runs the scenarios of tkdrive.pl (run.sh) and
-# greps their logs, and calls glGrib::glfw directly for the result of set.
+# Check the fixes K1-K6 of FIXES.md and the main window of KD1.md: runs the scenarios of
+# tkdrive.pl (run.sh) and greps their logs, and calls glGrib::glfw directly for the result of set.
 # Run from the top of the source tree after the build (make, then make in src/perl5/glfw):
 #   share/doc/perltk/tools/check.sh OUTDIR
 # Environment (passed to run.sh):
@@ -9,6 +9,8 @@
 #   PF_TREE, PF_GLFWDIR              a tree and a glGrib::glfw of palette-fixes (option type
 #                                    FORMAT) for K3; K3 is skipped without them
 #   DISPLAY_TK                       Xvfb display (default :367, started by run.sh if absent)
+#   DISPLAY_TK2                      a second Xvfb display for KD1 on a small screen (default :368,
+#                                    started by run.sh at 1024x768 if absent)
 # Exit status: number of failures
 
 set -u
@@ -147,6 +149,86 @@ has 'clicks: grid on by real clicks' clicks 'get --grid.on: --grid.on'
 clean 'clicks scenario without error' clicks
 clean 'quit scenario without error' quit
 clean 'wmclose scenario without error' wmclose
+
+# KD1 : the main window and the panels, on a large and a small screen
+W="--render.position.x 330 --render.position.y 0 --render.width 600 --render.height 600"
+run kd1 kd1 $Z $W
+DISPLAY_TK=${DISPLAY_TK2:-:368} SCREEN=1024x768 run kd1_small kd1 $Z $W
+
+# lt WHAT SCENARIO PATTERN [BOUND] : the line of the log matching PATTERN (sed) has \1 < \2,
+# or \1 < BOUND
+lt ()
+{
+  local what=$1 s=$2 pat=$3 bound=${4:-}
+  local v
+  if [ -n "$bound" ]
+  then
+    v="$(sed -n "s/$pat/\1/p" $O/$s/log.txt | head -1) $bound"
+  else
+    v=$(sed -n "s/$pat/\1 \2/p" $O/$s/log.txt | head -1)
+  fi
+  if [ -n "${v% *}" ] && awk -v a="${v% *}" -v b="${v#* }" 'BEGIN { exit ! (a + 0 < b + 0) }'
+  then
+    ok "$what ($v)"
+  else
+    ko "$what : got '$v' in $O/$s/log.txt"
+  fi
+}
+
+for s in kd1 kd1_small
+do
+  lt "KD1 $s main window under 600 pixels high" $s '^main window size: [0-9]*x\([0-9]*\), screen.*$' 600
+  lt "KD1 $s field panel within the screen" $s '^field\[0\] panel height: \([0-9]*\), screen \([0-9]*\)$'
+  clean "KD1 $s scenario without error" $s
+done
+has 'KD1 20 buttons in the main window instead of 40' kd1 'main buttons visible: 20'
+has 'KD1 groups of panels' kd1 'groups: glgrib window | Data | View | Map layers | Decorations'
+has 'KD1 every block reachable' kd1 'reachable blocks: 38 of 38'
+has 'KD1 advanced panels hidden at start' kd1 'advanced mapped: 0'
+has 'KD1 advanced panels shown by the toggle' kd1 'advanced mapped after toggle: 1, buttons visible: 24'
+has 'KD1 render panel opened from the advanced group' kd1 'render panel open'
+has 'KD1 advanced panels hidden again' kd1 'advanced mapped after second toggle: 0'
+has 'KD1 index selector: field 1, no file' kd1 'field index after up: 1, file label: (empty)'
+has 'KD1 index selector: Open opens field[1]' kd1 'panel field[1] open'
+has 'KD1 index selector: file shown after Apply' kd1 'field file label after Apply: SURFNEBUL.TOTALE.grb'
+has 'KD1 index selector: back to field 0' kd1 'field index after down: 0, file label: Z.grb'
+has 'KD1 search typed: palette name' kd1 "search 'palette name': 3 results; field[i].palette.name geopoints[i].points.palette.name cities.points.palette.name"
+has 'KD1 search result opens the panel at the option' kd1 'status: --field[0].palette.name; widget viewable: 1'
+has 'KD1 search: option of another field type' kd1 'status: --field[0].contour.levels is used when --field[0].type is CONTOUR'
+has 'KD1 search: option of a block switched off' kd1 "status: --grid.color is in a block switched off"
+has 'KD1 search: option shown once its block is on' kd1 'status: --grid.color'
+has 'KD1 search: nothing found' kd1 'status: No option found'
+has 'KD1 search: results hidden when the box is cleared' kd1 'results mapped after clear: 0'
+lt 'KD1 mouse wheel scrolls a panel' kd1 '^wheel down: yview \([0-9.]*\) -> \([0-9.]*\)$'
+has 'KD1 option name as tooltip' kd1 'tooltip of the palette name label: --field[0].palette.name'
+has 'KD1 Clone opens window 1 and selects it' kd1 'title: glgrib-tk (window #1)'
+has 'KD1 panels act on the copy' kd1 'get in the copy: --field[0].palette.name Reds'
+has 'KD1 the first window is unchanged' kd1 'get in window 0: --field[0].palette.name topo'
+
+# KD1 : the groups of the main window come from glgrib (INCLUDE_G in Options.h, JSON), not from the GUI
+json=$(env -u DISPLAY GLGRIB_PREFIX=$G $G/bin/glgrib --json 2> /dev/null)
+for e in '["--coast","BLOCK","Coastlines","","Map layers"]' '["--field[3]","BLOCK","Field","","Data"]' \
+         '["--review","BLOCK","Review mode: the fields of a file one after the other","","Advanced"]'
+do
+  if echo "$json" | grep -qF -- "$e"
+  then
+    ok "KD1 group in the JSON: $e"
+  else
+    ko "KD1 group in the JSON: no $e"
+  fi
+done
+if echo "$json" | grep -qF '["--coast.on","BOOLEAN","Display coastlines",false]'
+then
+  ok 'KD1 options keep four elements in the JSON'
+else
+  ko 'KD1 options keep four elements in the JSON: --coast.on changed'
+fi
+if grep -qE "qw \((coast|field|render)" $G/src/glGribTk/lib/Tk/glGribMainWindow.pm
+then
+  ko 'KD1 no list of blocks in glGribMainWindow.pm'
+else
+  ok 'KD1 no list of blocks in glGribMainWindow.pm'
+fi
 
 echo "$fail failure(s)"
 exit $fail

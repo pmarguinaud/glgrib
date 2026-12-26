@@ -67,13 +67,22 @@ sub widget
   return $w;
 }
 
+# x of a panel : 820, or less so that it stays within the screen
+sub inScreen
+{
+  my ($p) = @_;
+  my $x = $p->screenwidth () - $p->reqwidth ();
+  return ($x < 820) ? $x : 820;
+}
+
 sub panel
 {
   my $name = shift;
   my $t0 = time ();
   $mw->createPanel ($name);
   my $p = $mw->{glGrib}{panels}{$name};
-  $p->geometry ('+820+0');
+  # Right of the main window, within the screen
+  $p->geometry ('+' . &inScreen ($p) . '+0');
   $p->update ();
   &logMsg (sprintf ("panel %s: %.2f s, requested %dx%d", $name, time () - $t0, $p->reqwidth (), $p->reqheight ()));
   return $p;
@@ -92,7 +101,7 @@ sub next_
   unless ($s)
     {
       &logMsg ('end of steps');
-      $mw->quit () if ($scenario =~ m/^(panels|values|lists|field|leak|pickers|format)$/o);
+      $mw->quit () if ($scenario =~ m/^(panels|values|lists|field|leak|pickers|format|kd1|shots)$/o);
       return;
     }
   my ($name, $code, $delay) = @$s;
@@ -195,6 +204,31 @@ sub findButton
       push (@w, $w->children ());
     }
   return;
+}
+
+# Buttons of a window that the user sees
+sub buttons
+{
+  my ($top) = @_;
+  return grep { $_->isa ('Tk::Button') && $_->ismapped () } &descendants ($top);
+}
+
+# Index selector of the indexed blocks (field) in the main window
+sub spinbox
+{
+  my ($stem) = @_;
+  my ($s) = grep { $_->isa ('Tk::Spinbox') && ($_->cget ('-textvariable') == \$mw->{glGrib}{index}{$stem}) } &descendants ($mw);
+  return $s;
+}
+
+# Open button of the row of an indexed block
+sub openButton
+{
+  my ($stem) = @_;
+  my $s = &spinbox ($stem);
+  my %info = $s->gridInfo ();
+  my ($b) = grep { my %i = $_->gridInfo (); $_->isa ('Tk::Button') && ($i{-row} == $info{-row}) } $s->parent ()->children ();
+  return $b;
 }
 
 my $T = $ENV{GLGRIB_PREFIX};
@@ -578,7 +612,7 @@ elsif ($scenario eq 'clicks')
       {
         $p = $mw->{glGrib}{panels}{grid};
         &logMsg ('panel grid ' . ($p ? 'open' : 'NOT open'));
-        $p->geometry ('+820+0');
+        $p->geometry ('+' . &inScreen ($p) . '+0');
         $p->update ();
         my $cb = &widget ('--grid.on')->{glGrib}{button};
         &click ($cb);
@@ -592,6 +626,232 @@ elsif ($scenario eq 'clicks')
     &step ('click Close', sub { &click (&findButton ($p, 'Close')); }, 1000);
     &step ('click Quit', sub { &logMsg ('panels left: ' . scalar (grep { &Exists ($_) } values (%{ $mw->{glGrib}{panels} })));
                                &click (&findButton ($mw, 'Quit')); }, 5000);
+  }
+elsif ($scenario eq 'kd1')
+  {
+    # The main window of KD1 : groups, index selectors, search, advanced panels, wheel, tooltips, clone
+    my $p;
+    &step ('main window', sub
+      {
+        $mw->update ();
+        &logMsg (sprintf ('main window size: %dx%d, screen %dx%d', $mw->width (), $mw->height (), $mw->screenwidth (), $mw->screenheight ()));
+        &logMsg ('main buttons visible: ' . scalar (&buttons ($mw)));
+        &logMsg ('groups: ' . join (' | ', map { $_->cget ('-label') } grep { $_->isa ('Tk::LabFrame') && $_->ismapped () } &descendants ($mw)));
+        # Every block of glgrib has a button, or an index of an index selector
+        my @b = @{ $mw->{glGrib}{base} };
+        my @names = map { $b[2 * $_] } (0 .. $#b / 2);
+        my %text = map { (lc ($_->cget ('-text')), 1) } grep { $_->isa ('Tk::Button') } &descendants ($mw);
+        my $indexed = sub
+          {
+            my ($stem, $i) = ($_[0] =~ m/^(\w+)\[(\d+)\]$/o) or return 0;
+            my $sb = &spinbox ($stem) or return 0;
+            return scalar (grep { $_ eq $i } split (' ', $sb->cget ('-values')));
+          };
+        my @reach = grep { $text{$_} || $indexed->($_) } @names;
+        &logMsg (sprintf ('reachable blocks: %d of %d', scalar (@reach), scalar (@names)));
+        &shot ('kd01_main');
+      }, 500);
+    &step ('search', sub
+      {
+        # No window manager on Xvfb to give the focus to the main window
+        &click ($mw->{glGrib}{entry});
+        $mw->{glGrib}{entry}->focusForce ();
+        $mw->update ();
+        system ('xdotool type --delay 50 "palette name"');
+      }, 2500);
+    &step ('search results', sub
+      {
+        my @r = $mw->{glGrib}{results}->get (0, 'end');
+        &logMsg ("search 'palette name': " . scalar (@r) . ' results; ' . join (' ', map { m/^(\S+)/o } @r));
+        &logMsg ('status: ' . $mw->{glGrib}{status});
+        my ($i) = grep { $r[$_] =~ m/^field\[i\]\.palette\.name / } (0 .. $#r);
+        $mw->{glGrib}{results}->selectionClear (0, 'end');
+        $mw->{glGrib}{results}->selectionSet ($i);
+        $mw->{glGrib}{results}->see ($i);
+        $mw->update ();
+        &shot ('kd03_search');
+        $mw->openResult ();
+        $p = $mw->{glGrib}{panels}{'field[0]'};
+        $p->geometry ('+420+0');
+        $p->update ();
+        my $w = &widget ('--field[0].palette.name');
+        &logMsg ('status: ' . $mw->{glGrib}{status} . '; widget viewable: ' . $w->viewable ());
+        &shot ('kd04_found');
+        $mw->{glGrib}{query} = '';
+        $mw->search ();
+      }, 1000);
+    &step ('advanced toggle', sub
+      {
+        &logMsg ('advanced mapped: ' . $mw->{glGrib}{group}{Advanced}->ismapped ());
+        $mw->{glGrib}{advanced} = 1;
+        $mw->showAdvanced ();
+        $mw->update ();
+        &logMsg ('advanced mapped after toggle: ' . $mw->{glGrib}{group}{Advanced}->ismapped () . ', buttons visible: ' . scalar (&buttons ($mw)));
+        &shot ('kd02_advanced');
+        &click (&findButton ($mw, 'Render'));
+      }, 1500);
+    &step ('advanced: render panel opened by a click', sub
+      {
+        my $r = $mw->{glGrib}{panels}{render};
+        &logMsg ('render panel ' . (($r && &Exists ($r)) ? 'open' : 'NOT open'));
+        $r->destroy () if ($r && &Exists ($r));
+        $mw->{glGrib}{advanced} = 0;
+        $mw->showAdvanced ();
+        $mw->update ();
+        &logMsg ('advanced mapped after second toggle: ' . $mw->{glGrib}{group}{Advanced}->ismapped ());
+      });
+    &step ('index selector', sub
+      {
+        &logMsg ('field file label: ' . $mw->{glGrib}{file}{field});
+        &spinbox ('field')->invoke ('buttonup');
+        &logMsg ('field index after up: ' . $mw->{glGrib}{index}{field} . ', file label: ' . $mw->{glGrib}{file}{field});
+        &click (&openButton ('field'));
+      }, 2000);
+    &step ('index selector: panel of field[1]', sub
+      {
+        my $q = $mw->{glGrib}{panels}{'field[1]'};
+        &logMsg ('panel field[1] ' . (($q && &Exists ($q)) ? 'open' : 'NOT open'));
+        $q->geometry ('+420+0');
+        &widget ('--field[1].path')->set (["$testdata/t1798/SURFNEBUL.TOTALE.grb"]);
+        $q->Apply ();
+        &logMsg ('field file label after Apply: ' . $mw->{glGrib}{file}{field});
+        $q->destroy ();
+        &spinbox ('field')->invoke ('buttondown');
+        &logMsg ('field index after down: ' . $mw->{glGrib}{index}{field} . ', file label: ' . $mw->{glGrib}{file}{field});
+      }, 3000);
+    &step ('search: option of another type', sub
+      {
+        $mw->openOption ('field[i].contour.levels');
+        &logMsg ('status: ' . $mw->{glGrib}{status});
+        my $g = $mw->createPanel ('grid');
+        $g->geometry ('+420+0');
+        $mw->openOption ('grid.color');
+        &logMsg ('status: ' . $mw->{glGrib}{status});
+        &widget ('--grid.on')->set (1);
+        $mw->openOption ('grid.color');
+        &logMsg ('status: ' . $mw->{glGrib}{status});
+        $mw->{glGrib}{query} = 'nosuchoption';
+        $mw->search ();
+        &logMsg ('status: ' . $mw->{glGrib}{status});
+        $mw->{glGrib}{query} = '';
+        $mw->search ();
+        $mw->update ();
+        &logMsg ('results mapped after clear: ' . $mw->{glGrib}{results}->ismapped ());
+        $g->destroy ();
+      });
+    &step ('panel size and wheel', sub
+      {
+        $p->update ();
+        &logMsg (sprintf ('field[0] panel height: %d, screen %d', $p->height (), $p->screenheight ()));
+        $p->{glGrib}{notebook}->raise ('general');
+        my ($g) = grep { $_->isa ('Tk::Pane') && $_->ismapped () } &descendants ($p);
+        $g->yview (moveto => 0);
+        $p->update ();
+        my ($y0) = $g->yview ();
+        my ($label) = grep { $_->isa ('Tk::Label') } &descendants (&widget ('--field[0].palette.name'));
+        $label->eventGenerate ('<ButtonPress-5>', -x => 2, -y => 2) for (1 .. 4);
+        $label->eventGenerate ('<ButtonRelease-5>', -x => 2, -y => 2);
+        $p->update ();
+        my ($y1) = $g->yview ();
+        &logMsg (sprintf ('wheel down: yview %.3f -> %.3f', $y0, $y1));
+        my $msg = do { no warnings 'once'; $Tk::glGrib::balloon->{clients}{$label}{-balloonmsg} // 'none' };
+        &logMsg ("tooltip of the palette name label: $msg");
+        my $g2 = $mw->createPanel ('grid');
+        $g2->geometry ('+420+0');
+        $g2->update ();
+        &logMsg (sprintf ('grid panel height: %d', $g2->height ()));
+        $g2->destroy ();
+      });
+    &step ('clone', sub
+      {
+        &logMsg ('windows before: ' . join (' ', 'glGrib::glfw'->window ()));
+        &findButton ($mw, 'Clone')->invoke ();
+        &logMsg ('windows after: ' . join (' ', 'glGrib::glfw'->window ()));
+      }, 4000);
+    &step ('after clone', sub
+      {
+        &logMsg ('windows: ' . join (' ', 'glGrib::glfw'->window ()) . '; title: ' . $mw->title () . '; status: ' . $mw->{glGrib}{status});
+        &widget ('--field[0].palette.name')->set ('Reds');
+        $p->Apply ();
+        &logMsg ('get in the copy: ' . &get ('--field[0].palette.name'));
+        $mw->selectPost (0);
+        &logMsg ('get in window 0: ' . &get ('--field[0].palette.name') . '; title: ' . $mw->title ());
+      }, 2000);
+  }
+elsif ($scenario eq 'shots')
+  {
+    # The same tasks with the old and the new main window (TKLIB), for the figures of KD1.md
+    my ($new, $p);
+    # Right of the main window, or left of the right edge of the screen if it is too wide
+    my $right = sub 
+      { 
+        my ($q) = @_;
+        $mw->update (); 
+        $q->update ();
+        my $x = $q->screenwidth () - $q->width ();
+        return ($mw->width () + 4 < $x) ? $mw->width () + 4 : $x;
+      };
+    my $open = sub
+      {
+        my ($name) = @_;
+        my $q = $mw->createPanel ($name);
+        $q->geometry ('+' . $right->($q) . '+0');
+        $q->update ();
+        return $q;
+      };
+    &step ('main', sub { $new = $mw->can ('openOption'); $mw->update (); &logMsg (sprintf ('main window %dx%d', $mw->width (), $mw->height ())); &shot ('s1_main'); }, 1000);
+    &step ('field panel, palette', sub
+      {
+        $p = $open->('field[0]');
+        &widget ('--field[0].palette.name')->set ('Blues');
+        $p->Apply ();
+        &Tk::glGrib::showWidget (&widget ('--field[0].palette.name')) if ($new);
+        $p->update ();
+        &logMsg (sprintf ('field panel %dx%d', $p->width (), $p->height ()));
+      }, 3000);
+    &step ('field shot', sub { &shot ('s2_field'); }, 1000);
+    &step ('geopoints panel', sub
+      {
+        $p->destroy ();
+        $p = $open->('geopoints[0]');
+        &widget ('--geopoints[0].on')->set (1);
+        $p->update ();
+        &logMsg (sprintf ('geopoints panel %dx%d', $p->width (), $p->height ()));
+      }, 2000);
+    &step ('geopoints shot', sub { &shot ('s3_geopoints'); $p->destroy (); }, 1000);
+    &step ('search', sub
+      {
+        if ($new)
+          {
+            &click ($mw->{glGrib}{entry});
+            $mw->{glGrib}{entry}->focusForce ();
+            $mw->update ();
+            system ('xdotool type --delay 50 "contour labels"');
+          }
+      }, 2000);
+    &step ('search shot', sub
+      {
+        $p = $open->('field[0]');
+        &widget ('--field[0].type')->set ('CONTOUR');
+        $p->Apply ();
+        if ($new)
+          {
+            my @r = $mw->{glGrib}{results}->get (0, 'end');
+            my ($i) = grep { $r[$_] =~ m/^field\[i\]\.contour\.labels\.on / } (0 .. $#r);
+            $mw->{glGrib}{results}->selectionClear (0, 'end');
+            $mw->{glGrib}{results}->selectionSet ($i // 0);
+            $mw->{glGrib}{results}->see ($i // 0);
+            $mw->openResult ();
+          }
+        else
+          {
+            $p->{glGrib}{notebook}->raise ('contour');
+          }
+        $p->geometry ('+' . $right->($p) . '+0');
+        $p->update ();
+      }, 300);
+    &step ('search shot 2', sub { &shot ('s4_search'); }, 1000);
+    &step ('end', sub { $p->destroy (); }, 500);
   }
 elsif ($scenario eq 'quit')
   {

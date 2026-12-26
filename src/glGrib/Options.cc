@@ -1110,6 +1110,11 @@ const std::string OptionsParser::getJSON
       if (json_opt.length () > 0)
         json += "," + json_opt;
 
+      // The group of a block of the top level, for glgrib-tk
+      const auto * block = dynamic_cast<const OptionsParserDetail::optionBlock*> (opt);
+      if ((block != nullptr) && (block->group != ""))
+        json += "," + OptionsUtil::escape (block->group);
+
       json += "]";
     }
 

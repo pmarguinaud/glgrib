@@ -399,7 +399,7 @@ no uniform warning.
 
 ## Rendering
 
-All 207 tests were rendered with the branch (`/home/marguina/glgrib/merge-render/opengl-decisions`)
+All 207 tests were rendered with the branch (render directory `opengl-decisions`)
 and compared with master (`options-fixes`), frame by frame. No test failed and none printed a
 warning. 67 tests give identical images, 9 differ only by less than 3 % per pixel, `shell_batch`
 writes no frame, and 130 tests differ beyond 3 %. To tell the two parts of OP14 apart, all the
@@ -523,7 +523,7 @@ make no `glGetIntegerv` call at all.
 
 ## Rendering
 
-All 207 tests were rendered (`/home/marguina/glgrib/merge-render/opengl-left`) and compared with
+All 207 tests were rendered (render directory `opengl-left`) and compared with
 the render of the decisions (`opengl-decisions`), frame by frame. No test failed and none printed
 a warning. 191 tests give identical images, `shell_batch` writes no frame, and 15 differ by noise
 only: `streammotion`, `mpihalo` (animated, thousands of pixels, as on master), `ptypefixed` (43),

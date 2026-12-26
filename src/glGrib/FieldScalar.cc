@@ -545,8 +545,7 @@ void FieldScalar<N>::render (const View & view, const OptionsLight & light) cons
 
   this->renderHilo (view);
   
-  if (opts.geometry.frame.on && geometry->hasFrame ())
-    this->renderFrame (view);
+  this->renderFrame (view);
 
 }
 

@@ -5,7 +5,7 @@
 namespace glGrib
 {
 
-class FieldIsoFill : public FieldPacked<8>
+class FieldIsoFill : public Field
 {
 public:
   explicit FieldIsoFill (const Field::Privatizer) : d (this) { }

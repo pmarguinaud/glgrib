@@ -91,10 +91,18 @@ void Shell::do_goto (const std::vector<std::string> & args, Render * gwindow)
       if (values.size () != 1)
         return;
       auto v = values[0];
-  
-      float * b = &v[0], * e = &v[0] + v->size ();
+      // No values kept (no_value_pointer.on)
+      if (! v.allocated ())
+        return;
 
-      gridpoint = ((args[1] == "min") ?  std::min_element (b, e) : std::max_element (b, e)) - b;
+      // Missing points are skipped
+      const float valmis = field->getMeta ()[0].valmis;
+      const bool lmin = args[1] == "min";
+      const int np = v->size ();
+      for (int i = 0; i < np; i++)
+        if (v[i] != valmis)
+          if ((gridpoint < 0) || (lmin ? v[i] < v[gridpoint] : v[i] > v[gridpoint]))
+            gridpoint = i;
     }
   else
     {

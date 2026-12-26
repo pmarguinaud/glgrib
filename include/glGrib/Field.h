@@ -73,13 +73,16 @@ public:
   {
     try
       {
-        palette = glGrib::Palette (o, getNormedMinValue (), getNormedMaxValue ());
+        palette = glGrib::Palette (o, getPaletteMinValue (), getPaletteMaxValue ());
       }
     catch (const std::runtime_error & e)
       {
         std::cout << "Palette not changed : " << e.what () << std::endl;
       }
   }
+  // Range of the palette built by setup
+  virtual float getPaletteMinValue () const { return getNormedMinValue (); }
+  virtual float getPaletteMaxValue () const { return getNormedMaxValue (); }
 
   const std::vector<BufferPtr<float>> & getValues () const
   {
@@ -137,7 +140,7 @@ public:
     return opts; 
   }
   void addSeen (const std::set<std::string> & s) { opts.seen.insert (s.begin (), s.end ()); }
-  void setScale (float s) { opts.scale = s; hilo.setScale (s); }
+  virtual void setScale (float s) { opts.scale = s; hilo.setScale (s); }
   float getScale () const override { return opts.scale; }
   const Palette & getPalette () const
   {
@@ -191,9 +194,12 @@ private:
   virtual void setup (const Field::Privatizer, Loader *, const OptionsField &) = 0;
   void setupHilo (BufferPtr<float>);
   void renderHilo (const View &) const;
+  // Frame of the geometry (geometry.frame), for every type
   void renderFrame (const View & view) const 
   {
-    frame.VAID.render (view);
+    const auto & geometry = getGeometry ();
+    if (opts.geometry.frame.on && geometry && geometry->hasFrame ())
+      frame.VAID.render (view);
   }
 
   Field () : frame (this) {}

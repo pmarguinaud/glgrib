@@ -120,9 +120,9 @@ void FieldVector::setup
   BufferPtr<float> data_u, data_v;
 
 
-  ld->load (&data_u, Loader::Request (opts.path, opts.slot).setComponent (0, 2).setMissing (opts.missing),
+  ld->load (&data_u, Loader::Request (opts.path, opts.slot).setComponent (0, 2).setDiff (opts.diff.on).setMissing (opts.missing),
             opts.geometry, &meta_u);
-  ld->load (&data_v, Loader::Request (opts.path, opts.slot).setComponent (1, 2).setMissing (opts.missing),
+  ld->load (&data_v, Loader::Request (opts.path, opts.slot).setComponent (1, 2).setDiff (opts.diff.on).setMissing (opts.missing),
             opts.geometry, &meta_v);
 
   setGeometry (ld->loadVectorGeometry (opts.path, opts.geometry, opts.slot));
@@ -177,6 +177,10 @@ void FieldVector::setup
 
   meta.push_back (meta_n);
   meta.push_back (meta_d);
+
+  // High and low labels of the norm
+  if (opts.hilo.on)
+    setupHilo (data_n);
 
   if (opts.no_value_pointer.on)
     {
@@ -400,10 +404,9 @@ const
   if (opts.vector.norm.on)
     scalar.VAID.render (view, light);
 
-  const auto & geometry = this->getGeometry ();
+  renderHilo (view);
 
-  if (opts.geometry.frame.on && geometry->hasFrame ())
-    this->renderFrame (view);
+  renderFrame (view);
 }
 
 void FieldVector::reSample (const View & view)

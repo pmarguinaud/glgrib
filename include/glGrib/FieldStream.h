@@ -24,6 +24,9 @@ public:
   {
     return (int)opts.path.size () / 2;
   }
+  // The palette goes from 0 to the maximum speed
+  float getPaletteMinValue () const override { return 0.0f; }
+  float getPaletteMaxValue () const override { return meta[0].valmax; }
 private:
   class streamline_data_t
   {

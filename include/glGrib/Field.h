@@ -255,7 +255,11 @@ private:
                const float, const float, const OpenGLBufferPtr<T> &);
   void pack (const BufferPtr<float> &, const int, const float, 
              const float, const float, OpenGLBufferPtr<T> &);
-  void loadHeight (OpenGLBufferPtr<T>, Loader *);
+  void loadHeight (OpenGLBufferPtr<T>, Loader *, const FieldMetadata &);
+  void setHeightScale (const FieldMetadata &);
+  // GP11 : radius = 1 + height_offset + height_scale * packed height (0..1), from heights in metres
+  float height_offset = 0.0f;
+  float height_scale = 0.0f;
   void createMask (glGrib::Loader *);
   void bindHeight (int) const;
   void bindMask (int) const;

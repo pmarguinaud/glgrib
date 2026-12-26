@@ -751,6 +751,10 @@ bool Options::parse (int argc, const char * argv[], const std::set<std::string> 
 
   std::set<std::string> seen = p.getSeenOptions ();
 
+  // --landscape.color alone implies --landscape.uniform.on (compatibility)
+  if (seen.count ("--landscape.color") && (! seen.count ("--landscape.uniform.on")))
+    landscape.uniform.on = true;
+
   // Options given for each field, without the prefix --field[i]
   for (size_t i = 0; i < field.size (); i++)
     {

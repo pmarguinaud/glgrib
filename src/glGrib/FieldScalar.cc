@@ -281,7 +281,7 @@ void FieldScalar<N>::setup (const Field::Privatizer, Loader * ld, const OptionsF
   this->pack (data, geometry->getNumberOfPoints (), meta1.valmin, 
               meta1.valmax, meta1.valmis, colorbuffer);
 
-  this->loadHeight (colorbuffer, ld);
+  this->loadHeight (colorbuffer, ld, meta1);
 
   this->createMask (ld);
 
@@ -424,7 +424,8 @@ void FieldScalar<N>::render (const View & view, const OptionsLight & light) cons
   program->set ("valmax", this->getNormedMaxValue ());
   program->set ("palmin", palette.getMin ());
   program->set ("palmax", palette.getMax ());
-  program->set ("height_scale", opts.geometry.height.scale);
+  program->set ("height_scale", this->height_scale);
+  program->set ("height_offset", this->height_offset);
   program->set ("discrete", opts.scalar.discrete.on);
   program->set ("dinteger", opts.scalar.discrete.integer.on);
   program->set ("mpiview_scale", opts.mpiview.on ? opts.mpiview.scale : 0.0f);

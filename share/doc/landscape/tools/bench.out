@@ -1,0 +1,9 @@
+# case  ms/frame  setup(ms)
+xyz_nlat500 7.5 700
+latlon_nlat500 11.3 689
+xyz_nlat250 7.3 688
+latlon_nlat250 8.4 697
+xyz_nlat100 7.1 686
+latlon_nlat100 7.5 685
+xyz_color 7.5 147
+none 6.1 82

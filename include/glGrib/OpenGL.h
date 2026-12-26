@@ -204,6 +204,10 @@ public:
     glActiveTexture (GL_TEXTURE0); 
     glBindTexture (GL_TEXTURE_2D, id_);
   }
+  // Wrap modes in s and t (GL_REPEAT, GL_CLAMP_TO_EDGE...)
+  void setWrap (GLint, GLint);
+  // Build the mipmaps and filter with GL_LINEAR_MIPMAP_LINEAR
+  void generateMipmap ();
 private:
   void init (int, int, const void *, GLint, GLint);
   bool allocated_ = false;

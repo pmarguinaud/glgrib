@@ -348,6 +348,9 @@ void Window::fixLandscape (float dy, float dx, float sy, float sx)
     o.lon2 -= 360.0f;
 
   scene.setLandscapePositionOptions (o);
+
+  std::cout << "Landscape position : --landscape.lonlat.position-{ --lon1 " << o.lon1 << " --lon2 " << o.lon2
+            << " --lat1 " << o.lat1 << " --lat2 " << o.lat2 << " }-" << std::endl;
 }
 
 void Window::showHelp () 

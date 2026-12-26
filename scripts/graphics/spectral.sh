@@ -86,7 +86,7 @@ do
 
 $prefix/bin/glgrib \
   --field[0].path $prefix/share/data/wind+temp/t1198/S105TEMPERATURE.grb  --field[0].geometry.height.on \
-  --field[0].geometry.height.scale 0.2 --field[0].geometry.height.path $prefix/share/data/wind+temp/t1198/spectral/$f \
+  --field[0].geometry.height.scale 140000 --field[0].geometry.height.path $prefix/share/data/wind+temp/t1198/spectral/$f \
   --field[0].scale 0.8 --scene.light.on  --grid.on  --view.lon -25 --view.lat 25 \
   --render.offscreen.on
 
@@ -131,9 +131,9 @@ for f in $list
 do
 
 $prefix/bin/glgrib --field[0].path $prefix/share/data/wind+temp/t1198/S105TEMPERATURE.grb \
-  --field[0].geometry.height.on --field[0].geometry.height.scale 0.2 --field[0].geometry.height.path $prefix/share/data/wind+temp/t1198/spectral/$f --field[0].scale 0.9 \
+  --field[0].geometry.height.on --field[0].geometry.height.scale 140000 --field[0].geometry.height.path $prefix/share/data/wind+temp/t1198/spectral/$f --field[0].scale 0.9 \
   --field[1].path $prefix/share/data/wind+temp/t1198/spectral/$f  --field[1].scale 0.91  --field[1].type CONTOUR --field[1].palette.colors black white  \
-  --view.lon -25 --view.lat 25 --scene.light.on  --grid.on --field[1].geometry.height.on --field[1].geometry.height.scale 0.2 \
+  --view.lon -25 --view.lat 25 --scene.light.on  --grid.on --field[1].geometry.height.on --field[1].geometry.height.scale 140000 \
   --render.offscreen.on
 
 done

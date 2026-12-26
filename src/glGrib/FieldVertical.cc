@@ -863,10 +863,9 @@ void FieldVertical::setup (const Field::Privatizer, Loader * ld, const OptionsFi
     });
   };
 
-  // Relief : height in metres at each point, and its scale (as drawn by fields with geometry.height.on :
-  // scale x (h - hmin) / (hmax - hmin) Earth radii)
+  // Relief : height in metres at each point (as drawn by fields with geometry.height.on :
+  // scale x h / a Earth radii, GP11)
   std::vector<float> ground;
-  float rmin = 0.0f, rmax = 0.0f;
   if (relief)
     {
       FieldMetadata rmeta;
@@ -874,10 +873,6 @@ void FieldVertical::setup (const Field::Privatizer, Loader * ld, const OptionsFi
       const float factor = heightFactor (rmeta, hopts.factor > 0.0f ? hopts.factor : 1.0f);
       for (auto & g : ground)
         g = g == valmis ? 0.0f : g * factor;
-      rmin = rmeta.valmin * factor;
-      rmax = rmeta.valmax * factor;
-      if (rmax <= rmin)
-        rmax = rmin + 1.0f;
     }
 
   // Surface pressure (Pa) at each point; its logarithm is recognised by its values
@@ -1024,8 +1019,7 @@ void FieldVertical::setup (const Field::Privatizer, Loader * ld, const OptionsFi
       float exaggeration = hopts.exaggeration, hbase = 0.0f;
       if (relief)
         {
-          exaggeration = ropts.scale * earthRadius / (rmax - rmin);
-          hbase = rmin;
+          exaggeration = ropts.scale;
         }
       else if (exaggeration <= 0.0f)
         {
@@ -1062,7 +1056,7 @@ void FieldVertical::setup (const Field::Privatizer, Loader * ld, const OptionsFi
           // On the relief
           for (int k = 0; k < Nz; k++)
             for (int j = 0; j < Nx; j++)
-              height[Nx*k+j] = hl[k] + ropts.scale * (ground[j] - rmin) / (rmax - rmin);
+              height[Nx*k+j] = hl[k] + ropts.scale * ground[j] / earthRadius;
         }
       else if (heightMode == HEIGHT_CONSTANT)
         {

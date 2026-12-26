@@ -267,7 +267,20 @@ void glGrib::Field::saveOptions () const
 }
 
 template <int N>
-void glGrib::FieldPacked<N>::loadHeight (glGrib::OpenGLBufferPtr<T> buf, glGrib::Loader * ld)
+void glGrib::FieldPacked<N>::setHeightScale (const glGrib::FieldMetadata & meta)
+{
+  // GP11 : height.scale is an exaggeration factor of heights in metres (geopotential / g);
+  // other units : heights above the minimum of the field (Q9)
+  const float a = 6371229.0f;
+  glGrib::warnHeightUnits (meta);
+  const float tometre = glGrib::heightToMetre (meta);
+  const float f = opts.geometry.height.scale * tometre / a;
+  height_offset = f * (meta.valmin - glGrib::heightBase (meta));
+  height_scale  = f * (meta.valmax - meta.valmin);
+}
+
+template <int N>
+void glGrib::FieldPacked<N>::loadHeight (glGrib::OpenGLBufferPtr<T> buf, glGrib::Loader * ld, const glGrib::FieldMetadata & self)
 {
   if (! opts.geometry.height.on)
     return;
@@ -275,6 +288,7 @@ void glGrib::FieldPacked<N>::loadHeight (glGrib::OpenGLBufferPtr<T> buf, glGrib:
   if (opts.geometry.height.path == "")
     {
       heightbuffer = buf;
+      setHeightScale (self);
     }
   else
     {
@@ -296,6 +310,8 @@ void glGrib::FieldPacked<N>::loadHeight (glGrib::OpenGLBufferPtr<T> buf, glGrib:
 
       pack (data, size, meta.valmin, meta.valmax, 
             meta.valmis, heightbuffer);
+
+      setHeightScale (meta);
 
     }
 

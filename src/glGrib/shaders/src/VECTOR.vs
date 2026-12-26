@@ -29,7 +29,8 @@ uniform float head_min = 0.;   // Minimum head size, distance on the sphere
 
 float headf = 0.1;             // Head size of this arrow, fraction of its length
 
-uniform float height_scale = 0.05;
+uniform float height_scale = 0.0;
+uniform float height_offset = 0.0;
 uniform int arrow_kind = 1;
 uniform float arrow_min = 0.;
 uniform float arrow_ref = 1.;  // Speed drawn with the length vscale
@@ -270,7 +271,7 @@ void main ()
           vec3 normedPos = compNormedPos (pos);
           vec3 projedPos = compProjedPos (pos, normedPos);
           pos = scalePosition (projedPos, normedPos, scale0);
-          pos = pos * (1.0f + height_scale * vertexHeight);
+          pos = pos * (1.0f + height_offset + height_scale * vertexHeight);
         }
       else
         {

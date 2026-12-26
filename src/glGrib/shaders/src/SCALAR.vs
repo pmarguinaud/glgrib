@@ -15,7 +15,8 @@ out vec3 fragmentRelief; // Position with the relief, for the light
 out float maskFlag;
 
 uniform mat4 MVP;
-uniform float height_scale = 0.05;
+uniform float height_scale = 0.0;
+uniform float height_offset = 0.0;
 uniform int frame = 0;
 uniform bool useVertexMask = false;
 
@@ -42,7 +43,7 @@ void main ()
   pos = scalePosition (pos, normedPos, scale0);
 
   if (proj == XYZ)
-    pos = pos * (1.0f + height_scale * vertexHeight);
+    pos = pos * (1.0f + height_offset + height_scale * vertexHeight);
 
   pos = mpiviewDisplace (pos, vertexMPIView.yz);
     
@@ -52,7 +53,7 @@ void main ()
   scalar_vs.fragmentMPI = vertexMPIView.x;
   scalar_vs.fragmentPos = normedPos;
   scalar_vs.missingFlag = vertexVal == 0 ? 1. : 0.;
-  fragmentRelief = normedPos * (1.0f + height_scale * vertexHeight);
+  fragmentRelief = normedPos * (1.0f + height_offset + height_scale * vertexHeight);
 
   maskFlag = ((vertexMask < frame) && useVertexMask) ? 1. : 0.;
 

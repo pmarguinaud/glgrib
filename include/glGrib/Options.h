@@ -715,7 +715,7 @@ public:
     BLOC (height,             Height parameters);
     DESC (height.on,          Enable height);
     DESC (height.path,        Height field path);
-    DESC (height.scale,       Scale to apply to height field);
+    DESC (height.scale,       Exaggeration factor of heights in metres (radius = 1 + scale * h / a; other units : h = value - minimum));
 
     BLOC (frame,              Domain frame);
     DESC (frame.on,           Draw frame around domain);
@@ -751,7 +751,7 @@ public:
   {
     bool on = false;
     OptionFieldRef path;
-    float scale = 0.05;
+    float scale = 50.0f; // GP11 : exaggeration of heights in metres; 50 * 5990 m / a = 0.047 (t479 orography; was 0.05 of the range)
   } height;
   struct 
   {
@@ -1591,18 +1591,19 @@ public:
     DESC (on,                  Enable landscape);
     DESC (visible.on,          Landscape is visible);
     DESC_C (projection, "LONLAT WEBMERCATOR", Projection of the landscape image);
-    DESC (flat.on,             Make Earth flat);
-    DESC (path,                Path to landscape image in BMP format);
+    DESC (flat.on,             Make Earth flat (no relief));
+    DESC (path,                Path to landscape image (JPEG, PNG or BMP));
  
     BLOC (grid,                Landscape geometry);
     DESC (grid.path,           Take geometry from this file);
     DESC (grid.number_of_latitudes, Number of latitudes);
     DESC (wireframe.on,        Draw landscape in wireframe mode);
     DESC (scale,               Scale);
-    DESC (color,               Color);
+    DESC (color,               Color of the landscape when uniform.on is set);
+    DESC (uniform.on,          Draw the landscape in landscape.color instead of the image (implied by landscape.color));
     INCLUDE (lonlat.position);
     INCLUDE (geometry);
-    DESC_C (format, "RGB RGBA", Format of the landscape image);
+    DESC_C (format, "AUTO RGB RGBA", Channels of the landscape image : AUTO (from the file) or RGB (no alpha) or RGBA);
   }
 
   struct
@@ -1610,7 +1611,7 @@ public:
     bool on = true;
   } visible;
   OptionLandscapeProjection projection = "LONLAT";
-  std::string path  = "landscape/Whole_world_-_land_and_oceans_08000.png";
+  std::string path  = "landscape/Whole_world_-_land_and_oceans_08000.jpg";
   struct
   {
     std::string path = "";
@@ -1623,7 +1624,7 @@ public:
   bool on = false;
   struct
   {
-    bool on = true;
+    bool on = false;
   } flat;
   struct
   {
@@ -1632,7 +1633,11 @@ public:
   OptionsGeometry geometry;
   OptionScale scale = 1.0f;
   OptionColor color = OptionColor ("#00000000");
-  std::string format = "RGB";
+  struct
+  {
+    bool on = false;
+  } uniform;
+  std::string format = "AUTO";
 };
 
 class OptionsLines : public OptionsBase

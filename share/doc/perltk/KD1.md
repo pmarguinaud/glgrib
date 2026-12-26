@@ -13,7 +13,7 @@ the same tasks and the same screen sizes.
 
 | | Before (`perltk-fixes`) | After (`perltk-kd1`) |
 |---|---|---|
-| Main window | 40 buttons in one column (38 blocks, `Select`, `Quit`), 1,160 pixels high | search box, 5 groups, 20 buttons, 528 pixels high |
+| Main window | 40 buttons in one column (38 blocks, `Select`, `Quit`), 1,160 pixels high | search box, 5 groups, 20 buttons, 557 pixels high |
 | `Field[0]`...`[9]`, `Geopoints[0]`...`[9]` | 20 buttons | 2 rows: index selector, `Open`, the file loaded |
 | `Render`, `Shell`, `Review`, `Diff` | in the list | hidden behind an `Advanced panels` box |
 | On a 1,024-pixel screen | `Select` and `Quit` out of the screen (also on 1,280×1,024) | everything visible, also on 1,024×768 |
@@ -68,14 +68,15 @@ From top to bottom (Figure 1):
    `Escape` clears the box.
 2. **Groups.** `Data` (`Field`, `Geopoints`), `View` (View, Scene, Landscape, Land),
    `Map layers` (Coast, Border, Rivers, Departements, Cities, Grid, Ticks), `Decorations`
-   (Colorbar, Mapscale, Arrowkey), two buttons per row. A block that glgrib adds later and that
+   (Colorbar, Mapscale, Arrowkey), two buttons per row. The two columns have the same width in
+   every group (`-uniform` of the Tk grid), so the buttons line up from group to group. A block that glgrib adds later and that
    is not in the list goes to a group `Other`, so it keeps a button without a change of the GUI.
 3. **Index rows.** `Field [0 ⇕] Open Z.grb`: the selector chooses the index, `Open` opens the
    panel of `field[i]`, the label shows the file loaded in it (or `(empty)`), updated after each
    `Apply`. Same for `Geopoints`.
 4. **Advanced panels.** A tick box that shows the group `Advanced` (Render, Shell, Review, Diff).
    They are hidden, not removed.
-5. **glgrib window.** `Clone` opens a copy of the glgrib window and makes the panels act on it;
+5. **glgrib window.** Two buttons per row, as in the groups. `Clone` opens a copy of the glgrib window and makes the panels act on it;
    `Select` lists the windows (the selected one is marked) and switches the panels; `Quit`. The
    title shows the window selected (`glgrib-tk (window #1)`).
 6. A status line for the messages of the search and of `Clone`.
@@ -102,7 +103,7 @@ placed at the bottom right. "Before" is `perltk-fixes`; `master` differs only by
 (no tabs, Figure 4). Same scenario (`tkdrive.pl shots`) for both, with the Tk modules of each
 branch.
 
-![Main window on a 1,280×1,024 screen. Before: 40 buttons, 1,160 pixels, cut by the screen (`Land` to `Quit` below). After: 20 buttons, 528 pixels; on the right, with `Advanced panels` ticked (614 pixels).](fig/kd1_main.png){width=85%}
+![Main window on a 1,280×1,024 screen. Before: 40 buttons, 1,160 pixels, cut by the screen (`Land` to `Quit` below). After: 20 buttons in two columns of the same width, 557 pixels; on the right, with `Advanced panels` ticked (643 pixels).](fig/kd1_main.png){width=85%}
 
 ![1,024×768 screen just after the start. Before: the main window is cut at `Grid`; 11 blocks, `Select` and `Quit` out of reach. After: everything visible, the glgrib window beside it.](fig/kd1_small.png)
 
@@ -175,10 +176,10 @@ search with `xdotool type`.
 
 | Check | Result |
 |---|---|
-| 1,280×1,024: main window under 600 pixels high | ok (528 < 600) |
+| 1,280×1,024: main window under 600 pixels high | ok (557 < 600) |
 | 1,280×1,024: field panel within the screen | ok (926 < 1024) |
 | 1,280×1,024: scenario without error | ok |
-| 1,024×768: main window under 600 pixels high | ok (528 < 600) |
+| 1,024×768: main window under 600 pixels high | ok (557 < 600) |
 | 1,024×768: field panel within the screen | ok (702 < 768) |
 | 1,024×768: scenario without error | ok |
 | 20 buttons in the main window instead of 40 | ok |

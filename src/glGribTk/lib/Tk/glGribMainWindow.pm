@@ -129,12 +129,21 @@ sub populate
               next;
             }
           my $b = $f->Button (-text => ucfirst ($name), -command => sub { $self->createPanel ($name); })
-            ->grid (-row => $row, -column => $col, -sticky => 'nswe', -columnspan => 2);
+            ->grid (-row => $row, -column => $col, -sticky => 'nswe');
           &Tk::glGrib::tooltip ($b, "--$name");
-          $col += 2;
-          ($row, $col) = ($row + 1, 0) if ($col == 4);
+          $col++;
+          ($row, $col) = ($row + 1, 0) if ($col == 2);
         }
-      $f->gridColumnconfigure ($_, -weight => 1) for (0 .. 3);
+      # Two columns of the same width (-uniform), so that the buttons line up from group to group;
+      # the rows of indexed blocks have their own four columns
+      if (grep { $index{$_} } @name)
+        {
+          $f->gridColumnconfigure ($_, -weight => 1) for (0 .. 3);
+        }
+      else
+        {
+          $f->gridColumnconfigure ($_, -weight => 1, -uniform => 'button') for (0 .. 1);
+        }
     }
 
   # Advanced panels : options read when glgrib starts (render), or other modes
@@ -160,8 +169,9 @@ sub populate
   &Tk::glGrib::tooltip ($self->{glGrib}{select}, 'Choose the glgrib window the panels act on');
   my $quit =
   $wf->Button (-text => 'Quit', -command => sub { $self->quit (); })
-    ->grid (-row => 0, -column => 2, -sticky => 'nswe');
-  $wf->gridColumnconfigure ($_, -weight => 1) for (0 .. 2);
+    ->grid (-row => 1, -column => 0, -sticky => 'nswe');
+  # Two buttons per row, as in the groups above
+  $wf->gridColumnconfigure ($_, -weight => 1, -uniform => 'button') for (0 .. 1);
 
   $self->{glGrib}{window} = 0;
   $self->Label (-textvariable => \$self->{glGrib}{status}, -anchor => 'w', -justify => 'left',

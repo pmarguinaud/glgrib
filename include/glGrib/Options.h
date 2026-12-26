@@ -886,6 +886,7 @@ public:
     DESC (motion.on,     Enable stream lines motion);
     DESC (motion.timeaccel, Time acceleration);
     DESC (motion.nwaves,    Number of waves over 1000km);
+    DESC_R (motion.fps, 1, 1e6, Offscreen rendering : frames per second of the motion (the time comes from the frame number));
     DESC (dsep,          Distance between stream lines in km (0 : from density and domain size));
     DESC (minspeed,      Lines stop where the wind speed is below minspeed (0 : no limit));
     DESC (maxlen,        Maximum length of a line in km (0 : no limit));
@@ -897,6 +898,7 @@ public:
     bool on = false;
     float timeaccel = 10000.0f;
     float nwaves = 10.f;
+    float fps = 25.0f;
   } motion;
   float dsep = 0.0f;
   float minspeed = 0.0f;

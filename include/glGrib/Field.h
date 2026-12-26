@@ -167,6 +167,12 @@ public:
 
   virtual void update ();
 
+  // Offscreen rendering : animations follow the frame number, not the clock
+  void setOffscreen (bool o)
+  {
+    offscreen = o;
+  }
+
   virtual int getNearestPoint (float lat, float lon) const
   {
     return getGeometry ()->latlon2index (lat, lon);
@@ -223,6 +229,7 @@ private:
 
 private:
   int frameNumber = 0;
+  bool offscreen = false;
   Palette palette;
   mutable OptionsField opts;
   std::vector<FieldMetadata> meta;

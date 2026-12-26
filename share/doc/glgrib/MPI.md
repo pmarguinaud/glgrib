@@ -70,7 +70,7 @@
 
 ```
     --field[0].scale 1.01 --field[0].scalar.widen.on 
-    --field[0].scalar.widen.values 38.0 17.0 6.0 30.0 52.0 47.0 72.0 57.0 
+    --field[0].scalar.widen.values 6.0 23.0 34.0 1.0 14.0 79.0 66.0 35.0 
     --field[0].scalar.widen.radius 20 --field[0].scalar.discrete.on 
     --field[0].path share/glgrib/testdata/discrete/MYPROC.grb 
     --field[0].palette.colors green 
@@ -80,6 +80,8 @@
     --palette.max 313.15 --palette.min 253.15 --palette.name cold_hot_temp 
     }- --view.lat 36 --view.lon -15 
 ```
+
+First of 10 commands.
 ## MPI transpositions -- mpitrans
 ![](samples/mpitrans/TEST.gif)
 
@@ -92,6 +94,8 @@
     --palette.max 313.15 --palette.min 253.15 --palette.name cold_hot_temp 
     }- --view.lat 36 --view.lon -15 
 ```
+
+First of 24 commands.
 ## MPI halo -- mpihalo1
 ![](samples/mpihalo1/TEST_0000.png)
 

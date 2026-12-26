@@ -25,8 +25,13 @@ std::string Resolve (const std::string & file)
 
   // Try user directory
 
-  struct passwd *pw = getpwuid (getuid ());
-  const char * home = pw->pw_dir;
+  // $HOME first, so that a test can run without the files of the user
+  const char * home = std::getenv ("HOME");
+  if ((home == nullptr) || (home[0] == '\0'))
+    {
+      struct passwd *pw = getpwuid (getuid ());
+      home = pw->pw_dir;
+    }
   std::string HOME = std::string (home);
   std::string path = HOME + "/.glGribrc/" + file;
 

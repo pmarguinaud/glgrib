@@ -42,3 +42,12 @@
     --view.trans.on --view.trans.matrix 0.707106781186548 0 
     0.707106781186548 0 1 0 -0.707106781186548 0 0.707106781186548 
 ```
+## Polar stereographic projection, south pole -- polar_south
+![](samples/polar_south/TEST_0000.png)
+
+```
+    --field[0].path 
+    share/glgrib/testdata/wind+temp/t0224/S105TEMPERATURE.grb --grid.on 
+    --coast.on --coast.lines.color black --view.projection POLAR_SOUTH 
+    --view.lat -90 --view.lon 0 --view.fov 20 
+```

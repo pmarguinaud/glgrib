@@ -6,12 +6,33 @@ use Data::Dumper;
 use Text::ParseWords;
 use FileHandle;
 use FindBin qw ($Bin);
+use File::Spec;
+use File::Basename qw (basename);
+use File::Copy qw (copy);
+use Cwd qw (getcwd);
 
 
-my (%test, @test);
+my (%test, @test, %check);
+
+# Check mode (CHECK=1) : frames that differ from the baseline, and tests without baseline
+my (@differ, @nobase);
 
 sub help
 {
+  print << 'HELP';
+Usage: NAME=<test>|all [AUTO=1] [COMP=1] [CHECK=1 [BASE=<dir>]] [SAVE=<dir>] perl scripts/runtest.pl
+  AUTO=1     offscreen, the frames are written in test.run/<test>/TEST_*.png
+  COMP=1     mean absolute error against share/doc/glgrib/samples, in test.run/test.log
+  CHECK=1    check mode : AUTO=1 with --render.antialiasing.off (reproducible frames)
+  BASE=<dir> with CHECK=1 : compare each frame exactly (names, sizes, AE 0) with
+             <dir>/<test>/TEST_*.png, a baseline rendered with CHECK=1; exit status 1
+             if a frame differs
+  SAVE=<dir> copy the frames to <dir>/<test>/ (CHECK=1 SAVE=<dir> makes a baseline)
+  GLGRIB_BIN glgrib to run (default bin/glgrib); NOMOVIE=1 no TEST.gif; GDB=1 under gdb
+  HELP=1     this list; README=1 regenerate README.md and share/doc/glgrib/*.md
+See share/doc/glgrib/TESTING.md. The tests :
+
+HELP
   my @t = @test;
   while (my ($kind, $desc, $name, $opts) = splice (@t, 0, 4))
     {
@@ -19,9 +40,9 @@ sub help
       print "   $desc\n";
       my @o = @{ $test{$name}[1][0] };
       my @l = ('');
-      while (my $o = shift (@o))
+      while (defined (my $o = shift (@o)))
         {
-          push @l, '' if (length ($l[-1]) + length ($o) > 70);
+          push (@l, '') if ((length ($l[-1]) + length ($o)) > 70);
           $l[-1] .= "$o ";
         }
       for (@l)
@@ -30,7 +51,7 @@ sub help
         }
       print "\n";
     }
-  die ("\n");
+  exit (0);
 }
 
 sub readme
@@ -40,8 +61,8 @@ sub readme
 
   my ($fh, $fg, %fh) = ('FileHandle'->new (">README.md"), 'FileHandle'->new (">$doc/GLGRIB.md"));
 
-# my $ext = '?raw=true';
-  my $ext = '';
+  # The list of tested GPUs is kept in a file, so that it can be edited by hand
+  my $gpus = do { my $fh = 'FileHandle'->new ("<$doc/gpus.md") or die ("Cannot open $doc/gpus.md: $!"); local $/ = undef; <$fh> };
 
   for ($fh, $fg)
     {
@@ -53,25 +74,23 @@ Perl/Tk interface.
 
 Tested on :
 
-* VGA compatible controller: Intel Corporation Xeon E3-1200 v3/4th Gen Core Processor Integrated Graphics Controller (rev 06) 
-* VGA compatible controller: Intel Corporation HD Graphics 530 (rev 06) 
-* VGA compatible controller: Advanced Micro Devices, Inc. [AMD/ATI] Wani [Radeon R5/R6/R7 Graphics] (rev c8) 
-* 3D controller: NVIDIA Corporation GV100GL [Tesla V100S PCIe 32GB] (rev a1) 
-
+$gpus
   ");
      }
 
   $fh->print ("
+Running the tests : [$doc/TESTING.md]($doc/TESTING.md).
 
-![]($doc/perltk/tk1.png$ext)
-![]($doc/perltk/tk2.png$ext)
+![]($doc/perltk/tk1.png)
+![]($doc/perltk/tk2.png)
 
   ");
 
   $fg->print ("
+Running the tests : [TESTING.md](TESTING.md).
 
-![](./perltk/tk1.png$ext)
-![](./perltk/tk2.png$ext)
+![](./perltk/tk1.png)
+![](./perltk/tk2.png)
 
   ");
 
@@ -83,19 +102,25 @@ Tested on :
 
       next unless ($opts =~ m/^--/o);
 
+      # Expected failures make no image
+      next if ($check{$name}{fail});
+
       my $title = "## $desc -- $name\n";
  
       my ($link1, $link2);
 
-      if (-f "$doc/samples/$name/TEST.gif$ext")
+      my ($png) = map { &basename ($_) } glob ("$doc/samples/$name/TEST_0000*.png");
+      $png //= 'TEST_0000.png';
+
+      if (-f "$doc/samples/$name/TEST.gif")
         {
-          $link1 = "![]($doc/samples/$name/TEST.gif$ext)\n";
-          $link2 = "![](samples/$name/TEST.gif$ext)\n";
+          $link1 = "![]($doc/samples/$name/TEST.gif)\n";
+          $link2 = "![](samples/$name/TEST.gif)\n";
         }
       else
         {
-          $link1 .= "![]($doc/samples/$name/TEST_0000.png$ext)\n";
-          $link2 .= "![](samples/$name/TEST_0000.png$ext)\n";
+          $link1 .= "![]($doc/samples/$name/$png)\n";
+          $link2 .= "![](samples/$name/$png)\n";
         }
 
       my $opts = "\n";
@@ -116,6 +141,10 @@ Tested on :
         }
       $opts .= "```\n";
 
+      # Tests made of several commands : only the first one is shown
+      my $ncmd = scalar (@{ $test{$name}[1] });
+      $opts .= "\nFirst of $ncmd commands.\n" if ($ncmd > 1);
+
       my $text1 = "$title$link1$opts";
       my $text2 = "$title$link2$opts";
 
@@ -135,7 +164,7 @@ Tested on :
       $fh{$kind}->print ($text2);
 
     }
-  die ("\n");
+  exit (0);
 }
 
 
@@ -188,8 +217,8 @@ Tested on :
  'PALETTE'      , "Display field with discrete palette                              " ,  palette_values      => '--landscape.on --landscape.grid.path share/glgrib/testdata/t1198c2.2/Z.grb --field[0].path share/glgrib/testdata/t1198c2.2/N.grb --field[0].scale 1.03 --field[0].palette-{ --colors "#00000000" "#008bff" "#01f8e9" "#05cf66" "#34c00c" "#b6e904" "#ffe600" "#ffb500" "#ff6900" "#ff0f00" "#b3003e" "#570088" --values 0 2 6 10 14 18 22 26 30 34 38 42 46 --min 0 --max 46 }- --colorbar.on --render.width 1200',
  'DIFF'         , "Display field difference                                         " ,  scalar_diff         => '--field[0].diff.on --field[0].path share/glgrib/testdata/interp/01.grb share/glgrib/testdata/interp/36.grb --field[0].scale 1.01 --view.lon 2 --view.lat 46.7 --view.fov 5 --field[0].palette-{ --name cold_hot --min -10 --max +10 }-',
  'MISC'         , "Select field from GRIB file                                      " ,  select_grib         => '--landscape.on --landscape.grid.path share/glgrib/testdata/t1198c2.2/Z.grb --field[0].path share/glgrib/testdata/t1198c2.2/N.grb%"parameterCategory=6,year=2019" --field[0].scale 1.03',
- 'SHELL'        , "Read commands from a file                                        " ,  shell_batch         => 'share/glgrib/testdata/glgrib.in',
- 'SHELL'        , "Test interactive shell                                           " ,  shell               => '--landscape.on --landscape.grid.path share/glgrib/testdata/t1198c2.2/Z.grb --field[0].path share/glgrib/testdata/t1198c2.2/N.grb --field[0].scale 1.03 --shell.on',
+ 'SHELL'        , "Read commands from a file                                        " ,  shell_batch         => '--shell.on --shell.script scripts/tests/shell_batch.in',
+ 'SHELL'        , "Test interactive shell                                           " ,  shell               => '--landscape.on --landscape.grid.path share/glgrib/testdata/t1198c2.2/Z.grb --field[0].path share/glgrib/testdata/t1198c2.2/N.grb --field[0].scale 1.03 --shell.on --shell.script scripts/tests/shell.in',
  'VECTOR'       , "Wind Australia                                                   " ,  windaustralia3      => '--field[0].path share/glgrib/testdata/uv200.grib%paramId=131 share/glgrib/testdata/uv200.grib%paramId=132 --field[0].type VECTOR --coast.on  --view.lat -37 --view.lon 140 --view.fov 11.3 --field[0].vector.norm.off --land.on  --landscape.on --landscape.color "#333333" --landscape.scale 0.999 --coast.on --coast.lines.color black --coast.lines.path "share/glgrib/coastlines/gshhg/GSHHS_bin/gshhs_i.b"  --field[0].vector.scale 1  --render.width 1200 --field[0].scale 1.001 --view.projection LATLON   --field[0].palette.colors "#1cb8a6" "#19c25c" "#24cb15" "#80d511" "#e0d50d" "#ea7209" "#f50408" "#ff007f" --field[0].palette.values 20 30 40 50 60 70 80 90 100 --field[0].vector.arrow.color "#00000000" --field[0].vector.arrow.fixed.on  --field[0].vector.arrow.min 10  --land.layers[0].color black --coast.on --coast.lines.color "#555555" --colorbar.on --field[0].vector.density 75.3 --field[0].vector.scale 2',
  'VECTOR'       , "Wind on small AROME domain (raster & vector)                     " ,  small_aro           => '--field[0].type VECTOR --field[0].path share/glgrib/testdata/aro_small/S041WIND.U.PHYS.grb share/glgrib/testdata/aro_small/S041WIND.V.PHYS.grb --field[0].scale 1.00 --view.lon 26.64 --view.lat 67.36 --view.fov 0.5 --coast.on --grid.on',
  'MISC'         , "Low-res ARPEGE resolution                                        " ,  small               => '--landscape.on --landscape.grid.path share/glgrib/testdata/t49/Z.grb --field[0].scale 1.01 --field[0].path share/glgrib/testdata/t49/SFX.CLAY.grb --coast.on --grid.on --field[0].user_pref.off',
@@ -264,7 +293,8 @@ Tested on :
    my $p = $nproc / $n;
    return unless ($i < $n);
    use feature 'state';
-   state @nn = do { my @n = (0 .. $nproc-1); my @x = map { rand () } @n; sort { $x[$a] <=> $x[$b] } @n };
+   # Fixed seed : the same tasks at each run
+   state @nn = do { srand (1); my @n = (0 .. $nproc-1); my @x = map { rand () } @n; sort { $x[$a] <=> $x[$b] } @n };
    my @ii = @nn[($i*$p .. $i*$p+$p-1)];
    sprintf ('--field[0].scale 1.01 --field[0].scalar.widen.on --field[0].scalar.widen.values %s --field[0].scalar.widen.radius 20 '
           . '--field[0].scalar.discrete.on --field[0].path share/glgrib/testdata/discrete/MYPROC.grb '
@@ -387,6 +417,22 @@ Tested on :
  'VERTICAL'     , "Vertical section, model levels and surface pressure              " ,  verticalhybrid      => '--field[0].type VERTICAL --field[0].path share/glgrib/testdata/wind+temp/glob025/SURFTEMPERATURE.grb share/glgrib/testdata/wind+temp/glob025/P900TEMPERATURE.grb share/glgrib/testdata/wind+temp/glob025/S032TEMPERATURE.grb --field[0].palette.name cold_hot --field[0].vertical.lon -85 -45 --field[0].vertical.lat -20 -20 --field[0].vertical.height.level.on --field[0].vertical.height.surface.path share/glgrib/testdata/glob025/sfc_20_pres.grib2 --field[0].vertical.height.exaggeration 100 --coast.on --grid.on --view.lat 10 --view.lon -65 --view.fov 25',
  'VERTICAL'     , "Vertical section on the relief                                   " ,  verticalrelief      => '--field[0].path share/glgrib/testdata/t1798/Z.grb --field[0].palette.name topo --field[0].geometry.height.on --field[0].geometry.height.path share/glgrib/testdata/t1798/Z.grb --field[0].geometry.height.scale 0.03 --field[1].type VERTICAL --field[1].path share/glgrib/testdata/wind+temp/t1798/S105TEMPERATURE.grb share/glgrib/testdata/wind+temp/t1798/S105TEMPERATURE.grb --field[1].palette.name cold_hot --field[1].vertical.lon 3 14 --field[1].vertical.lat 45 46.5 --field[1].vertical.height.top 0.03 --field[1].geometry.height.on --field[1].geometry.height.path share/glgrib/testdata/t1798/Z.grb --field[1].geometry.height.scale 0.03 --view.lat 28 --view.lon 8 --view.fov 9',
  'VERTICAL'     , "Vertical section across the polar cap of a stretched grid        " ,  verticalcap         => '--field[0].type VERTICAL --field[0].path share/glgrib/testdata/t31c2.4/S015WIND.U.PHYS.grb share/glgrib/testdata/t31c2.4/S015WIND.U.PHYS.grb --field[0].palette.name cold_hot --field[0].vertical.lon -177.42 -177.42 --field[0].vertical.lat -6.47 -86.47 --field[0].vertical.height.constant.on --field[0].vertical.height.constant.levels 0 0.1 --grid.on --coast.on --view.lat -20 --view.lon 120 --view.fov 30',
+ 'PROJECTION'   , "Polar stereographic projection, south pole                       " ,  polar_south         => '--field[0].path share/glgrib/testdata/wind+temp/t0224/S105TEMPERATURE.grb --grid.on --coast.on --coast.lines.color black --view.projection POLAR_SOUTH --view.lat -90 --view.lon 0 --view.fov 20',
+ 'MISC'         , "Earth rotation, 2 frames                                         " ,  rotate_earth        => '--landscape.on --grid.on --coast.on --scene.rotate_earth.on --scene.rotate_earth.rate 45 --render.offscreen.on --render.offscreen.frames 2',
+ 'CLOUD'        , "Clouds, 3 layers, and orography contours: four fields            " ,  t1198_4f            => '--landscape.on --landscape.grid.path share/glgrib/testdata/t1198c2.2/Z.grb --field[0].path share/glgrib/testdata/t1198c2.2/SURFNEBUL.BASSE.grb --field[1].path share/glgrib/testdata/t1198c2.2/SURFNEBUL.MOYENN.grb --field[2].path share/glgrib/testdata/t1198c2.2/SURFNEBUL.HAUTE.grb --field[0].scale 1.03 --field[1].scale 1.04 --field[2].scale 1.05 --field[0].palette.name cloud --field[1].palette.name cloud --field[2].palette.name cloud --field[3].path share/glgrib/testdata/t1198c2.2/Z.grb --field[3].type CONTOUR --field[3].scale 1.06 --field[3].palette.colors black',
+ 'MISC'         , "Offscreen file names with the field name and the date            " ,  offscreen_format    => '--field[0].path share/glgrib/testdata/t1198c2.2/N.grb --field[0].scale 1.03 --landscape.on --render.offscreen.on --render.offscreen.format TEST_%N_%F_%D.png',
+ 'MISC'         , "A missing file with fatal.on stops glgrib (expected failure)     " ,  fatal_missing       => '--field[0].path share/glgrib/testdata/nonexist.grb --field[0].fatal.on',
+ 'MISC'         , "Review: one frame per field of a file                            " ,  review              => '--review.on --review.path share/glgrib/testdata/uv200.grib --field[0].scale 1.01 --landscape.on',
+ 'VECTOR'       , "Reference arrow (arrowkey)                                       " ,  arrowkey            => '--field[0].type VECTOR --field[0].path share/glgrib/testdata/aro2.5/S090WIND.U.PHYS.grb share/glgrib/testdata/aro2.5/S090WIND.V.PHYS.grb --field[0].scale 1.00 --field[0].vector.arrow.color green --view.lat 46.2 --view.lon 2.0 --view.fov 5 --coast.on --arrowkey.on --arrowkey.units m/s',
+);
+
+# What a test must do, besides exiting with status 0, loading its fields and writing images
+%check =
+(
+  debug            => { output => qr/GL_RENDERER/o },
+  fatal_missing    => { fail => 1 },
+  review           => { images => qr/^TEST_000[01]\.png$/o },
+  offscreen_format => { images => qr/^TEST_0000_SURFNEBUL\.TOTALE_2019:01:03_12:00:00\.png$/o },
 );
 
 
@@ -417,112 +463,306 @@ while (my ($kind, $desc, $name, $opts) = splice (@t, 0, 4))
 
 
 
-my $help = $ENV{HELP};
+# Run a command, copy its standard output to ours, and return the exit status and the output
+sub runCommand
+{
+  my @cmd = @_;
+  my $pid = open (my $fh, '-|') // die ("Cannot fork: $!");
+  unless ($pid)
+    {
+      exec (@cmd) or die ("Cannot exec $cmd[0]: $!");
+    }
+  my $out = '';
+  while (my $line = <$fh>)
+    {
+      print $line;
+      $out .= $line;
+    }
+  close ($fh);
+  return ($?, $out);
+}
 
-if ($help)
-  {
-    &help ();
-  }
+# Run a command, return its output and standard error
+sub readCommand
+{
+  my @cmd = @_;
+  my $pid = open (my $fh, '-|') // die ("Cannot fork: $!");
+  unless ($pid)
+    {
+      open (STDERR, '>&STDOUT');
+      exec (@cmd) or die ("Cannot exec $cmd[0]: $!");
+    }
+  local $/ = undef;
+  my $out = <$fh> // '';
+  close ($fh);
+  chomp ($out);
+  return $out;
+}
 
-my $readme = $ENV{README};
+# Compare the frames of a test exactly (same names, same sizes, AE 0) with those of the
+# baseline BASE/<name>/TEST_*.png; die with the list of the frames that differ
+sub checkFrames
+{
+  my ($name, $dir, $base, @img) = @_;
 
-if ($readme)
-  {
-    &readme ();
-  }
+  unless (-d "$base/$name")
+    {
+      print "Test $name: no baseline in $base\n";
+      push (@nobase, $name);
+      return;
+    }
 
+  my %ref = map { (&basename ($_) => 1) } glob ("$base/$name/TEST_*.png");
+  my %new = map { ($_ => 1) } @img;
+
+  my @bad;
+  for my $png (sort keys (%{ { %ref, %new } }))
+    {
+      my ($ref, $new) = ("$base/$name/$png", "$dir/$png");
+      unless ($new{$png})
+        {
+          push (@bad, "$png: missing (in the baseline only)");
+          next;
+        }
+      unless ($ref{$png})
+        {
+          push (@bad, "$png: new (not in the baseline)");
+          next;
+        }
+      my ($sr, $sn) = map { &readCommand ('identify', '-format', '%wx%h', $_) } ($ref, $new);
+      if ($sr ne $sn)
+        {
+          push (@bad, "$png: size $sn, baseline $sr");
+          next;
+        }
+      my $ae = &readCommand ('compare', '-metric', 'AE', $ref, $new, 'null:');
+      push (@bad, "$png: AE $ae") unless ($ae eq '0');
+    }
+
+  return unless (@bad);
+
+  push (@differ, map { "$name/$_" } @bad);
+  die (join ('', map { "Test $name differs from the baseline: $_\n" } @bad));
+}
+
+# Run one test in its own directory, test.run/<name>; die if it fails
+sub runTest
+{
+  my ($name, $top) = @_;
+
+  # CHECK=1 : offscreen, multisampling off, frames compared exactly with those of BASE
+  my $chk  = $ENV{CHECK};
+  my $auto = $ENV{AUTO} || $chk;
+  my $comp = $ENV{COMP};
+
+  (my $test = $test{$name}) or die ("Unknown test `$name'\n");
+  my $check = $check{$name} || {};
+
+  my $exec = $ENV{GLGRIB_BIN} || "$Bin/../bin/glgrib";
+  $exec = 'File::Spec'->rel2abs ($exec, $top) if ($exec =~ m{/}o);
+
+  my @argl = map { [@$_] } @{ $test->[1] };
+
+  if ($argl[0][0] !~ m/^--/o)
+    {
+      $auto = 0;
+    }
+
+  if ($auto)
+    {
+      for my $argl (@argl)
+        {
+          my $off = grep { m/^--render.offscreen.on$/o } @$argl;
+          push (@$argl, '--render.offscreen.on') unless ($off);
+          # A test may choose its file names, if they start with TEST_
+          my $fmt = grep { m/^--render.offscreen.format$/o } @$argl;
+          push (@$argl, '--render.offscreen.format', 'TEST_%N.png') unless ($fmt);
+          # Without a script, the shell would wait for commands
+          my $script = grep { m/^--shell.script$/o } @$argl;
+          @$argl = grep { $_ ne '--shell.on' } @$argl unless ($script);
+          # Multisampling is not reproducible (Intel driver) : off in check mode, last option wins
+          push (@$argl, '--render.antialiasing.off') if ($chk);
+        }
+    }
+
+  # The test data paths are relative to the top of the tree : links in the directory of the test
+  my $dir = "$top/test.run/$name";
+  &mkpath ($dir);
+  unlink (glob ("$dir/TEST*.png"), glob ("$dir/snapshot_*.png"), glob ("$dir/diff_*.png"), "$dir/TEST.gif");
+  my %link = (share => (-d "$top/share" ? "$top/share" : "$Bin/../share"), scripts => $Bin);
+  for my $l (sort keys (%link))
+    {
+      unlink ("$dir/$l");
+      symlink ($link{$l}, "$dir/$l") or die ("Cannot link $dir/$l: $!");
+    }
+
+  # No glGrib.db in the current directory, no ~/.glGribrc : the preferences of the user do not change the images
+  local $ENV{XDG_CACHE_HOME} = $ENV{XDG_CACHE_HOME} // "$ENV{HOME}/.cache";
+  local $ENV{HOME} = $dir;
+
+  chdir ($dir) or die ("Cannot chdir to $dir: $!");
+
+  my ($error, $failed, $output) = ('', 0, '');
+
+  for my $argl (@argl)
+    {
+      my @cmd = ($exec, @$argl);
+
+      print "Running test $name...\n";
+      print "@cmd\n";
+
+      my ($status, $out) = (0, '');
+      @cmd = ('gdb', '-ex=set confirm on', '-ex=run', '-ex=quit', '--args', @cmd) if ($ENV{GDB});
+
+      # The output is read only offscreen : a pipe would hide the prompt of the shell
+      if ($auto && (! $ENV{GDB}))
+        {
+          ($status, $out) = &runCommand (@cmd);
+        }
+      else
+        {
+          $status = system (@cmd);
+        }
+      $output .= $out;
+
+      if ($status)
+        {
+          $failed = 1;
+          $error ||= "exit status " . ($status & 127 ? "signal " . ($status & 127) : ($status >> 8));
+        }
+
+      # A field that cannot be read is an error, even if glgrib goes on
+      if ($out =~ m/^(Cannot load field.*)$/om)
+        {
+          $failed = 1;
+          $error ||= $1;
+        }
+
+      # Images written by the shell command snapshot
+      if ($auto)
+        {
+          my $n = scalar (my @img = glob ('TEST_*.png'));
+          for my $png (sort glob ('snapshot_*.png'))
+            {
+              rename ($png, sprintf ('TEST_%4.4d.png', $n++));
+            }
+        }
+
+      last if ($failed && (! $check->{fail}));
+    }
+
+  my @img = sort glob ('TEST_*.png');
+
+  chdir ($top) or die ("Cannot chdir to $top: $!");
+  unlink ("$dir/$_") for (sort keys (%link));
+
+  if ($check->{fail})
+    {
+      die ("Test $name should fail, and did not\n") unless ($failed);
+      print "Test $name failed as expected ($error)\n";
+      return;
+    }
+
+  die ("Test $name failed: $error\n") if ($failed);
+
+  die ("Test $name: output does not match $check->{output}\n")
+    if ($check->{output} && ($output !~ $check->{output}));
+
+  return unless ($auto);
+
+  die ("Test $name wrote no image\n") unless (@img);
+
+  if ($check->{images})
+    {
+      my @bad = grep { $_ !~ $check->{images} } @img;
+      die ("Test $name: unexpected image names @bad\n") if (@bad);
+    }
+
+  # The date of %D has colons : not in the names of the frames, for the file systems of Windows
+  for my $png (@img)
+    {
+      (my $new = $png) =~ s/://go;
+      next if ($new eq $png);
+      rename ("$dir/$png", "$dir/$new") or die ("Cannot rename $dir/$png: $!");
+      $png = $new;
+    }
+
+  if ((scalar (@img) > 1) && (! $ENV{NOMOVIE}))
+    {
+      (system ('convert', -delay => 20, -loop => 0, (map { "$dir/$_" } @img), "$dir/TEST.gif") == 0)
+        or die ("Test $name: convert failed\n");
+    }
+
+  if ($ENV{SAVE})
+    {
+      my $save = 'File::Spec'->rel2abs ("$ENV{SAVE}/$name", $top);
+      &rmtree ($save);
+      &mkpath ($save);
+      for my $png (@img)
+        {
+          &copy ("$dir/$png", "$save/$png") or die ("Cannot copy $dir/$png to $save: $!");
+        }
+    }
+
+  &checkFrames ($name, $dir, 'File::Spec'->rel2abs ($ENV{BASE}, $top), @img)
+    if ($chk && $ENV{BASE});
+
+  return unless ($comp);
+
+  # Mean absolute error against the reference, written to test.run/test.log
+  my $log = 'FileHandle'->new (">>$top/test.run/test.log") or die ("Cannot open $top/test.run/test.log: $!");
+  $log->print ("$name\n");
+  for my $png (@img)
+    {
+      my $ref = "$top/share/doc/glgrib/samples/$name/$png";
+      next unless (-f $ref);
+      my @cmd = ('compare', '-metric', 'MAE', $ref, "$dir/$png", "$dir/diff_$png");
+      print "@cmd\n";
+      my $pid = open (my $fh, '-|') // die ("Cannot fork: $!");
+      unless ($pid)
+        {
+          open (STDERR, '>&STDOUT');
+          exec (@cmd) or die ("Cannot exec compare: $!");
+        }
+      local $/ = undef;
+      $log->print (<$fh> // '');
+      close ($fh);
+      $log->print ("\n");
+    }
+  $log->print ("\n");
+}
+
+$| = 1;
+
+&help () if ($ENV{HELP});
+
+&readme () if ($ENV{README});
 
 my $name = $ENV{NAME} || '';
 
 my @name = $name eq 'all' ? sort keys (%test) : ($name);
 
+my $top = &getcwd ();
+
+# NAME=all goes on after a failure, and lists the failed tests at the end
+my @failed;
 for my $name (@name)
   {
-
-    my $auto = $ENV{AUTO};
-    my $comp = $ENV{COMP};
-    
-    (my $test = $test{$name}) or die ("Unknown test `$name'\n");
-    
-    my $exec = $ENV{GLGRIB_BIN} || "$Bin/../bin/glgrib";
-    
-    my @argl = @{ $test->[1] };
-
-    if ($argl[0][0] !~ m/^--/o)
-      {
-        $auto = 0;
-      }
-    
-    if ($auto)
-      {
-        for my $argl (@argl)
-          {
-            my $off = grep { m/^--render.offscreen.on$/o } @$argl;
-            push (@$argl, '--render.offscreen.on') unless ($off);
-            push (@$argl, '--render.offscreen.format', 'TEST_%N.png');
-            for (<TEST*.png>)
-              {
-                unlink ($_);
-              }
-            @$argl = grep { $_ ne '--shell.on' } @$argl;
-          }
-      }
-    
-    for my $argl (@argl)
-      {
-        
-        my @cmd = ($exec, @$argl);
-        @cmd = ('gdb', '-ex=set confirm on', '-ex=run', '-ex=quit', '--args', @cmd) if ($ENV{GDB});
-        
-        print "Running test $name...\n"; 
-        print "@cmd\n";
-     
-        system (@cmd)
-          and die;
-      }
-    
-
-    if ($auto)
-      {
-        &mkpath ("test.run/$name");
-        
-	my @img = <TEST*.png>;
-
-	if ((scalar (@img) > 1) && (! $ENV{NOMOVIE}))
-	  {
-            system ('convert', -delay => 20, -loop => 0, @img, 'TEST.gif');
-	    rename ('TEST.gif', "test.run/$name/TEST.gif");
-	  }
-
-        for my $png (@img)
-          {
-            my $new = "test.run/$name/$png";
-            my $thumb = "test.run/$name/thumb_$png";
-            rename ($png, $new);
-#           system ('convert', -geometry => 300, $new, $thumb);
-            my $ref = "share/doc/glgrib/samples/$name/$png";
-            my $dif = "test.run/$name/diff_$png";
-            if ((-f $ref) && ($comp))
-              {
-                'FileHandle'->new (">>test.run/test.log")->print ("$name\n");
-                my @cmd = ('compare', '-metric', 'MAE', $ref, $new, $dif);
-                print "@cmd\n";
-        	if (my $pid = fork ())
-        	  {
-                    waitpid ($pid, 0);
-        	  }
-        	else
-        	  {
-                    open (STDOUT, ">>test.run/test.log");
-                    open (STDERR, ">>test.run/test.log");
-                    exec (@cmd);
-        	  }
-                print "\n";
-                'FileHandle'->new (">>test.run/test.log")->print ("\n");
-              }
-          }
-    
-      }
-        
+    next if (eval { &runTest ($name, $top); 1 });
+    chdir ($top);
+    unlink ("$top/test.run/$name/share", "$top/test.run/$name/scripts");
+    print STDERR $@;
+    push (@failed, $name);
   }
-        
+
+if ($ENV{CHECK} && $ENV{BASE})
+  {
+    print STDERR "Tests without baseline: @nobase\n" if (@nobase);
+    print STDERR map { "Differs from the baseline: $_\n" } @differ;
+  }
+
+if (@failed)
+  {
+    print STDERR "Failed tests: @failed\n";
+    exit (1);
+  }

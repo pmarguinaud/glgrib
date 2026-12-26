@@ -7,6 +7,15 @@
     --scalar.wireframe.on }- --coast.on --view.lon 2 --view.lat 46.7 
     --view.fov 5 
 ```
+## Gaussian grid wireframe, stretching pole on Greenwich meridian -- gauss_greenwich
+![](samples/gauss_greenwich/TEST_0000.png)
+
+```
+    --field[0]-{ --path 
+    share/glgrib/testdata/wind+temp/t0149c2.2_greenwich/S105TEMPERATURE.grb 
+    --scalar.wireframe.on }- --coast.on --view.lon 0 --view.lat 46.47 
+    --view.fov 25 
+```
 ## Scalar field displayed using points -- points_scalar
 ![](samples/points_scalar/TEST_0000.png)
 

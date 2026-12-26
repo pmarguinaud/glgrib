@@ -791,7 +791,9 @@ void FieldStream::render (const View & view, const OptionsLight & light) const
   program->set ("accelt", opts.stream.motion.timeaccel);
   program->set ("nwaves", opts.stream.motion.nwaves);
 
-  double timea = getTime () - d.time0;
+  // Offscreen : time from the frame number, so that the images do not depend on the speed of the machine
+  // (frameNumber is 1 for the first frame)
+  double timea = offscreen ? double (std::max (frameNumber - 1, 0)) / double (opts.stream.motion.fps) : getTime () - d.time0;
   program->set ("timea", float (timea));
 
   bool wide = opts.stream.width > 0.0f;

@@ -146,3 +146,26 @@
     --view.zoom.on --coast.on --coast.lines.color black --view.lon 2 
     --view.lat 46.7 --view.zoom.stretch 0.2 --grid.off 
 ```
+## Earth rotation, 2 frames -- rotate_earth
+![](samples/rotate_earth/TEST.gif)
+
+```
+    --landscape.on --grid.on --coast.on --scene.rotate_earth.on 
+    --scene.rotate_earth.rate 45 --render.offscreen.on 
+    --render.offscreen.frames 2 
+```
+## Offscreen file names with the field name and the date -- offscreen_format
+![](samples/offscreen_format/TEST_0000_SURFNEBUL.TOTALE_20190103_120000.png)
+
+```
+    --field[0].path share/glgrib/testdata/t1198c2.2/N.grb --field[0].scale 
+    1.03 --landscape.on --render.offscreen.on --render.offscreen.format 
+    TEST_%N_%F_%D.png 
+```
+## Review: one frame per field of a file -- review
+![](samples/review/TEST.gif)
+
+```
+    --review.on --review.path share/glgrib/testdata/uv200.grib 
+    --field[0].scale 1.01 --landscape.on 
+```

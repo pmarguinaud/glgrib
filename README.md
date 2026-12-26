@@ -14,6 +14,7 @@ Tested on :
 * 3D controller: NVIDIA Corporation GH100 [GH200 120GB / 480GB] (rev a1) (ECMWF Atos HPC aarch64 GPU nodes, EGL backend without display, NVIDIA driver 615.71.09, OpenGL 4.3)
 
   
+Running the tests : [./share/doc/glgrib/TESTING.md](./share/doc/glgrib/TESTING.md).
 
 ![](./share/doc/glgrib/perltk/tk1.png)
 ![](./share/doc/glgrib/perltk/tk2.png)
@@ -136,13 +137,11 @@ Tested on :
     --view.fov 67.2 
 ```
 # [Shell ...](./share/doc/glgrib/SHELL.md)
-## Test interactive shell -- shell
-![](./share/doc/glgrib/samples/shell/TEST_0000.png)
+## Read commands from a file -- shell_batch
+![](./share/doc/glgrib/samples/shell_batch/TEST_0000.png)
 
 ```
-    --landscape.on --landscape.grid.path 
-    share/glgrib/testdata/t1198c2.2/Z.grb --field[0].path 
-    share/glgrib/testdata/t1198c2.2/N.grb --field[0].scale 1.03 --shell.on 
+    --shell.on --shell.script scripts/tests/shell_batch.in 
 ```
 # [Vector ...](./share/doc/glgrib/VECTOR.md)
 ## Wind Australia -- windaustralia3

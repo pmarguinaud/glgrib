@@ -18,6 +18,7 @@ uniform float ratio = 1.0f;          // Width / height of the window
 
 out vec2 stationXY;                  // Pixels from the station
 flat out float stationN;
+out vec3 lightNormal;                // Normal to the sphere, for the light
 
 void main ()
 {
@@ -53,4 +54,5 @@ void main ()
     gl_Position.z = -0.99f * gl_Position.w;
 
   stationN = aStation.z;
+  lightNormal = vertexPos;
 }

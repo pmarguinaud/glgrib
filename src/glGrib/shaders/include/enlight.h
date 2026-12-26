@@ -5,10 +5,7 @@ uniform vec4 RGBAM = vec4 (0.0f, 0.0f, 0.0f, 0.0f);
 uniform float valmin, valmax;
 uniform float palmin, palmax;
 
-uniform vec3 lightDir = vec3 (0., 1., 0.);
-uniform vec3 lightCol = vec3 (1., 1., 1.);
-uniform bool light = false;
-uniform float frac = 0.1;
+#include "light.h"
 uniform bool smoothed = false;
 uniform bool discrete = false;
 uniform bool dinteger = false;
@@ -100,8 +97,7 @@ vec4 enlightFragment (vec3 normal, float fragmentVal,
     }
   else if (light) 
     {
-      float total = frac + (1.0 - frac) * max (dot (normal, lightDir), 0.0);
-      color.rgb = total * color.rgb;
+      color.rgb = lightFactor (normal) * color.rgb;
     }
 
   if (discrete)

@@ -175,7 +175,7 @@ Tested on :
  'SCALAR'       , "Surface temperature, global lat/lon field                        " ,  glob01              => '--field[0].path share/glgrib/testdata/glob01/lfpw_0_0_0_sfc_0_t.grib2 --field[0].scale 1.00 --field[0].palette.name cold_hot_temp --coast.on --grid.on',
  'SCALAR'       , "Lambert geometry, French Guyana                                  " ,  guyane              => '--landscape.on --field[0].user_pref.off --field[0].path share/glgrib/testdata/aro_guyane/SURFTEMPERATURE.grb --field[0].palette.name cold_hot_temp --field[0].scale 1.01 --view.lat 5 --view.lon -51 --view.fov 3 --coast.on --grid.on',
  'MISC'         , "Image on top of cloud fields                                     " ,  image               => '--landscape.on --landscape.grid.path share/glgrib/testdata/t1198c2.2/Z.grb --field[0].path share/glgrib/testdata/t1198c2.2/N.grb --field[0].scale 1.03 --scene.image.on --scene.image.path share/glgrib/testdata/image/B.bmp --scene.image.x0 0. --scene.image.y0 0. --scene.image.x1 0.1 --scene.image.y1 0.1',
- 'MISC'         , "Interpolate field over time                                      " ,  interpolation       => '--field[0].path share/glgrib/testdata/interp/01.grb share/glgrib/testdata/interp/36.grb --field[0].scale 1.03 --field[0].palette.name cold_hot_temp --view.lon 2 --view.lat 46.7 --view.fov 5 --scene.interpolation.on --scene.interpolation.frames 200 --render.width 1000 --render.height 1000 --scene.date.font.bitmap.scale 0.03 --scene.date.font.color.foreground red --scene.date.on --coast.on --grid.on  --render.offscreen.on --render.offscreen.frames 72',
+ 'MISC'         , "Interpolate field over time                                      " ,  interpolation       => '--field[0].path share/glgrib/testdata/interp/01.grb share/glgrib/testdata/interp/36.grb --field[0].scale 1.03 --field[0].palette.name cold_hot_temp --view.lon 2 --view.lat 46.7 --view.fov 5 --scene.interpolation.on --scene.interpolation.frames 71 --render.width 1000 --render.height 1000 --scene.date.font.bitmap.scale 0.03 --scene.date.font.color.foreground red --scene.date.on --coast.on --grid.on  --render.offscreen.on --render.offscreen.frames 72',
  'LANDSCAPE'    , "Landscape over Europe only                                       " ,  landscape_eurat01   => '--landscape.on --landscape.grid.path share/glgrib/testdata/eurat01/lfpw_0_0_0_pl_1000_t.grib2 --coast.on --grid.on',
  'MISC'         , "Display mapscale                                                 " ,  mapscale            => '--landscape.on --mapscale.on',
  'PROJECTION'   , "Display contour field using Mercator projection                  " ,  mercator            => '--field[0].diff.on --field[0].user_pref.off --field[0].type CONTOUR --field[0].path share/glgrib/testdata/glob01/lfpw_0_3_1_sfc_0_prmsl+0000.grib2 share/glgrib/testdata/glob01/lfpw_0_3_1_sfc_0_prmsl+0102.grib2 --field[0].scale 1.01 --view.projection MERCATOR --landscape.on --view.fov 67.2',
@@ -183,7 +183,7 @@ Tested on :
  'PROJECTION'   , "Display contour field using different origin                     " ,  polar_origin        => '--field[0].path ./share/glgrib/testdata/wind+temp/t0224/S105TEMPERATURE.grb  --grid.on --coast.on --coast.lines.color black --render.width 1200 --render.height 800  --view.projection POLAR_NORTH --view.transformation PERSPECTIVE --view.lon -73.4742 --view.lat 43.9614 --view.roll 0 --view.pitch 0 --view.yaw -2 --view.fov 40 --view.distance 6 --view.center.on --view.clip  --view.clip.on --view.clip.dlat 5 --view.clip.xmin 0 --view.clip.xmax 1 --view.clip.ymin 0 --view.clip.ymax 1 --view.zoom  --view.zoom.off --view.zoom.lon 2 --view.zoom.lat 46.7 --view.zoom.stretch 0.5 --view.trans.on --view.trans.matrix 0.707106781186548 0 0.707106781186548 0 1 0 -0.707106781186548 0 0.707106781186548',
  'MISC'         , "Display field with missing values                                " ,  missingvalue        => '--field[0].path share/glgrib/testdata/t49/SFX.CLAY.grb --coast.on --grid.on --field[0].user_pref.off',
  'MISC'         , "Display field with keeping field values in RAM                   " ,  novalue             => '--landscape.on --landscape.grid.path share/glgrib/testdata/t1798/Z.grb --field[0].path share/glgrib/testdata/t1798/SURFNEBUL.BASSE.grb --field[0].scale 1.03 --field[0].palette.name cloud_auto --field[0].no_value_pointer.on',
- 'MISC'         , "Display field in offscreen mode                                  " ,  offscreen           => '--landscape.on --landscape.grid.path share/glgrib/testdata/t1198c2.2/Z.grb --render.offscreen.on --render.offscreen.frames 36 --scene.light.rotate.on --scene.light.on --field[0].path share/glgrib/testdata/t1198c2.2/SURFNEBUL.BASSE.grb share/glgrib/testdata/t1198c2.2/SURFNEBUL.MOYENN.grb share/glgrib/testdata/t1198c2.2/SURFNEBUL.HAUTE.grb --field[0].scale 1.03 --field[0].palette.name cloud_auto --scene.light.rotate.rate 10',
+ 'MISC'         , "Display field in offscreen mode                                  " ,  offscreen           => '--landscape.on --landscape.grid.path share/glgrib/testdata/t1198c2.2/Z.grb --render.offscreen.on --render.offscreen.frames 36 --scene.light.rotate.on --scene.light.on --field[0].path share/glgrib/testdata/t1198c2.2/SURFNEBUL.BASSE.grb --field[0].scale 1.03 --field[0].palette.name cloud_auto --scene.light.rotate.rate 10',
  'MISC'         , "Display field with options in file                               " ,  optionsfile         => '--{share/glgrib/testdata/options.list}',
  'PALETTE'      , "Display field with discrete palette                              " ,  palette_values      => '--landscape.on --landscape.grid.path share/glgrib/testdata/t1198c2.2/Z.grb --field[0].path share/glgrib/testdata/t1198c2.2/N.grb --field[0].scale 1.03 --field[0].palette-{ --colors "#00000000" "#008bff" "#01f8e9" "#05cf66" "#34c00c" "#b6e904" "#ffe600" "#ffb500" "#ff6900" "#ff0f00" "#b3003e" "#570088" --values 0 2 6 10 14 18 22 26 30 34 38 42 46 --min 0 --max 46 }- --colorbar.on --render.width 1200',
  'DIFF'         , "Display field difference                                         " ,  scalar_diff         => '--field[0].diff.on --field[0].path share/glgrib/testdata/interp/01.grb share/glgrib/testdata/interp/36.grb --field[0].scale 1.01 --view.lon 2 --view.lat 46.7 --view.fov 5 --field[0].palette-{ --name cold_hot --min -10 --max +10 }-',
@@ -202,7 +202,10 @@ Tested on :
  'STRING'       , "SDF font (DejaVu Sans) at several sizes, halo                    " ,  text_sdf            => '--render.width 900 --render.height 400 --landscape.on --view.lat 24 --view.lon 10 --view.fov 4 --scene.title.y 0.95 --scene.text.on --scene.text.s "Météo-France 25°C, halo" "Łódź, Москва, Αθήνα" --scene.text.x 0.02 0.02 --scene.text.y 0.12 0.04 --scene.text.a W W --scene.text.side LEFT --scene.text.font.bitmap.path fonts/dejavu-sans.sdf.txt --scene.text.font.bitmap.scale 0.05 --scene.text.font.color.foreground white --scene.text.font.color.background black --scene.text.font.halo.width 0.1 --scene.title.on --scene.title.text "Δp=−3 hPa (box)" --scene.title.font.bitmap.path fonts/dejavu-sans.sdf.txt --scene.title.font.bitmap.scale 0.16 --scene.title.font.color.foreground black --scene.title.font.color.background white',
  'STRING'       , "City labels with an SDF font and a halo                          " ,  cities_sdf          => '--landscape.on --cities.on --cities.points.scale 1.01 --cities.points.size.value 1 --cities.points.size.variable.on --cities.labels.on --cities.labels.font.color.foreground white --cities.labels.font.color.background black --cities.labels.font.halo.width 0.12 --cities.labels.font.bitmap.scale 0.025 --cities.labels.font.bitmap.path fonts/dejavu-sans.sdf.txt --view.lat 51.3 --view.lon 6.5 --view.fov 1.5',
  'STRING'       , "City labels, collision handling (larger cities first)            " ,  cities_collision    => '--landscape.on --cities.on --cities.points.scale 1.01 --cities.points.size.value 1 --cities.points.size.variable.on --cities.labels.on --cities.labels.population_min 300000 --cities.labels.collision.on --cities.labels.font.color.foreground white --cities.labels.font.color.background black --cities.labels.font.halo.width 0.12 --cities.labels.font.bitmap.scale 0.025 --cities.labels.font.bitmap.path fonts/dejavu-sans.sdf.txt --view.lat 48 --view.lon 8 --view.fov 6',
- 'MISC'         , "Test travelling option                                           " ,  travelling          => '--scene.travelling.on --scene.travelling.pos1.lon 0 --scene.travelling.pos1.lat 0 --scene.travelling.pos1.fov 30 --scene.travelling.pos2.lon 90 --scene.travelling.pos2.lat 45 --scene.travelling.pos2.fov 10 --landscape.on --landscape.grid.path share/glgrib/testdata/t1198c2.2/Z.grb --field[0].path share/glgrib/testdata/t1198c2.2/N.grb --field[0].scale 1.03 --render.offscreen.on --render.offscreen.frames 72',
+ 'MISC'         , "Test travelling option                                           " ,  travelling          => '--scene.travelling.on --scene.travelling.frames 71 --scene.travelling.pos1.lon 0 --scene.travelling.pos1.lat 0 --scene.travelling.pos1.fov 30 --scene.travelling.pos2.lon 90 --scene.travelling.pos2.lat 45 --scene.travelling.pos2.fov 10 --landscape.on --landscape.grid.path share/glgrib/testdata/t1198c2.2/Z.grb --field[0].path share/glgrib/testdata/t1198c2.2/N.grb --field[0].scale 1.03 --render.offscreen.on --render.offscreen.frames 72',
+ 'MISC'         , "Light at the position of the sun on a date                       " ,  lightdate           => '--landscape.on --scene.light.on --scene.light.date 2024/11/03_12:00:00 --coast.on --grid.on --view.lat 20',
+ 'MISC'         , "Light at the position of the sun on the date of the field        " ,  lightgrib           => '--landscape.on --field[0].path share/glgrib/testdata/interp/01.grb share/glgrib/testdata/interp/36.grb --field[0].scale 1.01 --field[0].palette.name cold_hot_temp --scene.light.on --scene.light.date_from_grib.on --scene.date.on --scene.interpolation.on --scene.interpolation.frames 4 --render.offscreen.on --render.offscreen.frames 5 --view.lon 2 --view.lat 46.7 --view.fov 12 --coast.on',
+ 'MISC'         , "View centred where the local solar time is 9 h                   " ,  lonathour           => '--landscape.on --field[0].path share/glgrib/testdata/interp/36.grb --field[0].scale 1.01 --field[0].palette.name cold_hot_temp --scene.light.on --scene.light.date_from_grib.on --scene.lon_at_hour 9 --scene.date.on --coast.on',
  'VECTOR'       , "Display vector norm & arrow, Lambert geometry                    " ,  vector              => '--field[0].type VECTOR --field[0].path share/glgrib/testdata/aro2.5/S090WIND.U.PHYS.grb share/glgrib/testdata/aro2.5/S090WIND.V.PHYS.grb --field[0].scale 1.00 --field[0].vector.arrow.color green --view.lat 46.2 --view.lon 2.0 --view.fov 5 --coast.on --grid.on',
  'VECTOR'       , "Display vector norm, global lat/lon geometry                     " ,  vector_glob25       => '--landscape.on --landscape.grid.path share/glgrib/testdata/arpt1798_wind/lfpw_0_2_2_sfc_20_u.grib2 --field[0].type VECTOR --field[0].path share/glgrib/testdata/arpt1798_wind/glob25_+1.grb share/glgrib/testdata/arpt1798_wind/glob25_+1.grb --field[0].scale 1.01 --coast.on --grid.on --field[0].vector.norm.off',
  'VECTOR'       , "Vector arrow, stretched/rotated gaussian geometry                " ,  vector_t1798        => '--landscape.on --landscape.grid.path share/glgrib/testdata/arpt1798_wind/+1.grb --field[0].type VECTOR --field[0].path share/glgrib/testdata/arpt1798_wind/+1.grb share/glgrib/testdata/arpt1798_wind/+1.grb --field[0].scale 1.01 --coast.on --grid.on --field[0].vector.norm.off',
@@ -459,8 +462,9 @@ for my $name (@name)
           {
             my $off = grep { m/^--render.offscreen.on$/o } @$argl;
             push (@$argl, '--render.offscreen.on') unless ($off);
-            push (@$argl, '--render.offscreen.format', 'TEST_%N.png');
-            for (<TEST*.png>)
+            # %N is the frame number of each run : the frames of several runs are renamed after each run
+            push (@$argl, '--render.offscreen.format', (scalar (@argl) > 1) ? 'RUN_%N.png' : 'TEST_%N.png');
+            for (<TEST*.png>, <RUN_*.png>)
               {
                 unlink ($_);
               }
@@ -468,6 +472,8 @@ for my $name (@name)
           }
       }
     
+    my $nimg = 0;
+
     for my $argl (@argl)
       {
         
@@ -479,6 +485,14 @@ for my $name (@name)
      
         system (@cmd)
           and die;
+
+        if ($auto && (scalar (@argl) > 1))
+          {
+            for my $png (sort <RUN_*.png>)
+              {
+                rename ($png, sprintf ('TEST_%4.4d.png', $nimg++));
+              }
+          }
       }
     
 

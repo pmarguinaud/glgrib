@@ -798,6 +798,7 @@ void FieldStream::render (const View & view, const OptionsLight & light) const
   float Width = 5.0f * opts.stream.width;
 
   program->set ("motion", opts.stream.motion.on);
+  program->set (light);
   program->set ("scalenorm", ! opts.stream.motion.on);
 
   for (const auto & s : d.stream)

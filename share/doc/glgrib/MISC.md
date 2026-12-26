@@ -61,7 +61,7 @@
     --field[0].path share/glgrib/testdata/interp/01.grb 
     share/glgrib/testdata/interp/36.grb --field[0].scale 1.03 
     --field[0].palette.name cold_hot_temp --view.lon 2 --view.lat 46.7 
-    --view.fov 5 --scene.interpolation.on --scene.interpolation.frames 200 
+    --view.fov 5 --scene.interpolation.on --scene.interpolation.frames 71 
     --render.width 1000 --render.height 1000 
     --scene.date.font.bitmap.scale 0.03 --scene.date.font.color.foreground 
     red --scene.date.on --coast.on --grid.on --render.offscreen.on 
@@ -97,9 +97,8 @@
     share/glgrib/testdata/t1198c2.2/Z.grb --render.offscreen.on 
     --render.offscreen.frames 36 --scene.light.rotate.on --scene.light.on 
     --field[0].path share/glgrib/testdata/t1198c2.2/SURFNEBUL.BASSE.grb 
-    share/glgrib/testdata/t1198c2.2/SURFNEBUL.MOYENN.grb 
-    share/glgrib/testdata/t1198c2.2/SURFNEBUL.HAUTE.grb --field[0].scale 
-    1.03 --field[0].palette.name cloud_auto --scene.light.rotate.rate 10 
+    --field[0].scale 1.03 --field[0].palette.name cloud_auto 
+    --scene.light.rotate.rate 10 
 ```
 ## Display field with options in file -- optionsfile
 ![](samples/optionsfile/TEST_0000.png)
@@ -129,13 +128,42 @@
 ![](samples/travelling/TEST.gif)
 
 ```
-    --scene.travelling.on --scene.travelling.pos1.lon 0 
-    --scene.travelling.pos1.lat 0 --scene.travelling.pos1.fov 30 
-    --scene.travelling.pos2.lon 90 --scene.travelling.pos2.lat 45 
-    --scene.travelling.pos2.fov 10 --landscape.on --landscape.grid.path 
+    --scene.travelling.on --scene.travelling.frames 71 
+    --scene.travelling.pos1.lon 0 --scene.travelling.pos1.lat 0 
+    --scene.travelling.pos1.fov 30 --scene.travelling.pos2.lon 90 
+    --scene.travelling.pos2.lat 45 --scene.travelling.pos2.fov 10 
+    --landscape.on --landscape.grid.path 
     share/glgrib/testdata/t1198c2.2/Z.grb --field[0].path 
     share/glgrib/testdata/t1198c2.2/N.grb --field[0].scale 1.03 
     --render.offscreen.on --render.offscreen.frames 72 
+```
+## Light at the position of the sun on a date -- lightdate
+![](samples/lightdate/TEST_0000.png)
+
+```
+    --landscape.on --scene.light.on --scene.light.date 2024/11/03_12:00:00 
+    --coast.on --grid.on --view.lat 20 
+```
+## Light at the position of the sun on the date of the field -- lightgrib
+![](samples/lightgrib/TEST.gif)
+
+```
+    --landscape.on --field[0].path share/glgrib/testdata/interp/01.grb 
+    share/glgrib/testdata/interp/36.grb --field[0].scale 1.01 
+    --field[0].palette.name cold_hot_temp --scene.light.on 
+    --scene.light.date_from_grib.on --scene.date.on 
+    --scene.interpolation.on --scene.interpolation.frames 4 
+    --render.offscreen.on --render.offscreen.frames 5 --view.lon 2 
+    --view.lat 46.7 --view.fov 12 --coast.on 
+```
+## View centred where the local solar time is 9 h -- lonathour
+![](samples/lonathour/TEST_0000.png)
+
+```
+    --landscape.on --field[0].path share/glgrib/testdata/interp/36.grb 
+    --field[0].scale 1.01 --field[0].palette.name cold_hot_temp 
+    --scene.light.on --scene.light.date_from_grib.on --scene.lon_at_hour 9 
+    --scene.date.on --coast.on 
 ```
 ## Zoom with Schmidt transform -- zoomschmidt1
 ![](samples/zoomschmidt1/TEST_0000.png)

@@ -128,6 +128,8 @@ public:
     opts.palette = palette.getOptions ();
     return opts; 
   }
+  // Darkened by the light of the scene (getOptions would change the options)
+  bool isLit () const { return opts.light.on; }
   void addSeen (const std::set<std::string> & s) { opts.seen.insert (s.begin (), s.end ()); }
   void setScale (float s) { opts.scale = s; hilo.setScale (s); }
   float getScale () const override { return opts.scale; }

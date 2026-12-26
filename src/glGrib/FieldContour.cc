@@ -380,6 +380,7 @@ void FieldContour::render (const View & view, const OptionsLight & light) const
   view.setMVP (program);
   program->set ("scale0", opts.scale);
   program->set ("height_scale", opts.geometry.height.scale);
+  program->set (light);
 
   for (const auto & is : iso)
     is.VAID.render (view, light);

@@ -1304,6 +1304,7 @@ public:
     DESC (scale,               Scales to be applied to fields);        
     DESC (no_value_pointer.on, Do not keep field values in memory);    
     DESC (diff.on,             Show field difference);
+    DESC (light.on,            Field darkened by the scene light);
 
     BLOC (hilo,                High & low values);
     DESC (hilo.on,             Display low & high);
@@ -1352,6 +1353,10 @@ public:
   {
     bool on = true;
   } user_pref;
+  struct
+  {
+    bool on = true;
+  } light;
   std::vector<OptionFieldRef> path;
   OptionScale scale = 1.0f;
   struct
@@ -1671,7 +1676,7 @@ public:
   DEFINE
   {
     DESC (on,       Run in offline mode);
-    DESC_R (frames, 0, 1e9, Number of frames to issue in offline mode);
+    DESC_R (frames, 0, 1e9, Number of frames to issue in offline mode (0 : the whole timeline of the travelling and the interpolation));
     DESC (format,   PNG format output);
   }
   bool on  = false;
@@ -1779,10 +1784,11 @@ public:
     DESC (lon,               Light longitude);
     DESC (lat,               Light latitude);
     DESC (date,              Date for sunlight position);
-    DESC (night,             Fraction of light during for night);
+    DESC_R (night, 0, 1,     Fraction of light during the night);
+    DESC_R (twilight, 0, 180, Width of the day/night boundary in degrees (0 : Lambert shading));
    
-    BLOC (rotate,            Control light rotation);
-    DESC (rotate.on,         Make sunlight move);
+    BLOC (rotate,            Control light rotation (a date of the light overrides it));
+    DESC (rotate.on,         Make sunlight move westward (overridden by date and date_from_grib));
     DESC (rotate.rate,       Rate of rotation : angle/frame);
   }
   OptionDate date;
@@ -1799,6 +1805,7 @@ public:
   OptionLongitude lon  = 0.0f;
   OptionLatitude  lat  = 0.0f;
   float  night = 0.1f;
+  float  twilight = 0.0f;
 };
 
 class OptionsPosition : public OptionsBase
@@ -1808,7 +1815,7 @@ public:
   {
     DESC (lon,            Longitude);
     DESC (lat,            Latitude);
-    DESC (fov,            Field of view);
+    DESC_R (fov, 0, 180,   Field of view (0 : keep the field of view of the view));
   }
   OptionLongitude  lon  = 0.0f;
   OptionLatitude   lat  = 0.0f;
@@ -1820,13 +1827,18 @@ class OptionsTravelling : public OptionsBase
 public:
   DEFINE
   {
-    DESC (on,             Enable travelling); 
+    DESC (on,             Enable travelling on the great circle from pos1 to pos2 (overrides lon_at_hour and rotate_earth)); 
     DESC_R (frames, 1, 1e9, Number of frames);
+    DESC (ease.on,        Start and stop slowly (smoothstep));
     INCLUDE (pos1);
     INCLUDE (pos2);
   }
   bool   on     = false;
   int    frames = 100;
+  struct
+  {
+    bool on = false;
+  } ease;
   OptionsPosition pos1;
   OptionsPosition pos2;
 };
@@ -1890,9 +1902,19 @@ public:
   DEFINE
   {
     DESC (on, Display date);
+    DESC (x,  Coordinates);
+    DESC (y,  Coordinates);
+    DESC_C (a, "C N S W E NE SE NW SW", Alignment);
+    DESC_C (side, "LEFT RIGHT", Side of the window x refers to : RIGHT for x from 1 - width / height to 1 or LEFT for x from 0 to width / height);
+    DESC (format, Format of the date (strftime));
     INCLUDE (font);
   }
   bool on = false;
+  float x = 1.0f;
+  float y = 0.0f;
+  std::string a = "SE";
+  std::string side = "RIGHT";
+  std::string format = "%Y/%m/%d_%H:%M:%S";
   OptionsFont font;
 };
 
@@ -1905,6 +1927,7 @@ public:
     DESC (x,  Coordinates);
     DESC (y,  Coordinates);
     DESC_C (a, "C N S W E NE SE NW SW", Alignment);
+    DESC_C (side, "LEFT RIGHT", Side of the window x refers to : RIGHT for x from 1 - width / height to 1 or LEFT for x from 0 to width / height);
     INCLUDE (font);
     DESC (text, Title);
   }
@@ -1912,6 +1935,7 @@ public:
   float x = 0.;
   float y = 0.99;  // Margin above the capitals
   std::string a = "NW";
+  std::string side = "LEFT";
   std::string text = "";
   OptionsFont font = OptionsFont (0.035f);  // Clear of the colour bar labels
 };
@@ -1921,11 +1945,13 @@ class OptionsScene : public OptionsBase
 public:
   DEFINE
   {
-    DESC (lon_at_hour,         Set longitude at solar time);
+    DESC_R (lon_at_hour, -1, 24, Set longitude at solar time (-1 : off; overridden by travelling; overrides rotate_earth));
 
     BLOC (rotate_earth,        Earth rotation control);
-    DESC (rotate_earth.on,     Make earth rotate);
+    DESC (rotate_earth.on,     Make earth rotate eastward (overridden by travelling and lon_at_hour));
     DESC (rotate_earth.rate,   Rate of rotation : angle/frame);
+
+    DESC_R (fps, 0, 1000,      In a window : frames of the animations per second (0 : one per frame displayed));
 
     INCLUDE_N (light,          Light options);
     INCLUDE_N (travelling,     Travelling options);
@@ -1946,6 +1972,7 @@ public:
     float rate = 1.0f;
   } rotate_earth;
   float   lon_at_hour = -1.0f;
+  float   fps = 0.0f;
   OptionsLight light;  
   OptionsTravelling travelling;
   OptionsInterpolation interpolation;
@@ -2226,6 +2253,7 @@ public:
   DEFINE 
   {
     DESC (on, Display geopoints);
+    DESC (light.on, Points darkened by the scene light);
     DESC (time.on, Make points appear with time);
     DESC (time.rate, Number of points to add at each new frame);
     INCLUDE (points);
@@ -2317,6 +2345,10 @@ public:
     DESC (omb.symmetric.on,      Palette range symmetric around zero (unless palette.min and palette.max are given));
   }
   bool on = false;
+  struct
+  {
+    bool on = true;
+  } light;
   struct
   {
     bool on = false;

@@ -32,5 +32,7 @@ void main ()
                  vertexHeight0, vertexHeight1, c0,
                  true, dist0, dist1, pos, contour_vs.dist, contour_vs.alpha);
 
+  contour_vs.normal = lineNormal (vertexLonLat0, vertexLonLat1);
+
   gl_Position =  MVP * vec4 (pos, 1);
 }

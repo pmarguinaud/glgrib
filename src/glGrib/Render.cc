@@ -60,7 +60,7 @@ void Render::clear ()
   scene.clear ();
 }
 
-void Render::snapshot (const std::string & format)
+void Render::snapshot (const std::string & format, int frame)
 {
   const auto & opts = getOptions ();
 
@@ -76,7 +76,7 @@ void Render::snapshot (const std::string & format)
       rgb[3*i+j] = rgb[4*i+j];
 
 
-  // %N  -> snapshot_cnt
+  // %N  -> frame number (offscreen), or snapshot_cnt
   // %D  -> date
   // %F  -> Field name
 
@@ -106,8 +106,18 @@ void Render::snapshot (const std::string & format)
 
   int * snapshot_cnt = &getSnapshotCnt ();
 
-  if (posN.size () > 0)
+  if ((posN.size () > 0) && (frame >= 0))
     {
+      // Offscreen : the frame number, files overwritten
+      char cnt[16];
+      sprintf (cnt, "%4.4d", frame);
+      filename = fmt;
+      for (int i = posN.size () - 1; i >= 0; i--)
+        filename.replace (posN[i], 2, std::string (cnt));
+    }
+  else if (posN.size () > 0)
+    {
+      // Snapshots taken by hand : the first name of a file that does not exist
       while (1)
         {
           struct stat st;
@@ -137,7 +147,7 @@ void Render::snapshot (const std::string & format)
   WritePng (filename, opts.width, opts.height, rgb, options);
 }
 
-void Render::framebuffer (const std::string & format)
+void Render::framebuffer (const std::string & format, int frame)
 {
   const auto & opts = getOptions ();
 
@@ -197,7 +207,7 @@ void Render::framebuffer (const std::string & format)
 
       glBindFramebuffer (GL_FRAMEBUFFER, framebufferPOST);
    
-      snapshot (format);
+      snapshot (format, frame);
 
       glDeleteTextures (1, &texturebufferPOST);
       glDeleteFramebuffers (1, &framebufferPOST);
@@ -239,7 +249,7 @@ void Render::framebuffer (const std::string & format)
    
       getScene ().render ();
    
-      snapshot (format);
+      snapshot (format, frame);
    
       glDeleteRenderbuffers (1, &renderbuffer); 
       glDeleteTextures (1, &texturebuffer);

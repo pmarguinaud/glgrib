@@ -9,6 +9,8 @@ out vec4 color;
 
 uniform float valmax;
 
+#include "light.h"
+
 void main ()
 {
   if (particle_vs.alpha <= 0.0f)
@@ -20,4 +22,7 @@ void main ()
 
   color = rgba_[k];
   color.a = color.a * particle_vs.alpha;
+
+  if (light)
+    color.rgb = lightFactor (normalize (particle_vs.normal)) * color.rgb;
 }

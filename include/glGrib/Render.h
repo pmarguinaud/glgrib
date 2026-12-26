@@ -74,8 +74,9 @@ public:
 
   void reSize (int, int);
 
-  void framebuffer              (const std::string & = "snapshot_%N.png");
-  void snapshot                 (const std::string & = "snapshot_%N.png");
+  // frame >= 0 : %N is the frame number (offscreen); otherwise a counter that skips existing files
+  void framebuffer              (const std::string & = "snapshot_%N.png", int frame = -1);
+  void snapshot                 (const std::string & = "snapshot_%N.png", int frame = -1);
   virtual class Render * clone (bool = true) = 0;
   virtual void shouldClose () = 0;
   bool isClosed () { return closed; }

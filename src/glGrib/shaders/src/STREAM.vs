@@ -34,6 +34,8 @@ void main ()
                  0.0f, 0.0f, c0,
                  false, dist0, dist1, pos, stream_vs.dist, stream_vs.alpha);
 
+  stream_vs.normal = lineNormal (vertexLonLat0, vertexLonLat1);
+
   gl_Position =  MVP * vec4 (pos, 1);
 }
 

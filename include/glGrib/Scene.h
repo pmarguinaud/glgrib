@@ -43,6 +43,7 @@ public:
   void setup (const Options &);
   void render () const;
   void render (const Object3D *) const;
+  void render (const Object3D *, const OptionsLight &) const;
   void render (const Object2D *) const;
  
   void clear ();
@@ -88,7 +89,8 @@ public:
 
   void unsetLight () { d.opts.scene.light.on = false; }
   bool hasLight () const { return d.opts.scene.light.on; }
-  void update ();
+  void update (bool = false);
+  int getTimelineFrames () const;
   void updateColorbar ();
   void updateArrowKey ();
   void updateLight ();
@@ -299,16 +301,12 @@ public:
     return d.cities.getOptions ();
   }
 
-  const OptionColor & getGridColorOptions () const;
-  const OptionsColorbar & getColorBarOptions () const;
-  const OptionsText & getTextOptions () const;
-  const OptionsDate & getDateOptions () const;
-  const OptionsLight & getLightOptions () const;
-  const OptionsTitle & getTitleOptions () const;
 
   std::string getCurrentFieldName () const;
 
   void centerOnCurrentField ();
+  void setInterpolationRange (OptionsField *);
+  void warnAnimations () const;
 
 private:
   std::vector<Field*> fieldlist;
@@ -339,6 +337,12 @@ private:
       String2D<0,1> strtitle;
       std::vector<String2D<0,1>> str;
       int nupdate = 0;
+      double tstep = 0.0;          // Time of the animations, in frames
+      double dstep = 0.0;          // Time since the previous update, in frames
+      double tclock = 0.0;         // Clock at the previous update (seconds)
+      double travelling_start = 0.0;  // Time at which the travelling started
+      bool travelling_reset = true;   // Travelling set : starts at the next update
+      float travelling_fov = 0.0f;  // Field of view at the start of the travelling
       int currentFieldRank = 0;
       int currentGeoPointsRank = 0;
       glm::mat4 MVP_R, MVP_L;

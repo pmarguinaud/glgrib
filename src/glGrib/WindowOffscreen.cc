@@ -25,10 +25,12 @@ void WindowOffscreen::run (class Shell * shell)
 {
   auto cg = getContext ();
   const auto & opts = getOptions ();
-  for (int i = 0; i < frames; i++)
+  // 0 : the whole timeline
+  const int n = frames > 0 ? frames : getScene ().getTimelineFrames ();
+  for (int i = 0; i < n; i++)
     {
       update ();
-      framebuffer (opts.offscreen.format);
+      framebuffer (opts.offscreen.format, i);
     }
   close ();
 }

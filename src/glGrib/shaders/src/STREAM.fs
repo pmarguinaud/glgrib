@@ -17,6 +17,8 @@ uniform bool motion = false;
 uniform float accelt = 10000.0f;
 uniform float nwaves = 10.0f;       // 10 waves over 1000km
 
+#include "light.h"
+
 void main ()
 {
   if (stream_vs.alpha == 0.0f)
@@ -43,5 +45,7 @@ void main ()
   
   color = rgba_[k];
 
+  if (light)
+    color.rgb = lightFactor (normalize (stream_vs.normal)) * color.rgb;
 }
 

@@ -2,7 +2,7 @@ glGribTk
 ========
 
 glgrib-tk is a Perl/Tk graphical interface to glgrib. It starts glgrib with the options given on
-its command line, through the Perl module glGrib::glfw, and shows one button per block of options
+its command line, through the Perl module glGrib::shell, and shows one button per block of options
 (field[0], coast, grid, view...). A button opens a panel with the options of the block; "Apply"
 sends the options changed with the shell command set, "Reload" reads them again, "Select" chooses
 the window.
@@ -24,7 +24,7 @@ glgrib-tk is built and installed with glgrib (CMake, or make at the top of the t
 
 DEPENDENCIES
 
-glGrib::glfw (src/perl5/glfw), Tk, Image::Magick, JSON, DBI and DBD::SQLite (palettes and
+glGrib::shell (src/perl5/glfw), Tk, Image::Magick, DBI and DBD::SQLite (palettes and
 colours of glGrib.db).
 
 COPYRIGHT AND LICENCE

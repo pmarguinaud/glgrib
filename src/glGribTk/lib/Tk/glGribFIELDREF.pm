@@ -57,7 +57,7 @@ sub selectField
       return;
     }
 
-  my @r = 'glGrib::glfw'->list ($file);
+  my @r = 'glGrib::shell'->list ($file);
 
   if (@r < 20)
     {

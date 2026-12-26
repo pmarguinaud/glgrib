@@ -65,7 +65,7 @@ sub getRGB
   my $file;
   if ($db)
     {
-      ($file) = 'glGrib::glfw'->resolve ('glGrib.db');
+      ($file) = 'glGrib::shell'->resolve ('glGrib.db');
       # Nothing : the glgrib window was closed
       return &Tk::glGrib::closed ($self) unless ($file);
     }

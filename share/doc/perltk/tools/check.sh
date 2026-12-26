@@ -1,6 +1,7 @@
 #!/bin/bash
 # Check the fixes K1-K6 of FIXES.md and the main window of KD1.md: runs the scenarios of
-# tkdrive.pl (run.sh) and greps their logs, and calls glGrib::glfw directly for the result of set.
+# tkdrive.pl (run.sh) and greps their logs, and calls glGrib::glfw directly for the result of set;
+# KD2 : kd2.pl and kd2.py check glGrib::shell, glGrib.shell and the aliases.
 # Run from the top of the source tree after the build (make, then make in src/perl5/glfw):
 #   share/doc/perltk/tools/check.sh OUTDIR
 # Environment (passed to run.sh):
@@ -228,6 +229,77 @@ then
   ko 'KD1 no list of blocks in glGribMainWindow.pm'
 else
   ok 'KD1 no list of blocks in glGribMainWindow.pm'
+fi
+
+# KD2 : glGrib::shell and glGrib.shell, and the aliases glGrib::glfw and glGrib.glfw (kd2.pl, kd2.py),
+# offscreen; Python : the module built by src/python3/glfw/makefile (PYDIR to give another one)
+kd2 ()
+{
+  local out=$1; shift
+  (cd $O && env -u DISPLAY GLGRIB_PREFIX=$G LD_LIBRARY_PATH=$G/lib MESA_SHADER_CACHE_DISABLE=true timeout 120 "$@" > $out.txt 2> $out.err)
+  if ! grep -q '^ok \|^FAILED ' $out.txt
+  then
+    ko "KD2 $(basename $out) : no result ($out.err)"
+  fi
+  cat $out.txt
+  fail=$((fail+$(grep -c '^FAILED ' $out.txt)))
+}
+kd2 $O/kd2_perl perl -I$GLFWDIR/blib/lib -I$GLFWDIR/blib/arch $T/kd2.pl
+PYDIR=${PYDIR:-$(ls -d $G/src/python3/glfw/build/lib.* 2> /dev/null | head -1)}
+if [ -n "$PYDIR" ] && ls $PYDIR/glGrib/_shell*.so > /dev/null 2>&1
+then
+  kd2 $O/kd2_python python3 -I $T/kd2.py $PYDIR
+else
+  echo "skip   KD2 Python (no glGrib._shell built in src/python3/glfw/build: make in src/python3/glfw)"
+fi
+if grep -q "glGrib::glfw" $G/src/glGribTk/lib/Tk/*.pm $G/src/glGribTk/bin/glgrib-tk
+then
+  ko 'KD2 the GUI uses glGrib::shell only'
+else
+  ok 'KD2 the GUI uses glGrib::shell only'
+fi
+
+# KD3 (a), KP6 : the MakeMaker build of glGrib::shell rebuilds shell.o when a header of glgrib
+# changes; in a copy of include/ and src/perl5/glfw under OUTDIR (the tree is not touched)
+K=$O/kp6
+\rm -rf $K
+mkdir -p $K/src/perl5
+cp -r $G/include $K/include
+ln -s $G/lib $K/lib
+(cd $G/src/perl5/glfw && git ls-files) | (cd $G/src/perl5/glfw && tar cf - -T -) | (mkdir -p $K/src/perl5/glfw && cd $K/src/perl5/glfw && tar xf -)
+if (cd $K/src/perl5/glfw && make > $K/build1.log 2>&1)
+then
+  n0=$(cd $K/src/perl5/glfw && make -n -f Makefile | grep -c ' shell\.c$')
+  touch $K/include/glGrib/Shell.h
+  n1=$(cd $K/src/perl5/glfw && make -n -f Makefile | grep -c ' shell\.c$')
+  if [ "$n0" == "0" ] && [ "$n1" != "0" ]
+  then
+    ok 'KP6 a changed header of glgrib rebuilds shell.o (MakeMaker)'
+  else
+    ko "KP6 a changed header of glgrib rebuilds shell.o (MakeMaker) : compilations before/after touch: $n0/$n1 ($K)"
+  fi
+else
+  ko "KP6 MakeMaker build of a copy of src/perl5/glfw ($K/build1.log)"
+fi
+if grep -q 'GLGRIB_PREFIX} ||=' $G/src/glGribTk/bin/glgrib-tk
+then
+  ko 'KP6 glgrib-tk does not set GLGRIB_PREFIX'
+else
+  ok 'KP6 glgrib-tk does not set GLGRIB_PREFIX'
+fi
+m=$(cd $G/src/glGribTk && for f in bin/* lib/Tk/*.pm; do grep -qx "$f" MANIFEST || echo $f; done)
+if [ -z "$m" ]
+then
+  ok 'KP6 MANIFEST of glGribTk complete'
+else
+  ko "KP6 MANIFEST of glGribTk complete : missing $m"
+fi
+m=$(cd $G/src/perl5/glfw && git ls-files | grep -vx 'makefile' | while read f; do grep -qx "$f" MANIFEST || echo $f; done)
+if [ -z "$m" ]
+then
+  ok 'KP6 MANIFEST of glGrib::shell complete'
+else
+  ko "KP6 MANIFEST of glGrib::shell complete : missing $m"
 fi
 
 echo "$fail failure(s)"

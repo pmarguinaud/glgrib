@@ -3,7 +3,6 @@ package Tk::glGrib;
 our $VERSION = 1.0;
 
 use strict;
-use JSON;
 use Storable;
 use Data::Dumper;
 use FileHandle;
@@ -207,7 +206,7 @@ our @BLOCKS;
 
 sub base
 {
-  my $list = &decode_json ('glGrib::glfw'->json ('+base', $_[0]));
+  my ($list) = 'glGrib::shell'->json ('+base', $_[0]);
   @BLOCKS = map { [substr ($_->[0], 2), $_->[4], $_->[2]] }
             grep { ($_->[1] eq 'BLOCK') && (scalar (@$_) > 4) } @$list;
   my $tree = &json2tree ($list);
@@ -228,15 +227,17 @@ sub error
   $d->destroy () if (&Exists ($d));
 }
 
-# Send options to glgrib (shell command set); when glgrib refuses them, nothing
-# is changed : show its message and return false
+# Send options to glgrib (shell command set); when glgrib refuses them, set dies
+# and nothing is changed : show its message and return false
 sub set
 {
   my ($w, @opts) = @_;
-  my ($error) = 'glGrib::glfw'->set (@opts);
+  my $ok = eval { 'glGrib::shell'->set (@opts); 1 };
+  my $error = $@;
   # The main window shows the files of the fields and geopoints
   $main->refresh () if ($main && &Exists ($main) && $main->can ('refresh'));
-  return 1 unless (defined ($error));
+  return 1 if ($ok);
+  chomp ($error);
   &error ($w, "glgrib refused the options, nothing was changed:\n\n$error");
   return 0;
 }
@@ -266,7 +267,7 @@ sub closed
   elsif ($answer eq 'Restart')
     {
       &destroyToplevel ();
-      eval { 'glGrib::glfw'->start (@start) };
+      eval { 'glGrib::shell'->start (@start) };
       &error ($main, "glgrib could not start again:\n\n$@") if ($@);
     }
 
@@ -277,8 +278,8 @@ sub closed
 sub getJson
 {
   my ($w, @args) = @_;
-  my ($json) = 'glGrib::glfw'->json (@args);
-  return &decode_json ($json) if (defined ($json) && length ($json));
+  my ($json) = 'glGrib::shell'->json (@args);
+  return $json if (defined ($json));
   return &closed ($w);
 }
 

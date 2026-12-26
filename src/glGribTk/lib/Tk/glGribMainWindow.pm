@@ -8,7 +8,7 @@ use File::Basename;
 use Tk::LabFrame;
 use Tk::Spinbox;
 
-use glGrib::glfw;
+use glGrib::shell;
 use Tk::glGrib;
 use Tk::glGrib_Panel;
 
@@ -26,7 +26,7 @@ sub populate
 
   my $opts = delete $args->{'-opts'};
 
-  'glGrib::glfw'->start (@$opts);
+  'glGrib::shell'->start (@$opts);
   # To start glgrib again if its window is closed
   &Tk::glGrib::setMain ($self, @$opts);
 
@@ -220,7 +220,7 @@ sub refresh
   for my $stem (@{ $self->{glGrib}{stems} })
     {
       my $name = $self->indexed ($stem);
-      my (undef, @path) = eval { 'glGrib::glfw'->get ("--$name.path") };
+      my (undef, @path) = eval { 'glGrib::shell'->get ("--$name.path") };
       @path = grep { defined ($_) && length ($_) } @path;
       $self->{glGrib}{file}{$stem} = @path ? &basename ($path[0]) . ((@path > 1) ? ' ...' : '') : '(empty)';
     }
@@ -335,7 +335,7 @@ sub select : method
 
   my $button = $self->{glGrib}{select};
 
-  my @w = 'glGrib::glfw'->window ();
+  my @w = 'glGrib::shell'->window ();
 
   # No window : the glgrib window was closed
   return &Tk::glGrib::closed ($self) unless (@w);
@@ -362,7 +362,7 @@ sub selectPost
 {
   my ($self, $rank) = @_;
 
-  'glGrib::glfw'->window ($rank);
+  'glGrib::shell'->window ($rank);
   $self->{glGrib}{window} = $rank;
   $self->title ("glgrib-tk (window #$rank)");
 
@@ -387,15 +387,15 @@ sub clone
 {
   my ($self) = @_;
 
-  my @before = 'glGrib::glfw'->window ();
+  my @before = 'glGrib::shell'->window ();
 
   # No window : the glgrib window was closed
   return &Tk::glGrib::closed ($self) unless (@before);
 
-  'glGrib::glfw'->clone ();
+  'glGrib::shell'->clone ();
 
   my %before = map { ($_, 1) } @before;
-  my ($new) = grep { ! $before{$_} } 'glGrib::glfw'->window ();
+  my ($new) = grep { ! $before{$_} } 'glGrib::shell'->window ();
 
   return unless (defined ($new));
 
@@ -445,7 +445,7 @@ sub quit
 
   $self->destroy ();
 
-  'glGrib::glfw'->stop ();
+  'glGrib::shell'->stop ();
 
   exit (0);
 }

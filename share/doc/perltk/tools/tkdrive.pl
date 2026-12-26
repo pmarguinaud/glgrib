@@ -18,6 +18,9 @@ use Time::HiRes qw (time sleep);
 use JSON;
 use Tk;
 use Tk::glGribMainWindow;
+# The scenarios call glgrib through glGrib::glfw (the alias of glGrib::shell since KD2), so that
+# they also run with the Tk modules and the module of former branches (TKLIB, GLFWDIR)
+use glGrib::glfw;
 
 my ($out, $scenario, @opts) = @ARGV;
 

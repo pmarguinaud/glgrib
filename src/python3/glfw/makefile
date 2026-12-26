@@ -1,6 +1,8 @@
 
 TOP=../../..
 
+.PHONY: all install build clean
+
 all: build
 
 install:

@@ -37,7 +37,7 @@ my $debian = $ENV{DEB_BUILD_ARCH};
 (
   NAME              => 'glGribTk',
   VERSION_FROM      => 'lib/Tk/glGrib.pm', 
-  PREREQ_PM         => {'glGrib::glfw' => '0.01', 'Tk' => '804.035', 'Image::Magick' => '6.9.11', 'DBI' => '1.643', 'JSON' => '4.03', 'DBD::SQLite' => 1.66}, 
+  PREREQ_PM         => {'glGrib::shell' => '0.02', 'Tk' => '804.035', 'Image::Magick' => '6.9.11', 'DBI' => '1.643', 'DBD::SQLite' => 1.66}, 
   ABSTRACT_FROM     => 'bin/glgrib-tk', 
   AUTHOR            => 'Philippe MARGUINAUD <pmarguinaud@hotmail.com>',
   EXE_FILES         => [ <bin/*> ],

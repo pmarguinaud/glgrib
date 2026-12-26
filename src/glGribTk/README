@@ -2,7 +2,7 @@ glGribTk
 ========
 
 glgrib-tk is a Perl/Tk graphical interface to glgrib. It starts glgrib with the options given on
-its command line, through the Perl module glGrib::glfw, and shows one button per block of options
+its command line, through the Perl module glGrib::shell, and shows one button per block of options
 (field[0], coast, grid, view...). A button opens a panel with the options of the block; "Apply"
 sends the options changed with the shell command set, "Reload" reads them again, "Select" chooses
 the window.
@@ -14,6 +14,15 @@ From the source tree, after the build (make at the top of the tree) :
   cd src/glGribTk
   ./tk.sh --field[0].path ../../share/glgrib/testdata/t1798/Z.grb
 
+or from anywhere, with the modules of the tree ($SRC is the top of the source tree):
+
+  perl -I$SRC/src/perl5/glfw/blib/lib -I$SRC/src/perl5/glfw/blib/arch -I$SRC/src/glGribTk/lib \
+    $SRC/src/glGribTk/bin/glgrib-tk --field[0].path $SRC/share/glgrib/testdata/t1798/Z.grb
+
+glgrib-tk finds the data of glgrib (shaders, glGrib.db...) under GLGRIB_PREFIX when it is set,
+otherwise under the prefix glGrib::shell was built with (the source tree for make, the install
+prefix for CMake).
+
 INSTALLATION
 
 glgrib-tk is built and installed with glgrib (CMake, or make at the top of the tree). By hand :
@@ -22,9 +31,15 @@ glgrib-tk is built and installed with glgrib (CMake, or make at the top of the t
    make
    make install
 
+With a CMake install in a prefix other than /usr, the Perl modules (Tk::glGrib*, glGrib::shell)
+go to <prefix>/lib/perl5, which Perl does not search: set PERL5LIB, for instance
+
+   export PERL5LIB=/opt/glgrib/lib/perl5
+   /opt/glgrib/bin/glgrib-tk
+
 DEPENDENCIES
 
-glGrib::glfw (src/perl5/glfw), Tk, Image::Magick, JSON, DBI and DBD::SQLite (palettes and
+glGrib::shell (src/perl5/glfw), Tk, Image::Magick, DBI and DBD::SQLite (palettes and
 colours of glGrib.db).
 
 COPYRIGHT AND LICENCE

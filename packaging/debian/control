@@ -202,12 +202,14 @@ Depends: ${shlibs:Depends},
          glgrib-backend-glfw (= ${binary:Version}) | glgrib-backend-egl (= ${binary:Version}),
          glgrib-shaders,
          glgrib-data
+Recommends: libjson-xs-perl
 Description: Display GRIB2 fields using OpenGL (glgrib Perl bindings)
- glGrib::glfw is a module providing full access to glgrib capabilities
- to the Perl interpreter.
+ glGrib::shell is a module providing full access to glgrib capabilities
+ (the commands of its shell) to the Perl interpreter. glGrib::glfw, its
+ former name, is kept for one release with its former behaviour.
 
 Package: glgrib-tk
-Architecture: any
+Architecture: all
 Depends: ${misc:Depends},
          ${perl:Depends},
          libglgrib-glfw-perl,
@@ -215,7 +217,6 @@ Depends: ${misc:Depends},
          perl-tk,
          libimage-magick-perl,
          libdbi-perl,
-         libjson-perl,
          libdbd-sqlite3-perl 
 Description: Display GRIB2 fields using OpenGL (Perl/Tk interface)
  This package offers full access to glgrib capabilities through a Perl/Tk
@@ -232,5 +233,6 @@ Depends: ${shlibs:Depends},
          glgrib-shaders,
          glgrib-data
 Description: Display GRIB2 fields using OpenGL (glgrib Python3 bindings)
- glGrib.glfw is a module providing full access to glgrib capabilities
- to the Python interpreter.
+ glGrib.shell is a module providing full access to glgrib capabilities
+ (the commands of its shell) to the Python interpreter. glGrib.glfw, its
+ former name, is kept for one release with its former behaviour.

@@ -60,6 +60,9 @@ public:
     // Windows cloned, closed or cleared before the next command (clone, close, clear)
     bool deferred;
     method_t run, process;
+    // The command has a result (printed by the shell, returned by the bindings);
+    // the result of set is the message of glgrib when it refuses the options
+    bool result () const { return process != nullptr; }
   };
   static const std::vector<command_t> & getCommands ();
   // Help of the commands (help without argument), and for the man page

@@ -138,6 +138,17 @@ std::string getBackendReport ()
        + "Backends available: " + available + "\n" + missing;
 }
 
+std::string getKeysHelp ()
+{
+  const Plugin & p = load ("glfw");
+  if (! p.create)
+    throw std::runtime_error ("Backend glfw not available: " + p.error);
+  Backend * b = p.create ();
+  std::string help = b->getKeysHelp ();
+  delete b;
+  return help;
+}
+
 void startBackend (const OptionsRender & opts)
 {
   if (backend != nullptr)

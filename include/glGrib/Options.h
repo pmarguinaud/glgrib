@@ -1699,7 +1699,6 @@ public:
     DESC (opengl.version,        OpenGL version);
     INCLUDE (offscreen);
     DESC (info.on,               Show hardware info);
-    DESC_H (fixlandscape.on,     Fix landscape position);
 
     BLOC (position,              Window position);
     DESC (position.x,            Window x position);
@@ -1739,10 +1738,6 @@ public:
     float version = 4.5;
   } opengl;
   OptionsOffscreen offscreen;
-  struct
-  {
-    bool on = false;
-  } fixlandscape;
   struct
   {
     bool on = false;

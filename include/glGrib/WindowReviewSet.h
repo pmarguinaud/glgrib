@@ -19,6 +19,7 @@ public:
   void updateWindows () override;
 private:
   Container * cont = nullptr;
+  Render * gwindow = nullptr; // The window of the review, nullptr once closed
   std::string ext = "";
 };
 

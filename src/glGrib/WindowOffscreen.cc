@@ -8,10 +8,18 @@ namespace glGrib
 WindowOffscreen::WindowOffscreen (const Options & _opts) 
 {
   create (_opts);
-  auto cg = getContext ();
-  getScene ().setup (_opts);
-  reSize (getOptions ().width, getOptions ().height);
-  frames = _opts.render.offscreen.frames;
+  try
+    {
+      auto cg = getContext ();
+      getScene ().setup (_opts);
+      reSize (getOptions ().width, getOptions ().height);
+    }
+  catch (...)
+    {
+      // ~WindowOffscreen is not called
+      destroy ();
+      throw;
+    }
 }
 
 void WindowOffscreen::setHints ()
@@ -23,14 +31,9 @@ void WindowOffscreen::setHints ()
 
 void WindowOffscreen::run (class Shell * shell)
 {
+  // Review, diff or frames of the scene, as Batch (EGL)
   auto cg = getContext ();
-  const auto & opts = getOptions ();
-  for (int i = 0; i < frames; i++)
-    {
-      update ();
-      framebuffer (opts.offscreen.format);
-    }
-  close ();
+  renderOffscreen ();
 }
 
 }

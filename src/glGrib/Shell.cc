@@ -113,7 +113,9 @@ void Shell::do_goto (const std::vector<std::string> & args, Render * gwindow)
   geometry->index2latlon (gridpoint, &lat, &lon);
   view_opts.lat = lat * rad2deg;
   view_opts.lon = lon * rad2deg;
-  view.setOptions (view_opts);
+  // Through the scene : what depends on the view is rebuilt, and the other windows 
+  // follow (diff mode, master window)
+  scene.setViewOptions (view_opts);
 }
 
 // pick LAT LON : report of the observation of the current geopoints nearest to this position
@@ -466,6 +468,13 @@ void Shell::execute (const std::vector<std::string> & args)
   glGribShellIfCommand (0, pick);
 
 #undef glGribShellIfCommand
+
+  // Render on demand (WP17) : a command may change any window; wake the main thread if it
+  // waits for events
+  for (auto w : *wset)
+    w->setDirty ();
+  if (! wset->empty ())
+    (*wset->begin ())->wake ();
 
 }
 

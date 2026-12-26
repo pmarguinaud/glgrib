@@ -32,6 +32,8 @@ public:
   // the first one; make it current (if it exists), for glStop to delete the
   // objects of the caches (programs, geometries, fonts)
   virtual void makeRootCurrent () = 0;
+  // Help of the keys and mouse of interactive renders (glgrib --help-keys)
+  virtual std::string getKeysHelp () { return ""; }
 };
 
 // The backend started by glStart; nullptr before glStart and after glStop
@@ -46,6 +48,8 @@ void stopBackend ();
 // Directory of the plugins, and a report of the known ones (found, or why not)
 std::string getBackendDirectory ();
 std::string getBackendReport ();
+// Help of the keys, from the glfw plugin
+std::string getKeysHelp ();
 
 // Version of the interface between libglGrib.so and the plugins; the plugins use
 // glGrib's C++ classes, and must come from the same build as libglGrib.so

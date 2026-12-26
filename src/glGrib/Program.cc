@@ -23,7 +23,8 @@ namespace glGrib
 namespace
 {
 typedef std::map<std::string,std::unique_ptr<Program>> name2prog_t;
-name2prog_t name2prog;
+// Never destroyed at exit, where no context is current : cleared by glStop, in the root context
+name2prog_t & name2prog = * new name2prog_t ();
 
 // The program of the last call to use (for messages)
 const Program * current = nullptr;

@@ -18,6 +18,21 @@ int main (int argc, const char * argv[])
       return 0;
     }
 
+  // glgrib --help-keys : keys, mouse and scroll of the windows
+  if ((argc == 2) && (strcmp (argv[1], "--help-keys") == 0))
+    {
+      try
+        {
+          std::cout << glGrib::getKeysHelp ();
+        }
+      catch (const std::exception & e)
+        {
+          std::cerr << e.what () << std::endl;
+          return 1;
+        }
+      return 0;
+    }
+
   // glgrib-glfw and glgrib-egl (links to glgrib) select their backend by default
   const char * name = strrchr (argv[0], '/');
   name = name ? name + 1 : argv[0];
@@ -40,38 +55,43 @@ int main (int argc, const char * argv[])
       return 1;
     }
 
-  // A context too old or too limited (glCheckVersion) : message and failure
+  // Errors (context too old or too limited (glCheckVersion), wrong --diff.path or --review.path,
+  // window creation, field with --fatal.on...) : message and failure, instead of std::terminate
   glGrib::WindowSet * wset = nullptr;
+  glGrib::ShellRegular & shell = glGrib::ShellRegular::getInstance ();
+  int status = 0;
+
   try
     {
       wset = glGrib::WindowSet::create (opts);
+
+      if (opts.shell.on)
+        {
+          shell.setup (opts.shell);
+          shell.start (wset);
+          if (! shell.isSynchronous ())
+            wset->run (&shell);
+        }
+      else
+        {
+          wset->run ();
+        }
+
+      shell.wait ();
     }
   catch (const std::exception & e)
     {
       std::cerr << e.what () << std::endl;
-      return 1;
-    }
-  glGrib::ShellRegular & shell = glGrib::ShellRegular::getInstance ();
-
-  if (opts.shell.on)
-    {
-      shell.setup (opts.shell);
-      shell.start (wset);
-      if (! shell.isSynchronous ())
-        wset->run (&shell);
-    }
-  else
-    {
-      wset->run ();
+      status = 1;
     }
 
-  shell.wait ();
-
-  delete wset;
+  // After an error, the shell thread may still use the window set : leave it
+  if (status == 0)
+    delete wset;
 
   glGrib::glStop ();
 
-  return 0;
+  return status;
 }
 
 

@@ -7,16 +7,12 @@ flat in float pointRad;
 out vec4 color;
 
 uniform vec4 color0;
-uniform float palmin;
-uniform float palmax;
 
 uniform bool lcolor0;
 
 
 void main()
 {
-  float rgba_size2 = float (rgba_size - 2);
-
   if (lcolor0)
     {
       color.r = color0.r;
@@ -26,13 +22,7 @@ void main()
     }
   else
     {
-      // A single value (palmax == palmin) takes the first colour
-      float x = palmax > palmin ? (pointVal - palmin) / (palmax - palmin) : 0.0f;
-      int pal = max (1, min (int (1 + rgba_size2 * x), rgba_size-1));
-      color.r = rgba_[pal].r;
-      color.g = rgba_[pal].g;
-      color.b = rgba_[pal].b;
-      color.a = rgba_[pal].a;
+      color = paletteColor (pointVal);
     }
   if (color.r == 0. && color.g == 0. 
    && color.b == 0. && color.a == 0.)

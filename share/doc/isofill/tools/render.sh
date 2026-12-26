@@ -22,7 +22,7 @@ R ()
 # Test isofill of the test suite : the two passes
 ISO='--field[0].path share/glgrib/testdata/wind+temp/t1798/S105TEMPERATURE.grb --field[0].type ISOFILL
   --field[0]-{ --palette.min 294 --palette.max 296 --user_pref.off --isofill.min 294 --isofill.max 296
-  --palette.name cold_hot_temp }- --view.lat 2.32 --view.lon 14.12 --view.fov 0.5 --render.width 1200'
+  --palette.name cold_hot }- --view.lat 2.32 --view.lon 14.12 --view.fov 0.5 --render.width 1200'
 R zoom_both $ISO
 GLGRIB_ISOFILL_SKIP=2 R zoom_p1 $ISO
 GLGRIB_ISOFILL_SKIP=1 R zoom_p2 $ISO
@@ -33,7 +33,7 @@ GLGRIB_ISOFILL_GPU=1 R zoom_gpu $ISO
 F=share/glgrib/testdata/wind+temp/t1798/S105TEMPERATURE.grb
 L="294.2 294.4 294.6 294.8 295 295.2 295.4 295.6 295.8"
 R withcontour --field[0].path $F --field[0].type ISOFILL --field[0]-{ --palette.min 294 --palette.max 296 --user_pref.off \
-  --palette.name cold_hot_temp --isofill.levels $L }- --field[1].path $F --field[1].type CONTOUR --field[1].scale 1.001 \
+  --palette.name cold_hot --isofill.levels $L }- --field[1].path $F --field[1].type CONTOUR --field[1].scale 1.001 \
   --field[1].palette.colors black --field[1].user_pref.off --field[1].contour.levels $L \
   --view.lat 2.32 --view.lon 14.12 --view.fov 0.5 --render.width 1200
 
@@ -41,7 +41,7 @@ R withcontour --field[0].path $F --field[0].type ISOFILL --field[0]-{ --palette.
 for L in "294.5 295 295.5" "294.5 295.5 295"
 do
   R unsorted_${L// /_} --field[0].path $F --field[0].type ISOFILL --field[0]-{ --palette.min 294 --palette.max 296 \
-    --user_pref.off --palette.name cold_hot_temp --isofill.levels $L }- --view.lat 2.32 --view.lon 14.12 --view.fov 0.5 \
+    --user_pref.off --palette.name cold_hot --isofill.levels $L }- --view.lat 2.32 --view.lon 14.12 --view.fov 0.5 \
     --render.width 600 --render.height 400
 done
 

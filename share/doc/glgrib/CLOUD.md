@@ -8,8 +8,8 @@
     share/glgrib/testdata/t1198c2.2/SURFNEBUL.MOYENN.grb --field[2].path 
     share/glgrib/testdata/t1198c2.2/SURFNEBUL.HAUTE.grb --field[0].scale 
     1.03 --field[1].scale 1.04 --field[2].scale 1.05 
-    --field[0].palette.name cloud --field[1].palette.name cloud 
-    --field[2].palette.name cloud 
+    --field[0].palette.name cloud_auto --field[1].palette.name cloud_auto 
+    --field[2].palette.name cloud_auto 
 ```
 ## Clouds, 3 layers, t1798c2.2 -- t1798_3l
 ![](samples/t1798_3l/TEST_0000.png)
@@ -20,8 +20,8 @@
     --field[1].path share/glgrib/testdata/t1798/SURFNEBUL.MOYENN.grb 
     --field[2].path share/glgrib/testdata/t1798/SURFNEBUL.HAUTE.grb 
     --field[0].scale 1.03 --field[1].scale 1.04 --field[2].scale 1.05 
-    --field[0].palette.name cloud --field[1].palette.name cloud 
-    --field[2].palette.name cloud 
+    --field[0].palette.name cloud_auto --field[1].palette.name cloud_auto 
+    --field[2].palette.name cloud_auto 
 ```
 ## Temperature field on Europe, over global cloud fields -- eurat01
 ![](samples/eurat01/TEST_0000.png)

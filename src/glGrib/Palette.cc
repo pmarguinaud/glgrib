@@ -3,9 +3,13 @@
 #include "glGrib/Resolve.h"
 #include "glGrib/SQLite.h"
 
+#include <algorithm>
 #include <iostream>
-#include <fstream>
 #include <cmath>
+#include <map>
+#include <mutex>
+#include <stdexcept>
+#include <string>
 
 
 namespace glGrib
@@ -17,18 +21,10 @@ namespace
 class hsva_t
 {
 public:
-  hsva_t (float _h, float _s, float _v, float _a) 
+  hsva_t (float _h, float _s, float _v, float _a)
      : h (_h), s (_s), v (_v), a (_a) {}
   float h, s, v, a;
-  friend std::ostream & operator << (std::ostream & os, const hsva_t & hsva)
-  {
-    os << " h = " << hsva.h << " s = " << hsva.s 
-       << " v = " << hsva.v << " a = " << hsva.a 
-       << std::endl;
-    return os;
-  }
 };
-
 
 const hsva_t rgba2hsva (const OptionColor & rgba)
 {
@@ -42,29 +38,32 @@ const hsva_t rgba2hsva (const OptionColor & rgba)
   if (max == min)
     h = 0.0f;
   else if (max == r)
-    h = fmod (60.0f * (g - b) / (max - min) + 360.0f, 360.0f);
+    h = std::fmod (60.0f * (g - b) / (max - min) + 360.0f, 360.0f);
   else if (max == g)
     h =       60.0f * (b - r) / (max - min) + 120.0f;
-  else if (max == b)
+  else
     h =       60.0f * (r - g) / (max - min) + 240.0f;
 
-  if (max == 0.0f)
-    s = 0.;
-  else
-    s = 1.0f - min / max;
-  
+  s = max == 0.0f ? 0.0f : 1.0f - min / max;
   v = max;
 
   return hsva_t (h, s, v, a);
 }
 
+int to255 (float x)
+{
+  return std::max (0, std::min (255, static_cast<int> (std::lround (255.0f * x))));
+}
 
 const OptionColor hsva2rgba (const hsva_t & hsva)
 {
-  float h = hsva.h, s = hsva.s, v = hsva.v, a = hsva.a;
+  float s = hsva.s, v = hsva.v, a = hsva.a;
 
-  int hi = int (h / 60.0f) % 6;
-  float f = h / 60 - float (hi);
+  // Hue in [0, 360) : fmod keeps the sign of negative hues
+  float h = hsva.h - 360.0f * std::floor (hsva.h / 360.0f);
+
+  int hi = std::min (5, std::max (0, static_cast<int> (h / 60.0f)));
+  float f = h / 60.0f - float (hi);
 
   float l = v * (1.0f - s);
   float m = v * (1.0f - f * s);
@@ -82,183 +81,263 @@ const OptionColor hsva2rgba (const hsva_t & hsva)
       case 5: r = v; g = l; b = m; break;
     }
 
-  return OptionColor (int (255.0f * r), int (255.0f * g), 
-		              int (255.0f * b), int (255.0f * a));
+  return OptionColor (to255 (r), to255 (g), to255 (b), to255 (a));
 }
 
-}
-
-Palette::Palette (const OptionsPalette & o,  
-                  float min, float max)
+const glm::vec4 toVec4 (const OptionColor & c)
 {
-  createByOpts (o, min, max);
-  computergba_255 ();
+  return glm::vec4 (c.r / 255.0f, c.g / 255.0f, c.b / 255.0f, c.a / 255.0f);
 }
 
-void Palette::createValueLinearRange (const float min, const float max, const int n)
+// b * w + a * (1 - w)
+const glm::vec4 mix (const OptionColor & a, const OptionColor & b, float w)
 {
-  std::vector<float> values;
-  
+  return toVec4 (a) * (1.0f - w) + toVec4 (b) * w;
+}
+
+const std::vector<float> linearRange (const float min, const float max, const int n)
+{
+  std::vector<float> values (n);
   for (int i = 0; i < n; i++)
     {
-      float a = static_cast<float> (i) / static_cast<float> (n-1);
-      values.push_back (a * max + (1.0f - a) * min);
+      float a = static_cast<float> (i) / static_cast<float> (n - 1);
+      values[i] = a * max + (1.0f - a) * min;
     }
-  
-  opts.values = values;
+  return values;
 }
 
-void Palette::createRainbow ()
+// Colours of a palette, read once from table PALETTES of glGrib.db (the
+// first one for missing values); default, cold_hot and cloud_auto are rows
+// of that table too. none (no palette : points drawn with one colour) takes
+// the colours of default
+
+const std::vector<OptionColor> namedColors (const std::string & name)
 {
-  hsva_t hsva1 = rgba2hsva (opts.colors.front ());
-  hsva_t hsva2 = rgba2hsva (opts.colors.back  ());
-  
+  static std::mutex mutex;
+  static std::map<std::string,std::vector<OptionColor>> cache;
+
+  std::lock_guard<std::mutex> lock (mutex);
+
+  const std::string key = name == "none" ? "default" : name;
+
+  auto it = cache.find (key);
+  if (it != cache.end ())
+    return it->second;
+
   std::vector<OptionColor> colors;
-  
-  colors.push_back (opts.colors.front ());
-  
-  float h1 = hsva1.h, h2 = hsva2.h;
-  
-  if (opts.rainbow.direct.on)
-    while (h2 < h1)
-      h2 += 360.f;
-  else
-    while (h2 > h1)
-      h2 -= 360.0f;
-  
-  
-  const int n = opts.values.size ();
-  for (int i = 1; i < n-2; i++)
+
+  SQLite db (Resolve ("glGrib.db"));
+  SQLite::stmt st = db.prepare ("SELECT hexa FROM PALETTES WHERE name = ?;");
+  st.bindall (&key);
+
+  std::string hexa;
+
+  if (! st.fetchRow (&hexa))
+    throw std::runtime_error ("Unknown palette " + key + " : not in table PALETTES of glGrib.db");
+
+  for (size_t i = 0; 8 * i + 7 < hexa.length (); i++)
     {
-      float c = float (i) / float (n-2);
-      float h = fmod (h1 * (1.0f - c) + h2 * c, 360.0f);
-      float s = hsva1.s * (1.0f - c) + hsva2.s * c;
-      float v = hsva1.v * (1.0f - c) + hsva2.v * c;
-      float a = hsva1.a * (1.0f - c) + hsva2.a * c;
-      hsva_t hsva (h, s, v, a);
-      OptionColor color = hsva2rgba (hsva);
-      colors.push_back (color);
+      int r, g, b, a;
+      if (sscanf (&hexa[8*i], "%2x%2x%2x%2x", &r, &g, &b, &a) != 4)
+        throw std::runtime_error ("Cannot parse colours of palette " + key + " in glGrib.db");
+      colors.push_back (OptionColor (r, g, b, a));
     }
-  
-  colors.push_back (opts.colors.back ());
-  
-  opts.colors = colors;
+  if (colors.size () < 2)
+    throw std::runtime_error ("Palette " + key + " of glGrib.db has no colour");
+
+  cache.insert (std::make_pair (key, colors));
+
+  return colors;
 }
 
-void Palette::createGradient ()
+const std::string str (size_t n)
 {
-  size_t j = 0;
-  for (int i = 1; i < opts.ncolors-1; i++)
-    {
-      float val = (i-1) * (opts.max - opts.min) / static_cast<float> (opts.ncolors - 1) 
-               + opts.min;
-      while (j < opts.values.size ())
-        {
-          if (val < opts.values[j])
-            break;
-          j++;
-        }
-      if (j >= opts.values.size ())
-        rgba.push_back (opts.colors.back ());
-      else if (j == 0)
-        rgba.push_back (opts.colors.front ());
-      else
-        {
-          OptionColor c;
-          int ia = j-1, ib = j+0;
-          float vala = opts.values[ia], valb = opts.values[ib];
-          float b = (val - vala) / (valb - vala), a = 1.0 - b;
-          c.r = a * opts.colors[ia].r + b * opts.colors[ib].r;
-          c.g = a * opts.colors[ia].g + b * opts.colors[ib].g;
-          c.b = a * opts.colors[ia].b + b * opts.colors[ib].b;
-          c.a = a * opts.colors[ia].a + b * opts.colors[ib].a;
-          rgba.push_back (c);
-        }
-    }
+  return std::to_string (n);
 }
 
-void Palette::createDiscrete ()
-{
-  size_t j = 0;
-  for (int i = 1; i < opts.ncolors; i++)
-    {
-      float val = (i-1) * (opts.max - opts.min) 
-                / static_cast<float> (opts.ncolors-2) 
-                + opts.min;
-      while (j < opts.values.size ())
-        {
-          if (val < opts.values[j])
-            break;
-          j++;
-        }
-      if (j >= opts.values.size ())
-        rgba.push_back (opts.colors.back ());
-      else
-        rgba.push_back (opts.colors[j-1]);
-    }
 }
 
-void Palette::createByOpts (const OptionsPalette & o,  
-                                    const float min, const float max)
+Palette::Palette (const OptionsPalette & o, float min, float max) : opts (o)
 {
-  if (o.colors.size () != 0)
+  checkOptions ();
+
+  // User range if given, else range of the field
+  if (isDefaultMin (opts.min))
+    opts.min = min;
+  if (isDefaultMax (opts.max))
+    opts.max = max;
+
+  if (opts.colors.size () == 0)
     {
-      opts = o;
-
-      rgba_mis = OptionColor (0, 0, 0, 0);
-
-      if (opts.fixed.on)
-        {
-          opts.ncolors = 1 + opts.colors.size ();
-          rgba = opts.colors;
-          setMinMax (opts.values.front (), opts.values.back ());
-        }
-      else
-        {
-          if (opts.values.size () == 0)
-            {
-              setMinMax (min, max);
-              createValueLinearRange (opts.min, opts.max, opts.colors.size () + 1);
-            }
-          else
-            {
-              setMinMax (opts.values.front (), opts.values.back ());
-            }
-
-          // Generate values
-          if (opts.generate.on)
-            createValueLinearRange (opts.values.front (), 
-                                    opts.values.back (), 
-                                    opts.generate.levels);
-          
-          // Generate rainbow (HSV rotation)
-          if (opts.rainbow.on)
-            createRainbow ();
-
-          // Generate gradient
-          if (opts.values.size () == opts.colors.size ())
-            createGradient ();
-          else
-          // Discrete palette
-            createDiscrete ();
-        }
-    }
-  else
-    {
-      // Named palettes are built on the user range when it is given
-      float pmin = isDefaultMin (o.min) ? min : o.min;
-      float pmax = isDefaultMax (o.max) ? max : o.max;
-      widenRange (&pmin, &pmax);
-      createByName (o.name, pmin, pmax);
-      opts = o;
+      // Named palette : colours evenly spread over the range; the user
+      // values serve only as labels of the colour bar
+      colors = namedColors (opts.name);
+      rgba_mis = colors[0];
+      colors.erase (colors.begin ());
+      values = opts.values;
+      if (opts.reverse.on)
+        std::reverse (colors.begin (), colors.end ());
+      widenRange (&opts.min, &opts.max);
+      createTable (true);
+      return;
     }
 
-  setMinMax (min, max);
+  colors = opts.colors;
+  values = opts.values;
+
+  // Thresholds evenly spaced over the range, one class per colour
+  if (values.size () == 0)
+    values = linearRange (opts.min, opts.max, colors.size () + 1);
+
+  // Generate values
+  if (opts.generate.on)
+    values = linearRange (values.front (), values.back (), opts.generate.levels);
+
+  // Generate rainbow (HSV rotation)
+  if (opts.rainbow.on)
+    createRainbow ();
+
+  // More colours than classes : the last ones are not used
+  if ((! opts.fixed.on) && (values.size () >= 2) && (values.size () < colors.size ()))
+    {
+      std::cerr << "Warning : palette with " << colors.size () << " colours and " << values.size () 
+                << " values; the last " << colors.size () - values.size () + 1 << " colours are not used" << std::endl;
+      colors.resize (values.size () - 1);
+    }
+
+  const size_t nc = colors.size (), nv = values.size ();
+
+  if (opts.fixed.on && (nv != nc + 1))
+    throw std::runtime_error ("Fixed palette : " + str (nc) + " colours need " + str (nc + 1) 
+                            + " values, not " + str (nv));
+  if ((nv != nc) && (nv != nc + 1))
+    throw std::runtime_error ("Palette : " + str (nc) + " colours need " + str (nc) + " values (gradient) or " 
+                            + str (nc + 1) + " values (classes), not " + str (nv));
+  for (size_t i = 1; i < nv; i++)
+    if (values[i] < values[i-1])
+      throw std::runtime_error ("Palette : values must be in increasing order");
+
+  if (opts.reverse.on)
+    std::reverse (colors.begin (), colors.end ());
+
+  // Range of the thresholds, unless given by the user
+  if (isDefaultMin (o.min))
+    opts.min = values.front ();
+  if (isDefaultMax (o.max))
+    opts.max = values.back ();
+
+  // Classes : one entry per class, looked up with the thresholds; values 
+  // below the first threshold take the first colour, above the last the last
+  exact = nv == nc + 1;
+
+  if (exact)
+    {
+      rgba.resize (1 + nc);
+      rgba[0] = toVec4 (rgba_mis);
+      for (size_t i = 0; i < nc; i++)
+        rgba[1+i] = toVec4 (colors[i]);
+      return;
+    }
 
   // A constant field: the range is widened so that the field takes
   // the colour of the middle of the palette
-  if (! opts.fixed.on)
-    widenRange (&opts.min, &opts.max);
+  widenRange (&opts.min, &opts.max);
+
+  createTable (false);
+}
+
+void Palette::checkOptions () const
+{
+  if (opts.fixed.on && (opts.colors.size () == 0))
+    throw std::runtime_error ("Fixed palette : colours are needed");
+  if (opts.rainbow.on && (opts.colors.size () == 0))
+    throw std::runtime_error ("Rainbow palette : colours are needed");
+  if (opts.generate.on && (opts.colors.size () > 0) && (! opts.rainbow.on))
+    {
+      size_t nc = opts.colors.size (), nv = opts.generate.levels;
+      if ((nv != nc) && (nv != nc + 1))
+        throw std::runtime_error ("Palette : generate.levels " + str (nv) + " needs rainbow.on, or "
+                                + str (nv - 1) + " or " + str (nv) + " colours, not " + str (nc));
+    }
+}
+
+// Rainbow : colours between the first and the last colour, by interpolation
+// of hue, saturation, value and alpha; the hue goes up (direct) or down
+
+void Palette::createRainbow ()
+{
+  hsva_t hsva1 = rgba2hsva (colors.front ());
+  hsva_t hsva2 = rgba2hsva (colors.back  ());
+
+  float h1 = hsva1.h, h2 = hsva2.h;
+
+  if (opts.rainbow.direct.on)
+    while (h2 < h1)
+      h2 += 360.0f;
+  else
+    while (h2 > h1)
+      h2 -= 360.0f;
+
+  // One colour per class; with two thresholds, a continuous rainbow (gradient)
+  const int nv = values.size ();
+  const int n = nv > 2 ? nv - 1 : 64;
+
+  std::vector<OptionColor> rainbow (n);
+
+  for (int i = 0; i < n; i++)
+    {
+      float c = n > 1 ? float (i) / float (n - 1) : 0.0f;
+      float h = h1 * (1.0f - c) + h2 * c;
+      float s = hsva1.s * (1.0f - c) + hsva2.s * c;
+      float v = hsva1.v * (1.0f - c) + hsva2.v * c;
+      float a = hsva1.a * (1.0f - c) + hsva2.a * c;
+      rainbow[i] = hsva2rgba (hsva_t (h, s, v, a));
+    }
+
+  rainbow.front () = colors.front ();
+  rainbow.back () = colors.back ();
+
+  if (nv <= 2)
+    values = linearRange (values.front (), values.back (), n);
+
+  colors = rainbow;
+}
+
+// Table of a palette without classes : entry k (1 .. n-1) stands for
+// the class [(k-1)/(n-1), k/(n-1)) of the range
+// stretch : colours evenly spread from min to max (named palettes)
+// otherwise : values are the positions of the colours (gradient)
+
+void Palette::createTable (bool stretch)
+{
+  const int n = opts.ncolors;
+  const int nc = colors.size ();
+
+  rgba.resize (n);
+  rgba[0] = toVec4 (rgba_mis);
+
+  for (int k = 1; k < n; k++)
+    {
+      if (stretch)
+        {
+          // First and last colours at both ends of the range
+          float pos = static_cast<float> (k - 1) / static_cast<float> (n - 2) * (nc - 1);
+          int i = std::min (static_cast<int> (pos), nc - 1);
+          rgba[k] = i == nc - 1 ? toVec4 (colors[i]) : mix (colors[i], colors[i+1], pos - i);
+        }
+      else
+        {
+          // Colours interpolated between the values; first and last colours at both ends
+          float val = opts.min + static_cast<float> (k - 1) / static_cast<float> (n - 2) * (opts.max - opts.min);
+          size_t j = std::upper_bound (values.begin (), values.end (), val) - values.begin ();
+          if (j == 0)
+            rgba[k] = toVec4 (colors.front ());
+          else if (j >= values.size ())
+            rgba[k] = toVec4 (colors.back ());
+          else
+            rgba[k] = mix (colors[j-1], colors[j], (val - values[j-1]) / (values[j] - values[j-1]));
+        }
+    }
 }
 
 void Palette::widenRange (float * min, float * max)
@@ -272,121 +351,25 @@ void Palette::widenRange (float * min, float * max)
   *max = *max + d;
 }
 
-
-void Palette::createByName (const std::string & name, const float min, const float max)
-{
-  SQLite db (Resolve ("glGrib.db"));
-  SQLite::stmt st = db.prepare ("SELECT hexa FROM PALETTES WHERE name = ?;");
-  st.bindall (&name);
-
-
-  bool found;
-  std::string hexa;
-
-  if ((found = st.fetchRow (&hexa)))
-    {
-      for (size_t i = 0; 8 * i + 7 < hexa.length (); i++)
-        {
-          int r, g, b, a;
-          if (sscanf (&hexa[8*i], "%2x%2x%2x%2x", &r, &g, &b, &a) != 4)
-            throw std::runtime_error ("Cannot parse hexa color");
-          if (i == 0)
-            rgba_mis = OptionColor (r, g, b, a);
-          else
-            rgba.push_back (OptionColor (r, g, b, a));
-        }
-      opts.name = name;
-    }
-  else
-    {
-
-      auto defp = [&] (const std::vector<OptionColor> & colors,
-                       const float min, const float max)
-      {
-        OptionsPalette opts;
-        opts.colors = colors;
-        for (size_t i = 0; i < colors.size (); i++)
-          opts.values.push_back (min + (max - min) * static_cast<float>(i)
-                               / static_cast<float>(colors.size ()));
-        createByOpts (opts, min, max);
-        opts.name = name;
-      };
-
-      if (name == "cold_hot_temp")
-        defp (std::vector<OptionColor>{OptionColor ("blue"), OptionColor ("white"), 
-                                       OptionColor ("red")}, 253.15, 313.15);
-      else if (name == "cold_hot")
-        defp (std::vector<OptionColor>{OptionColor ("blue"), OptionColor ("white"), 
-                                       OptionColor ("red")}, min, max);
-      else if (name == "cloud")
-        defp (std::vector<OptionColor>{OptionColor ("#ffffff00"), OptionColor ("white")}, 0, 100);
-      else if (name == "cloud_auto")
-        defp (std::vector<OptionColor>{OptionColor ("#ffffff00"), OptionColor ("white")}, min, max);
-      else
-        defp (std::vector<OptionColor>{OptionColor ("black"), OptionColor ("white")}, min, max);
-
-       
-
-    }
-
-}
-
-void Palette::computergba_255 () 
-{
-  rgba_.resize (opts.ncolors);
-  int n = rgba.size ();
-
-  rgba_[0] = glm::vec4 (rgba_mis.r / 255.0f, rgba_mis.g / 255.0f,
-                        rgba_mis.b / 255.0f, rgba_mis.a / 255.0f);
-
-
-
-  if (opts.fixed.on)
-    {
-      for (int i = 0; i < n; i++)
-        rgba_[1+i] = glm::vec4 (rgba[i].r / 255.0f, rgba[i].g / 255.0f,
-                                rgba[i].b / 255.0f, rgba[i].a / 255.0f);
-    }
-  else
-    {
-#pragma omp parallel for
-      for (int j = 0; j < n-1; j++)
-        {
-          int j0 = j + 0;
-          int j1 = j + 1;
-          int i0 = 1 + ((opts.ncolors-1) * j0) / (n-1);
-          int i1 = 1 + ((opts.ncolors-1) * j1) / (n-1);
-
-          for (int i = i0; i < i1; i++)
-            {
-              float w0 = static_cast<float> (i1-i) / static_cast<float> (i1-i0);
-              float w1 = static_cast<float> (i-i0) / static_cast<float> (i1-i0);
-              rgba_[i][0] = (rgba[j0].r * w0 + rgba[j1].r * w1) / 255.0f;
-              rgba_[i][1] = (rgba[j0].g * w0 + rgba[j1].g * w1) / 255.0f;
-              rgba_[i][2] = (rgba[j0].b * w0 + rgba[j1].b * w1) / 255.0f;
-              rgba_[i][3] = (rgba[j0].a * w0 + rgba[j1].a * w1) / 255.0f;
-            }
-        }
-    }
-  
-
-
-  rgba_buffer = OpenGLBufferPtr<glm::vec4> (rgba_);
-
-  // Thresholds of a fixed palette, looked up by the shaders
-  std::vector<float> values = opts.fixed.on ? opts.values : std::vector<float> ();
-  if (values.size () == 0)
-    values.push_back (0.0f);
-  values_buffer = OpenGLBufferPtr<float> (values);
-
-}
-
 void Palette::set (Program * program) const
 {
 #include "shaders/include/palette/buffer_index.h"
-  program->set ("rgba_fixed", opts.fixed.on);
-  program->set ("rgba_size", opts.ncolors);
-  program->set ("rgba_nvalues", opts.fixed.on ? static_cast<int> (opts.values.size ()) : 0);
+
+  if (! rgba_buffer)
+    {
+      rgba_buffer = OpenGLBufferPtr<glm::vec4> (rgba);
+      // Thresholds of a fixed palette, looked up by the shaders
+      std::vector<float> v = exact ? values : std::vector<float> ();
+      if (v.size () == 0)
+        v.push_back (0.0f);
+      values_buffer = OpenGLBufferPtr<float> (v);
+    }
+
+  program->set ("rgba_fixed", exact);
+  program->set ("rgba_size", static_cast<int> (rgba.size ()));
+  program->set ("rgba_nvalues", exact ? static_cast<int> (values.size ()) : 0);
+  program->set ("palmin", opts.min);
+  program->set ("palmax", opts.max);
   rgba_buffer->bind (GL_SHADER_STORAGE_BUFFER, palette_buffer_idx);
   values_buffer->bind (GL_SHADER_STORAGE_BUFFER, palette_values_buffer_idx);
 }
@@ -395,65 +378,66 @@ bool operator== (const Palette & p1, const Palette & p2)
 {
   return p1.isEqual (p2);
 }
- 
+
 bool operator!= (const Palette & p1, const Palette & p2)
 {
   return ! p1.isEqual (p2);
 }
- 
+
 bool Palette::isEqual (const Palette & p) const
 {
 #define TEST(x) \
   if (x != p.x) return false;
   TEST (opts.min);
   TEST (opts.max);
+  TEST (values);
+  TEST (colors.size ());
+  TEST (exact);
+  TEST (opts.linear.on);
+  TEST (opts.scale);
+  TEST (opts.offset);
   TEST (rgba_mis);
-  TEST (rgba_);
+  TEST (rgba);
+#undef TEST
   return true;
+}
+
+// Same as paletteIndex of shaders/include/palette.h
+
+int Palette::getColorIndex (const float val) const
+{
+  const int n = rgba.size ();
+
+  if (n < 2)
+    return 0;
+
+  if (exact)
+    {
+      if (val < values.front ())
+        return 1;
+      if (val >= values.back ())
+        return n - 1;
+      int j = std::upper_bound (values.begin (), values.end (), val) - values.begin ();
+      return std::min (j, n - 1);
+    }
+
+  if (opts.max > opts.min)
+    {
+      float x = (val - opts.min) / (opts.max - opts.min);
+      float k = 1.0f + std::floor (static_cast<float> (n - 1) * x);
+      return static_cast<int> (std::max (1.0f, std::min (k, static_cast<float> (n - 1))));
+    }
+
+  return n / 2;
 }
 
 const OptionColor Palette::getColor (const float val) const
 {
-  if (opts.fixed.on)
-    {
-      if (val < opts.values.front ())
-        return opts.colors.front ();
-      if (val >= opts.values.back ())
-        return opts.colors.back ();
-      for (size_t i = 0; i < opts.values.size ()-1; i++)
-        if (val < opts.values[i+1])
-          return opts.colors[i];
-    }
-  else
-    {
-      int pal = std::max (1, 
-                std::min (static_cast<int>(1 + (opts.ncolors-2) * (val - opts.min) / (opts.max - opts.min)), 
-                          (opts.ncolors-1)));
-      return OptionColor (255 * rgba_[pal][0], 255 * rgba_[pal][1], 255 * rgba_[pal][2], 255 * rgba_[pal][3]);
-    }
-  return rgba_mis;
-}
-
-int Palette::getColorIndex (const float val) const
-{
-  if (opts.fixed.on)
-    {
-      if (val < opts.values.front ())
-        return 1;
-      if (val >= opts.values.back ())
-        return opts.colors.size ();
-      for (size_t i = 0; i < opts.values.size ()-1; i++)
-        if (val < opts.values[i+1])
-          return 1 + i;
-    }
-  else
-    {
-      int pal = std::max (1, 
-                          std::min (static_cast<int>(1 + (opts.ncolors - 2) * (val - opts.min) 
-                                  / (opts.max - opts.min)), opts.ncolors - 1));
-      return pal;
-    }
-  return 0;
+  int k = getColorIndex (val);
+  if (k == 0)
+    return rgba_mis;
+  const glm::vec4 & c = rgba[k];
+  return OptionColor (to255 (c[0]), to255 (c[1]), to255 (c[2]), to255 (c[3]));
 }
 
 }

@@ -186,12 +186,21 @@ DEF_OPTION_STRING (OptionTransformation,      "TRANSFORMATION");
 DEF_OPTION_STRING (OptionLandscapeProjection, "LANDSCAPE-PROJECTION");
 DEF_OPTION_STRING (OptionFieldRef,            "FIELD-REF");
 
-// The name of a palette of glGrib.db, or one of the palettes built in
+// The name of a palette of table PALETTES of glGrib.db, or none (no palette)
 class OptionPaletteName : public OptionStringLike
 {
 public:
   using OptionStringLike::OptionStringLike;
   static const char * typeName () { return "PALETTE-NAME"; }
+  static void check (const std::string &);
+};
+
+// A printf format of one floating point number
+class OptionNumberFormat : public OptionStringLike
+{
+public:
+  using OptionStringLike::OptionStringLike;
+  static const char * typeName () { return "FORMAT"; }
   static void check (const std::string &);
 };
 
@@ -1033,15 +1042,16 @@ public:
     DESC (max,         Palette max value);                              
     DESC (values,      Palette values);
     DESC (colors,      Palette colors);
-    DESC (ncolors,     Number of colors);
+    DESC_R (ncolors, 3, 65536, Number of entries of the table : the missing colour and ncolors-1 classes);
     DESC (linear.on,   Linear colorbar display);
     DESC (scale,       Scale for colorbar figures);
     DESC (offset,      Offset for colorbar figures);
     DESC (rainbow.on,  Generate rainbow palette);
     DESC (rainbow.direct.on,  Direct/indirect rainbow);
     DESC (generate.on,        Generate values);
-    DESC (generate.levels,    Number of values to generate);
+    DESC_R (generate.levels, 2, 65536, Number of values to generate);
     DESC (fixed.on,           Fixed palette);
+    DESC (reverse.on,         Colours in reverse order);
   }
   OptionPaletteName name = "default";
   float min = defaultMin ();
@@ -1072,6 +1082,10 @@ public:
   {
     bool on = false;
   } fixed;
+  struct
+  {
+    bool on = false;
+  } reverse;
 };
 
 class OptionsScalar : public OptionsBase
@@ -2059,7 +2073,10 @@ public:
     BLOC (levels,        Colorbar levels);
     DESC (levels.number, Colorbar number of levels);
     DESC (levels.values, Colorbar level values);
-    DESC (format, Format (sprintf) use to display numbers);
+    DESC (format, Format (printf) of the numbers : one conversion e f g E F G a A);
+    DESC (frame.on,      Draw a frame around the colorbar);
+    DESC (frame.color,   Colorbar frame color);
+    DESC (frame.width,   Colorbar frame width (fraction of the window height));
    
     BLOC (position,      Colorbar position);
     DESC (position.xmin, Colorbar xmin);
@@ -2069,7 +2086,13 @@ public:
   }
   bool on = false;
   OptionsFont font = OptionsFont ("fonts/dejavu-sans.sdf.txt", 0.02f);
-  std::string format = "%6.4g";
+  OptionNumberFormat format = "%6.4g";
+  struct
+  {
+    bool on = false;
+    OptionColor color = OptionColor (255, 255, 255);
+    float width = 0.002f;
+  } frame;
   struct
   {
     int number = 11;

@@ -29,8 +29,8 @@ Tested on :
     share/glgrib/testdata/t1198c2.2/SURFNEBUL.MOYENN.grb --field[2].path 
     share/glgrib/testdata/t1198c2.2/SURFNEBUL.HAUTE.grb --field[0].scale 
     1.03 --field[1].scale 1.04 --field[2].scale 1.05 
-    --field[0].palette.name cloud --field[1].palette.name cloud 
-    --field[2].palette.name cloud 
+    --field[0].palette.name cloud_auto --field[1].palette.name cloud_auto 
+    --field[2].palette.name cloud_auto 
 ```
 # [Lambert ...](./share/doc/glgrib/LAMBERT.md)
 ## AROME 1.3km -- arome13
@@ -111,7 +111,7 @@ Tested on :
 
 ```
     --field[0].path share/glgrib/testdata/glob01/lfpw_0_0_0_sfc_0_t.grib2 
-    --field[0].scale 1.00 --field[0].palette.name cold_hot_temp --coast.on 
+    --field[0].scale 1.00 --field[0].palette.name cold_hot --coast.on 
     --grid.on 
 ```
 # [Landscape ...](./share/doc/glgrib/LANDSCAPE.md)
@@ -231,7 +231,7 @@ Tested on :
     green --field[0].scalar.discrete.missing_color black 
     --field[0].palette.colors #00000000 --field[1].path 
     share/glgrib/testdata/discrete/SURFTEMPERATURE.grb --field[1]-{ 
-    --palette.max 313.15 --palette.min 253.15 --palette.name cold_hot_temp 
+    --palette.max 313.15 --palette.min 253.15 --palette.name cold_hot 
     }- --view.lat 36 --view.lon -15 
 ```
 # [Land ...](./share/doc/glgrib/LAND.md)
@@ -250,7 +250,7 @@ Tested on :
     share/glgrib/testdata/wind+temp/t1798/S105TEMPERATURE.grb 
     --field[0].type ISOFILL --field[0]-{ --palette.min 294 --palette.max 
     296 --user_pref.off --isofill.min 294 --isofill.max 296 --palette.name 
-    cold_hot_temp }- --view.lat 2.32 --view.lon 14.12 --view.fov 0.5 
+    cold_hot }- --view.lat 2.32 --view.lon 14.12 --view.fov 0.5 
     --render.width 1200 
 ```
 # [Particle ...](./share/doc/glgrib/PARTICLE.md)

@@ -68,9 +68,17 @@ public:
   virtual bool useColorBar () const  = 0;
 
   virtual Field * clone () const  = 0;
+  // Inconsistent options : message, the palette is kept
   void setPaletteOptions (const OptionsPalette & o)
   {
-    palette = glGrib::Palette (o, getNormedMinValue (), getNormedMaxValue ());
+    try
+      {
+        palette = glGrib::Palette (o, getNormedMinValue (), getNormedMaxValue ());
+      }
+    catch (const std::runtime_error & e)
+      {
+        std::cout << "Palette not changed : " << e.what () << std::endl;
+      }
   }
 
   const std::vector<BufferPtr<float>> & getValues () const

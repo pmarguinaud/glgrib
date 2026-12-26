@@ -7,7 +7,7 @@
     green --field[0].scalar.discrete.missing_color black 
     --field[0].palette.colors #00000000 --field[1].path 
     share/glgrib/testdata/discrete/SURFTEMPERATURE.grb --field[1]-{ 
-    --palette.max 313.15 --palette.min 253.15 --palette.name cold_hot_temp 
+    --palette.max 313.15 --palette.min 253.15 --palette.name cold_hot 
     }- --view.lat 36 --view.lon -15 
 ```
 ## Display sphere partitionning (t1192c2.2) -- myproc22
@@ -21,7 +21,7 @@
     --field[0].palette.colors #00000000 --field[1].path 
     share/glgrib/testdata/discrete_stretched/SURFTEMPERATURE.grb 
     --field[1]-{ --palette.max 313.15 --palette.min 253.15 --palette.name 
-    cold_hot_temp }- 
+    cold_hot }- 
 ```
 ## MPI view -- mpiview
 ![](samples/mpiview/TEST_0000.png)
@@ -62,7 +62,7 @@
     --field[0].scalar.discrete.missing_color black 
     --field[0].palette.colors #00000000 --field[1].path 
     share/glgrib/testdata/discrete/SURFTEMPERATURE.grb --field[1]-{ 
-    --palette.max 313.15 --palette.min 253.15 --palette.name cold_hot_temp 
+    --palette.max 313.15 --palette.min 253.15 --palette.name cold_hot 
     }- --view.lat 56.2 --view.lon 32.0 --view.fov 0.8 
 ```
 ## MPI halo -- mpihalo
@@ -77,7 +77,7 @@
     --field[0].scalar.discrete.missing_color black 
     --field[0].palette.colors #00000000 --field[1].path 
     share/glgrib/testdata/discrete/SURFTEMPERATURE.grb --field[1]-{ 
-    --palette.max 313.15 --palette.min 253.15 --palette.name cold_hot_temp 
+    --palette.max 313.15 --palette.min 253.15 --palette.name cold_hot 
     }- --view.lat 36 --view.lon -15 
 ```
 ## MPI transpositions -- mpitrans
@@ -89,7 +89,7 @@
     --field[0].scalar.discrete.missing_color black 
     --field[0].palette.colors #00000000 --field[1].path 
     share/glgrib/testdata/discrete/SURFTEMPERATURE.grb --field[1]-{ 
-    --palette.max 313.15 --palette.min 253.15 --palette.name cold_hot_temp 
+    --palette.max 313.15 --palette.min 253.15 --palette.name cold_hot 
     }- --view.lat 36 --view.lon -15 
 ```
 ## MPI halo -- mpihalo1
@@ -108,7 +108,7 @@
     --field[1].palette.colors #00000000 --field[1].scale 1.001 
     --field[2].path share/glgrib/testdata/discrete/SURFTEMPERATURE.grb 
     --field[2]-{ --palette.max 313.15 --palette.min 253.15 --palette.name 
-    cold_hot_temp }- --view.lat 36 --view.lon -15 
+    cold_hot }- --view.lat 36 --view.lon -15 
 ```
 ## MPI halo -- mpihalo2
 ![](samples/mpihalo2/TEST_0000.png)
@@ -116,7 +116,7 @@
 ```
     --field[0].scale 1.01 --field[0].path 
     share/glgrib/testdata/discrete/SURFTEMPERATURE.grb --field[0]-{ 
-    --palette.max 313.15 --palette.min 253.15 --palette.name cold_hot_temp 
+    --palette.max 313.15 --palette.min 253.15 --palette.name cold_hot 
     }- --field[1].scalar.widen.on --field[1].scalar.widen.merge.on 
     --field[1].scalar.widen.values 0 2 3 75 68 29 70 32 28 73 51 30 
     --field[1].scalar.widen.radius 20 --field[1].path 

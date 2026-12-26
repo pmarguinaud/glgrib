@@ -4,6 +4,7 @@
 in float fragmentVal;
 in vec3 fragmentPos;
 in float missingFlag;
+in vec3 fragmentNormal;
 in float pointVal;
 in vec3 centerVec;
 flat in float pointRad;
@@ -28,5 +29,5 @@ void main ()
   // value rounded with integer.on); enlightFragment detects the band by a
   // flat value different from the value
   float valFlat = boundFlag > 0. ? -1.0 : fragmentValFlat;
-  color = enlightFragment (fragmentPos, fragmentVal, missingFlag, valFlat);
+  color = enlightFragment (fragmentNormal, fragmentVal, missingFlag, valFlat);
 }

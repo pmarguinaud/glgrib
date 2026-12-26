@@ -8,6 +8,7 @@
 #include <iostream>
 #include <stdlib.h>
 #include <map>
+#include <cmath>
 
 namespace glGrib
 {
@@ -21,8 +22,12 @@ void glInit ()
   glCullFace (GL_BACK);
   glFrontFace (GL_CCW);
   glEnable (GL_CULL_FACE);
-  glDepthFunc (GL_LESS); 
+  // At equal depth, the last object drawn wins (Scene::render draws in a stable order)
+  glDepthFunc (GL_LEQUAL);
   glEnable (GL_MULTISAMPLE);
+  // Rows of images are packed (eg 3 * width bytes for RGB), not aligned on 4 bytes
+  glPixelStorei (GL_UNPACK_ALIGNMENT, 1);
+  glPixelStorei (GL_PACK_ALIGNMENT, 1);
 }
 
 void OpenGLTexture::init
@@ -59,16 +64,63 @@ const OpenGLVersion getOpenGLVersion (float V)
 {
   OpenGLVersion version;
 
-  version.major = static_cast<int> (V);
-
-  int v = 1000.0f * (V - static_cast<float> (version.major));
-
-  while (v && (v % 10 == 0))
-    v /= 10;
-
-  version.minor = static_cast<int> (v);  
+  // V is a float : 4.6 is 4.5999999, and the minor version has one digit
+  version.major = static_cast<int> (std::lround (10.0f * V)) / 10;
+  version.minor = static_cast<int> (std::lround (10.0f * V)) % 10;
 
   return version;
+}
+
+void glCheckVersion (const OptionsRender & opts)
+{
+  // glgrib needs OpenGL 4.5 core (direct state access, #version 440 shaders)
+  const int needMajor = 4, needMinor = 5;
+  auto version = getOpenGLVersion (opts.opengl.version);
+  GLint major = 0, minor = 0, profile = 0;
+  glGetIntegerv (GL_MAJOR_VERSION, &major);
+  glGetIntegerv (GL_MINOR_VERSION, &minor);
+  glGetIntegerv (GL_CONTEXT_PROFILE_MASK, &profile);
+
+  auto lower = [major, minor] (int M, int m) 
+  { 
+    return (major < M) || ((major == M) && (minor < m)); 
+  };
+
+  const std::string got = std::to_string (major) + "." + std::to_string (minor);
+
+  if (lower (version.major, version.minor))
+    throw std::runtime_error ("OpenGL " + std::to_string (version.major) + "." + std::to_string (version.minor)
+                            + " was asked for, the context has version " + got);
+
+  if (lower (needMajor, needMinor) || (! (profile & GL_CONTEXT_CORE_PROFILE_BIT)))
+    throw std::runtime_error ("glgrib needs OpenGL " + std::to_string (needMajor) + "." + std::to_string (needMinor)
+                            + " core profile, the context has version " + got 
+                            + ((profile & GL_CONTEXT_CORE_PROFILE_BIT) ? "" : " (not a core profile)"));
+
+  // Limits needed by the shaders : binding points of shader_storage_buffer blocks 
+  // (highest : isofill_colors_idx), storage blocks per stage (SCALAR.vs, PARTICLE_UPDATE.cs, ...)
+  struct
+  {
+    GLenum pname;
+    const char * name;
+    GLint need;
+  } limits[] = 
+  {
+    {GL_MAX_SHADER_STORAGE_BUFFER_BINDINGS,  "GL_MAX_SHADER_STORAGE_BUFFER_BINDINGS",  14},
+    {GL_MAX_VERTEX_SHADER_STORAGE_BLOCKS,    "GL_MAX_VERTEX_SHADER_STORAGE_BLOCKS",     3},
+    {GL_MAX_FRAGMENT_SHADER_STORAGE_BLOCKS,  "GL_MAX_FRAGMENT_SHADER_STORAGE_BLOCKS",   2},
+    {GL_MAX_COMPUTE_SHADER_STORAGE_BLOCKS,   "GL_MAX_COMPUTE_SHADER_STORAGE_BLOCKS",    4},
+    {GL_MAX_COMBINED_SHADER_STORAGE_BLOCKS,  "GL_MAX_COMBINED_SHADER_STORAGE_BLOCKS",   5},
+  };
+
+  for (const auto & l : limits)
+    {
+      GLint value = 0;
+      glGetIntegerv (l.pname, &value);
+      if (value < l.need)
+        throw std::runtime_error (std::string ("The OpenGL driver is too old or too limited : ") + l.name 
+                                + " is " + std::to_string (value) + ", glgrib needs " + std::to_string (l.need));
+    }
 }
 
 
@@ -112,6 +164,22 @@ const char * debugSeverity (unsigned int severity)
 }
 #undef GLMESS
 
+// Errors are checked by glCheck with render.debug.on only
+bool checkErrors = false;
+
+#define GLMESS(x) case GL_##x: return #x
+const char * errorName (GLenum err)
+{
+  switch (err)
+    {
+      GLMESS (INVALID_ENUM); GLMESS (INVALID_VALUE); GLMESS (INVALID_OPERATION);
+      GLMESS (STACK_OVERFLOW); GLMESS (STACK_UNDERFLOW); GLMESS (OUT_OF_MEMORY);
+      GLMESS (INVALID_FRAMEBUFFER_OPERATION);
+    }
+  return "UNKNOWN";
+}
+#undef GLMESS
+
 }
 
 void APIENTRY debugCallback 
@@ -121,8 +189,25 @@ void APIENTRY debugCallback
   // ignore non-significant error/warning codes
   if (id == 131169 || id == 131185 || id == 131218 || id == 131204)
     return;
-  printf ("%-20s | %-20s | %-30s | %10d | %s\n", debugSource (source),
-          debugSeverity (severity), debugType (type), id, message);
+  // No GL call is allowed here : the program is the last one Program::use was called for
+  fprintf (stderr, "%-20s | %-20s | %-30s | %10d | %-20s | %s\n", debugSource (source),
+           debugSeverity (severity), debugType (type), id, Program::getCurrentName ().c_str (), message);
+}
+
+void glCheck (const std::string & where)
+{
+  if (! checkErrors)
+    return;
+  std::string mess;
+  for (GLenum err = glGetError (); err != GL_NO_ERROR; err = glGetError ())
+    mess += std::string (mess.empty () ? "" : ", ") + errorName (err);
+  if (! mess.empty ())
+    throw std::runtime_error ("OpenGL error " + mess + " in " + where);
+}
+
+bool glDebugOn ()
+{
+  return checkErrors;
 }
 
 void glSetupDebug (const OptionsRender & opts)
@@ -135,20 +220,25 @@ void glSetupDebug (const OptionsRender & opts)
      pp (GL_RENDERER);
      pp (GL_VERSION); 
      pp (GL_SHADING_LANGUAGE_VERSION);
-     pp (GL_EXTENSIONS);
 #undef pp
+     // GL_EXTENSIONS is not a valid name for glGetString in a core profile
+     GLint n = 0;
+     glGetIntegerv (GL_NUM_EXTENSIONS, &n);
+     std::string ext;
+     for (GLint i = 0; i < n; i++)
+       ext += std::string (i == 0 ? "" : " ") + reinterpret_cast<const char *> (glGetStringi (GL_EXTENSIONS, i));
+     printf ("%-40s : %s\n", "GL_EXTENSIONS", ext.c_str ());
+     // Before the messages of the debug output, on stderr
+     fflush (stdout);
    }   
   if (opts.debug.on)
    {   
-     GLint flags; 
-     glGetIntegerv (GL_CONTEXT_FLAGS, &flags);
-     if (flags & GL_CONTEXT_FLAG_DEBUG_BIT)
-       {
-         glEnable (GL_DEBUG_OUTPUT);
-         glEnable (GL_DEBUG_OUTPUT_SYNCHRONOUS); 
-         glDebugMessageCallback (debugCallback, nullptr);
-         glDebugMessageControl (GL_DONT_CARE, GL_DONT_CARE, GL_DONT_CARE, 0, nullptr, GL_TRUE);
-       }
+     // Mesa enables the debug output even without the debug flag of the context
+     glEnable (GL_DEBUG_OUTPUT);
+     glEnable (GL_DEBUG_OUTPUT_SYNCHRONOUS); 
+     glDebugMessageCallback (debugCallback, nullptr);
+     glDebugMessageControl (GL_DONT_CARE, GL_DONT_CARE, GL_DONT_CARE, 0, nullptr, GL_TRUE);
+     checkErrors = true;
    }   
 
 }
@@ -160,56 +250,44 @@ void glStart (const OptionsRender & opts)
     printf ("%-40s : %s\n", "backend", getBackendName ().c_str ());
 }
 
-namespace
+OpenGLElements::OpenGLElements (std::initializer_list<std::vector<unsigned int>> lists)
 {
-// Element buffers of drawElements, drawElementsInstanced, one per list of indices
-std::map<std::vector<unsigned int>,GLuint> indexBuffers;
-
-// Bind the element buffer holding ind; return the previous binding, which
-// belongs to the vertex array object and must be restored
-GLint bindIndexBuffer (const std::vector<unsigned int> & ind)
-{
-  GLint save = 0;
-  glGetIntegerv (GL_ELEMENT_ARRAY_BUFFER_BINDING, &save);
-
-  GLuint & buffer = indexBuffers[ind];
-  if (buffer == 0)
+  offset.push_back (0);
+  for (const auto & l : lists)
     {
-      glGenBuffers (1, &buffer);
-      glBindBuffer (GL_ELEMENT_ARRAY_BUFFER, buffer);
-      glBufferData (GL_ELEMENT_ARRAY_BUFFER, ind.size () * sizeof (unsigned int), ind.data (), GL_STATIC_DRAW);
+      ind.insert (ind.end (), l.begin (), l.end ());
+      offset.push_back (ind.size ());
     }
-  else
-    {
-      glBindBuffer (GL_ELEMENT_ARRAY_BUFFER, buffer);
-    }
-
-  return save;
-}
 }
 
-void drawElements (GLenum mode, const std::vector<unsigned int> & ind)
+void OpenGLElements::bind () const
 {
-  GLint save = bindIndexBuffer (ind);
-  glDrawElements (mode, ind.size (), GL_UNSIGNED_INT, nullptr);
-  glBindBuffer (GL_ELEMENT_ARRAY_BUFFER, save);
+  if (! buffer)
+    buffer = OpenGLBufferPtr<unsigned int> (ind.size (), ind.data ());
+  buffer->bind (GL_ELEMENT_ARRAY_BUFFER);
 }
 
-void drawElementsInstanced (GLenum mode, const std::vector<unsigned int> & ind, GLsizei count, GLuint baseInstance)
+void OpenGLElements::draw (GLenum mode, int k) const
 {
-  GLint save = bindIndexBuffer (ind);
+  glDrawElements (mode, offset[k+1] - offset[k], GL_UNSIGNED_INT, 
+                  reinterpret_cast<const void *> (offset[k] * sizeof (unsigned int)));
+}
+
+void OpenGLElements::drawInstanced (GLenum mode, GLsizei count, int k, GLuint baseInstance) const
+{
+  const void * start = reinterpret_cast<const void *> (offset[k] * sizeof (unsigned int));
   if (baseInstance == 0)
-    glDrawElementsInstanced (mode, ind.size (), GL_UNSIGNED_INT, nullptr, count);
+    glDrawElementsInstanced (mode, offset[k+1] - offset[k], GL_UNSIGNED_INT, start, count);
   else
-    glDrawElementsInstancedBaseInstance (mode, ind.size (), GL_UNSIGNED_INT, nullptr, count, baseInstance);
-  glBindBuffer (GL_ELEMENT_ARRAY_BUFFER, save);
+    glDrawElementsInstancedBaseInstance (mode, offset[k+1] - offset[k], GL_UNSIGNED_INT, start, count, baseInstance);
 }
 
 void glStop ()
 {
-  for (auto & b : indexBuffers)
-    glDeleteBuffers (1, &b.second);
-  indexBuffers.clear ();
+  // The objects of the caches are deleted in the root context, with which every
+  // context shares its objects
+  if (getBackend () != nullptr)
+    getBackend ()->makeRootCurrent ();
   Geometry::clearCache ();
   Font::clearCache ();
   Program::clearCache ();

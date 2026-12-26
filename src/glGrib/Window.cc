@@ -85,6 +85,8 @@ private:
 
 GLFWContext glfwcontext;
 
+GLFWwindow * rootWindow = nullptr;
+
 GLFWContext * getGFLWContext ()
 {
   return &glfwcontext;
@@ -853,7 +855,7 @@ void Window::create (const Options & o)
   else
     title = opts.title;
 
-  createGFLWwindow (nullptr);
+  createGFLWwindow ();
 
   if ((opts.position.x != -1) && (opts.position.y != -1))
     glfwSetWindowPos (window, opts.position.x, opts.position.y);
@@ -861,11 +863,39 @@ void Window::create (const Options & o)
   // Needs a current context
   auto cg = getContext ();
   glSetupDebug (o.render);
+  glCheckVersion (o.render);
 }
 
-void Window::createGFLWwindow (GLFWwindow * context)
+void Window::makeRootCurrent ()
+{
+  if (rootWindow != nullptr)
+    glfwMakeContextCurrent (rootWindow);
+}
+
+void Window::destroyRoot ()
+{
+  if (rootWindow != nullptr)
+    {
+      glfwMakeContextCurrent (nullptr);
+      glfwDestroyWindow (rootWindow);
+    }
+  rootWindow = nullptr;
+}
+
+void Window::createGFLWwindow ()
 {
   setHints ();
+
+  if (rootWindow == nullptr)
+    {
+      // Same context as the windows, hidden
+      glfwWindowHint (GLFW_VISIBLE, GLFW_FALSE);
+      int (* handler)(Display *, XErrorEvent *) = XSetErrorHandler (nullptr);
+      rootWindow = glfwCreateWindow (1, 1, "glgrib", nullptr, nullptr);
+      XSetErrorHandler (handler);
+      glfwWindowHint (GLFW_VISIBLE, GLFW_TRUE);
+      setHints ();
+    }
 
   if (opts.fullscreen.on)
     getScreenSize (&opts.width, &opts.height);
@@ -878,7 +908,7 @@ void Window::createGFLWwindow (GLFWwindow * context)
   {
     // GLFW sets its on handler when creating a new window; this may interfere with other X11 libraries such as PerlTk
     int (* handler)(Display *, XErrorEvent *) = XSetErrorHandler (nullptr);
-    window = glfwCreateWindow (opts.width, opts.height, title.c_str (), nullptr, context);
+    window = glfwCreateWindow (opts.width, opts.height, title.c_str (), nullptr, rootWindow);
     XSetErrorHandler (handler);
   }
 
@@ -908,6 +938,9 @@ void Window::createGFLWwindow (GLFWwindow * context)
   
 Window::~Window ()
 {
+  // Delete the GL objects in the context of the window, before it is destroyed
+  if (window)
+    destroyScene ();
   if (window)
     glfwDestroyWindow (window);
   if (opts.statistics.on)
@@ -933,7 +966,7 @@ Render * Window::clone (bool deep)
 
   w->title = w->title + " #" + std::to_string (w->id_);
 
-  w->createGFLWwindow (window); // use already existing context
+  w->createGFLWwindow (); // shares the objects of the root context, as this window
 
   auto cg = w->getContext ();
 

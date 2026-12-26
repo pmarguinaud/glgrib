@@ -113,6 +113,7 @@ private:
       OpenGLBufferPtr<float> vertexbuffer, heightbuffer, distancebuffer;
       GLuint size;
     } d;
+    OpenGLElements elements {{1, 0, 2, 3, 1, 2, 1, 3, 4, 1, 4, 5}};
     OpenGLVertexArray<isoline_t> VAID;
   };
 

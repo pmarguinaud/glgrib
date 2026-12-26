@@ -40,7 +40,17 @@ int main (int argc, const char * argv[])
       return 1;
     }
 
-  glGrib::WindowSet * wset = glGrib::WindowSet::create (opts);
+  // A context too old or too limited (glCheckVersion) : message and failure
+  glGrib::WindowSet * wset = nullptr;
+  try
+    {
+      wset = glGrib::WindowSet::create (opts);
+    }
+  catch (const std::exception & e)
+    {
+      std::cerr << e.what () << std::endl;
+      return 1;
+    }
   glGrib::ShellRegular & shell = glGrib::ShellRegular::getInstance ();
 
   if (opts.shell.on)

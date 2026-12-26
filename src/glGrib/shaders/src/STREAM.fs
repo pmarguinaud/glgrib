@@ -9,7 +9,6 @@ out vec4 color;
 
 uniform float palmin;
 uniform float palmax;
-uniform float valmin;
 uniform float valmax;
 uniform float timea;
 uniform float width; // From linevertex.h

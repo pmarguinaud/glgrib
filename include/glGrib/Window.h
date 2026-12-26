@@ -27,6 +27,11 @@ public:
 
   static void getScreenSize (int *, int *);
 
+  // Hidden root window, created with the first window : every window shares
+  // its objects with it (Backend::makeRootCurrent)
+  static void makeRootCurrent ();
+  static void destroyRoot ();
+
   Window ();
   explicit Window (const Options &);
   virtual void setHints ();
@@ -200,7 +205,7 @@ private:
   GLFWwindow * window = nullptr;
 
   void showHelpItem (const char *, const char *, const char *, const char *);
-  void createGFLWwindow (GLFWwindow * = nullptr);
+  void createGFLWwindow ();
   double t0;
   std::string title = "";
   struct

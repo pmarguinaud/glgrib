@@ -69,6 +69,8 @@ private:
     void setupVertexAttributes () const;
     void render (const glGrib::View &, const glGrib::OptionsLight &) const;
     FieldVector * field;
+    // Filled arrow heads, kinds 1 and 2 (vector_t)
+    OpenGLElements elements {{2, 1, 6, 2, 3, 4}, {0, 2, 1}};
     OpenGLVertexArray<field_t> VAID;
   };  
   using scalar_t = field_t<SCALAR>;

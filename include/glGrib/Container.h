@@ -36,6 +36,23 @@ public:
   public:
     iterator () {}
     explicit iterator (_iterator * _it) : it (_it) {}
+    // It owns its _iterator : move-only
+    iterator (const iterator &) = delete;
+    iterator & operator= (const iterator &) = delete;
+    iterator (iterator && other) : it (other.it)
+    {
+      other.it = nullptr;
+    }
+    iterator & operator= (iterator && other)
+    {
+      if (this != &other)
+        {
+          delete it;
+          it = other.it;
+          other.it = nullptr;
+        }
+      return *this;
+    }
     iterator & operator++ ()
     {
       it->incr ();

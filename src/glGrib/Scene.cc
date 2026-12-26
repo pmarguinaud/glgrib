@@ -5,9 +5,28 @@
 #include "glGrib/FieldVector.h"
 
 #include <sys/time.h>
+#include <typeinfo>
+#include <cxxabi.h>
+#include <cstdlib>
 
 namespace glGrib
 {
+
+namespace
+{
+
+// Name of the class of an object, for the messages of glCheck
+template <typename T>
+const std::string className (const T * obj)
+{
+  int status = 0;
+  char * str = abi::__cxa_demangle (typeid (*obj).name (), nullptr, nullptr, &status);
+  std::string name = (status == 0) && str ? str : typeid (*obj).name ();
+  free (str);
+  return name;
+}
+
+}
 
 void Scene::clear ()
 {
@@ -83,6 +102,8 @@ void Scene::render (const Object3D * obj) const
     }
   d.view.setPass (0);
   d.view.disableClipping ();
+  if (glDebugOn ())
+    glCheck (className (obj));
 }
 
 void Scene::render (const Object2D * obj) const
@@ -92,13 +113,17 @@ void Scene::render (const Object2D * obj) const
   if (! obj->isReady ())
     return;
   obj->render (obj->getSide () == Object2D::LEFT ? d.MVP_L : d.MVP_R);
+  if (glDebugOn ())
+    glCheck (className (obj));
 }
 
 void Scene::render () const
 {
   glClear (GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
-  d.test.render (d.view, d.opts.scene.light);
+  // Debugging aid : a triangle drawn with the TEST shaders
+  if (d.opts.scene.test.on && d.test.isReady ())
+    d.test.render (d.view, d.opts.scene.light);
 
   std::vector<const Object3D*> obj_list;
 
@@ -121,8 +146,10 @@ void Scene::render () const
   obj_list.push_back (&d.land);
 
 
-  // Sort 3D objects : render farther first
-  std::sort (obj_list.begin (), obj_list.end (), 
+  // Sort 3D objects : render farther first; objects of equal scale keep the
+  // order of the list (fields after the landscape, in the order given), and the
+  // last one drawn wins (GL_LEQUAL)
+  std::stable_sort (obj_list.begin (), obj_list.end (), 
              [] (const Object3D * a, 
                  const Object3D * b) 
              { return a->getScale () < b->getScale (); });
@@ -433,7 +460,8 @@ void Scene::setup (const Options & o)
 {
   d.opts = o;
 
-  d.test.setup ();
+  if (d.opts.scene.test.on)
+    d.test.setup ();
 
   setViewport (d.opts.render.width, d.opts.render.height);
   setViewOptions (d.opts.view);

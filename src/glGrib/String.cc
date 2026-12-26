@@ -405,7 +405,6 @@ void String2D<SHARED,CHANGE>::render (const glm::mat4 & MVP) const
   Program * program = str.d.font->getProgram ();
   program->set ("MVP", MVP);
   program->set ("scaleXYZ", 1.0f);
-  program->set ("texture", 0);
   program->set ("l3d", 0);
   program->set ("color0", str.d.color0);
   program->set ("color1", str.d.color1);
@@ -436,7 +435,6 @@ const
   // text : 50 * length10 is the window height
   float length = view.fracToDistAtNadir (0.02f);
 
-  program->set ("texture", 0);
   program->set ("l3d", 1);
   program->set ("ratio", view.getRatio ());
   program->set ("color0", str.d.color0);

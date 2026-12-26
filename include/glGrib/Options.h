@@ -1353,7 +1353,7 @@ public:
     bool on = true;
   } user_pref;
   std::vector<OptionFieldRef> path;
-  OptionScale scale = 1.0f;
+  OptionScale scale = 1.001f;  // Above the landscape (1.0)
   struct
   {
     bool on = false;
@@ -1673,10 +1673,15 @@ public:
     DESC (on,       Run in offline mode);
     DESC_R (frames, 0, 1e9, Number of frames to issue in offline mode);
     DESC (format,   PNG format output);
+    DESC (metadata.on, Write the author and the time in the PNG files);
   }
   bool on  = false;
   int  frames  = 1;
   std::string format = "snapshot_%N.png";
+  struct
+  {
+    bool on = true;
+  } metadata;
 };
 
 class OptionsRender : public OptionsBase
@@ -1731,7 +1736,7 @@ public:
   } debug;
   struct
   {
-    float version = 4.3;
+    float version = 4.5;
   } opengl;
   OptionsOffscreen offscreen;
   struct
@@ -1939,6 +1944,8 @@ public:
 
     DESC (center.on, Center on first field);
     DESC (center.gridpoint, Rank of grid point to set focus on);
+
+    DESC (test.on,   Draw a test triangle with the TEST shaders (debugging aid));
   }
   struct
   {
@@ -1962,6 +1969,10 @@ public:
     bool on = false;
     int gridpoint = -1;
   } center;
+  struct
+  {
+    bool on = false;
+  } test;
 };
 
 class OptionsClip : public OptionsBase

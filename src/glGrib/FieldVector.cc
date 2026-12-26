@@ -105,6 +105,7 @@ void FieldVector::vector_t::setupVertexAttributes () const
       glVertexAttrib1f (hattr, 0.0f);
     }
 
+  elements.bind ();
 }
 
 void FieldVector::setup 
@@ -254,28 +255,28 @@ namespace
 class arrow_t
 {
 public:
-  arrow_t (int _numPoints, const std::vector<unsigned int> & _ind) 
-      : ind (_ind), numPoints (_numPoints), fillable (true) {}
+  // Filled : triangles of list _list of the elements
+  static arrow_t filled (int _numPoints, int _list)
+  {
+    arrow_t a (_numPoints);
+    a.list = _list;
+    a.fillable = true;
+    return a;
+  }
   arrow_t (int _numPoints, GLenum _linemode = GL_LINE_STRIP) 
-      : ind (), numPoints (_numPoints), fillable (false), linemode (_linemode) {}
-  arrow_t (const std::vector<unsigned int> & _ind) 
-      : ind (_ind), numPoints (_ind.size ()), fillable (false), linemode (GL_LINES) {}
-  // Shapes of arrows
-  std::vector<unsigned int> ind = {0, 0, 0};
+      : numPoints (_numPoints), fillable (false), linemode (_linemode) {}
+  // Shape of filled arrows : list of the elements of the vertex array
+  int list = -1;
   // Number of points for each arrow kind
   int numPoints;
   bool fillable;
   GLenum linemode = GL_LINE_STRIP;
-  void render (int numberOfPoints, bool fill) const
+  void render (const OpenGLElements & elements, int numberOfPoints, bool fill) const
   {
     if (fillable && fill)
-      drawElementsInstanced (GL_TRIANGLES, ind, numberOfPoints);
-    else if (linemode == GL_LINE_STRIP) 
-      glDrawArraysInstanced (GL_LINE_STRIP, 0, numPoints, numberOfPoints); 
-    else if ((linemode == GL_LINES) && ind.empty ())
-      glDrawArraysInstanced (GL_LINES, 0, numPoints, numberOfPoints);
-    else if (linemode == GL_LINES)
-      drawElementsInstanced (GL_LINES, ind, numberOfPoints);
+      elements.drawInstanced (GL_TRIANGLES, numberOfPoints, list);
+    else
+      glDrawArraysInstanced (linemode, 0, numPoints, numberOfPoints); 
   }
 };
 
@@ -336,8 +337,8 @@ const
       static const std::vector<arrow_t> arrows =
       {
         arrow_t (5),
-        arrow_t (8, {2, 1, 6, 2, 3, 4}),
-        arrow_t (8, {0, 2, 1}),
+        arrow_t::filled (8, 0),
+        arrow_t::filled (8, 1),
       };
      
       int kind = std::min (int (arrows.size () - 1), std::max (opts.vector.arrow.kind, 0));
@@ -381,7 +382,7 @@ const
     }
 
   // One instance per arrow kept by sample
-  arrow->render (field->d.nkept, opts.vector.arrow.fill.on);
+  arrow->render (elements, field->d.nkept, opts.vector.arrow.fill.on);
 
   view.delMVP (program);
 }

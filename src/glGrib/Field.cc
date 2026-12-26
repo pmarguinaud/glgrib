@@ -473,7 +473,7 @@ void glGrib::Field::frame_t::render (const glGrib::View & view) const
     {
       float width = view.pixelToDistAtNadir (opts.geometry.frame.width);
       program->set ("width", width);
-      drawElementsInstanced (GL_TRIANGLES, {1, 0, 2, 3, 1, 2, 1, 3, 4, 1, 4, 5}, geom->getFrameNumberOfPoints ());
+      elements.drawInstanced (GL_TRIANGLES, geom->getFrameNumberOfPoints ());
     }
   else
     {

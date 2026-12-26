@@ -45,6 +45,7 @@ public:
   
   void setupVertexAttributes () const
   {
+    elements.bind ();
   }
 
   void setup (const OptionsImage &);
@@ -59,6 +60,7 @@ public:
 private:
   OptionsImage opts;
   OpenGLTexturePtr texture;
+  OpenGLElements elements {{0, 1, 2, 2, 3, 0}};
   OpenGLVertexArray<Image> VAID;
 };
 

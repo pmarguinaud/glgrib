@@ -155,6 +155,11 @@ void eglDisplay::setup ()
 
 eglDisplay::~eglDisplay ()
 {
+  if (display && (root != EGL_NO_CONTEXT))
+    {
+      eglMakeCurrent (display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
+      eglDestroyContext (display, root);
+    }
   if (display)
     eglTerminate (display);
   if (gbm)
@@ -188,6 +193,11 @@ public:
   bool isInteractive () const override
   {
     return false;
+  }
+  void makeRootCurrent () override
+  {
+    if (egl && (egl->root != EGL_NO_CONTEXT))
+      eglMakeCurrent (egl->display, EGL_NO_SURFACE, EGL_NO_SURFACE, egl->root) || preEGLError ();
   }
 };
 

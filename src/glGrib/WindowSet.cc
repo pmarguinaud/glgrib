@@ -113,7 +113,9 @@ void WindowSet::updateWindows ()
       // The current options of the field (keys, shell), not those of the command line
       auto fopts = f->getOptions ();
 
-      float slot = std::max (0.0f, std::min (float (f->getSlotMax ()-1), f->getSlot ()+d));
+      // A diff reads the slot and the next one
+      int last = f->getSlotMax () - 1 - (fopts.diff.on ? 1 : 0);
+      float slot = std::max (0.0f, std::min (float (last), f->getSlot ()+d));
       fopts.slot = slot;
 
       w->getScene ().setFieldOptions (rank, fopts);

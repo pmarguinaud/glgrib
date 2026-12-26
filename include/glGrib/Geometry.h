@@ -123,7 +123,6 @@ public:
   }
 
 private:
-  const std::string md5string (const unsigned char []) const;
   virtual const std::string md5 () const = 0;
 private:
   OptionsGeometry opts;

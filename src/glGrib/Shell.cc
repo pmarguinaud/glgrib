@@ -6,6 +6,7 @@
 #include "glGrib/Trigonometry.h"
 
 #include <iostream>
+#include <memory>
 #include <exception>
 #include <algorithm>
 #include <functional>
@@ -53,10 +54,9 @@ void Shell::do_list (const std::vector<std::string> & args, Render * gwindow)
 
   try
     {
-      auto cont = Container::create (args[1]);
+      std::unique_ptr<Container> cont (Container::create (args[1]));
       for (auto it = cont->begin (); it != cont->end (); ++it)
         listStr.push_back (*it);
-      delete cont;
     } 
   catch (...)
     {

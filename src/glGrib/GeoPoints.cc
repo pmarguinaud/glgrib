@@ -502,8 +502,8 @@ void GeoPoints::setup (const OptionsGeoPoints & o, const std::vector<Field *> & 
         throw std::runtime_error ("omb.field " + std::to_string (r) + ": no such field");
       const Field * field = fields[r];
       const auto & meta = field->getMeta ()[0];
-      // The name of the field when it has one (FA, shortName), "model" otherwise
-      ombName = meta.CLNOMA != "" ? meta.CLNOMA : (meta.shortName != "" ? meta.shortName : "model");
+      // The name of an FA field, "model" otherwise (GRIB short names are not used in the legends)
+      ombName = meta.CLNOMA != "" ? meta.CLNOMA : "model";
 
       ombModel.assign (n, NaN);
 #pragma omp parallel for

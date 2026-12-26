@@ -701,6 +701,9 @@ bool Options::parse (int argc, const char * argv[], const std::set<std::string> 
       bool simple = false;
       switch (Grok (argv[1]))
         {
+          case grok_t::MISSING:
+            std::cerr << "Cannot open " << argv[1] << std::endl;
+            return false;
           case grok_t::UNKNOWN:
             opts.shell.on = true;
             opts.shell.script = std::string (argv[1]);

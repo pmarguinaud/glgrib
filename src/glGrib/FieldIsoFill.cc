@@ -46,7 +46,8 @@ void FieldIsoFill::setup (const Field::Privatizer, Loader * ld, const OptionsFie
 
   FieldMetadata meta1;
   BufferPtr<float> data;
-  ld->load (&data, opts.path, opts.geometry, opts.slot, &meta1, 1, 0, opts.diff.on, opts.missing);
+  ld->load (&data, Loader::Request (opts.path, opts.slot).setDiff (opts.diff.on).setMissing (opts.missing),
+            opts.geometry, &meta1);
   meta.push_back (meta1);
 
   palette = Palette (opts.palette, getNormedMinValue (), getNormedMaxValue ());

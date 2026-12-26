@@ -1,7 +1,7 @@
 ---
 title: "glgrib landscape: fixes"
 subtitle: "branch landscape-fixes"
-date: 2026-12-25
+date: 2026-12-26
 ---
 
 # Summary
@@ -11,27 +11,28 @@ parts owned by the opengl topic) and G11, with proposals GP2 to GP8. G1 and the 
 are left to the opengl topic, and G9, G10 and the format of the default image (GP9) wait for the
 maintainer.
 The decisions taken since (G-a, GP11, GP9) are implemented too: see the section
-"Decisions G-a, GP11, GP9". The last section, "Web Mercator precision and image channels",
+"Decisions G-a, GP11, GP9". The section "Web Mercator precision and image channels"
 finishes two items of G11 and G8 that needed no decision. Decisions Q10 (a warning for height
-units neither metres nor geopotential) and Q9 (such heights scaled from their minimum) are the last
-two sections.
+units neither metres nor geopotential) and Q9 (such heights scaled from their minimum) are the
+sections "Decision Q10" and "Decision Q9"; decision Q12 (the test orographies in metres) is the last
+section.
 
-`tools/check.sh` checks each fix (35 cases in the first pass, 103 now, all passing). `tools/fixfig.sh` makes the
+`tools/check.sh` checks each fix (35 cases in the first pass, 108 now, all passing). `tools/fixfig.sh` makes the
 figures below (before: master; after: this branch).
 
 | # | Status | Before | After |
 |---|------|---------------------------|---------------------------|
-| G1 | left: opengl O6 (BMP rows fixed here too, last section) | rows not a multiple of 4 bytes sheared or crash | unchanged (`GL_UNPACK_ALIGNMENT` is fixed in opengl-fixes) |
+| G1 | left: opengl O6 (BMP rows fixed here too, section "Web Mercator precision and image channels") | rows not a multiple of 4 bytes sheared or crash | unchanged (`GL_UNPACK_ALIGNMENT` is fixed in opengl-fixes) |
 | G2 | fixed | `flat.on` and the key P do nothing | `flat.on` removes the relief; default `flat.off`, so `geometry.height.on` alone still draws it |
 | G3 | fixed | relief multiplies the map coordinates of plane projections | relief on the globe (`XYZ`) only |
 | G4 | fixed | 31 km hole at each pole | own mesh of the whole sphere when there is no `grid.path` |
 | G5 | fixed | `GL_REPEAT` everywhere: opposite edge mixed into the borders | clamp in latitude; repeat in longitude only for an image that goes round the Earth |
 | G6 | fixed | no mipmaps: speckle (RMS 4.92) | mipmaps, anisotropic filtering, `textureGrad` without the date-line jump (RMS 1.85) |
 | G7 | fixed | 214 MB to decode, image read again at each `set --landscape...` | 91 MB; image kept when `path` and `format` do not change. Image format: JPEG (GP9); mesh kept (G-b) |
-| G8 | fixed | crashes and aborts | checks, messages; errors leave the landscape off instead of aborting. JPEG: decision GP9. BMP reader of opengl O7, RGB or RGBA from the file: last section |
+| G8 | fixed | crashes and aborts | checks, messages; errors leave the landscape off instead of aborting. JPEG: decision GP9. BMP reader of opengl O7, RGB or RGBA from the file: section "Web Mercator precision and image channels" |
 | G9 | decided: GP11, done | | |
 | G10 | deferred by the maintainer (GP10) | | |
-| G11 | fixed | small defects | header renamed, dead code removed, help, paths resolved, height grid loaded once, `fixlandscape` prints the position. Colour marker: decision G-a, done. Web Mercator without float metres: last section |
+| G11 | fixed | small defects | header renamed, dead code removed, help, paths resolved, height grid loaded once, `fixlandscape` prints the position. Colour marker: decision G-a, done. Web Mercator without float metres: section "Web Mercator precision and image channels" |
 
 # Changes
 
@@ -213,27 +214,26 @@ This list was written after the first pass; it is now up to date (2026-12-25).
 - **G1**: `GL_UNPACK_ALIGNMENT` belongs to the opengl topic (O6, done on opengl-fixes). An RGB
   image whose rows are not a multiple of 4 bytes is still sheared on this branch until O6 is
   merged. The BMP reader itself (row padding, 32 bits, header checks: O6/O7) is now on this
-  branch too (last section).
+  branch too (section "Web Mercator precision and image channels").
 - **G10** (data files and licences; GP10): deferred by the maintainer, as the last column of the
   images and the copyright notices. `24000.jpg` (wider than the maximum texture size) is still not
   drawn.
 - The shell command `set` does not apply the implication of G-a (`--landscape.color` alone sets
   `uniform.on`); see "Decisions G-a, GP11, GP9".
-- The orographies of the test data (T479, T1798 `Z.grb`) and the harmonics have units `unknown`:
-  since Q10 they print the height units warning, and since Q9 they are scaled from their minimum
-  (the orographies are lifted by their lowest point, −109.5 m and −399.5 m; last section). Setting
-  their units (for example `paramId=228002`, orography in m) would silence the warning and put
-  them back on sea level; the data files were not changed.
+- The harmonics of the test data (`harmonics/SPEC.*.grb`, `wind+temp/t1198/spectral/*`) have units
+  `unknown`: they print the height units warning and are scaled from their minimum (Q9), which is
+  the look their tests want. The test orographies (T479, T1798 `Z.grb`) had units `unknown` too;
+  they are in metres since decision Q12 (last section).
 - Vertical sections keep their own conversion (unknown units taken as metres above sea level, no
-  minimum). In `verticalrelief` the wall stands on the T1798 orography in unknown units, so the
-  orography field is now lifted by 28 × 399.5 m / a = 0.0018 radius while the foot of the wall is
-  not: about 6 % of the wall (top at 0.03) is under the field's surface. A field in metres has no
-  such offset.
+  minimum). A height field in unknown units under a wall would be lifted by Q9 while the foot of
+  the wall is not; with the test orographies in metres (Q12), `verticalrelief` no longer has this
+  offset (it hid about 6 % of the wall).
 
 Done since the first pass, and so no longer left: the colour marker (`uniform.on`, G-a), heights
 in metres (GP11), JPEG and the default image format (GP9), the mesh (G-b: the maintainer keeps the
 500-row default mesh), Web Mercator in float and RGB/RGBA detection, the warning for unknown height
-units (Q10) and the scaling from the minimum (Q9; last three sections). Handled
+units (Q10), the scaling from the minimum (Q9) and the units of the test orographies (Q12; last
+four sections). Handled
 elsewhere: `landscape.on` off then on lost the options; this is fixed for all layers by the lines
 topic (N9, on lines-fixes), not on this branch.
 
@@ -269,9 +269,9 @@ same pictures.
 **Formula.** A point at height h is drawn at radius `1 + scale × h / a`, with a = 6,371,229 m
 and h in metres. `heightToMetre` (in `FieldMetadata.h`) converts the height field: geopotential
 (units `m**2 s**-2`, or an FA name containing `GEOPOTENTIEL`) is divided by g = 9.80665; any other
-field was taken as metres (the T479 and T1798 orographies of the tests have unknown units and are in
-metres); since decision Q10 with a warning, and since decision Q9 as metres above the minimum of
-the field (last two sections). This is the conversion of the vertical sections' `heightFactor`, without its error on
+field was taken as metres (the T479 and T1798 orographies of the tests had unknown units and are in
+metres; their units are set since decision Q12); since decision Q10 with a warning, and since decision Q9 as metres above the minimum of
+the field (sections "Decision Q10" and "Decision Q9"). This is the conversion of the vertical sections' `heightFactor`, without its error on
 unknown units, since a height field of any units must still draw. Sea level (h = 0) is radius 1,
 missing values are drawn at sea level, and two layers with relief agree whatever their extremes.
 
@@ -317,7 +317,7 @@ temperature of 300 K with the factor of the old amplitude (13,640) would lift th
 radius 1.5 to 1.7, out of the view of `height_scalar`. So that test uses 4,000 (radius 1.137 to
 1.196, about the old outer size, with relief 0.059 instead of 0.2). With metres, `height.on` on a
 field that is not a height is mostly a curiosity.
-*Since decision Q9 (last section), such a field is scaled from its minimum again: the harmonics and
+*Since decision Q9 (section "Decision Q9"), such a field is scaled from its minimum again: the harmonics and
 `height_scalar` (factor 13,640) look as before GP11.*
 
 **Shading.** With `--scene.light.on`, `LANDSCAPE.fs` lights the relief with the normal of the
@@ -721,8 +721,8 @@ to keep a 300 K globe in view. The harmonic tests keep 186,000 and 140,000, `hei
 
 ![Before (GP11 and Q10, left) and after Q9 (right): `harmonic` (top) and `height_scalar` (bottom).](fig/q9_heights.png){width=60%}
 
-The test orographies (`Z.grb` of T479 and T1798) have units `unknown`, so they are scaled from
-their minimum too. They are lifted by `factor × (−min) / a`:
+The test orographies (`Z.grb` of T479 and T1798) had units `unknown`, so they were scaled from
+their minimum too (until decision Q12, last section). They were lifted by `factor × (−min) / a`:
 
 | Test | Orography (min) | Factor | Lift (radius) |
 |---|---|---|---|
@@ -795,3 +795,93 @@ the Q10 render, the other differing from both by 243,000 pixels in the last fram
 The 11 tests above (`18f69e47`): `contour_height`, `harmonic`, `harmonic_stretch`,
 `height_scalar`, `height_vector`, `land_orography`, `orography_height`, `reliefshading`,
 `tharmonic2`, `tharmonic4` (41 frames, `TEST.gif` rebuilt), `verticalrelief`.
+
+# Decision Q12: the test orographies in metres
+
+The maintainer answered Q12 "set the units in the test data (orographies in metres, paramId of
+orography)" (`share/doc/decisions/ANSWERS.md`): the orographies of the tests had paramId 0 and
+units `unknown`, so since Q10 and Q9 they printed the height units warning and were lifted by
+their minimum, and in `verticalrelief` about 6 % of the section wall was under the orography.
+
+**Files changed** (`5f9a232a`). The test files used as a height whose units were neither metres
+nor geopotential are the two orographies `SFX.ZS` and the harmonics (table of "Tests that print
+the warning", decision Q10). Only the orographies are heights above sea level:
+
+| File | Used as a height by | Before | After |
+|---|---|---|---|
+| `t479/Z.grb` | `land_orography`, `contour_height` | paramId 0, `unknown`, discipline, category, number 255, hybrid level 0 | paramId 228002 (`orog`, Orography), `m`, discipline 0, category 3, number 5, surface |
+| `t1798/Z.grb` | `orography_height`, `reliefshading`, `verticalrelief` | same | same |
+
+The headers were rewritten with `grib_set -s paramId=228002` (ecCodes): the keys of the paramId,
+`discipline=0`, `parameterCategory=3`, `parameterNumber=5`, `typeOfFirstFixedSurface=1`, give
+`units = m`, which `isHeightAboveSeaLevel` (`FieldMetadata.h`) takes as a height above sea level.
+The FA section is kept (`CLNOMA = SFX.ZS`), so glgrib names the field and chooses its palette
+(`CLNOMA2OPTIONS` of `glGrib.db`, `topo`) as before. `t1798_3l` and `novalue` use `t1798/Z.grb`
+as their grid only. The harmonics (`harmonics/SPEC.*.grb`, `wind+temp/t1198/spectral/*`) are not
+heights (values between −3.4 and 3.4): they keep units `unknown`, the warning, and the scaling from
+their minimum of Q9, which gives the look of their tests. The other height fields of the tests
+have real units (`S105TEMPERATURE` in K, the wind in m s⁻¹) and are not changed.
+
+**Values unchanged.** In each file exactly 4 bytes differ (`cmp -l`): the discipline (octet 7),
+the category and number (section 4) and the type of the first fixed surface (105 to 1). Sections
+5, 6 and 7 are identical (`md5Section5`, `md5Section6`, `md5Section7`): same packing
+(`grid_simple`, 24 bits per value, reference value and scale factors) and same bitmap. The values
+decoded by `grib_get_data` (`%.10g`) are identical:
+
+| File | Points | Values (bitmap) | Minimum | Maximum |
+|---|---|---|---|---|
+| `t479/Z.grb` | 317,732 | 97,555 | −109.5 m | 5,990.33 m |
+| `t1798/Z.grb` | 4,299,136 | 1,286,423 | −399.46 m | 6,373.65 m |
+
+`grib_compare` finds no other difference than the keys of the parameter and of the level.
+
+## Tests and reference images
+
+The 7 tests that read these files were rendered with the new data (`renderall.sh`, prefix with
+the default JPEG) and compared with the reference images. No test failed and none prints the
+warning any more (6 warnings before: one each for `land_orography`, `orography_height`,
+`reliefshading`, `verticalrelief`, two for `contour_height`). The old data give the reference
+images exactly. With the new data, with fuzz 3 %:
+
+| Test | Pixels changed | Lift removed (radius) |
+|---|---|---|
+| `land_orography` | 82,939 | 0.0034 |
+| `contour_height` | 27,797 | 0.0009 |
+| `orography_height` | 79,331 | 0.0031 |
+| `reliefshading` | 107,317 | 0.0018 |
+| `verticalrelief` | 44,959 | 0.0018 |
+| `t1798_3l`, `novalue` | 0 | (grid only) |
+
+The new images are identical to the reference images of before Q9 (`18f69e47^`): the orographies
+are drawn as heights above sea level again, `1 + factor × h / a`.
+
+**`verticalrelief`.** The foot of the section wall follows the relief computed by the vertical
+section's own conversion (unknown units taken as metres, without minimum), while the orography
+field was lifted by 28 × 399.5 m / a = 0.0018 radius: 0.0018 / 0.03 = 6 % of the wall height was hidden.
+Measured on the images (pixels that the wall changes, test render against the same render without
+`field[1]`, threshold 8 levels): the wall covers 1,545 pixels before and 1,631 after; the 86 pixels
+gained (5.3 %) are the foot of the wall, all along the section, and no pixel is lost.
+
+![`verticalrelief`, crop around the wall: before Q12 (top), after (middle), after with the wall pixels hidden before in magenta (bottom).](fig/q12_verticalrelief.png){width=50%}
+
+## Reference images updated
+
+The 5 tests above (`108ae57c`): `contour_height`, `land_orography`, `orography_height`,
+`reliefshading`, `verticalrelief`.
+
+## Checks
+
+`tools/check.sh` now has 108 cases, all passing (same command as for Q9). The Q10 and Q9 cases
+that used the orography as a field in unknown units now take `Zu.grb`, made at check time in
+`TMPDIR` from `t479/Z.grb` with
+`grib_set -s discipline=255,parameterCategory=255,parameterNumber=255,typeOfFirstFixedSurface=105`
+(the file of before Q12, byte for byte); no file is added to the test data. New cases:
+
+```
+ok     landscape, test orography (m since Q12) : none
+## Q12 : units of the test orographies
+ok     t479/Z.grb : orography in m
+ok     t1798/Z.grb : orography in m
+ok     t479/Z.grb with units unknown : the file before Q12 (4 bytes differ)
+ok     landscape, test orography in m : sea level at radius 1 (as units m)
+```

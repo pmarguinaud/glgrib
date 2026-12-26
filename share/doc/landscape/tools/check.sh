@@ -420,10 +420,12 @@ check "RGBA : PNG with alpha, as AUTO"                  0 "$(ndiff f_rgba_png_rg
 check "default format AUTO"                             1 "$($G/bin/glgrib --help-long --landscape 2>&1 | grep 'landscape.format ' | grep -c 'AUTO')"
 
 echo "## Q10, Q9 : height fields neither in metres nor geopotential : warning, scaled from their minimum"
-# The orography of the tests (units unknown) with the units of a temperature, a height and a geopotential
+# The orography of the tests (in m since Q12) with the units of a temperature, a height and a geopotential,
+# and with units unknown (discipline, category and number 255 and the hybrid level of the file before Q12)
 grib_set -s paramId=130 $Z $W/ZK.grb
 grib_set -s paramId=3008 $Z $W/Zm.grb
 grib_set -s paramId=129 $Z $W/Zz.grb
+grib_set -s discipline=255,parameterCategory=255,parameterNumber=255,typeOfFirstFixedSurface=105 $Z $W/Zu.grb
 # nwarn NAME : number of height unit warnings in the output of NAME
 nwarn ()
 {
@@ -431,7 +433,8 @@ nwarn ()
 }
 H="--landscape.on --landscape.grid.path $Z --landscape.geometry.height.on --landscape.geometry.height.path"
 run q_land_K $H $W/ZK.grb > /dev/null
-run q_land_u $H $Z > /dev/null
+run q_land_u $H $W/Zu.grb > /dev/null
+run q_land_Z $H $Z > /dev/null
 run q_land_m $H $W/Zm.grb > /dev/null
 run q_land_z $H $W/Zz.grb > /dev/null
 check "landscape, units K : one warning"                1 "$(nwarn q_land_K)"
@@ -439,6 +442,7 @@ check "warning names the field and its units"           1 "$(grep -c "^Warning: 
 check "landscape, units unknown : one warning"          1 "$(nwarn q_land_u)"
 check "landscape, units m : no warning"                 0 "$(nwarn q_land_m)"
 check "landscape, geopotential : no warning"            0 "$(nwarn q_land_z)"
+check "landscape, test orography (m since Q12) : none"  0 "$(nwarn q_land_Z)"
 run q_field_K --field[0].path $W/ZK.grb --field[0].geometry.height.on > /dev/null
 run q_field_m --field[0].path $W/Zm.grb --field[0].geometry.height.on > /dev/null
 run q_field_z --field[0].path $W/Zz.grb --field[0].geometry.height.on > /dev/null
@@ -499,6 +503,15 @@ run q_cont_K2 $C2 $W/ZK.grb > /dev/null
 run q_cont_m2 $C2 $W/Zm.grb > /dev/null
 check "contour, height.path in K : same as Z - min in m" 0 "$(ndiff q_cont_K2 q_cont_s)"
 check "contour, height.path in m : sea level kept (differs)" yes "$(yesno $(ndiff q_cont_m2 q_cont_s) 'n > 100')"
+
+echo "## Q12 : units of the test orographies"
+# Q12 rewrote the headers of t479/Z.grb and t1798/Z.grb : orography (paramId 228002) in m, values unchanged
+for z in $D/t479/Z.grb $D/t1798/Z.grb
+  do
+    check "$(basename $(dirname $z))/Z.grb : orography in m"  "228002 orog m surface" "$(grib_get -p paramId,shortName,units,typeOfLevel $z)"
+  done
+check "t479/Z.grb with units unknown : the file before Q12 (4 bytes differ)" 4 "$(cmp -l $Z $W/Zu.grb | wc -l)"
+check "landscape, test orography in m : sea level at radius 1 (as units m)" 0 "$(ndiff q_land_Z q_land_m)"
 
 echo
 echo "$fail failure(s)"

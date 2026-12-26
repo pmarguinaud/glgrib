@@ -145,12 +145,131 @@ new tests have no master image; 18 differ, all in the known run-to-run noise of 
 them uses a line domain, and without a domain the readers return the same arrays as master
 (check 1). No reference image changes; the references of the 2 new tests are added.
 
+# Q13: fit to the field's domain
+
+Decision Q13: "add an option to fit to the domain". The new options are in `OptionsLines`, so
+every line layer has them: `--coast.lines`, `--border.lines`, `--rivers.lines`,
+`--departements.lines`.
+
+| option | default | meaning |
+|---|---|---|
+| `--coast.lines.fit.on` | off | restrict the lines to the lat/lon domain of the fields displayed |
+| `--coast.lines.fit.margin` | 2 | margin around the domain of the fields, in degrees (0 to 90) |
+
+With `fit.on`, the layer is read with the bounds `lonmin`, `lonmax`, `latmin`, `latmax` set to
+the box of the fields, widened by the margin, so the read-time skip of this branch applies. The
+options of the layer are not changed: `get --coast` in the shell and the options of a snapshot
+still show `fit.on` and no bounds.
+
+**Choices.**
+
+- *Explicit bounds win.* If any of `lonmin`, `lonmax`, `latmin`, `latmax` is given (the domain of
+  the layer is on), `fit.on` is ignored and those bounds are used as before. Intersecting the two
+  boxes would be possible, but a user who writes bounds usually wants exactly them.
+- *Union of the fields.* The domain is the smallest box that holds the boxes of all the fields
+  loaded (`--field[0]` to `--field[n]`, any type: scalar, vector, contour, stream, isofill...),
+  visible or not. Hidden fields count, so that hiding a field does not read the coasts again. If
+  one field is global, or if there is no field, there is no restriction.
+- *Margin of 2 degrees.* The coasts then do not stop exactly at the edge of the field: about 200 km
+  at the latitudes of France. A margin of 0 gives the box of the grid points.
+- *Box, not outline.* The domain is a lat/lon box, the only kind of domain the readers know. For a
+  Lambert grid the box is larger than the grid itself: in the figure below, the lines go beyond
+  the field on the east side, where the Lambert rectangle is narrow in longitude at the top and
+  wide at the bottom.
+
+**Box of a grid.** Each geometry computes its box once (`Geometry::getLonLatBox`, cached in the
+geometry, and the geometries are shared between the fields through the cache of
+`Geometry::load`). The box is `LonLatBox` (in `LonLatDomain.h`): longitudes from `lonmin` over a
+width (so a box across 180 needs nothing special), or all longitudes; latitudes `latmin` to
+`latmax`.
+
+- Gaussian grids (stretched and rotated included) are global: no restriction.
+- Regular lat/lon grids: from the first and last points; a grid periodic in longitude gives all
+  longitudes (with a latitude limit, unless it covers the poles: then no restriction). The
+  longitudes are not normalised beyond the first point: eurat01 (328 to 42 degrees) gives -32,
+  width 74.
+- Lambert grids: from the points of the boundary of the grid (2 (Nx + Ny) points, 3100 for AROME
+  2.5 km, a fraction of a millisecond). Away from the poles, latitude and longitude have no
+  extremum inside the grid, so the boundary is enough. The arc of longitudes is the complement of
+  the largest gap between the sorted longitudes, which handles a grid across 180. A gap of less than
+  5 degrees means all longitudes. If the pole of the projection's hemisphere is inside the grid
+  (`latlon2index (±90, LoV) >= 0`), the box has all longitudes and goes up to the pole.
+- The union of two boxes takes the smaller of the two arcs that start at one of the two western
+  edges and hold both.
+
+**Following the fields.** `Scene::setup` now sets up the line layers after the fields. Every
+field change goes through `Scene::setFieldOptions`: the shell (`set --field[0].path`), the review
+and diff modes, the interpolation slots and batch mode. That function marks the box of the fields
+as stale. The box is computed again (a union of cached boxes) only if a layer has `fit.on`, and a
+layer is read again only if the box differs from the one it was read with. With the interpolation
+on, `setFieldOptions` runs at each frame and the coasts are not read again. A layer set from the
+shell (`set --coast.lines.fit.on`) takes the current box. The readers are those of the previous
+sections, unchanged.
+
+**Measurements.** AROME 2.5 km (`aro2.5`, Lambert): the box with the 2-degree margin is lon
+-14.39..18.81, lat 35.31..57.77. The `lineread` readers of this branch, all levels or classes
+(median of 5 warm runs, of 3 cold runs). `gshhs_h.b`, `borders_f` (`wdb_borders_f.b`) and
+`rivers_f` (`wdb_rivers_f.b`) are the default files of the coasts, borders and rivers:
+
+| file | domain | points | warm ms | cold ms | MB read | RSS MB |
+|---|---|---:|---:|---:|---:|---:|
+| gshhs_h.b | globe | 1890791 | 32.1 | 36.9 | 22.1 | 39 |
+| gshhs_h.b | AROME box | 79847 | 11.7 | 21.2 | 20.2 | 19 |
+| gshhs_f.b | globe | 10344508 | 175.8 | 220.9 | 92.1 | 185 |
+| gshhs_f.b | AROME box | 461334 | 30.0 | 63.2 | 68.5 | 32 |
+| borders_f | globe | 751413 | 9.7 | 15.0 | 6.1 | 26 |
+| borders_f | AROME box | 33822 | 1.4 | 6.3 | 5.9 | 17 |
+| rivers_f | globe | 2166047 | 37.8 | 45.3 | 21.0 | 56 |
+| rivers_f | AROME box | 142013 | 5.7 | 11.3 | 21.0 | 19 |
+
+The whole glgrib run (offscreen, one frame of `aro2.5/SURFTEMPERATURE.grb` with the default
+coasts, borders and rivers; median of 5) takes 0.43 s without `fit` and 0.33 s with `fit.on` on
+the three layers. The field alone takes 0.30 s. The maximum resident memory drops from 160 to
+130 MB. The lines also have 20 to 24 times fewer points to send to the GPU and draw.
+
+**Tests.** Two tests are added to `scripts/runtest.pl`, with their reference images:
+
+- `coast_fit`: AROME 2.5 km (Lambert), coasts `gshhs_h.b` and borders with `fit.on` (default
+  margin);
+- `coast_fit_latlon`: eurat01 (lat/lon, across Greenwich), coasts, borders and rivers with
+  `fit.on` and `fit.margin 0`.
+
+![](fig/coast_fit_off.png){width=49%} ![](fig/coast_fit.png){width=49%}
+
+`coast_fit` without `fit` (left) and with `fit.on` (right, the test image).
+
+![coast_fit_latlon](fig/coast_fit_latlon.png){width=60%}
+
+**Checks.** `tools/check.sh` has 21 more checks (122 in all, all passing). The box used by glgrib is
+checked through images. With `fit.on`, glgrib must give the same image (up to the 10-pixel
+run-to-run noise of the driver) as with the explicit bounds that `tools/fieldbox.py` computes
+from all the grid points (`grib_get_data`), independently of glgrib. The checks cover:
+
+- global grids (lat/lon `t850.grb`, Gaussian `t49`): fit on = fit off;
+- AROME 2.5 km (Lambert), eurat01 (lat/lon across Greenwich), a lat/lon grid across 180 (eurat01
+  moved to 150..224 with `grib_set`, box 148..226) and a band around the North Pole (lat 54..90,
+  all longitudes, box lat 52..90): fit on = expected box, and lines are removed;
+- margin 0;
+- union of eurat01 and the grid across 180: box 148..404 (arc from 150 to 42 across 180), 18..74;
+- explicit bounds win over `fit.on`;
+- borders: fit on = expected box;
+- no field: no restriction;
+- shell: after `set --field[0].path` with a field on another grid, the snapshot equals a direct run
+  with that field. `strace` shows the coast file opened twice: at start, and for the new grid.
+  It is not opened again for a field on the same grid.
+
+**Render.** All 211 tests rendered (output `merge-render/coast-q13`, baseline
+`merge-render/coast-domain`): no test fails. 529 of the 627 frames of the 209 old tests are
+identical. The others are the known noise of the Intel driver: `citylight`, `mpihalo`,
+`particle_stream`, `streammotion`, `ptypefixed`, `stream_*`, `ssmigeopoint*`, `palette_values*`,
+and 1 to 9 pixels for `glob025verticaltke`, `isofill_level`, `joachim`, `obstrackaircraft`,
+`precipeurope` and `precipfixed`. No reference image changes; the references of the 2 new tests are
+added. Without `fit.on`, the only change for the existing tests is the order of setup (lines
+after the fields), which changes nothing in the images.
+
 # Possible extensions
 
-- **Domain from the field.** The domain could be taken from the domain of the first field (the
-  box of its grid, widened a little) when `--coast.lines.lonmin` and the others are not given, for
-  regional fields (AROME, Lambert grids). This is a behaviour choice: coasts outside the field
-  would vanish when the view moves.
+- **Domain from the field.** Done as an option, see the section Q13.
 - **Other line layers.** Borders and rivers use `GSHHG::read`, and the départements use
   `ShapeLib::read`: they get the skip already when their domain options are given. The
   départements shapefile (30 MB, 102 shapes) would gain the most.

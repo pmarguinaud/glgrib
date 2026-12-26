@@ -1404,8 +1404,8 @@ public:
   DEFINE
   {
     DESC (on, Enable side);
-    DESC (dlon, Longitude interval);
-    DESC (dlat, Latitude interval);
+    DESC_R (dlon, 1e-3, 360, Longitude interval);
+    DESC_R (dlat, 1e-3, 180, Latitude interval);
     DESC (nswe.on, North/South/West/East labels instead of +/-);
   }
   bool on = true;
@@ -1433,7 +1433,7 @@ public:
 
     BLOC (labels,                  Tick labels options);
     DESC (labels.on,               Display tick labels);
-    DESC (labels.format,           Format for tick labels);
+    DESC (labels.format,           Format (printf) of tick labels : one conversion e f g E F G a A);
     INCLUDE (labels.font);
 
     BLOC (frame,                   Window frame);
@@ -1455,7 +1455,7 @@ public:
   {
     bool on = false;
     OptionsFont font = OptionsFont (0.02f);
-    std::string format = "%+06.2f";
+    OptionNumberFormat format = "%.0f";
   } labels;
   struct
   {
@@ -1481,10 +1481,12 @@ public:
   {
     DESC (on,                Display grid);
     DESC (visible.on,        Grid is visible);
-    DESC (resolution,        Grid resolution);
-    DESC (interval,          Interval between non dashed lines);
-    DESC (dash_length,       Dash length in degrees);
-    DESC (points,            Number of points along a parallel);
+    DESC_R (resolution, 2, 1800, Grid resolution : number of latitude bands (if dlat or dlon is 0));
+    DESC_R (dlat, 0, 90,     Latitude interval in degrees : parallels at multiples of dlat (0 : use resolution));
+    DESC_R (dlon, 0, 180,    Longitude interval in degrees : meridians at multiples of dlon (0 : use resolution));
+    DESC_R (interval, 1, 1800,   Interval between non dashed lines);
+    DESC_R (dash_length, 1e-3, 360, Dash length in degrees);
+    DESC_R (points, 2, 100000,   Number of points along a parallel);
     DESC (color,             Grid color);
     DESC (scale,             Grid scale);
 
@@ -1493,6 +1495,8 @@ public:
     DESC (labels.lon,        Longitude of latitude labels);
     DESC (labels.lat,        Latitude of longitude labels);
     DESC (labels.angle,      Angle of labels);
+    DESC (labels.format,     Format (printf) of labels : one conversion e f g E F G a A);
+    DESC (labels.nswe.on,    North/South/West/East labels instead of +/-);
     INCLUDE (labels.font);
     DESC (labels.collision.on, Hide labels which overlap a label drawn before);
   }
@@ -1502,6 +1506,8 @@ public:
     bool on = true;
   } visible;
   int resolution = 9;
+  float dlat = 0.0f;
+  float dlon = 0.0f;
   int points = 200;
   int interval = 2;
   float dash_length = 4.0f;
@@ -1514,6 +1520,11 @@ public:
     OptionLongitude lon = 0.0f;
     OptionLatitude lat = 0.0f;
     float angle = 0.0f;
+    OptionNumberFormat format = "%+4.0f";
+    struct
+    {
+      bool on = false;
+    } nswe;
     OptionsFont font = OptionsFont (0.03125f);  // 3D labels : 25 pixels at 800 pixels
     struct
     {
@@ -1868,7 +1879,7 @@ public:
     DESC (y0,            Lower ordinate);
     DESC (x1,            Right abscissa);
     DESC (y1,            Upper ordinate);
-    DESC_C (align, "C N S W E NE SE NW SW", Image alignment);
+    DESC_C (align, "C N S W E NE SE NW SW", Alignment of the picture inside the box x0..y1 (aspect ratio kept); empty : stretched);
   }  
   bool on = false;
   OptionPath path;

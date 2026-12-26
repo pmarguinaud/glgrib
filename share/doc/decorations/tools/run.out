@@ -1,0 +1,131 @@
+
+### D1 : ticks missing where the latitude decreases along a side (W and E sides)
+  --view.projection POLAR_NORTH --view.lat 60 --view.lon 10
+  side W : exact   6, drawn   6, missing  0, extra  0, max position error 0.1 px
+  side E : exact   6, drawn   6, missing  0, extra  0, max position error 0.1 px
+  --view.projection POLAR_SOUTH --view.lat -60 --view.lon 10
+  side W : exact   6, drawn   0, missing  6, extra  0, max position error 0.0 px ; missing : -35@64px -40@169px -45@275px -50@382px -55@497px -60@636px
+  side E : exact   6, drawn   0, missing  6, extra  0, max position error 0.0 px ; missing : -35@64px -40@169px -45@275px -50@382px -55@497px -60@636px
+  --view.projection XYZ --view.lat 50 --view.lon 10 --view.roll 180
+  side W : exact   9, drawn   0, missing  9, extra  0, max position error 0.0 px ; missing : 60@50px 55@174px 50@276px 45@369px 40@457px 35@540px 30@618px 25@69
+  side E : exact   9, drawn   0, missing  9, extra  0, max position error 0.0 px ; missing : 60@50px 55@174px 50@276px 45@369px 40@457px 35@540px 30@618px 25@69
+  --view.projection XYZ --view.lat 85 --view.lon 10
+  side W : exact   5, drawn   3, missing  2, extra  0, max position error 0.1 px ; missing : 60@657px 55@766px
+  side E : exact   5, drawn   3, missing  2, extra  0, max position error 0.1 px ; missing : 60@657px 55@766px
+
+### D2 : ticks missing near the corners and near the limb
+  --view.projection LATLON --view.lat 50 --view.lon 10
+  side N : exact  11, drawn   9, missing  2, extra  0, max position error 0.0 px ; missing : -15@1px 35@799px
+  side S : exact  11, drawn   9, missing  2, extra  0, max position error 0.0 px ; missing : -15@1px 35@799px
+  side W : exact  11, drawn   9, missing  2, extra  0, max position error 0.0 px ; missing : 25@1px 75@799px
+  side E : exact  11, drawn   9, missing  2, extra  0, max position error 0.0 px ; missing : 25@1px 75@799px
+  --view.projection LATLON --view.lat 50 --view.lon 10 --render.width 1600 --render.height 300
+  side N : exact  53, drawn  51, missing  2, extra  0, max position error 0.0 px ; missing : -120@22px 140@1578px
+  side S : exact  53, drawn  51, missing  2, extra  0, max position error 0.0 px ; missing : -120@22px 140@1578px
+  side W : exact  11, drawn   7, missing  4, extra  0, max position error 0.0 px ; missing : 25@0px 30@30px 70@270px 75@300px
+  side E : exact  11, drawn   7, missing  4, extra  0, max position error 0.0 px ; missing : 25@0px 30@30px 70@270px 75@300px
+  --view.projection XYZ --view.lat 50 --view.lon 10 --render.width 1600 --render.height 300
+  side N : exact  43, drawn  37, missing  6, extra  0, max position error 1.8 px ; missing : -95@553px -90@560px -85@572px 105@1028px 110@1040px 115@1047px
+  side S : exact  23, drawn  19, missing  4, extra  0, max position error 1.6 px ; missing : -45@555px -40@565px 60@1035px 65@1045px
+  side W : exact   0, drawn   0, missing  0, extra  0, max position error 0.0 px
+  side E : exact   0, drawn   0, missing  0, extra  0, max position error 0.0 px
+
+### D3 : ticks.labels.format is not checked
+  fmt : exit status 134 *** buffer overflow detected ***: terminated
+  fmt : exit status 139 
+  fmt : exit status 0 
+
+### D4 : options without effect (images identical with and without the option)
+  ms0 : exit status 0 
+  ms1 : exit status 0 
+  ms0 and ms1 : identical images
+  tk0 : exit status 0 
+  tk1 : exit status 0 
+  tk2 : exit status 0 
+  tk0 and tk1 : identical images
+  tk0 and tk2 : identical images
+  im0 : exit status 0 
+  im1 : exit status 0 
+  im0 and im1 : identical images
+
+### D5 : shell : a new ticks.labels.format is applied only after the view changes
+  top0 and top1 : identical images
+  top1 and top2 : 20238 pixels differ
+
+### D6 : in plane projections the grid ignores grid.scale (grid drawn at depth 0.005)
+  g0 : exit status 0 
+  g1 : exit status 0 
+  g0 and g1 : identical images
+  g2 : exit status 0 
+  g3 : exit status 0 
+  g2 and g3 : 8909 pixels differ
+
+### D7 : in XYZ the grid labels are at radius 1, under any field
+  l0 : exit status 0 
+  l1 : exit status 0 
+  l0 and l1 : identical images
+
+### D8 : the southernmost parallel has no label; resolution 9 has no equator
+  resolution 9 : parallels at -70 -50 -30 -10 10 30 50 70
+  latitude labels at -50 -30 -10 10 30 50 70
+  parallels without label : -70
+  resolution 18 : parallels at -80 -70 -60 -50 -40 -30 -20 -10 0 10 20 30 40 50 60 70 80
+  latitude labels at -70 -60 -50 -40 -30 -20 -10 0 10 20 30 40 50 60 70 80
+  parallels without label : -80
+  resolution 7 : parallels at -64.3 -38.6 -12.9 12.9 38.6 64.3
+  latitude labels at -38.6 -12.9 12.9 38.6 64.3
+  parallels without label : -64.3
+
+### D9 : mapscale : km per window height, mapscale vs true scale
+  --view.projection XYZ
+  km per window height : mapscale 11903, horizontal at the centre 11236, vertical at the centre 11234, along the bar -1 (ratio mapscale / horizontal at the centre 1.06)
+  --view.projection XYZ --view.fov 30
+  km per window height : mapscale 20099, horizontal at the centre 17077, vertical at the centre 17072, along the bar -1 (ratio mapscale / horizontal at the centre 1.18)
+  --view.projection XYZ --view.fov 60
+  km per window height : mapscale 80063, horizontal at the centre 36836, vertical at the centre 36786, along the bar -1 (ratio mapscale / horizontal at the centre 2.17)
+  --view.projection LATLON --view.fov 10 --view.lat 60
+  km per window height : mapscale 5574, horizontal at the centre 2787, vertical at the centre 5574, along the bar 4424 (ratio mapscale / horizontal at the centre 2.00)
+  --view.projection MERCATOR --view.fov 10 --view.lat 60
+  km per window height : mapscale 5574, horizontal at the centre 5574, vertical at the centre 5574, along the bar 9737 (ratio mapscale / horizontal at the centre 1.00)
+  --view.projection POLAR_NORTH --view.fov 10 --view.lat 60
+  km per window height : mapscale 5574, horizontal at the centre 5574, vertical at the centre 5574, along the bar 4752 (ratio mapscale / horizontal at the centre 1.00)
+
+### D10 : geometry frame : width in plane projections, frame under its field
+  fr_XYZ : exit status 0 
+    white pixels in column 250, rows 80-120 : 11
+  fr_LATLON : exit status 0 
+    white pixels in column 250, rows 80-120 : 3
+  fr_POLAR_NORTH : exit status 0 
+    white pixels in column 250, rows 80-120 : 3
+  fr_hidden : exit status 0 
+    white pixels in column 250, rows 80-120 : 0
+
+### D11 : image : BMP reader
+  img_even.bmp : exit status 0 
+    pixel (200,100) : #FF0000
+  img_odd.bmp : exit status 0 
+    pixel (200,100) : #5A00A5
+  img_png : exit status 134   what():  std::bad_alloc
+  img_missing : exit status 134   what():  Cannot open BMP file : /nonexistent.bmp
+  fld_missing : exit status 0 Cannot load field : Could not open /nonexistent.grb for reading
+
+### D12 : scene.text : strings without coordinates are dropped silently
+  txt2 : exit status 0 
+  txt3 : exit status 0 
+  txt2 and txt3 : identical images
+
+### D13 : grid options not checked
+  gr0 : exit status 0 
+  gr_none : exit status 0 
+  gr : exit status 0 
+    --grid.resolution 0 : pixels 3f2db6252937, default grid c61333dacfec, no grid 3f2db6252937
+  gr : exit status 0 
+    --grid.resolution -3 : pixels 3f2db6252937, default grid c61333dacfec, no grid 3f2db6252937
+  gr : exit status 0 
+    --grid.points 0 : pixels 3f2db6252937, default grid c61333dacfec, no grid 3f2db6252937
+  gr : exit status 0 
+    --grid.interval 0 : pixels 248399f6de33, default grid c61333dacfec, no grid 3f2db6252937
+  gr : exit status 0 
+    --grid.dash_length 0 : pixels 01341d211411, default grid c61333dacfec, no grid 3f2db6252937
+  tkd : exit status 0 
+  tkd : exit status 0 

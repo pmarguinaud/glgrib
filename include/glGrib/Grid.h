@@ -23,14 +23,27 @@ public:
   void setScaleOptions (float s)
   {
     d.opts.scale = s;
+    d.labels.setScale (s);
   }
   float getScale () const override { return d.opts.scale; }
+
+  // Lines of the grid : parallels and meridians in degrees, with their index for the dash pattern
+  struct line_t
+  {
+    float value;
+    int k;
+  };
+  static std::vector<line_t> parallels (const OptionsGrid &);
+  static std::vector<line_t> meridians (const OptionsGrid &);
+  static std::string label (const OptionsGrid &, float, bool);
 
   void setupVertexAttributes () const 
   {
   }
 
 private:
+  // dlat, dlon : first index and number of lines
+  int klat0 = 0, nlat = 0, klon0 = 0, nlon = 0;
   const bool & getVisibleRef () const override
   {
     return d.opts.visible.on;

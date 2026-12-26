@@ -3,6 +3,7 @@
 #include "glGrib/OpenGL.h"
 #include "glGrib/Options.h"
 #include <string>
+#include <map>
 #include <glm/glm.hpp>
 
 namespace glGrib
@@ -127,11 +128,8 @@ public:
 
   void set (const OptionsLight &);
 
-  void compile ();
-
   virtual ~Program ();
   void use () const;
-  void read (const std::string &);
 
   GLint getAttributeLocation (const std::string & name) const
   {
@@ -143,27 +141,29 @@ public:
     return programID;
   }
 
-  Program () {}
+  // Name of the program of the last call to use (for messages)
+  static const std::string getCurrentName ();
+
+  // Programs are kept in a cache, and own their GL program
+  Program (const Program &) = delete;
+  Program & operator= (const Program &) = delete;
 
 private:
-  explicit Program (const std::string & fsc, const std::string & vsc, const std::string & gsc)
-                  : FragmentShaderCode (fsc), VertexShaderCode (vsc), GeometryShaderCode (gsc) { }
-  explicit Program (const std::string & fsc, const std::string & vsc)
-                  : FragmentShaderCode (fsc), VertexShaderCode (vsc), GeometryShaderCode ("") { }
+  Program () {}
+  void read (const std::string &);
+  void compile ();
   std::string FragmentShaderCode;
   std::string VertexShaderCode;
   std::string GeometryShaderCode;
   std::string ComputeShaderCode;
-  GLuint programID;
+  std::string FragmentShaderFile;
+  std::string VertexShaderFile;
+  std::string GeometryShaderFile;
+  std::string ComputeShaderFile;
+  GLuint programID = 0;
   bool loaded = false;
-  mutable bool active = false;
 
   std::map<std::string,int> uniformLocationCache;
-
-  bool hasUniform (const std::string & key) const
-  {
-    return uniformLocationCache.find (key) != uniformLocationCache.end ();
-  }
 
   int getUniformLocation (const std::string & key)
   {
@@ -172,8 +172,13 @@ private:
       return it->second;
     int id = glGetUniformLocation (programID, key.c_str ());
     uniformLocationCache.insert (std::pair<std::string,int> (key, id));
+    if (id == -1)
+      checkUniform (key);
     return id;
   }
+
+  // With render.debug.on, warn about a uniform absent from the program
+  void checkUniform (const std::string &) const;
 
   std::string name;
 };

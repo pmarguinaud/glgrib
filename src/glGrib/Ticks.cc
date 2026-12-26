@@ -64,17 +64,17 @@ void Ticks::ticks_t::render (const glm::mat4 & MVP) const
   
   if (ticks->opts.lines.width == 0.0f)
     {
-      drawElementsInstanced (GL_LINES, {1, 2}, ticks->numberOfTicks);
+      elements.drawInstanced (GL_LINES, ticks->numberOfTicks, 0);
     }
   else
     {
       if (kind == 0)
         {
-          drawElementsInstanced (GL_TRIANGLES, {0, 1, 2, 0, 2, 3}, ticks->numberOfTicks);
+          elements.drawInstanced (GL_TRIANGLES, ticks->numberOfTicks, 1);
         }
       else if (kind == 1)
         {
-          drawElementsInstanced (GL_TRIANGLES, {0, 1, 2}, ticks->numberOfTicks);
+          elements.drawInstanced (GL_TRIANGLES, ticks->numberOfTicks, 2);
         }
     }
   
@@ -98,7 +98,7 @@ void Ticks::frame_t::render (const glm::mat4 & MVP) const
   program->set ("color0", ticks->opts.frame.color);
   
   
-  drawElementsInstanced (GL_TRIANGLES, {0, 1, 2, 0, 2, 3}, 4);
+  elements.drawInstanced (GL_TRIANGLES, 4, 1);
 }
 
 void Ticks::render (const glm::mat4 & MVP) const
@@ -373,12 +373,14 @@ void Ticks::ticks_t::setupVertexAttributes () const
   glEnableVertexAttribArray (attr); 
   glVertexAttribPointer (attr, 3, GL_FLOAT, GL_FALSE, 0, nullptr); 
   glVertexAttribDivisor (attr, 1);
+  elements.bind ();
 }
 
 template <>
 void Ticks::frame_t::setupVertexAttributes () const
 {
   // Needed to use a shader
+  elements.bind ();
 }
 
 }

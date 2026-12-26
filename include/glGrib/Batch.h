@@ -32,6 +32,8 @@ public:
   EGLConfig  config  = nullptr;
   int fd = -1;
   struct gbm_device * gbm = nullptr;
+  // Root context, created with the first Batch; every Batch shares its objects with it
+  EGLContext root = EGL_NO_CONTEXT;
 private:
   void setup ();
 };
@@ -65,7 +67,7 @@ public:
 private:
   explicit Batch () {}
   eglDisplay * egl = nullptr;
-  void setup (const Options &, EGLContext);
+  void setup (const Options &);
   EGLContext context = nullptr;
 
 };

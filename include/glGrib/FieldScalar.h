@@ -30,6 +30,7 @@ private:
 
   void setupMpiView (Loader *, const OptionsField &, float = 0);
   void setupBoundaries (const BufferPtr<float> &);
+  void setupHeightGradient ();
 
   class field_t
   {
@@ -85,6 +86,7 @@ private:
     {
       return "SCALAR_POINTS";
     }
+    OpenGLElements elements {{0, 1, 2, 2, 3, 0}};
   };
 
   scalar_t scalar;
@@ -95,6 +97,7 @@ private:
 
   OpenGLBufferPtr<float> mpivbuffer;
   OpenGLBufferPtr<float> boundbuffer; // Points in discrete mode: 1 where a neighbour has another value
+  OpenGLBufferPtr<float> gradbuffer;  // Points with height: gradient of the height, for the relief light
   OpenGLBufferPtr<T> colorbuffer;
 };
 

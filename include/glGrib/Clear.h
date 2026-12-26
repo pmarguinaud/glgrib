@@ -11,4 +11,4 @@ void clear (T & obj)
   obj = null;
 }
 
-};
+}

@@ -1,0 +1,146 @@
+
+### Context, limits, GL_EXTENSIONS (O5, O16)
+GL_VERSION 4.6 (Core Profile) Mesa 25.2.8-0ubuntu0.24.04.4
+GL_SHADING_LANGUAGE_VERSION 4.60
+context 4.6 core, flags 0x0
+glGetString (GL_EXTENSIONS) = null, glGetError = 0x500
+GL_RENDERER Mesa Intel(R) Graphics (MTL)
+GL_MAX_SHADER_STORAGE_BUFFER_BINDINGS 80, GL_MAX_VERTEX_SHADER_STORAGE_BLOCKS 16, GL_MAX_FRAGMENT_SHADER_STORAGE_BLOCKS 16, GL_MAX_VERTEX_UNIFORM_COMPONENTS 16384
+GL_UNPACK_ALIGNMENT 4, GL_PACK_ALIGNMENT 4
+
+### All programs compile and link (shader warnings are printed by Shader.cc)
+program ARROWKEY : linked, 11 active uniforms
+program COLORBAR : linked, 9 active uniforms
+program CONTOUR : linked, 29 active uniforms
+program FONT : linked, 31 active uniforms
+program FRAME : linked, 27 active uniforms
+program FTICKS : linked, 7 active uniforms
+program GRID : linked, 30 active uniforms
+program GRIDCHECK : linked, 30 active uniforms
+program IMAGE : linked, 6 active uniforms
+program ISOFILL : linked, 27 active uniforms
+program LAND : linked, 23 active uniforms
+program LANDSCAPE : linked, 41 active uniforms
+program MAPSCALE : linked, 7 active uniforms
+program MONO : linked, 22 active uniforms
+program PARTICLE : linked, 32 active uniforms
+program PARTICLE_UPDATE : linked, 30 active uniforms
+program POINTS : linked, 35 active uniforms
+program SCALAR : linked, 71 active uniforms
+program SCALAR_NEAREST : linked, 71 active uniforms
+program SCALAR_POINTS : linked, 74 active uniforms
+program STATION : linked, 26 active uniforms
+program STREAM : linked, 34 active uniforms
+program TEST : linked, 1 active uniforms
+program TICKS : linked, 9 active uniforms
+program TRACK : linked, 31 active uniforms
+program VECTOR : linked, 87 active uniforms
+program VERTICAL : linked, 44 active uniforms
+27 programs linked, 0 failed
+real	0m1.794s
+
+### getOpenGLVersion (O1)
+opengl.version 3.3 -> major 3 minor 299
+opengl.version 4 -> major 4 minor 0
+opengl.version 4.1 -> major 4 minor 99
+opengl.version 4.2 -> major 4 minor 199
+opengl.version 4.3 -> major 4 minor 3
+opengl.version 4.4 -> major 4 minor 4
+opengl.version 4.5 -> major 4 minor 5
+opengl.version 4.6 -> major 4 minor 599
+--render.opengl.version 4.1 : exit status 1 Arguments are inconsistent (for example, a valid context requires buffers not supplied by a valid surface).
+--render.opengl.version 4.3 : exit status 0 
+--render.opengl.version 4.5 : exit status 0 
+--render.opengl.version 4.6 : exit status 1 Arguments are inconsistent (for example, a valid context requires buffers not supplied by a valid surface).
+
+### GL_EXTENSIONS printed by --render.info.on (O16)
+GL_EXTENSIONS                            : (null)
+
+### A program that failed to load stays in the cache (O9)
+load 0 : exception Cannot open /shaders/NOSUCH.vs
+load 1 : no exception, programID 0, glIsProgram 0
+
+### Clone deleted while the first context is current (O2)
+non-black pixels : A before 10843, clone 10843, A after deleting the clone 0
+      2 ERROR	GRID	glDrawArrays	GL_INVALID_OPERATION in glDrawArrays
+      1 ERROR	GRID	-	GL_INVALID_OPERATION in glBindVertexArray(non-gen name)
+      1 ERROR	MONO	glDrawElements	GL_INVALID_OPERATION in glDrawElements
+      1 ERROR	MONO	-	GL_INVALID_OPERATION in glBindVertexArray(non-gen name)
+
+### Two contexts that do not share their objects (O3)
+non-black pixels : first context 10843, second context 0
+
+### Field and landscape at the same scale : z-fighting (O4)
+pixels that differ, field + landscape vs field alone : 65013
+mean absolute error (0..1), field + landscape vs field alone : 22580.5 (0.344556)
+pixels that differ, field (scale 1.001) + landscape vs field alone : 14373
+mean absolute error (0..1), field (scale 1.001) + landscape vs field alone : 115.733 (0.00176597)
+pixels of the globe (non-black) : 65259
+
+### RGB texture whose width is not a multiple of 4 (O6)
+width 300 : first black column at the top 166, at the bottom 166
+width 301 : first black column at the top 30, at the bottom 125
+
+### Bitmap (O7)
+BMP 4x2 24 bits : 0 wrong pixels of 8
+BMP 3x2 24 bits : 3 wrong pixels of 6
+BMP 5x2 24 bits : 5 wrong pixels of 10
+BMP 4x2 32 bits : read as 4x2, no error, first pixel 200,0,0
+BMP 4x-2 (top-down) : exception std::bad_alloc
+BMP of 2 bytes : exception Cannot seek BMP file : p/short.bmp
+
+### Png (O8)
+WritePng p/ok.png : no exception
+WritePng /dev/full : no exception
+WritePng p/nodir/x.png : exception Cannot open file : p/nodir/x.png
+libpng error: Read Error
+ReadPng truncated.png : exception Failed decoding PNG image : p/truncated.png
+ReadPng GL_RED : exception Unexpected format
+899 (360 direct, 539 indirect) bytes in 1 blocks are definitely lost in loss record 10 of 14
+8,882 (1,264 direct, 7,618 indirect) bytes in 1 blocks are definitely lost in loss record 12 of 14
+264,192 (2,048 direct, 262,144 indirect) bytes in 1 blocks are definitely lost in loss record 14 of 14
+
+### Container : file without GRIB message (O10)
+Container p/notgrib.txt : index built, hasExt (x) = 0
+getNextExt (x) ...
+share/doc/opengl/tools/run.sh : ligne 105 :  3977 Erreur de segmentation  ./probe container p 2>&1
+exit status 139
+share/doc/opengl/tools/run.sh : ligne 106 :  3979 Erreur de segmentation  $GLGRIB --render.offscreen.format R_%N.png --review.on --review.path p/notgrib.txt > /dev/null 2>&1
+glgrib --review.path notgrib.txt : exit status 139
+
+### expand.pl : stale files, include cycle (O11)
+TEST.gs removed from the sources; installed : TEST.fs
+TEST.gs
+TEST.vs
+include cycle : exit status 124 (124 : killed after 20 s)
+
+### Calls per frame, objects per frame (O12, O13) : temperature + coast + grid + colour bar, 3 frames
+FRAME 0 useProgram=12 useProgramSame=6 getUniformLocation=69 uniform=78 bufferData=18 bufferBytes=28946132 texImage=2 genBuffers=18 genVA=6 genTex=3 getIntegerv=2 bindVA=12 mapBuffer=7 draw=7 liveBuffers=18 liveVA=6 liveTex=3 livePrograms=5
+FRAME 1 useProgram=12 useProgramSame=6 uniform=78 texImage=1 genTex=2 delTex=2 getIntegerv=1 bindVA=12 draw=7 liveBuffers=18 liveVA=6 liveTex=3 livePrograms=5
+FRAME 2 useProgram=12 useProgramSame=6 uniform=78 texImage=1 genTex=2 delTex=2 getIntegerv=1 bindVA=12 draw=7 liveBuffers=18 liveVA=6 liveTex=3 livePrograms=5
+EXIT 3 delBuffers=18 delVA=6 delTex=3
+
+### Debug output of glgrib (--render.debug.on) and of gltrace on contour_diff (O14)
+API                  | HIGH                 | ERROR                          |          1 | GL_INVALID_VALUE in glDrawArraysInstanced
+
+### Uniforms (O15) : from the traces of alltests.sh, if present
+# Uniforms looked up by C++ and not found in the program (location -1)
+# program | uniform | declared in the source ? | number of tests | example test
+FONT             | texture              | not declared         |  92 | background
+GRID             | proj_kc              | not declared         |  21 | aro_polar
+ISOFILL          | lreverse             | not declared         |   1 | isofill_light
+LANDSCAPE        | lreverse             | not declared         |   2 | citylight
+MONO             | light                | not declared         | 108 | aro
+MONO             | proj_kc              | not declared         |  24 | aro_polar
+POINTS           | valmin               | declared, not active |  29 | cities
+SCALAR_POINTS    | reliefLight          | not declared         |   5 | mpiviewpoints
+STREAM           | valmin               | declared, not active |   8 | latlonstream
+VERTICAL         | Nz                   | declared, not active |  17 | glob025verticaltke
+
+# Active uniforms of the program never looked up by C++
+# Programs used by the tests
+COLORBAR CONTOUR FONT GRID IMAGE ISOFILL LAND LANDSCAPE MAPSCALE MONO PARTICLE PARTICLE_UPDATE POINTS SCALAR SCALAR_NEAREST SCALAR_POINTS STATION STREAM TICKS TRACK VECTOR VERTICAL
+
+# GL errors (debug output)
+# program | last call | message | number of tests | example test
+CONTOUR | glDrawArraysInstanced | GL_INVALID_VALUE in glDrawArraysInstanced |   8 | contour_diff

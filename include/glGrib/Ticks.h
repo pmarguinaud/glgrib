@@ -53,6 +53,8 @@ private:
     void render (const glm::mat4 &) const;
     void setupVertexAttributes () const;
     Ticks * ticks;
+    // Lines, squares, triangles
+    OpenGLElements elements {{1, 2}, {0, 1, 2, 0, 2, 3}, {0, 1, 2}};
     OpenGLVertexArray<item_t> VAID;
   };
 

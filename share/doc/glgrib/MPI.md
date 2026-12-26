@@ -106,9 +106,10 @@
     --field[1].path share/glgrib/testdata/discrete/MYPROC.grb 
     --field[1].scalar.discrete.missing_color #00aa00ff 
     --field[1].palette.colors #00000000 --field[1].scale 1.001 
-    --field[2].path share/glgrib/testdata/discrete/SURFTEMPERATURE.grb 
-    --field[2]-{ --palette.max 313.15 --palette.min 253.15 --palette.name 
-    cold_hot_temp }- --view.lat 36 --view.lon -15 
+    --field[2].scale 1.0 --field[2].path 
+    share/glgrib/testdata/discrete/SURFTEMPERATURE.grb --field[2]-{ 
+    --palette.max 313.15 --palette.min 253.15 --palette.name cold_hot_temp 
+    }- --view.lat 36 --view.lon -15 
 ```
 ## MPI halo -- mpihalo2
 ![](samples/mpihalo2/TEST_0000.png)
@@ -132,7 +133,8 @@
 ![](samples/mpihalo3/TEST_0000.png)
 
 ```
-    --field[0].path share/glgrib/testdata/t1798c2.2/SFX.HU2M.grb 
+    --field[0].scale 1.0 --field[0].path 
+    share/glgrib/testdata/t1798c2.2/SFX.HU2M.grb 
     --field[1].scalar.discrete.on --field[1].scale 1.01 --field[1].path 
     share/glgrib/testdata/discrete/MYPROC.grb 
     --field[1].scalar.discrete.missing_color black 

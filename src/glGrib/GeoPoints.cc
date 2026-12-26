@@ -1065,6 +1065,7 @@ void GeoStations::setupVertexAttributes () const
   glEnableVertexAttribArray (attr);
   glVertexAttribPointer (attr, 3, GL_FLOAT, GL_FALSE, 0, nullptr);
   glVertexAttribDivisor (attr, 1);
+  elements.bind ();
 }
 
 void GeoStations::render (const View & view) const
@@ -1083,7 +1084,7 @@ void GeoStations::render (const View & view) const
       program->set ("ratio", view.getRatio ());
       program->set ("color0", opts.station.color);
       VAID.bind ();
-      drawElementsInstanced (GL_TRIANGLES, {0, 1, 2, 2, 3, 0}, nkept);
+      elements.drawInstanced (GL_TRIANGLES, nkept);
       VAID.unbind ();
       view.delMVP (program);
     }
@@ -1116,6 +1117,7 @@ void GeoTracks::setupVertexAttributes () const
   glEnableVertexAttribArray (a1);
   glVertexAttribPointer (a1, 4, GL_FLOAT, GL_FALSE, 8 * sizeof (float), reinterpret_cast<const void *> (4 * sizeof (float)));
   glVertexAttribDivisor (a1, 1);
+  elements.bind ();
 }
 
 void GeoTracks::render (const View & view, const Palette & palette, bool lcolor0) const
@@ -1140,7 +1142,7 @@ void GeoTracks::render (const View & view, const Palette & palette, bool lcolor0
     palette.set (program);
 
   VAID.bind ();
-  drawElementsInstanced (GL_TRIANGLES, {0, 1, 2, 2, 3, 0}, nseg);
+  elements.drawInstanced (GL_TRIANGLES, nseg);
   VAID.unbind ();
 
   view.delMVP (program);
@@ -1266,6 +1268,7 @@ void GeoWinds::setupVertexAttributes () const
   glEnableVertexAttribArray (hattr);
   glVertexAttribPointer (hattr, 1, GL_FLOAT, GL_FALSE, 0, nullptr);
   glVertexAttribDivisor (hattr, 1);
+  elements.bind ();
 }
 
 void GeoWinds::render (const View & view, const OptionsLight & light) const
@@ -1340,20 +1343,20 @@ void GeoWinds::render (const View & view, const OptionsLight & light) const
       program->set ("arrow_ref", arrow.ref > 0.0f ? arrow.ref : nmax);
       program->set ("head", arrow.head_size);
       program->set ("head_min", view.pixelToDistAtNadir (arrow.head_min));
-      // Arrow shapes of FieldVector : points, and triangles when filled
-      static const std::vector<std::pair<int,std::vector<unsigned int>>> arrows =
+      // Arrow shapes of FieldVector : points, and triangles when filled (list of elements)
+      static const std::vector<std::pair<int,int>> arrows =
       {
-        {5, {}},
-        {8, {2, 1, 6, 2, 3, 4}},
-        {8, {0, 2, 1}},
+        {5, -1},
+        {8,  0},
+        {8,  1},
       };
       int kind = std::min (int (arrows.size () - 1), std::max (arrow.kind, 0));
       program->set ("arrow_kind", kind);
       numPoints = arrows[kind].first;
-      if (arrow.fill.on && (! arrows[kind].second.empty ()))
+      if (arrow.fill.on && (arrows[kind].second >= 0))
         {
           VAID.bind ();
-          drawElementsInstanced (GL_TRIANGLES, arrows[kind].second, nkept);
+          elements.drawInstanced (GL_TRIANGLES, nkept, arrows[kind].second);
           VAID.unbind ();
           view.delMVP (program);
           return;

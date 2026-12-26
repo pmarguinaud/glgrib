@@ -57,6 +57,7 @@ private:
     std::shared_ptr<KdTree<3>> tree;
     BufferPtr<float> values;
   } d;
+  OpenGLElements elements {{0, 1, 2, 2, 3, 0}};
   OpenGLVertexArray<Points> VAID;
 
 };

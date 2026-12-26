@@ -85,6 +85,11 @@ public:
   void setCleared () { cleared = true; }
 
   void clear ();
+
+  // Delete the GL objects of the scene and of the offscreen framebuffer, in the
+  // context of this Render; called by the destructors of Batch and Window,
+  // before the context is destroyed
+  void destroyScene ();
   
   int id () const { return id_; }
 
@@ -138,6 +143,19 @@ public:
   void debug (unsigned int, unsigned int, GLuint, unsigned int, int, const char *);
 
 private:
+
+  // Offscreen framebuffer of Render::framebuffer, kept from frame to frame
+  class offscreen_t
+  {
+  public:
+    GLuint fbDraw = 0, texDraw = 0, rbDraw = 0; // Drawn (multisample with antialiasing)
+    GLuint fbRead = 0, texRead = 0;             // Read (resolved), or fbDraw
+    int width = -1, height = -1, samples = -1;
+    bool ready = false;
+  };
+  offscreen_t offscreen;
+  void createOffscreen ();
+  void deleteOffscreen ();
 
   int snapshot_cnt = 0;
   Scene scene;

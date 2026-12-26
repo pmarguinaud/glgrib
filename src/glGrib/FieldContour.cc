@@ -123,7 +123,7 @@ void FieldContour::isoline_t::setup (const OptionsField & opts,
   if (opts.geometry.height.on)
     d.heightbuffer   = OpenGLBufferPtr<float> (data.height);
   d.distancebuffer = OpenGLBufferPtr<float> (data.length);
-  d.size = data.size () - 1;
+  d.size = data.size () > 0 ? data.size () - 1 : 0;
   
   if (rank < opts.contour.widths.size ())
     {
@@ -194,11 +194,16 @@ void FieldContour::isoline_t::setupVertexAttributes () const
       glVertexAttribPointer (attr, 1, GL_FLOAT, GL_FALSE, 0, (const void *)(j * sizeof (float))); 
       glVertexAttribDivisor (attr, 1);
     }
-  
+
+  elements.bind ();
 }
 
 void FieldContour::isoline_t::render (const View & view, const OptionsLight & light) const
 {
+  // An isoline without point : no segment to draw
+  if (d.size == 0)
+    return;
+
   Program * program = Program::load ("CONTOUR");
 
   program->set ("dash", d.dash);
@@ -216,7 +221,7 @@ void FieldContour::isoline_t::render (const View & view, const OptionsLight & li
     {
       float width = view.pixelToDistAtNadir (this->d.width);
       program->set ("width", width);
-      drawElementsInstanced (GL_TRIANGLES, {1, 0, 2, 3, 1, 2, 1, 3, 4, 1, 4, 5}, d.size);
+      elements.drawInstanced (GL_TRIANGLES, d.size);
     }
   else
     {

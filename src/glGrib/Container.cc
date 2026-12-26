@@ -140,9 +140,11 @@ const std::string empty  = "";
 
 const std::string & containerPlain::getNextExt (const std::string & ext) 
 {
-  if ((ext == empty) && (index.size () > 0))
+  if (index.size () == 0)
+    return empty;
+  if (ext == empty)
     return index.front ().ext;
-  for (size_t i = 0; i < index.size ()-1; i++)
+  for (size_t i = 0; i + 1 < index.size (); i++)
     if (index[i].ext == ext)
       return index[i+1].ext;
   return empty;
@@ -305,6 +307,8 @@ glGrib::Container * glGrib::Container::create (const std::string & file, bool ke
 
 void glGrib::Container::clear ()
 {
+  for (auto & c : contCache)
+    delete c.second;
   contCache.clear ();
 }
 
@@ -380,7 +384,11 @@ codes_handle * containerPlain::searchHandleByExt (const std::string & ext)
           p = m.find_first_of ('=');
 
           if (p == std::string::npos)
-            throw std::runtime_error (std::string ("Malformed GRIB selector ") + ext);
+            {
+              codes_handle_delete (h);
+              this->close ();
+              throw std::runtime_error (std::string ("Malformed GRIB selector ") + ext);
+            }
 
 	  // Key, value
 	  std::string key = m.substr (0, p), val0 = m.substr (p+1);
@@ -413,6 +421,8 @@ codes_handle * containerPlain::searchHandleByExt (const std::string & ext)
 	        }
 	      catch (...)
 	        {
+                  codes_handle_delete (h);
+                  this->close ();
                   throw std::runtime_error (std::string ("Malformed GRIB selector ") + ext);
 	        }
 
@@ -449,6 +459,7 @@ codes_handle * containerPlain::getHandleByExt (const std::string & ext)
           fseek (fp, e.off, SEEK_SET);
           h = codes_handle_new_from_file (0, fp, PRODUCT_GRIB, &err);
           this->close ();
+          break;
 	}
 
   if (h == nullptr)
@@ -544,16 +555,22 @@ codes_handle * containerFA::getHandleByExt (const std::string & ext)
   lfinfo_mt64_ (LFI, &IREP, &INUMER, CLNOMA, &ILONG, &IPOSEX, CLNOMA_len);
 
   if (IREP != 0)
-    throw std::runtime_error (std::string ("File ") + getFile () + 
-		              std::string (" does not contains ") + ext);
+    {
+      this->close ();
+      throw std::runtime_error (std::string ("File ") + getFile () + 
+		                std::string (" does not contains ") + ext);
+    }
 
   glGrib::Buffer<integer64> ITAB (ILONG);
 
   lfilec_mt64_ (LFI, &IREP, &INUMER, CLNOMA, &ITAB[0], &ILONG, CLNOMA_len);
 
   if (IREP != 0)
-    throw std::runtime_error (std::string ("Reading ") + ext + 
-		    std::string (" in ") + getFile () + std::string (" failed"));
+    {
+      this->close ();
+      throw std::runtime_error (std::string ("Reading ") + ext + 
+		      std::string (" in ") + getFile () + std::string (" failed"));
+    }
 
   this->close ();
 

@@ -1,0 +1,14 @@
+5d4
+< INSERT INTO CLNOMA2OPTIONS VALUES('diff','--palette.name cold_hot --palette.min 0.0 --palette.max 0.0');
+39c38
+< INSERT INTO CLNOMA2OPTIONS VALUES('SURFAOSIP','--palette.name "rainbow" --vector.arrow.color "#00ff00ff" ');
+---
+> INSERT INTO CLNOMA2OPTIONS VALUES('SURFAOSIP','--palette.name "rainbow" ');
+45d43
+< INSERT INTO CLNOMA2OPTIONS VALUES('MSLPRESSURE','--contour.labels.font.color.background "#ffffffff" --contour.labels.font.color.foreground "#000000ff" --contour.labels.font.bitmap.scale "0.03" --contour.labels.format "%5.0f" --contour.labels.on --contour.levels "98000 " "99000 " "100000 " "101000 " "102000 " "103000 " "104000 " "105000 " "106000 " "107000 " "108000 " --contour.widths "1 " "2 " "1 " "1 " "2 " "1 " "1 " "2 " "1 " "1 " "2 " --palette.colors "#000000ff " --type "CONTOUR" ');
+56c54
+< INSERT INTO GRIB2OPTIONS VALUES(192,128,235,'--geometry.triangle_strip.on --palette.max "313.15" --palette.min "253.15" --palette.name "cold_hot_temp" ');
+---
+> INSERT INTO GRIB2OPTIONS VALUES(192,128,235,'--palette.max "313.15" --palette.min "253.15" --palette.name "cold_hot_temp" ');
+58d55
+< INSERT INTO GRIB2OPTIONS VALUES(0,3,1,'--contour.labels.font.color.background "#ffffffff" --contour.labels.font.color.foreground "#000000ff" --contour.labels.font.bitmap.scale "0.03" --contour.labels.format "%5.0f" --contour.labels.on --contour.levels "98000 " "99000 " "100000 " "101000 " "102000 " "103000 " "104000 " "105000 " "106000 " "107000 " "108000 " --contour.widths "1 " "2 " "1 " "1 " "2 " "1 " "1 " "2 " "1 " "1 " "2 " --palette.colors "#000000ff " --type "CONTOUR" ');

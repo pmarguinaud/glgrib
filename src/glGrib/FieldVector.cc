@@ -118,8 +118,8 @@ void FieldVector::setup
 
   BufferPtr<float> data_u, data_v;
 
-  ld->load (&data_u, opts.path, opts.geometry, opts.slot, &meta_u, 2, 0);
-  ld->load (&data_v, opts.path, opts.geometry, opts.slot, &meta_v, 2, 1);
+  ld->load (&data_u, opts.path, opts.geometry, opts.slot, &meta_u, 2, 0, opts.diff.on);
+  ld->load (&data_v, opts.path, opts.geometry, opts.slot, &meta_v, 2, 1, opts.diff.on);
 
   setGeometry (Geometry::load (ld, opts.path[int (2 * opts.slot)], opts.geometry));
 
@@ -173,6 +173,10 @@ void FieldVector::setup
 
   meta.push_back (meta_n);
   meta.push_back (meta_d);
+
+  // High and low labels of the norm
+  if (opts.hilo.on)
+    setupHilo (data_n);
 
   if (opts.no_value_pointer.on)
     {
@@ -396,10 +400,9 @@ const
   if (opts.vector.norm.on)
     scalar.VAID.render (view, light);
 
-  const auto & geometry = this->getGeometry ();
+  renderHilo (view);
 
-  if (opts.geometry.frame.on && geometry->hasFrame ())
-    this->renderFrame (view);
+  renderFrame (view);
 }
 
 void FieldVector::reSample (const View & view)

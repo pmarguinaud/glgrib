@@ -1,0 +1,141 @@
+
+### F2 : hilo on every type (images hilo_*)
+[hilo_SCALAR] status=0
+[hilo_CONTOUR] status=0
+[hilo_ISOFILL] status=0
+[hilo_VECTOR] status=0
+[hilo_STREAM] status=0
+[hilo_PARTICLE] status=0
+
+### F1 : --missing ignored by CONTOUR, VECTOR, STREAM
+[miss_SCALAR] status=0
+[nomiss_SCALAR] status=0
+$TMPDIR/fields/miss_SCALAR/TEST_0000.png vs $TMPDIR/fields/nomiss_SCALAR/TEST_0000.png: 70423 pixels differ
+[miss_CONTOUR] status=0
+[nomiss_CONTOUR] status=0
+$TMPDIR/fields/miss_CONTOUR/TEST_0000.png vs $TMPDIR/fields/nomiss_CONTOUR/TEST_0000.png: 0 pixels differ
+[miss_ISOFILL] status=0
+[nomiss_ISOFILL] status=0
+$TMPDIR/fields/miss_ISOFILL/TEST_0000.png vs $TMPDIR/fields/nomiss_ISOFILL/TEST_0000.png: 71435 pixels differ
+[miss_VECTOR] status=0
+[nomiss_VECTOR] status=0
+$TMPDIR/fields/miss_VECTOR/TEST_0000.png vs $TMPDIR/fields/nomiss_VECTOR/TEST_0000.png: 3 pixels differ
+[miss_STREAM] status=0
+[nomiss_STREAM] status=0
+$TMPDIR/fields/miss_STREAM/TEST_0000.png vs $TMPDIR/fields/nomiss_STREAM/TEST_0000.png: 0 pixels differ
+
+### F2 : --diff ignored by VECTOR (U V U V should give a zero field)
+[diff_VECTOR] status=0
+[nodiff_VECTOR] status=0
+$TMPDIR/fields/diff_VECTOR/TEST_0000.png vs $TMPDIR/fields/nodiff_VECTOR/TEST_0000.png: 0 pixels differ
+
+### F2 : geometry.height ignored by ISOFILL, STREAM, PARTICLE
+[height_SCALAR] status=0
+[noheight_SCALAR] status=0
+$TMPDIR/fields/height_SCALAR/TEST_0000.png vs $TMPDIR/fields/noheight_SCALAR/TEST_0000.png: 95331 pixels differ
+[height_ISOFILL] status=0
+[noheight_ISOFILL] status=0
+$TMPDIR/fields/height_ISOFILL/TEST_0000.png vs $TMPDIR/fields/noheight_ISOFILL/TEST_0000.png: 0 pixels differ
+[height_STREAM] status=0
+[noheight_STREAM] status=0
+$TMPDIR/fields/height_STREAM/TEST_0000.png vs $TMPDIR/fields/noheight_STREAM/TEST_0000.png: 0 pixels differ
+
+### F2 : mpiview ignored by ISOFILL and CONTOUR
+[mpi_ISOFILL] status=0
+[nompi_ISOFILL] status=0
+$TMPDIR/fields/mpi_ISOFILL/TEST_0000.png vs $TMPDIR/fields/nompi_ISOFILL/TEST_0000.png: 0 pixels differ
+[mpi_CONTOUR] status=0
+[nompi_CONTOUR] status=0
+$TMPDIR/fields/mpi_CONTOUR/TEST_0000.png vs $TMPDIR/fields/nompi_CONTOUR/TEST_0000.png: 0 pixels differ
+
+### F2 : geometry.frame drawn by SCALAR and VECTOR only (images frame_*)
+[frame_SCALAR] status=0
+[frame_CONTOUR] status=0
+[frame_ISOFILL] status=0
+[frame_VECTOR] status=0
+[frame_STREAM] status=0
+
+### F3 : slots out of range crash glgrib
+$SRC/share/doc/fields/tools/g.sh : ligne 12 :   577 Erreur de segmentation  GLGRIB_PREFIX=$top MESA_SHADER_CACHE_DISABLE=true timeout 300 $top/bin/glgrib --render.backend egl --render.offscreen.on --render.offscreen.format $scratch/$name/TEST_%N.png --render.width ${W:-600} --render.height ${H:-600} "$@" > $scratch/$name/log 2>&1
+[slot_1] status=139
+$SRC/share/doc/fields/tools/g.sh : ligne 12 :   615 Erreur de segmentation  GLGRIB_PREFIX=$top MESA_SHADER_CACHE_DISABLE=true timeout 300 $top/bin/glgrib --render.backend egl --render.offscreen.on --render.offscreen.format $scratch/$name/TEST_%N.png --render.width ${W:-600} --render.height ${H:-600} "$@" > $scratch/$name/log 2>&1
+[slot_05] status=139
+$SRC/share/doc/fields/tools/g.sh : ligne 12 :   686 Erreur de segmentation  GLGRIB_PREFIX=$top MESA_SHADER_CACHE_DISABLE=true timeout 300 $top/bin/glgrib --render.backend egl --render.offscreen.on --render.offscreen.format $scratch/$name/TEST_%N.png --render.width ${W:-600} --render.height ${H:-600} "$@" > $scratch/$name/log 2>&1
+[slot_neg] status=139
+$SRC/share/doc/fields/tools/g.sh : ligne 12 :   779 Erreur de segmentation  GLGRIB_PREFIX=$top MESA_SHADER_CACHE_DISABLE=true timeout 300 $top/bin/glgrib --render.backend egl --render.offscreen.on --render.offscreen.format $scratch/$name/TEST_%N.png --render.width ${W:-600} --render.height ${H:-600} "$@" > $scratch/$name/log 2>&1
+[slot_vec3] status=139
+$SRC/share/doc/fields/tools/g.sh : ligne 12 :   833 Erreur de segmentation  GLGRIB_PREFIX=$top MESA_SHADER_CACHE_DISABLE=true timeout 300 $top/bin/glgrib --render.backend egl --render.offscreen.on --render.offscreen.format $scratch/$name/TEST_%N.png --render.width ${W:-600} --render.height ${H:-600} "$@" > $scratch/$name/log 2>&1
+[vec_1path] status=139
+$SRC/share/doc/fields/tools/g.sh : ligne 12 :   872 Erreur de segmentation  GLGRIB_PREFIX=$top MESA_SHADER_CACHE_DISABLE=true timeout 300 $top/bin/glgrib --render.backend egl --render.offscreen.on --render.offscreen.format $scratch/$name/TEST_%N.png --render.width ${W:-600} --render.height ${H:-600} "$@" > $scratch/$name/log 2>&1
+[slot_diff_last] status=139
+$SRC/share/doc/fields/tools/g.sh : ligne 12 :   974 Erreur de segmentation  GLGRIB_PREFIX=$top MESA_SHADER_CACHE_DISABLE=true timeout 300 $top/bin/glgrib --render.backend egl --render.offscreen.on --render.offscreen.format $scratch/$name/TEST_%N.png --render.width ${W:-600} --render.height ${H:-600} "$@" > $scratch/$name/log 2>&1
+[interp_mixed] status=139
+
+### F4 : missing values of diff and interpolation
+  slot=0 diff=0 points=803757 min=255.561 max=304.414 valmis=9999 points equal to valmis=138078 points equal to 0=0
+  slot=0 diff=1 points=803757 min=-49.9285 max=49.9285 valmis=1.36651 points equal to valmis=138078 points equal to 0=628
+  slot=0.5 diff=0 points=803757 min=263.933 max=317.56 valmis=0 points equal to valmis=138078 points equal to 0=138078
+  slot=0 diff=1 points=803757 min=-0 max=0 valmis=0 points equal to valmis=803757 points equal to 0=803757
+[diffsame_SCALAR] status=0
+  missing.value=0 epsilon=1 -> min=-3.79559 max=5124.43 valmis=0 missing points=2271/4096; metadata only (no values): min=-3.79559 max=5124.43
+  missing.value=1e+09 epsilon=1e+10 -> min=3.40282e+38 max=-3.40282e+38 valmis=1e+09 missing points=4096/4096; metadata only (no values): min=-3.79559 max=5124.43
+
+### F5 : hilo : missing points, plateaus, radius below the mesh, cost
+  radius=10 points=72896 H=27 L=38 labels on missing points=0 setup 0.390446 s
+  radius=10 points=72896 H=52104 L=21 labels on missing points=52102 setup 12.2799 s
+  radius=10 points=4096 H=1676 L=784 labels on missing points=0 setup 0.269763 s
+  radius=1 points=4096 H=4096 L=0 labels on missing points=0 setup 0.56621 s
+  radius=10 points=1924228 H=36 L=34 labels on missing points=0 setup 4.57619 s
+  radius=1 points=1924228 H=548318 L=216558 labels on missing points=0 setup 27.8413 s
+[hilo_miss] status=0
+[hilo_flat] status=0
+[hilo_small2] status=0
+
+### F6 : hilo with collision.on is not reproducible
+[hilocol_1] status=0
+[hilocol_2] status=0
+[hilocol_3] status=0
+$TMPDIR/fields/hilocol_1/TEST_0000.png vs $TMPDIR/fields/hilocol_2/TEST_0000.png: 572 pixels differ
+$TMPDIR/fields/hilocol_1/TEST_0000.png vs $TMPDIR/fields/hilocol_3/TEST_0000.png: 637 pixels differ
+[hilonocol_1] status=0
+[hilonocol_2] status=0
+$TMPDIR/fields/hilonocol_1/TEST_0000.png vs $TMPDIR/fields/hilonocol_2/TEST_0000.png: 0 pixels differ
+
+### F7 : user preferences change the type and the palette of a diff
+[pref_prmsl] status=0
+[nopref_prmsl] status=0
+--type
+"CONTOUR"
+diff|--palette.name cold_hot --palette.min 0.0 --palette.max 0.0
+[diff_pref] status=0
+[diff_nopref] status=0
+
+### F8 : no_value_pointer : 'goto max' crashes ; 'goto max' goes to a missing point
+--view.lat 83.6 --view.lon 330 
+share/doc/fields/tools/run.sh : ligne 129 :  5483 Erreur de segmentation  timeout 120 $G/bin/glgrib --render.backend egl --render.offscreen.on --field[0].path $D/sst.grib $NP --field[0].no_value_pointer.on --shell.on --shell.script $W/gotomax.cmd > /dev/null 2>&1
+exit status 139
+  SCALAR valmis=9999 max=305.389; getValue (missing point 233700) = 9999; point of the largest value (as 'goto max' does): 233700 value 9999 = valmis
+cursor format %8.3g : [     285] [1.01e+05] [ 0.00123]
+
+### F9 : VERTICAL ignores visible.off
+[vert_vis] status=0
+[vert_invis] status=0
+$TMPDIR/fields/vert_vis/TEST_0000.png vs $TMPDIR/fields/vert_invis/TEST_0000.png: 0 pixels differ
+
+### F10 : setPaletteOptions gives STREAM and PARTICLE the norm of (speed, direction)
+  VECTOR setup: palette 0.00608886 .. 29.8964; after setPaletteOptions (same options): 0.00608886 .. 29.8964
+  STREAM setup: palette 0 .. 29.8964; after setPaletteOptions (same options): 180 .. 182.466
+  PARTICLE setup: palette 0 .. 29.8964; after setPaletteOptions (same options): 180 .. 182.466
+
+### Part 1 : packing precision
+  bits=8 points=1924228 missing=0 min=-450.043 max=6860.68 levels=241 max error=14.3912 (0.196851 % of the range)
+  bits=16 points=1924228 missing=0 min=-450.043 max=6860.68 levels=41561 max error=0.0561523 (0.000768082 % of the range)
+  bits=32 points=1924228 missing=0 min=-450.043 max=6860.68 levels=1155975 max error=0.000244141 (3.33949e-06 % of the range)
+
+### F11 : fatal.on aborts without a message of glgrib
+[nofile] status=0
+Cannot load field : Could not open /nonexistent.grb for reading
+$SRC/share/doc/fields/tools/g.sh : ligne 12 :  5965 Abandon                 GLGRIB_PREFIX=$top MESA_SHADER_CACHE_DISABLE=true timeout 300 $top/bin/glgrib --render.backend egl --render.offscreen.on --render.offscreen.format $scratch/$name/TEST_%N.png --render.width ${W:-600} --render.height ${H:-600} "$@" > $scratch/$name/log 2>&1
+[nofile_fatal] status=134
+terminate called after throwing an instance of 'std::runtime_error'
+  what():  Could not open /nonexistent.grb for reading

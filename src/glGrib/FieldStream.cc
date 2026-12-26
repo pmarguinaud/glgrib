@@ -100,8 +100,8 @@ void FieldStream::setup (const Field::Privatizer, Loader * ld, const OptionsFiel
   FieldMetadata meta_n, meta_d;
 
   BufferPtr<float> data_u, data_v;
-  ld->load (&data_u, opts.path, opts.geometry, opts.slot, &meta_u, 2, 0);
-  ld->load (&data_v, opts.path, opts.geometry, opts.slot, &meta_v, 2, 1);
+  ld->load (&data_u, opts.path, opts.geometry, opts.slot, &meta_u, 2, 0, opts.diff.on);
+  ld->load (&data_v, opts.path, opts.geometry, opts.slot, &meta_v, 2, 1, opts.diff.on);
 
   setGeometry (Geometry::load (ld, opts.path[int (2 * opts.slot)], opts.geometry));
 
@@ -198,6 +198,10 @@ void FieldStream::setup (const Field::Privatizer, Loader * ld, const OptionsFiel
 
   meta.push_back (meta_n);
   meta.push_back (meta_d);
+
+  // High and low labels of the norm
+  if (opts.hilo.on)
+    setupHilo (data_n);
 
   if (opts.no_value_pointer.on)
     {
@@ -804,6 +808,10 @@ void FieldStream::render (const View & view, const OptionsLight & light) const
     s.VAID.render (wide, Width, view);
 
   view.delMVP (program);
+
+  renderHilo (view);
+
+  renderFrame (view);
 
 }
 

@@ -23,6 +23,13 @@ public:
     return (int)opts.path.size ();
   }
   FieldContour (const FieldContour &) = delete;
+  // The labels follow the scale of the lines (keys G, Ctrl-G)
+  void setScale (float s) override
+  {
+    Field::setScale (s);
+    for (auto & is : iso)
+      is.d.labels.setScale (s * 1.001);
+  }
 private:
   class isoline_data_t
   {

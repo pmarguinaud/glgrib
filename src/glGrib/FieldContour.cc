@@ -302,7 +302,9 @@ void FieldContour::setup (const Field::Privatizer, Loader * ld, const OptionsFie
           const BufferPtr<float> & h = *H;
           V = (h[jgloA] == meta_height.valmis) || (h[jgloB] == meta_height.valmis) 
             ? 0.0f 
-           : ((1 - a) * h[jgloA] + a * h[jgloB] - meta_height.valmin) / (meta_height.valmax - meta_height.valmin);
+           : (meta_height.valmax > meta_height.valmin)
+           ? ((1 - a) * h[jgloA] + a * h[jgloB] - meta_height.valmin) / (meta_height.valmax - meta_height.valmin)
+           : 0.0f; // Constant height
         }
       
       iso->push (X, Y, Z, V);
@@ -391,6 +393,8 @@ void FieldContour::render (const View & view, const OptionsLight & light) const
   if (opts.contour.labels.on)
     for (const auto & is : iso)
       is.d.labels.render (view, OptionsLight ());
+
+  renderFrame (view);
 
 }
 

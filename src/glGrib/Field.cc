@@ -15,14 +15,23 @@
 #include "glGrib/SQLite.h"
 
 #include <iostream>
+#include <fstream>
 #include <string>
 #include <algorithm>
+#include <cstring>
+#include <cerrno>
+#include <sys/stat.h>
+#include <limits>
 
 namespace
 {
 
+// Number of rings of neighbours of jglo0 (up to radius) without a value greater (lo = false)
+// or smaller (lo = true) than the value of jglo0; on a plateau, an equal value at a point of
+// smaller index counts as greater (smaller), so that one point of the plateau only can be a
+// high (low). Missing points are crossed but not compared.
 int hiloCount (glGrib::const_GeometryPtr geometry, glGrib::BufferPtr<float> data,
-                int jglo0, int radius, bool lo)
+               int jglo0, int radius, bool lo, float valmis)
 {
   std::vector<int> neigh;
   std::set<int> seen;
@@ -35,7 +44,9 @@ int hiloCount (glGrib::const_GeometryPtr geometry, glGrib::BufferPtr<float> data
   // s2 : values being inserted
   s1->insert (jglo0);
 
-  for (int j = 1; j < radius; j++)
+  const float v0 = data[jglo0];
+
+  for (int j = 1; j <= radius; j++)
     {
 
       s2->clear ();
@@ -49,14 +60,12 @@ int hiloCount (glGrib::const_GeometryPtr geometry, glGrib::BufferPtr<float> data
               int jglo2 = neigh[i];
               if (seen.find (jglo2) != seen.end ())
                 continue;
-              if (lo)
+              const float v2 = data[jglo2];
+              if (v2 != valmis)
                 {
-                  if (data[jglo2] < data[jglo0])
+                  if ((v2 == v0) && (jglo2 < jglo0))
                     return j-1;
-                }
-              else
-                {
-                  if (data[jglo2] > data[jglo0])
+                  if (lo ? (v2 < v0) : (v2 > v0))
                     return j-1;
                 }
               s2->insert (jglo2);
@@ -92,37 +101,42 @@ void glGrib::Field::setupHilo (glGrib::BufferPtr<float> data)
 
   hilo_t lhilo;
 
-  std::vector<int> neigh;
-
   const auto & geometry = getGeometry ();
   const int np = geometry->getNumberOfPoints ();
 
   const float radius = deg2rad * opts.hilo.radius;
+  const float valmis = meta.size () > 0 ? meta[0].valmis : std::numeric_limits<float>::quiet_NaN ();
+
+  // Label of each point (0, 'H', 'L'): the labels are then pushed in the order of the grid,
+  // whatever the order of the threads (collisions hide the later of two labels)
+  std::vector<char> label (np, 0);
 
 #pragma omp parallel for
   for (int jglo = 0; jglo < np; jglo++)
     {
+      if (data[jglo] == valmis)
+        continue;
+
       float mesh = geometry->getLocalMeshSize (jglo);
 
-      int r = static_cast<int> (radius / mesh);
-      int chi = hiloCount (geometry, data, jglo, r, false);
-      int clo = hiloCount (geometry, data, jglo, r, true);
-
+      int r = std::max (1, static_cast<int> (radius / mesh));
+      int chi = hiloCount (geometry, data, jglo, r, false, valmis);
       bool lhi = chi >= r;
-      bool llo = clo >= r;
+      bool llo = lhi ? false : hiloCount (geometry, data, jglo, r, true, valmis) >= r;
 
       if (lhi || llo)
-        {
-          float lon, lat;
-          geometry->index2latlon (jglo, &lat, &lon);
-	  float x, y, z;
-          lonlat2xyz (lon, lat, &x, &y, &z);
-#pragma omp critical
-          {
-            lhilo.push (lhi ? "H" : "L", x, y, z);
-          }
-        }
+        label[jglo] = lhi ? 'H' : 'L';
     }
+
+  for (int jglo = 0; jglo < np; jglo++)
+    if (label[jglo])
+      {
+        float lon, lat;
+        geometry->index2latlon (jglo, &lat, &lon);
+        float x, y, z;
+        lonlat2xyz (lon, lat, &x, &y, &z);
+        lhilo.push (std::string (1, label[jglo]), x, y, z);
+      }
 
   glGrib::FontPtr font = getGlGribFontPtr (opts.hilo.font);
 
@@ -134,8 +148,27 @@ void glGrib::Field::setupHilo (glGrib::BufferPtr<float> data)
 
 }
 
+namespace
+{
+
+bool hasParamIdTable (glGrib::SQLite & db)
+{
+  int count = 0;
+  glGrib::SQLite::stmt st = db.prepare ("SELECT COUNT (*) FROM sqlite_master WHERE type = 'table' "
+                                       "AND name = 'PARAMID2OPTIONS';");
+  st.fetchRow (&count);
+  return count > 0;
+}
+
+}
+
 void glGrib::Field::getUserPref (glGrib::OptionsField * opts, glGrib::Loader * ld, int slot)
 {
+  // Colours or values given (a colour table of the user) : the preference is not applied, it
+  // would mix its name and range with them
+  if ((opts->seen.count ("--palette.colors") > 0) || (opts->seen.count ("--palette.values") > 0))
+    return;
+
   glGrib::OptionsField opts_sql = *opts;
   glGrib::OptionsField opts_ref;
   
@@ -162,13 +195,23 @@ void glGrib::Field::getUserPref (glGrib::OptionsField * opts, glGrib::Loader * l
       if (st.fetchRow (&options))
         goto found;
     }
+
+  // paramId of ecCodes (GRIB1 and GRIB2); a user database made by an older glgrib may not
+  // have the table
+  if ((meta.paramId != 0) && hasParamIdTable (db))
+    {
+      glGrib::SQLite::stmt st = db.prepare ("SELECT options FROM PARAMID2OPTIONS WHERE paramId = ?;");
+      st.bindall (&meta.paramId);
+      if (st.fetchRow (&options))
+        goto found;
+    }
   
   return;
 
 found:
+  // Only the palette is applied (decision X1) : the other options of old entries are ignored
   opts_sql.parseUnseen (options.c_str ());
-  opts_sql.path = opts->path;
-  *opts = opts_sql;
+  opts->palette = opts_sql.palette;
 }
 
 glGrib::Field * glGrib::Field::create (const glGrib::OptionsField & opts, glGrib::Loader * ld)
@@ -183,14 +226,36 @@ glGrib::Field * glGrib::Field::create (const glGrib::OptionsField & opts, glGrib
 
       glGrib::OptionsField opts1 = opts;
      
-      if (opts.user_pref.on)
+      // No preferences for a difference : they are those of the parameter, not of a difference
+      if (opts.user_pref.on && (! opts.diff.on))
         getUserPref (&opts1, ld, opts.slot);
      
      
       std::string type = opts1.type;
      
       std::transform (type.begin (), type.end (), type.begin (), ::toupper);
-     
+
+      // Shared options that some types do not support (decision FP10) : a warning, not an
+      // error, so that one set of options can be applied to several types
+      struct unsupported_t
+      {
+        std::string option;
+        bool on;
+        std::vector<std::string> types;
+      };
+      const std::vector<unsupported_t> unsupported =
+      {
+        {"geometry.height.on", opts1.geometry.height.on, {"ISOFILL", "STREAM", "PARTICLE"}},
+        {"mpiview.on",         opts1.mpiview.on,         {"VECTOR", "STREAM", "PARTICLE", "CONTOUR", "ISOFILL", "VERTICAL"}},
+        {"hilo.on",            opts1.hilo.on,            {"VERTICAL"}},
+        {"diff.on",            opts1.diff.on,            {"VERTICAL"}},
+      };
+
+      for (const auto & u : unsupported)
+        if (u.on && (std::find (u.types.begin (), u.types.end (), type) != u.types.end ()))
+          std::cerr << "Warning: " << u.option << " is not supported by " << type
+                    << " fields; ignored" << std::endl;
+
       const Field::Privatizer priv;
 
       if (type == "VECTOR")
@@ -242,26 +307,84 @@ glGrib::Field * glGrib::Field::create (const glGrib::OptionsField & opts, glGrib
 
 void glGrib::Field::saveOptions () const
 {
+  // The palette only (decision X1), into the database of the user
   glGrib::OptionsField opts1, opts2;
+  opts1.palette = opts.palette;
+  const std::string options = opts1.asOption (opts2);
 
-  opts1 = opts;
-  opts1.path.clear ();
-  std::string options = opts1.asOption (opts2);
+  const std::string dir = glGrib::userDir ();
+  const std::string file = dir + "/glGrib.db";
 
-  glGrib::SQLite db (glGrib::Resolve ("glGrib.db"));
-
-  if (meta[0].CLNOMA != "")
+  try
     {
-      glGrib::SQLite::stmt st = db.prepare ("INSERT OR REPLACE INTO CLNOMA2OPTIONS (CLNOMA, options) VALUES (?, ?);");
-      st.bindall (&meta[0].CLNOMA, &options);
-      st.execute ();
+      // A difference has no preferences : its palette is not that of the parameter
+      if (opts.diff.on)
+        throw std::runtime_error ("the palette of a difference is not saved");
+
+      // Keys : CLNOMA, GRIB2 parameter, and paramId when there is no CLNOMA (the GRIB2 entry,
+      // read before the paramId, is written too, so that the palette saved comes back)
+      const bool lclnoma = meta[0].CLNOMA != "";
+      const bool lgrib2 = (meta[0].discipline != 255) && (meta[0].parameterCategory != 255) && (meta[0].parameterNumber != 255);
+      const bool lparamid = (! lclnoma) && (meta[0].paramId != 0);
+
+      std::string key;
+      if (lclnoma)
+        key = meta[0].CLNOMA;
+      else if (lgrib2)
+        key = "GRIB2 " + std::to_string (meta[0].discipline) + "/" + std::to_string (meta[0].parameterCategory)
+            + "/" + std::to_string (meta[0].parameterNumber);
+      if (lparamid)
+        key = key + (key == "" ? "" : " and ") + "paramId " + std::to_string (meta[0].paramId);
+      if (key == "")
+        throw std::runtime_error ("the field has neither a CLNOMA, a GRIB2 parameter nor a paramId");
+
+      struct stat st;
+      if (stat (file.c_str (), &st) != 0)
+        {
+          // First save : copy of the installed database
+          const std::string inst = glGrib::Resolve ("glGrib.db");
+          if (stat (inst.c_str (), &st) != 0)
+            throw std::runtime_error ("glGrib.db not found");
+          if ((stat (dir.c_str (), &st) != 0) && (mkdir (dir.c_str (), 0755) != 0))
+            throw std::runtime_error ("cannot create " + dir + ": " + strerror (errno));
+          std::ifstream in (inst, std::ios::binary);
+          std::ofstream out (file, std::ios::binary);
+          out << in.rdbuf ();
+          out.close ();
+          if ((! in) || (! out))
+            throw std::runtime_error ("cannot copy " + inst + " to " + file);
+          std::cout << "Created " << file << " from " << inst << std::endl;
+        }
+
+      glGrib::SQLite db (file);
+
+      if (lclnoma)
+        {
+          glGrib::SQLite::stmt st = db.prepare ("INSERT OR REPLACE INTO CLNOMA2OPTIONS (CLNOMA, options) VALUES (?, ?);");
+          st.bindall (&meta[0].CLNOMA, &options);
+          st.execute ();
+        }
+      if (lgrib2)
+        {
+          glGrib::SQLite::stmt st = db.prepare ("INSERT OR REPLACE INTO GRIB2OPTIONS (discipline, "
+                                               "parameterCategory, parameterNumber, options) VALUES (?, ?, ?, ?);");
+          st.bindall (&meta[0].discipline, &meta[0].parameterCategory, &meta[0].parameterNumber, &options);
+          st.execute ();
+        }
+      if (lparamid)
+        {
+          // A user database made by an older glgrib has no table PARAMID2OPTIONS
+          db.execute ("CREATE TABLE IF NOT EXISTS PARAMID2OPTIONS (paramId INTEGER PRIMARY KEY, OPTIONS VARCHAR (500));");
+          glGrib::SQLite::stmt st = db.prepare ("INSERT OR REPLACE INTO PARAMID2OPTIONS (paramId, options) VALUES (?, ?);");
+          st.bindall (&meta[0].paramId, &options);
+          st.execute ();
+        }
+
+      std::cout << "Saved the palette of " << key << " into " << file << " : " << (options == "" ? "(default palette)" : options) << std::endl;
     }
-  if ((meta[0].discipline != 255) && (meta[0].parameterCategory != 255) && (meta[0].parameterNumber != 255))
+  catch (const std::exception & e)
     {
-      glGrib::SQLite::stmt st = db.prepare ("INSERT OR REPLACE INTO GRIB2OPTIONS (discipline, "
-                                           "parameterCategory, parameterNumber, options) VALUES (?, ?, ?, ?);");
-      st.bindall (&meta[0].discipline, &meta[0].parameterCategory, &meta[0].parameterNumber, &options);
-      st.execute ();
+      std::cout << "Cannot save the palette into " << file << " : " << e.what () << std::endl;
     }
 
 }

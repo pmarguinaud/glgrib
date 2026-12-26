@@ -355,7 +355,13 @@ void Scene::updateTitle ()
       std::string fname = getCurrentFieldName ();
 
       if ((fname != "") && (title == ""))
-        title = fname;
+        {
+          title = fname;
+          // A difference (path[slot] - path[slot+1]) says so (decision FP12)
+          const Field * fld = getCurrentField ();
+          if ((fld != nullptr) && fld->getOptions ().diff.on)
+            title = title + " (difference)";
+        }
       if (strtitle != title)
         {
           glGrib::clear (d.strtitle);

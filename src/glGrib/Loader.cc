@@ -286,6 +286,10 @@ void Loader::load (BufferPtr<float> * ptr, const OptionFieldRef & file,
   CODES_GET (forecastTime);
 #undef CODES_GET
 
+  meta->paramId = 0;
+  if (codes_is_defined (h, "paramId"))
+    codes_get_long (h, "paramId", &meta->paramId);
+
   meta->uvRelativeToGrid = 1;
   if (codes_is_defined (h, "uvRelativeToGrid"))
     codes_get_long (h, "uvRelativeToGrid", &meta->uvRelativeToGrid);

@@ -557,14 +557,21 @@ const std::string getPointerString (const T * x, float * plat, float * plon)
   if (jglo >= 0)
     {
       char tmp[128];
-      auto value = x->getValue (jglo);
       sprintf (tmp, "%6.2f %6.2f %8d", lat, lon, jglo);
       title_ = std::string (tmp);
-      for (auto v : value)
-        {
-          sprintf (tmp, " %8.3g", v);
-          title_ = title_ + std::string (tmp);
-        }
+      // Values of the buffers kept, "missing" for a missing value
+      const auto & values = x->getValues ();
+      const auto & meta = x->getMeta ();
+      for (size_t i = 0; i < values.size (); i++)
+        if (values[i].allocated ())
+          {
+            const float v = values[i][jglo];
+            if ((i < meta.size ()) && (v == meta[i].valmis))
+              sprintf (tmp, " %8s", "missing");
+            else
+              sprintf (tmp, " %8.6g", v);
+            title_ = title_ + std::string (tmp);
+          }
     }
   return title_;
 }

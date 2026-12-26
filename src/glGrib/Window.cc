@@ -777,21 +777,14 @@ void Window::renderFrame (Shell * shell)
 {
   nframes++;
 
-  if (shell && shell->started ())
-    shell->lock ();
+  // The commands of the shell run in this thread, between two frames (Shell::runQueue)
+  auto cg = getContext ();
 
-  {
-    auto cg = getContext ();
+  scene.update ();
 
-    scene.update ();
+  scene.render (); 
 
-    scene.render (); 
-
-    glfwSwapBuffers (window);
-  }
-
-  if (shell && shell->started ())
-    shell->unlock ();
+  glfwSwapBuffers (window);
 }
 
 void Window::run (Shell * shell)

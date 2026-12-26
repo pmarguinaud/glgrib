@@ -10,6 +10,8 @@
 #include <functional>
 #include <thread>
 #include <mutex>
+#include <condition_variable>
+#include <exception>
 
 
 namespace glGrib
@@ -35,21 +37,27 @@ public:
 
   void start (int, const char * []);
   void start (const std::vector<std::string> &);
+  // Commands of the bindings, start and stop included; throws std::runtime_error on error
   void execute (const std::vector<std::string> &) override;
 
   void lock () override;
   void unlock () override;
-  void wait () override { if (getWindowSet ()) thread.join (); }
+  void wait () override { if (thread.joinable ()) thread.join (); }
+  bool isSynchronous () const override { return gopts.render.offscreen.on; }
 
+  ShellInterpreter & operator= (const ShellInterpreter &) = delete;
+  ShellInterpreter (const ShellInterpreter &) = delete;
 private:
   ShellInterpreter ();
   ~ShellInterpreter () {}
-  ShellInterpreter & operator= (const ShellInterpreter &) { return *this; }
-  ShellInterpreter (const ShellInterpreter &) {}
   static ShellInterpreter * shellinterp;
 
   glGrib::Options gopts;
-  volatile bool hasstarted = false;
+  // The render thread has created its windows, or failed (error)
+  bool hasstarted = false;
+  std::exception_ptr error;
+  std::mutex startMutex;
+  std::condition_variable startCond;
   std::thread thread;
   std::mutex mutex;
 };

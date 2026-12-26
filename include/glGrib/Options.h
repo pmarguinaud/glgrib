@@ -2547,8 +2547,9 @@ public:
   DEFINE
   {
     DESC (on, Run command line);
-    DESC_H (script, Script to execute);
+    DESC (script, Script of shell commands to execute (implies --shell.on));
     DESC (prompt.on, Start interactive session after batch script completion);
+    DESC (errexit.on, Stop a script or the commands read from a pipe at the first failed command (exit status 1));
   }
   bool on = false; 
   std::string script;
@@ -2556,6 +2557,10 @@ public:
   {
     bool on = false;
   } prompt;
+  struct
+  {
+    bool on = false;
+  } errexit;
 };
 
 class Options : public OptionsBase

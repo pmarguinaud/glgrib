@@ -54,6 +54,10 @@ public:
     Window::getScreenSize (width, height);
     return true;
   }
+  void postEmptyEvent () override
+  {
+    glfwPostEmptyEvent ();
+  }
 };
 
 }

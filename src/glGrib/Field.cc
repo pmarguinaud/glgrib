@@ -2,6 +2,7 @@
 #include "glGrib/Trigonometry.h"
 #include "glGrib/Program.h"
 #include "glGrib/Palette.h"
+#include "glGrib/Shell.h"
 
 #include "glGrib/FieldScalar.h"
 #include "glGrib/FieldVector.h"
@@ -229,6 +230,8 @@ glGrib::Field * glGrib::Field::create (const glGrib::OptionsField & opts, glGrib
         throw e;
 
       std::cout << "Cannot load field : " << e.what () << std::endl;
+      // The rest is drawn, but glgrib exits with status 1
+      glGrib::setExitFailure ();
 
       if (fld != nullptr)
         {

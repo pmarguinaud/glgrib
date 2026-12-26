@@ -101,8 +101,14 @@ void WindowSet::run (Shell * shell)
     {
       handleMasterWindow ();
       updateWindows ();
+      // The commands queued by the shell, between two frames
+      if (shell)
+        shell->runQueue ();
       runShell (&shell);
     }
+  // The commands still queued, and those that follow, return nothing
+  if (shell)
+    shell->closeQueue ();
 }
 
 Render * WindowSet::getWindowById (int id)
@@ -140,6 +146,14 @@ WindowSet::WindowSet (const Options & o, bool newwin)
   opts = o;
   if (newwin)
     createWindow (opts);
+}
+
+WindowSet::~WindowSet ()
+{
+  // The windows left (bindings stop, synchronous shell)
+  for (auto w : *this)
+    delete w;
+  clear ();
 }
 
 WindowSet * WindowSet::create (const Options & opts)

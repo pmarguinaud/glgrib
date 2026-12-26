@@ -2,7 +2,8 @@ from setuptools import setup, Extension
 import os
 import sys
 
-TOP = "../../.."
+# Top of the source tree, wherever setup.py is run from
+TOP = os.path.abspath (os.path.join (os.path.dirname (os.path.abspath (__file__)), "..", "..", ".."))
 prefix = TOP
 
 debian = os.getenv ('DEB_BUILD_ARCH')

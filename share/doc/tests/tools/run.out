@@ -42,7 +42,7 @@ tests missing from the pages: gauss_greenwich shell_batch
 206 tests read
 
 ### T5: a missing data file is not an error
-Cannot load field : Could not open /home/marguina/glgrib/study/share/glgrib/testdata/nonexist.grb for reading
+Cannot load field : Could not open $SRC/share/glgrib/testdata/nonexist.grb for reading
 exit status 0; image written: X_0000.png
 Cannot load field : Malformed GRIB selector shortName=nosuch
 exit status 0; image written: V_0000.png

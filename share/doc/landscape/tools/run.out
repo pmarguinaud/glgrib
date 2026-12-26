@@ -108,17 +108,17 @@ short : exit status 134, 0.11 s, peak RSS 81020 kB
       what():  basic_string::substr: __pos (which is 18446744073709551613) > this->size() (which is 1)
 upper : exit status 134, 0.11 s, peak RSS 80796 kB
     terminate called after throwing an instance of 'std::runtime_error'
-      what():  Unknown image format :/home/marguina/glgrib/tmp-study/landscape/tmp/glgrib-landscape.2049/WHITE.PNG
+      what():  Unknown image format :$TMPDIR/landscape/tmp/glgrib-landscape.2049/WHITE.PNG
 jpeg : exit status 134, 0.07 s, peak RSS 81324 kB
     terminate called after throwing an instance of 'std::runtime_error'
-      what():  Unknown image format :/home/marguina/glgrib/study/share/glgrib/landscape/Whole_world_-_land_and_oceans_24000.jpg
+      what():  Unknown image format :$SRC/share/glgrib/landscape/Whole_world_-_land_and_oceans_24000.jpg
 bmp32 : exit status 0, 0.28 s, peak RSS 106648 kB
 wmname : exit status 0, 0.89 s, peak RSS 298308 kB
     bmp32  : 86963 distinct colours in the centre of the globe, mean [93.0, 93.0, 93.0]
     wmname : 7 distinct colours in the centre of the globe, mean [117.0, 112.0, 124.0]
 
 ### G10 : data files
-366M	/home/marguina/glgrib/study/share/glgrib/landscape/
+366M	$SRC/share/glgrib/landscape/
         921654  black.bmp
            330  black.png
        9437322  WebMercator_00006_00021_00028_00026_00035.GEOGRAPHICALGRIDSYSTEMS.MAPS.bmp

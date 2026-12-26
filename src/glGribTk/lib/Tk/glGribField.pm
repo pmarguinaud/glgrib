@@ -23,6 +23,7 @@ sub populate
   $self->NoteBook ()->pack (-expand => 1, -fill => 'both', -side => 'top');
 
   my $g = $self->{glGrib}{general} = $n->add ('general', -label => 'General');
+  my $scrolled = 
   $g = $g->Scrolled ('Frame', -width => 500, -height => 600, -scrollbars => 'e', -sticky => 'nswe')->pack (-side => 'top', -expand => 1, -fill => 'both');
 
   my @opts = @$opts;
@@ -58,7 +59,11 @@ sub populate
           last if ($key eq $type);
         }
 
-      my $w = &Tk::glGrib::create ($p, $type, $opt);
+      # Each tab scrolled, as the General tab
+      my $sp = $self->{glGrib}{scrolled}{$type} = 
+        $p->Scrolled ('Frame', -width => 500, -height => 600, -scrollbars => 'e', -sticky => 'nswe')
+          ->pack (-side => 'top', -expand => 1, -fill => 'both');
+      my $w = &Tk::glGrib::create ($sp, $type, $opt);
       $w->pack (-side => 'top', -fill => 'both');
 
     }
@@ -68,6 +73,31 @@ sub populate
   $selector->setCommand (sub { $self->enableTab (@_) });
 
   $self->enableTab (lc ($selector->getValue ()));
+
+  # Sized to the largest tab and the screen, with the mouse wheel
+  $self->idletasks ();
+  my ($w, $h) = (500, 0);
+  for my $s ($scrolled, values (%{ $self->{glGrib}{scrolled} }))
+    {
+      my $frame = $s->Subwidget ('scrolled')->Subwidget ('frame');
+      $w = &Tk::glGrib::max ($w, $frame->reqwidth () + 4);
+      $h = &Tk::glGrib::max ($h, $frame->reqheight () + 4);
+    }
+  $h = &Tk::glGrib::min ($h, $self->screenheight () - 200);
+  for my $s ($scrolled, values (%{ $self->{glGrib}{scrolled} }))
+    {
+      $s->configure (-width => $w, -height => $h);
+      &Tk::glGrib::wheel ($s, $s->Subwidget ('scrolled'));
+    }
+}
+
+# The tab of an option of the panel (general, or the type it belongs to)
+sub tabOf
+{
+  my ($self, $opt) = @_;
+  my ($type) = ($opt =~ m/^--\w+\[\d+\]\.(\w+)/o);
+  $type //= '';
+  return (grep { $_ eq $type } @TYPE) ? $type : 'general';
 }
 
 sub enableTab

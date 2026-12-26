@@ -68,6 +68,8 @@ sub regrid
         }
     }
 
+  &Tk::glGrib::wheelIn ($self);
+
 }
 
 sub splice : method

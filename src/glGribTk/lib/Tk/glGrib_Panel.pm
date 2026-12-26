@@ -16,6 +16,7 @@ sub populate
 
   $self->saveOpts ();
 
+  my $scrolled = 
   my $frame = $self->Scrolled ('Frame', -width => 400, -height => 400, -scrollbars => 'e', -sticky => 'nswe')->pack (-expand => 1, -fill => 'both');
 
   &Tk::glGrib::h1 ($frame, ucfirst ($self->{glGrib}{name}));
@@ -53,18 +54,25 @@ sub populate
   $self->createButtons ();
 
   $self->Enable () if ((! $on) || $on->getValue ());
+
+  # Sized to its contents and the screen, with the mouse wheel
+  $self->{glGrib}{scrolled} = $scrolled;
+  $self->{glGrib}{pane} = &Tk::glGrib::fitPane ($self, $scrolled);
 }
 
 sub Enable
 {
   my $self = shift;
   $self->{glGrib}{frame}->pack (-expand => 1, -fill => 'both', -side => 'top');
+  # The panel grows with the options shown
+  &Tk::glGrib::fitPane ($self, $self->{glGrib}{scrolled}) if ($self->{glGrib}{scrolled});
 }
 
 sub Disable
 {
   my $self = shift;
   $self->{glGrib}{frame}->packForget ();
+  &Tk::glGrib::fitPane ($self, $self->{glGrib}{scrolled}) if ($self->{glGrib}{scrolled});
 }
 
 1;

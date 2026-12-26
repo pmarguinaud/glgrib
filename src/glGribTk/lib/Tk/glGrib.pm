@@ -10,6 +10,7 @@ use FileHandle;
 use Tk;
 use Tk::Pane;
 use Tk::Dialog;
+use Tk::Balloon;
 
 use Tk::glGrib_Frame;
 use Tk::glGrib_Entry;
@@ -226,6 +227,8 @@ sub set
 {
   my ($w, @opts) = @_;
   my ($error) = 'glGrib::glfw'->set (@opts);
+  # The main window shows the files of the fields and geopoints
+  $main->refresh () if ($main && &Exists ($main) && $main->can ('refresh'));
   return 1 unless (defined ($error));
   &error ($w, "glgrib refused the options, nothing was changed:\n\n$error");
   return 0;
@@ -364,7 +367,112 @@ sub create
       $map{$opts->[0]} = $w;
     }
 
+  # The option name (or the block name) as a tooltip of the label of the widget
+  if ((! $main) && ($opts->[0] =~ m/^--/o))
+    {
+      my ($label) = grep { $_->isa ('Tk::Label') } &descendants ($w);
+      &tooltip ($label, $opts->[0]) if ($label);
+    }
+
   return $w;
+}
+
+# A widget and all the widgets inside it, breadth first
+sub descendants
+{
+  my @w = @_;
+  my @d;
+  while (my $w = shift (@w))
+    {
+      push (@d, $w);
+      push (@w, $w->children ());
+    }
+  return @d;
+}
+
+# The wheel in the widgets added to a pane (list elements)
+sub wheelIn
+{
+  my ($w) = @_;
+  for (my $p = $w->parent (); $p; $p = $p->parent ())
+    {
+      return &wheel ($w, $p) if ($p->isa ('Tk::Pane'));
+    }
+}
+
+our $balloon;
+
+# Tooltip of a widget; one balloon for the whole application
+sub tooltip
+{
+  my ($w, $text) = @_;
+  $balloon = $main->Balloon (-initwait => 300) unless ($balloon && &Exists ($balloon));
+  $balloon->attach ($w, -balloonmsg => $text);
+}
+
+# Bind the mouse wheel (X11 buttons 4 and 5, MouseWheel elsewhere) to the vertical scroll of
+# a pane, in all the widgets of a window except the sliders, which use the wheel for their value;
+# called again when widgets are added (list elements)
+sub wheel
+{
+  my ($top, $pane) = @_;
+  for my $w (&descendants ($top))
+    {
+      next if ($w->isa ('Tk::Scale') || $w->isa ('Tk::Scrollbar'));
+      $w->bind ('<4>'          => sub { $pane->yview (scroll => -3, 'units') });
+      $w->bind ('<5>'          => sub { $pane->yview (scroll =>  3, 'units') });
+      $w->bind ('<MouseWheel>' => [sub { $pane->yview (scroll => - $_[1] / 40, 'units') }, &Ev ('D')]);
+    }
+}
+
+# Size the scrolled area of a panel to its contents, within the height of the screen
+# (room left for the buttons and the title), and bind the wheel to it
+sub fitPane
+{
+  my ($top, $scrolled, $minwidth) = @_;
+  my $pane = $scrolled->Subwidget ('scrolled');
+  $top->idletasks ();
+  my $frame = $pane->Subwidget ('frame');
+  my $w = &max ($frame->reqwidth () + 4, $minwidth // 450);
+  my $h = &min ($frame->reqheight () + 4, $top->screenheight () - 160);
+  $scrolled->configure (-width => $w, -height => $h);
+  &wheel ($top, $pane);
+  return $pane;
+}
+
+sub min
+{
+  return $_[0] < $_[1] ? $_[0] : $_[1];
+}
+
+sub max
+{
+  return $_[0] > $_[1] ? $_[0] : $_[1];
+}
+
+# Show a widget of a panel : bring the panel to the front, scroll its pane to the widget,
+# light the widget for a moment; false when the widget is hidden (block off, other type)
+sub showWidget
+{
+  my ($w) = @_;
+  my $top = $w->toplevel ();
+  $top->deiconify ();
+  $top->raise ();
+  $top->idletasks ();
+  return 0 unless ($w->viewable ());
+  for (my $p = $w->parent (); $p; $p = $p->parent ())
+    {
+      if ($p->isa ('Tk::Pane'))
+        {
+          $p->see ($w);
+          last;
+        }
+    }
+  my @w = grep { $_->isa ('Tk::Label') || $_->isa ('Tk::Frame') } &descendants ($w);
+  my @bg = map { $_->cget ('-background') } @w;
+  $_->configure (-background => 'yellow') for (@w);
+  $w->after (2000, sub { for my $i (0 .. $#w) { $w[$i]->configure (-background => $bg[$i]) if (&Exists ($w[$i])); } });
+  return 1;
 }
 
 sub Tk::Separator

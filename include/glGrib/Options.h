@@ -1652,11 +1652,18 @@ public:
     DESC (latmax,             Maximum latitude);
     DESC (lonmin,             Minimum longitude);
     DESC (lonmax,             Maximum longitude);
+    DESC (fit.on,             Restrict the lines to the lat/lon domain of the fields displayed);
+    DESC_R (fit.margin, 0, 90, Margin around the domain of the fields in degrees);
   }
   struct
   {
     bool on = true;
   } visible;
+  struct
+  {
+    bool on = false;
+    float margin = 2.0f;
+  } fit;
   std::string selector;
   std::string path;
   std::string format = "gshhg";

@@ -195,6 +195,7 @@ public:
 private:
   void setupFrame ();
   const std::string md5 () const override;
+  LonLatBox computeLonLatBox () const override;
   void getTriangleNeighboursXY (int, int [3], int [3], xy_t [4]) const;
   const xy_t gridXY (int, int) const;
   void setupCoordinates ();

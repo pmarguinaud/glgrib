@@ -2,6 +2,7 @@
 #include "glGrib/Trigonometry.h"
 #include "glGrib/Resolve.h"
 #include "glGrib/OpenGL.h"
+#include "glGrib/LonLatDomain.h"
 
 #include <cmath>
 #include <cstring>
@@ -91,6 +92,33 @@ int read_GSHHG_POINT_list (std::vector<GSHHG_POINT_t> * gpl, int n, std::ifstrea
   return 0;
 }
 
+// Skip n bytes : a seek drops the buffer of the stream, use it for large jumps only
+void skip (std::ifstream & fh, long n)
+{
+  if (n >= 65536)
+    fh.seekg (n, std::ios::cur);
+  else
+    fh.ignore (n);
+}
+
+// May a point of the polygon be in the domain ? Polygon bounds are in micro-degrees,
+// longitudes from 0 to 360, except for polygons crossing Greenwich : west < 0 and 
+// points stored from 0 to east and from 360 + west to 360. The bounds of some 
+// polygons miss their points by up to 0.14 degree (WDBII borders) : widen them by 1 degree
+bool inDomain (const LonLatDomain & domain, const GSHHG_t & h)
+{
+  if (! domain.isOn ())
+    return true;
+  const double west = h.west / 1000000.0, east = h.east / 1000000.0;
+  const double south = h.south / 1000000.0, north = h.north / 1000000.0;
+  const double margin = 1.0;
+  if (domain.overlaps (west, east, south, north, margin))
+    return true;
+  if ((west < 0.0) && domain.overlaps (west + 360.0, east + 360.0, south, north, margin))
+    return true;
+  return false;
+}
+
 }
 
 void GSHHG::read (const OptionsLines & opts, 
@@ -103,10 +131,7 @@ void GSHHG::read (const OptionsLines & opts,
 
   GSHHG_t h;
   std::vector<GSHHG_POINT_t> gpl;
-  bool lonlatsel = (opts.lonmin != 0.0f) 
-                || (opts.lonmax != 0.0f)
-                || (opts.latmax != 0.0f)
-                || (opts.latmax != 0.0f);
+  const LonLatDomain domain (opts);
 
   int ip = 0;
 
@@ -129,55 +154,54 @@ void GSHHG::read (const OptionsLines & opts,
       if (! h.read (fh))
         break;
 
-      if (! read_GSHHG_POINT_list (&gpl, h.n, fh))
-        break;
-
       bool ok = false;
 
       for (size_t i = 0; i < mask.size (); i++)
         ok = ok || ((h.flag & mask[i]) == code[i]);
-      
-      if (ok)
+
+      // Polygon not selected : skip its points
+      if (! ok)
         {
-          for (int i = 0; i < h.n; i++)
-            {
-              bool add = true;
-
-              if (lonlatsel)
-                {
-                  float lon = gpl[i].x / 1000000.0f;
-                  float lat = gpl[i].y / 1000000.0f;
-                  bool inlat = (opts.latmin <= lat) && (lat <= opts.latmax);
-                  bool inlon = false;
-                  if (inlat)
-                    {
-                      for (int i = -1; i <= 1; i++)
-                        {
-                          inlon = inlon || ((opts.lonmin <= (lon + i * 360.0f)) 
-                                        && ((lon + i * 360.0f) <= opts.lonmax));
-                        }
-                    }
-                  add = inlat && inlon;
-                }
-
-              if (add)
-                {
-                  float lon = microdeg2rad * gpl[i].x;
-    	          float lat = microdeg2rad * gpl[i].y;
-
-                  lonlat->push_back (lon);
-                  lonlat->push_back (lat);
-                  ind->push_back (ip);
-                  ip++;
-                }
-              else
-                {
-                  restart ();
-                }
-
-            }
-          ind->push_back (OpenGL::restart);
+          skip (fh, 8L * h.n);
+          continue;
         }
+
+      // Polygon outside the domain : skip its points, end the strip as if they 
+      // had been read and dropped
+      if (! inDomain (domain, h))
+        {
+          skip (fh, 8L * h.n);
+          restart ();
+          ind->push_back (OpenGL::restart);
+          continue;
+        }
+
+      if (! read_GSHHG_POINT_list (&gpl, h.n, fh))
+        break;
+
+      for (int i = 0; i < h.n; i++)
+        {
+          float lon = gpl[i].x / 1000000.0f;
+          float lat = gpl[i].y / 1000000.0f;
+          bool add = domain.contains (lon, lat);
+
+          if (add)
+            {
+              float lon = microdeg2rad * gpl[i].x;
+              float lat = microdeg2rad * gpl[i].y;
+
+              lonlat->push_back (lon);
+              lonlat->push_back (lat);
+              ind->push_back (ip);
+              ip++;
+            }
+          else
+            {
+              restart ();
+            }
+
+        }
+      ind->push_back (OpenGL::restart);
 
       if (fh.eof ())
         break;

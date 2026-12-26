@@ -67,7 +67,7 @@ public:
               const std::vector<float> &);
   // Stations drawn in this view (one flag per observation)
   const std::vector<char> & thin (const View &) const;
-  void render (const View &) const;
+  void render (const View &, const OptionsLight &) const;
   void setupVertexAttributes () const;
   bool isReady () const { return ready; }
   int getNumberOfStations () const { return nkept; }
@@ -96,7 +96,7 @@ public:
   GeoTracks () : VAID (this) { }
   // Segments : 8 floats each (longitude, latitude in radians, height in Earth radii, value ; twice)
   void setup (const OptionsGeoPoints &, const std::vector<float> &);
-  void render (const View &, const Palette &, bool) const;
+  void render (const View &, const OptionsLight &, const Palette &, bool) const;
   void setupVertexAttributes () const;
   bool isReady () const { return nseg > 0; }
   int getNumberOfSegments () const { return nseg; }

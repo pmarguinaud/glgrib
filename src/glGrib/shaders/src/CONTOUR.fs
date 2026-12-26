@@ -13,6 +13,8 @@ uniform bool pattern[256];
 uniform float length;
 uniform bool dash;
 
+#include "light.h"
+
 void main ()
 {
   if (contour_vs.alpha < 0.99999)
@@ -37,5 +39,7 @@ void main ()
         color.a = 0.;
    }
 
+  if (light)
+    color.rgb = lightFactor (normalize (contour_vs.normal)) * color.rgb;
 }
 

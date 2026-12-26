@@ -6,11 +6,14 @@
 
 in vec2 stationXY;
 flat in float stationN;
+in vec3 lightNormal;
 out vec4 color;
 
 uniform vec4 color0;
 uniform float radius = 5.0f;
 uniform float width = 1.5f;
+
+#include "light.h"
 
 const float pi = 3.1415926;
 
@@ -60,4 +63,6 @@ void main ()
   if (a <= 0.0f)
     discard;
   color = vec4 (color0.rgb, color0.a * a);
+  if (light)
+    color.rgb = lightFactor (normalize (lightNormal)) * color.rgb;
 }

@@ -23,9 +23,7 @@ layout (std430, binding=isofill_colors_idx) buffer isofill_colors
 uniform int nlevels = 0;
 uniform bool smoothed = true;
 
-uniform bool light = false;
-uniform vec3 lightDir = vec3 (0., 1., 0.);
-uniform float frac = 0.1;
+#include "light.h"
 
 // Number of levels <= v (binary search)
 int band (float v)
@@ -68,7 +66,6 @@ void main ()
 
   if (light)
     {
-      float total = frac + (1.0 - frac) * max (dot (isofill_vs.fragmentPos, lightDir), 0.0);
-      color.rgb = total * color.rgb;
+      color.rgb = lightFactor (isofill_vs.fragmentPos) * color.rgb;
     }
 }

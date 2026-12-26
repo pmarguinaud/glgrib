@@ -839,7 +839,8 @@ void Window::renderFrame (Shell * shell)
 
   auto cg = getContext ();
 
-  scene.update ();
+  // Animations follow the clock in a window (scene.fps)
+  scene.update (true);
 
   scene.render (); 
 }

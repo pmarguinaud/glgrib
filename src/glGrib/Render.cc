@@ -64,7 +64,7 @@ void Render::clear ()
   deleteOffscreen ();
 }
 
-void Render::snapshot (const std::string & format)
+void Render::snapshot (const std::string & format, int frame)
 {
   const auto & opts = getOptions ();
 
@@ -74,7 +74,7 @@ void Render::snapshot (const std::string & format)
   glReadPixels (0, 0, opts.width, opts.height, GL_RGB, GL_UNSIGNED_BYTE, &rgb[0]);
 
 
-  // %N  -> snapshot_cnt
+  // %N  -> frame number (offscreen), or snapshot_cnt
   // %D  -> date
   // %F  -> Field name
 
@@ -104,8 +104,18 @@ void Render::snapshot (const std::string & format)
 
   int * snapshot_cnt = &getSnapshotCnt ();
 
-  if (posN.size () > 0)
+  if ((posN.size () > 0) && (frame >= 0))
     {
+      // Offscreen : the frame number, files overwritten
+      char cnt[16];
+      sprintf (cnt, "%4.4d", frame);
+      filename = fmt;
+      for (int i = posN.size () - 1; i >= 0; i--)
+        filename.replace (posN[i], 2, std::string (cnt));
+    }
+  else if (posN.size () > 0)
+    {
+      // Snapshots taken by hand : the first name of a file that does not exist
       while (1)
         {
           struct stat st;
@@ -253,7 +263,7 @@ void Render::createOffscreen ()
     }
 }
 
-void Render::framebuffer (const std::string & format)
+void Render::framebuffer (const std::string & format, int frame)
 {
   const auto & opts = getOptions ();
 
@@ -274,7 +284,7 @@ void Render::framebuffer (const std::string & format)
       glBindFramebuffer (GL_FRAMEBUFFER, o.fbRead);
     }
    
-  snapshot (format);
+  snapshot (format, frame);
 
   glBindFramebuffer (GL_FRAMEBUFFER, 0);
 
@@ -307,6 +317,8 @@ void Render::renderOffscreen ()
       cont1->buildIndex ();
       cont2->buildIndex ();
 
+      int frame = 0;
+
       // Walk the first file by position
       for (size_t rank = 0; rank < cont1->size (); rank++)
         {
@@ -328,7 +340,7 @@ void Render::renderOffscreen ()
 
           scene.update ();
 
-          framebuffer (opts.offscreen.format);
+          framebuffer (opts.offscreen.format, frame++);
         }  
 
 
@@ -340,6 +352,8 @@ void Render::renderOffscreen ()
       auto cont = Container::create (sopts.review.path, true);
       cont->buildIndex ();
       
+      int frame = 0;
+
       // Walk the file by position
       for (size_t rank = 0; rank < cont->size (); rank++)
         {
@@ -354,16 +368,18 @@ void Render::renderOffscreen ()
 
           scene.update ();
 
-          framebuffer (opts.offscreen.format);
+          framebuffer (opts.offscreen.format, frame++);
         }  
 
     }
   else
     {
-      for (int i = 0; i < opts.offscreen.frames; i++)
+      // 0 : the whole timeline
+      const int frames = opts.offscreen.frames > 0 ? opts.offscreen.frames : scene.getTimelineFrames ();
+      for (int i = 0; i < frames; i++)
         {
           scene.update ();
-          framebuffer (opts.offscreen.format);
+          framebuffer (opts.offscreen.format, i);
         }
     }
 

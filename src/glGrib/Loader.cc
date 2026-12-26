@@ -3,12 +3,15 @@
 #include "glGrib/Geometry.h"
 #include "glGrib/Palette.h"
 #include "glGrib/Container.h"
+#include "glGrib/Grok.h"
 
 #include <eccodes.h>
 #include <iostream>
 #include <stdexcept>
 #include <algorithm>
 #include <string>
+#include <sstream>
+#include <limits>
 #include <errno.h>
 #include <time.h>
 
@@ -17,9 +20,16 @@ namespace glGrib
 
 HandlePtr Loader::handleFromFile (const std::string & f)
 {
+  std::string file, ext;
+
+  splitFieldRef (f, &file, &ext);
+
+  // One stat of the file at each lookup : the handles of a file changed on disk are dropped
+  const FileStamp stamp (file);
+
   // Search cache
   for (cache_t::iterator it = cache.begin (); it != cache.end (); it++)
-    if (it->file == f)
+    if ((it->file == f) && (it->stamp == stamp))
       {
         entry_t e = *it;
         cache.erase (it);
@@ -27,26 +37,23 @@ HandlePtr Loader::handleFromFile (const std::string & f)
 	return e.ghp;
       }
 
+  cache.remove_if ([&file, &stamp] (const entry_t & e) { return (e.path == file) && (e.stamp != stamp); });
+
   codes_handle * h = nullptr;
 
-  int k = f.find_last_of ('%');
+  // The container of the review and diff modes is shared : its index gives the
+  // offset of their messages
+  Container * cont = Container::create (file, true);
 
-  std::string file, ext;
-
-  if (k >= 0)
+  try
     {
-      ext = f.substr (k+1);
-      file = f.substr (0, k);
+      h = cont->getHandleByExt (ext);
     }
-  else
+  catch (...)
     {
-      file = f;
+      Container::remove (cont);
+      throw;
     }
-
-
-  Container * cont = Container::create (file);
-
-  h = cont->getHandleByExt (ext);
 
   Container::remove (cont);
 
@@ -56,6 +63,8 @@ HandlePtr Loader::handleFromFile (const std::string & f)
     {
       entry_t e;
       e.file = f;
+      e.path = file;
+      e.stamp = stamp;
       e.ghp = ghp;
       cache.push_front (e);
       // Reduce cache size
@@ -66,11 +75,49 @@ HandlePtr Loader::handleFromFile (const std::string & f)
   return ghp;
 }
 
-void Loader::load (BufferPtr<float> * ptr, const std::vector<OptionFieldRef> & file, const OptionsGeometry & opts_geom, 
-		   float fslot, FieldMetadata * meta, int mult, int base, bool diff, const OptionsMissing & opts_missing)
+namespace
 {
+
+std::string slotString (float fslot)
+{
+  std::ostringstream ss;
+  ss << fslot;
+  return ss.str ();
+}
+
+// A missing value outside the range valmin .. valmax
+float missingAbove (float valmin, float valmax)
+{
+  float valmis = valmax + 1.0f + (valmax - valmin);
+  if (! (valmis > valmax))
+    valmis = 2.0f * std::abs (valmax) + 1.0f;
+  return valmis;
+}
+
+}
+
+void Loader::load (BufferPtr<float> * ptr, const Request & req, const OptionsGeometry & opts_geom,
+                   FieldMetadata * meta)
+{
+  const std::vector<OptionFieldRef> & file = req.path;
+  const float fslot = req.slot;
+  const int mult = req.ncomp, base = req.comp;
+  const bool diff = req.diff;
+  const OptionsMissing & opts_missing = req.missing;
+
+  if (! (fslot >= 0.0f))
+    throw std::runtime_error (std::string ("Slot ") + slotString (fslot) + " is negative");
+
   int islot = static_cast<int> (fslot);
   float a, b;
+
+  // Number of files read : one slot, or two for a diff or an interpolation
+  const bool two = diff || (fslot != static_cast<float> (islot));
+  const size_t need = mult * (islot + (two ? 2 : 1));
+  if (file.size () < need)
+    throw std::runtime_error (std::string ("Slot ") + slotString (fslot) + (diff ? " with diff.on" : "")
+                            + " needs " + std::to_string (need) + " files, " 
+                            + std::to_string (file.size ()) + " given");
 
   if (diff)
     {
@@ -94,7 +141,11 @@ void Loader::load (BufferPtr<float> * ptr, const std::vector<OptionFieldRef> & f
 
   if (! geom1->isEqual (*geom2))
     {
-      throw std::runtime_error (std::string ("Vector components have different geometries : ") 
+      if (diff)
+        throw std::runtime_error (std::string ("The two fields of the diff have different grids : ") 
+                                  + file1 + ", " + file2);
+      throw std::runtime_error (std::string ("Slots ") + std::to_string (islot) + " and " 
+                                + std::to_string (islot + 1) + " have different grids : " 
                                 + file1 + ", " + file2);
     }
 
@@ -116,56 +167,63 @@ void Loader::load (BufferPtr<float> * ptr, const std::vector<OptionFieldRef> & f
       BufferPtr<float> val = BufferPtr<float> (size);
     
       float valmin = +std::numeric_limits<float>::max (), 
-            valmax = -std::numeric_limits<float>::max (), 
-            valmis = 0.0;
-      bool valmis_ok = true;
+            valmax = -std::numeric_limits<float>::max ();
     
+      auto missing = [&] (int i) 
+      { 
+        return (val1[i] == meta1.valmis) || (val2[i] == meta2.valmis); 
+      };
+
       for (int i = 0; i < size; i++)
-        {
-          float v1 = val1[i], v2 = val2[i];
-          if ((v1 == meta1.valmis) || (v2 == meta2.valmis))
-            {
-              val[i] = valmis;
-            }
-          else
-            {
-              float v = a * val1[i] + b * val2[i];
-              val[i] = v;
-              valmin = std::min (v, valmin);
-              valmax = std::max (v, valmax);
-              valmis_ok = valmis_ok && (v != valmis);
-            }
-        }
-      if (! valmis_ok)
-        {
-          valmis = valmax * 1.1;
-          for (int i = 0; i < size; i++)
-            {
-              float v1 = val1[i], v2 = val2[i];
-              if ((v1 == meta1.valmis) || (v2 == meta2.valmis))
-                val[i] = valmis;
-            }
-        }
-    
-      *meta = meta1;
-    
+        if (! missing (i))
+          {
+            float v = a * val1[i] + b * val2[i];
+            val[i] = v;
+            valmin = std::min (v, valmin);
+            valmax = std::max (v, valmax);
+          }
+
+      // No valid point
+      if (valmin > valmax)
+        valmin = valmax = 0.0f;
+
       if (diff)
         {
           float valm = std::max (std::abs (valmin), std::abs (valmax));
-          meta->valmin = - valm;
-          meta->valmax = + valm;
-          meta->valmis = valmis;
+          valmin = - valm;
+          valmax = + valm;
         }
-      else
-        {
-          meta->term = OptionDate::interpolate (meta1.term, meta2.term, a);
-          meta->valmin = valmin;
-          meta->valmax = valmax;
-          meta->valmis = valmis;
-        }
+
+      // The missing value is chosen once the range is known, outside of it
+      const float valmis = missingAbove (valmin, valmax);
+
+      for (int i = 0; i < size; i++)
+        if (missing (i))
+          val[i] = valmis;
+    
+      *meta = meta1;
+    
+      if (! diff)
+        meta->term = OptionDate::interpolate (meta1.term, meta2.term, a);
+
+      meta->valmin = valmin;
+      meta->valmax = valmax;
+      meta->valmis = valmis;
     
       *ptr = val;
     }
+}
+
+GeometryPtr Loader::loadVectorGeometry (const std::vector<OptionFieldRef> & path, 
+                                              const OptionsGeometry & opts_geom, float fslot)
+{
+  const int islot = static_cast<int> (fslot);
+  GeometryPtr geom_u = Geometry::load (this, path[2*islot+0], opts_geom);
+  const_GeometryPtr geom_v = Geometry::load (this, path[2*islot+1], opts_geom);
+  if (! geom_u->isEqual (*geom_v))
+    throw std::runtime_error (std::string ("Components u and v have different grids : ") 
+                              + path[2*islot+0] + ", " + path[2*islot+1]);
+  return geom_u;
 }
 
 void Loader::load (BufferPtr<float> * ptr, const OptionFieldRef & file, 
@@ -173,68 +231,112 @@ void Loader::load (BufferPtr<float> * ptr, const OptionFieldRef & file,
                    FieldMetadata * meta, const OptionsMissing & opts_missing)
 {
   HandlePtr ghp = handleFromFile (file);
-  codes_handle * h = ghp == nullptr ? nullptr : ghp->getCodesHandle ();
+  codes_handle * h = ghp->getCodesHandle ();
 
-  size_t v_len = 0;
-  codes_get_size (h, "values", &v_len);
+  double vmis = 0.0;
+  if (codes_get_double (h, "missingValue", &vmis) != 0)
+    throw std::runtime_error (std::string ("Cannot read missingValue in `") + file + "'");
 
-  double vmis, vmin, vmax;
-  codes_get_double (h, "missingValue", &vmis);
-  codes_get_double (h, "minimum",      &vmin);
-  codes_get_double (h, "maximum",      &vmax);
+  // Metadata-only loads do not decode the values
+  float vmin = 0.0f, vmax = 0.0f;
 
   if (ptr != nullptr)
     {
-      Buffer<double> v (v_len);
-
-      codes_get_double_array (h, "values", &v[0], &v_len);
+      size_t v_len = 0;
+      if (codes_get_size (h, "values", &v_len) != 0)
+        throw std::runtime_error (std::string ("Cannot read values in `") + file + "'");
 
       BufferPtr<float> val = BufferPtr<float> (v_len);
 
+      // Decode into float directly (ecCodes 2.30 or later) for the packings that support it;
+      // codes_get_float_array fails on others (IEEE, ...) : decode as double, convert in parallel
+      bool decoded = v_len == 0;
+#if ECCODES_VERSION >= 23000
+      if (! decoded)
+        {
+          char packingType[128] = "";
+          size_t len = sizeof (packingType);
+          if (codes_get_string (h, "packingType", packingType, &len) != 0)
+            packingType[0] = '\0';
+          const std::string pt = packingType;
+          if ((pt == "grid_simple") || (pt == "grid_second_order"))
+            {
+              size_t f_len = v_len;
+              decoded = (codes_get_float_array (h, "values", &val[0], &f_len) == 0) && (f_len == v_len);
+            }
+        }
+#endif
+      if (! decoded)
+        {
+          Buffer<double> v (v_len);
+          if (codes_get_double_array (h, "values", &v[0], &v_len) != 0)
+            throw std::runtime_error (std::string ("Cannot decode values of `") + file + "'");
+#pragma omp parallel for
+          for (size_t i = 0; i < v_len; i++)
+            val[i] = v[i];
+        }
+      const float fmis = static_cast<float> (vmis);
+
+      // Range of the values that are not missing
       float valmin = +std::numeric_limits<float>::max (), 
             valmax = -std::numeric_limits<float>::max ();
+      const bool mon = opts_missing.on;
+      const float mval = opts_missing.value, meps = opts_missing.epsilon;
 
+#pragma omp parallel for reduction (min: valmin) reduction (max: valmax)
       for (size_t i = 0; i < v_len; i++)
         {
-          val[i] = v[i];
-	  if (opts_missing.on)
+          if (val[i] == fmis)
             {
-              if (v[i] == vmis)
-                val[i] = opts_missing.value;
-	      else if (std::abs (val[i] - opts_missing.value) <= opts_missing.epsilon)
-                val[i] = opts_missing.value;
-	      else
-                {
-                  valmax = std::max (valmax, val[i]);
-                  valmin = std::min (valmin, val[i]);
-		}
-	    }
-	}
+              if (mon)
+                val[i] = mval;
+            }
+          else if (mon && (std::abs (val[i] - mval) <= meps))
+            {
+              val[i] = mval;
+            }
+          else
+            {
+              valmax = std::max (valmax, val[i]);
+              valmin = std::min (valmin, val[i]);
+            }
+        }
  
-      *ptr = val;
+      // No valid point
+      if (valmin > valmax)
+        valmin = valmax = 0.0f;
 
-      if (opts_missing.on)
-        {
-          vmax = valmax;
-	  vmin = valmin;
-	}
+      vmin = valmin;
+      vmax = valmax;
+
+      *ptr = val;
     }
 
-  if (opts_missing.on)
-    vmis = opts_missing.value;
-
-  meta->valmis = vmis;
+  meta->valmis = opts_missing.on ? opts_missing.value : vmis;
   meta->valmin = vmin;
   meta->valmax = vmax;
 
   meta->CLNOMA = "";
   if (codes_is_defined (h, "CLNOMA"))
     {
-      size_t len;
+      size_t len = 0;
       codes_get_length (h, "CLNOMA", &len);
-      char CLNOMA[len+1];
-      codes_get_string (h, "CLNOMA", CLNOMA, &len);
-      meta->CLNOMA = std::string (CLNOMA);
+      std::vector<char> CLNOMA (len + 1, '\0');
+      if (codes_get_string (h, "CLNOMA", CLNOMA.data (), &len) == 0)
+        meta->CLNOMA = std::string (CLNOMA.data ());
+    }
+
+  // Name of a GRIB field ("unknown" when ecCodes does not know the parameter)
+  meta->shortName = "";
+  if (codes_is_defined (h, "shortName"))
+    {
+      size_t len = 0;
+      codes_get_length (h, "shortName", &len);
+      std::vector<char> shortName (len + 1, '\0');
+      if (codes_get_string (h, "shortName", shortName.data (), &len) == 0)
+        meta->shortName = std::string (shortName.data ());
+      if (meta->shortName == "unknown")
+        meta->shortName = "";
     }
 
   // Vertical level
@@ -276,90 +378,39 @@ void Loader::load (BufferPtr<float> * ptr, const OptionFieldRef & file,
   do {                                             \
     meta->attr = 255;                              \
     if (codes_is_defined (h, #attr))               \
-      codes_get_long (h, #attr, &meta->attr);      \
+      if (codes_get_long (h, #attr, &meta->attr))  \
+        meta->attr = 255;                          \
   } while (0)
 
   CODES_GET (discipline);
   CODES_GET (parameterCategory);
   CODES_GET (parameterNumber);
-  CODES_GET (indicatorOfUnitOfTimeRange);
-  CODES_GET (forecastTime);
 #undef CODES_GET
 
   meta->uvRelativeToGrid = 1;
   if (codes_is_defined (h, "uvRelativeToGrid"))
     codes_get_long (h, "uvRelativeToGrid", &meta->uvRelativeToGrid);
 
-#define CODES_GET(attr) \
-  do {                                             \
-    meta->base.attr = 255;                         \
-    if (codes_is_defined (h, #attr))               \
-      codes_get_long (h, #attr, &meta->base.attr); \
-  } while (0)
+  // Dates : reference time (dataDate, dataTime) and validity (validityDate, validityTime),
+  // computed by ecCodes for GRIB1 and GRIB2, all time units and statistical processing
+  auto getDate = [h] (const char * kdate, const char * ktime, OptionDate * date)
+  {
+    long d = 0, t = 0;
+    if ((! codes_is_defined (h, kdate)) || (! codes_is_defined (h, ktime)))
+      return false;
+    if ((codes_get_long (h, kdate, &d) != 0) || (codes_get_long (h, ktime, &t) != 0))
+      return false;
+    *date = OptionDate (d / 10000, (d / 100) % 100, d % 100, t / 100, t % 100, 0);
+    return true;
+  };
 
-  CODES_GET (year);
-  CODES_GET (month);
-  CODES_GET (day);
-  CODES_GET (hour);
-  CODES_GET (minute);
-  CODES_GET (second);
+  meta->base = OptionDate (255, 255, 255, 255, 255, 255);
+  if (getDate ("dataDate", "dataTime", &meta->base))
+    if (codes_is_defined (h, "second"))
+      codes_get_long (h, "second", &meta->base.second);
 
-#undef CODES_GET
-
-  switch (meta->indicatorOfUnitOfTimeRange)
-    {
-      case  0:        // m Minute 
-        meta->forecastTerm = meta->forecastTime * 60.0;
-        break;
-      case  1:        // h Hour 
-        meta->forecastTerm = meta->forecastTime *        3600.0;
-        break;
-      case  2:        // D Day 
-        meta->forecastTerm = meta->forecastTime * 24.0 * 3600.0;
-        break;
-      case 10:        // 3h 3 hours 
-        meta->forecastTerm = meta->forecastTime *  3.0 * 3600.0;
-        break;
-      case 11:        // 6h 6 hours 
-        meta->forecastTerm = meta->forecastTime *  6.0 * 3600.0;
-        break;
-      case 12:        // 12h 12 hours 
-        meta->forecastTerm = meta->forecastTime * 12.0 * 3600.0;
-        break;
-      case 13:        // s Second 
-        meta->forecastTerm = meta->forecastTime;
-        break;
-      case 255:
-        meta->forecastTerm = 0;
-        break;
-      default:
-        throw std::runtime_error (std::string ("Unexpected indicatorOfUnitOfTimeRange found in `") + file + std::string ("'"));
-    }
-
-  meta->term = OptionDate::date_from_t (OptionDate::tFromDate (meta->base) + meta->forecastTerm);
-
-  if (false)
-    {
-      std::cout << meta->indicatorOfUnitOfTimeRange << " " << meta->forecastTime << " " << meta->forecastTerm << std::endl;
-      std::cout 
-       << " " << meta->base.year  
-       << " " << meta->base.month 
-       << " " << meta->base.day   
-       << " " << meta->base.hour  
-       << " " << meta->base.minute
-       << " " << meta->base.second
-       << " " << std::endl;
-      std::cout 
-       << " " << meta->term.year  
-       << " " << meta->term.month 
-       << " " << meta->term.day   
-       << " " << meta->term.hour  
-       << " " << meta->term.minute
-       << " " << meta->term.second
-       << " " << OptionDate::tFromDate (meta->term)
-       << " " << std::endl;
-    }
-
+  if (! getDate ("validityDate", "validityTime", &meta->term))
+    meta->term = meta->base;
 
 }
 

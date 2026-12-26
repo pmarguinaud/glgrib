@@ -2,6 +2,7 @@
 #include "glGrib/Backend.h"
 
 #include <iostream>
+#include <algorithm>
 
 
 namespace glGrib
@@ -66,7 +67,13 @@ WindowDiffSet::WindowDiffSet (const Options & o)
   cont1->buildIndex ();
   cont2->buildIndex ();
 
-  ext = getNextExt ();
+  rank = getNextRank ();
+
+  if (rank < 0)
+    throw std::runtime_error (std::string ("No common field in ") + getOptions ().diff.path[0] 
+                            + " and " + getOptions ().diff.path[1]);
+
+  const std::string & ext = cont1->getExt (rank);
 
   setDiffOptions (opts1.field[0], opts2.field[0], 
                   getOptions ().diff.path[0] + "%" + ext, 
@@ -88,34 +95,22 @@ WindowDiffSet::WindowDiffSet (const Options & o)
   
 }
 
-const std::string WindowDiffSet::getNextExt () const
+// Messages of the first file are walked by position, skipping those that the
+// second file does not have; the walk stops at both ends of the file
+int WindowDiffSet::getNextRank () const
 {
-  std::string e = ext;
-  while (1)
-    {
-      e = cont1->getNextExt (e);
-      if (e == "") 
-        break;
-      if (cont2->hasExt (e))
-        break;
-      e = "";
-    }
-  return e;
+  for (int r = rank + 1; r < static_cast<int> (cont1->size ()); r++)
+    if (cont2->hasExt (cont1->getExt (r)))
+      return r;
+  return -1;
 }
 
-const std::string WindowDiffSet::getPrevExt () const
+int WindowDiffSet::getPrevRank () const
 {
-  std::string e = ext;
-  while (1)
-    {
-      e = cont1->getPrevExt (e);
-      if (e == "") 
-        break;
-      if (cont2->hasExt (e))
-        break;
-      e = "";
-    }
-  return e;
+  for (int r = std::min (rank, static_cast<int> (cont1->size ())) - 1; r >= 0; r--)
+    if (cont2->hasExt (cont1->getExt (r)))
+      return r;
+  return -1;
 }
 
 void WindowDiffSet::updateWindows ()
@@ -125,19 +120,27 @@ void WindowDiffSet::updateWindows ()
   if ((gwindow1 == nullptr) || (gwindow2 == nullptr))
     return;
 
-  std::string e;
+  int r = -1;
+
+  // The indexes of files changed on disk are built again : the walk keeps its rank
+  if (gwindow1->getNext () || gwindow2->getNext () || gwindow1->getPrev () || gwindow2->getPrev ())
+    {
+      cont1 = Container::create (cont1->getFile (), true);
+      cont2 = Container::create (cont2->getFile (), true);
+    }
   
   if (gwindow1->getNext () || gwindow2->getNext ())
-    e = getNextExt ();
+    r = getNextRank ();
   
   if (gwindow1->getPrev () || gwindow2->getPrev ())
-    e = getPrevExt ();
+    r = getPrevRank ();
   
-  
-  if (e == "")
+  if (r < 0)
     return;
 
-  ext = e;
+  rank = r;
+
+  const std::string & ext = cont1->getExt (rank);
   
   auto fopts1 = getOptions ().field[0];
   auto fopts2 = getOptions ().field[0];

@@ -5,6 +5,7 @@
 #include <stdexcept>
 #include <iostream>
 #include <map>
+#include <sys/stat.h>
 
 
 extern "C"
@@ -34,8 +35,14 @@ public:
     close ();
   }
   codes_handle * getHandleByExt (const std::string &) override;
-  const std::string & getNextExt (const std::string &) override;
-  const std::string & getPrevExt (const std::string &) override;
+  size_t size () const override
+  {
+    return index.size ();
+  }
+  const std::string & getExt (size_t rank) const override
+  {
+    return index.at (rank).ext;
+  }
   bool hasExt (const std::string & ext) const override
   {
     return std::any_of (index.cbegin (), index.cend (), 
@@ -68,24 +75,41 @@ public:
   }
   void buildIndex () override;
 private:
+  void reset () override
+  {
+    const bool rebuild = complete;
+    index.clear ();
+    offset = 0;
+    complete = false;
+    if (rebuild)
+      buildIndex ();
+  }
   codes_handle * searchHandleByExt (const std::string &);
+  codes_handle * indexNext ();
+  codes_handle * readAt (long);
+  void finishIndex ();
 
 
+  // Value of a key of the index in a message, read as the selectors compare it
+  class keyval_t
+  {
+  public:
+    int type = CODES_TYPE_UNDEFINED;
+    bool str_ok = false, dbl_ok = false, lng_ok = false;
+    std::string str;
+    double dbl = 0.0;
+    long lng = 0;
+  };
   class index_elt_t
   {
   public:
     index_elt_t (const std::string & _ext, long _off) : ext (_ext), off (_off) {}
     std::string ext;
     long off = -1;
+    // Values of the keys of the index defined in the message
+    std::map<std::string,keyval_t> val;
   };
-  class index_t : public std::vector<index_elt_t>
-  {
-  public:
-    void add (const std::string & ext, long offset)
-    {
-      push_back (index_elt_t (ext, offset));
-    }
-  };
+  typedef std::vector<index_elt_t> index_t;
 
   class _iteratorPlain : public _iterator
   {
@@ -123,40 +147,30 @@ private:
   };
 
   friend class _iteratorPlain;
+  // Keys of the extensions of the index, when they are defined; the pseudo-key rank=N
+  // (position of the message in the file, from 1) is appended when two messages still collide
   std::vector<std::string> keys = {"discipline", "parameterCategory", "parameterNumber", 
                                    "level", "indicatorOfParameter", "indicatorOfTypeOfLevel",
-                                   "table2Version"};
+                                   "table2Version", "typeOfLevel", "stepRange", "number",
+                                   "dataDate", "dataTime"};
+  // Other keys whose values are kept in the index for the selectors
+  std::vector<std::string> selkeys = {"shortName", "paramId", "step"};
+  bool indexed (const std::string & key) const
+  {
+    return (std::find (keys.begin (), keys.end (), key) != keys.end ())
+        || (std::find (selkeys.begin (), selkeys.end (), key) != selkeys.end ());
+  }
   FILE * fp = nullptr;
+  // Messages of the file from its start, up to offset; complete when the end of the file
+  // was reached. Selectors read the messages of the index at their offset, then index the
+  // rest of the file while they search it
   index_t index;
   long offset = 0;
+  bool complete = false;
 };
 
 }
 
-namespace
-{
-const std::string empty  = "";
-}
-
-const std::string & containerPlain::getNextExt (const std::string & ext) 
-{
-  if ((ext == empty) && (index.size () > 0))
-    return index.front ().ext;
-  for (size_t i = 0; i < index.size ()-1; i++)
-    if (index[i].ext == ext)
-      return index[i+1].ext;
-  return empty;
-}
-
-const std::string & containerPlain::getPrevExt (const std::string & ext) 
-{
-  if ((ext == empty) && (index.size () > 0))
-    return index.back ().ext;
-  for (size_t i = 1; i < index.size (); i++)
-    if (index[i].ext == ext)
-      return index[i-1].ext;
-  return empty;
-}
 
 namespace 
 {
@@ -165,10 +179,19 @@ class containerFA : public glGrib::Container
 {
 public:
   containerFA (const std::string & file) : glGrib::Container (file) {}
-  virtual ~containerFA () {}
+  virtual ~containerFA () 
+  {
+    close ();
+  }
   codes_handle * getHandleByExt (const std::string &) override;
-  const std::string & getNextExt (const std::string &) override;
-  const std::string & getPrevExt (const std::string &) override;
+  size_t size () const override
+  {
+    return names.size ();
+  }
+  const std::string & getExt (size_t rank) const override
+  {
+    return names.at (rank);
+  }
   bool hasExt (const std::string & ext) const override
   {
     return std::any_of (names.cbegin (), names.cend (), 
@@ -187,6 +210,13 @@ public:
   }
   void buildIndex () override;
 private:
+  void reset () override
+  {
+    const bool rebuild = names.size () != 0;
+    names.clear ();
+    if (rebuild)
+      buildIndex ();
+  }
   class _iteratorFA : public _iterator
   {
   public:
@@ -226,25 +256,6 @@ private:
 
 }
 
-const std::string & containerFA::getNextExt (const std::string & ext) 
-{
-  if ((ext == empty) && (names.size () > 0))
-    return names.front ();
-  for (size_t i = 1; i < names.size (); i++)
-    if (names[i-1] == ext)
-      return names[i];
-  return empty;
-}
-
-const std::string & containerFA::getPrevExt (const std::string & ext) 
-{
-  if ((ext == empty) && (names.size () > 0))
-    return names.back ();
-  for (size_t i = 1; i < names.size (); i++)
-    if (names[i] == ext)
-      return names[i-1];
-  return empty;
-}
 
 class container_cache_t : public std::map<std::string,glGrib::Container *>
 {
@@ -265,18 +276,68 @@ public:
 namespace
 {
 container_cache_t contCache;
+// Containers replaced in the cache because their file changed type : the windows of
+// review and diff may still use them
+std::vector<glGrib::Container *> contRetired;
+}
+
+glGrib::FileStamp::FileStamp (const std::string & file)
+{
+  struct stat st;
+  if (stat (file.c_str (), &st) != 0)
+    return;
+  ok = true;
+  size = st.st_size;
+  sec = st.st_mtim.tv_sec;
+  nsec = st.st_mtim.tv_nsec;
+  ino = st.st_ino;
+  dev = st.st_dev;
+}
+
+bool glGrib::FileStamp::operator== (const FileStamp & other) const
+{
+  if (ok != other.ok)
+    return false;
+  if (! ok)
+    return true;
+  return (size == other.size) && (sec == other.sec) && (nsec == other.nsec) 
+      && (ino == other.ino) && (dev == other.dev);
 }
 
 
 void glGrib::Container::remove (glGrib::Container * cont)
 {
-  if (contCache.get (cont->getFile ()) == nullptr)
+  // Containers of the cache, current or retired, are kept
+  if ((contCache.get (cont->getFile ()) != cont) 
+   && (std::find (contRetired.begin (), contRetired.end (), cont) == contRetired.end ()))
     delete cont;
 }
 
 glGrib::Container * glGrib::Container::create (const std::string & file, bool keep)
 {
   glGrib::Container * cont = keep ? contCache.get (file) : nullptr;
+
+  // The file changed on disk : one stat at each lookup, nothing read if it did not
+  if (cont != nullptr)
+    {
+      const FileStamp stamp (file);
+      if (stamp != cont->stamp)
+        {
+          lfi_grok_t type = lfi_grok (file.c_str (), file.length ());
+          const bool fa = (type == LFI_NETW) || (type == LFI_PURE) || (type == LFI_ALTM);
+          if (fa == (dynamic_cast<containerFA *> (cont) != nullptr))
+            {
+              cont->stamp = stamp;
+              cont->reset ();
+            }
+          else
+            {
+              contRetired.push_back (cont);
+              contCache.erase (file);
+              cont = nullptr;
+            }
+        }
+    }
 
   if (cont == nullptr)
     {
@@ -305,133 +366,388 @@ glGrib::Container * glGrib::Container::create (const std::string & file, bool ke
 
 void glGrib::Container::clear ()
 {
+  for (auto & c : contCache)
+    delete c.second;
   contCache.clear ();
+  for (auto c : contRetired)
+    delete c;
+  contRetired.clear ();
+}
+
+// Read the message at the current position of fp and add it to the index; the caller
+// deletes the handle
+codes_handle * containerPlain::indexNext ()
+{
+  int err = 0;
+  long off = ftell (fp);
+  codes_handle * h = codes_handle_new_from_file (0, fp, PRODUCT_GRIB, &err);
+  if (h == nullptr)
+    return nullptr;
+  index_elt_t elt ("", off);
+  std::string & ext = elt.ext;
+  for (const auto & k : keys)
+    {
+      size_t len = 256;
+      char tmp[len];
+      if (codes_is_defined (h, k.c_str ()))
+        {
+          if (ext != "")
+            ext += ",";
+          codes_get_string (h, k.c_str (), tmp, &len);
+          ext += k + "=\"" + std::string (tmp) + "\"";
+        }
+    }
+  // The values compared by matchKey
+  auto addValue = [h, &elt] (const std::string & k)
+  {
+    if (! codes_is_defined (h, k.c_str ()))
+      return;
+    keyval_t & kv = elt.val[k];
+    if (codes_get_native_type (h, k.c_str (), &kv.type) != 0)
+      kv.type = CODES_TYPE_UNDEFINED;
+    size_t slen = 0;
+    if (codes_get_length (h, k.c_str (), &slen) == 0)
+      {
+        std::vector<char> str (slen + 1, '\0');
+        kv.str_ok = codes_get_string (h, k.c_str (), str.data (), &slen) == 0;
+        if (kv.str_ok)
+          kv.str = std::string (str.data ());
+      }
+    if (kv.type == CODES_TYPE_DOUBLE)
+      kv.dbl_ok = codes_get_double (h, k.c_str (), &kv.dbl) == 0;
+    else if (kv.type != CODES_TYPE_STRING)
+      kv.lng_ok = codes_get_long (h, k.c_str (), &kv.lng) == 0;
+  };
+  for (const auto & k : keys)
+    addValue (k);
+  for (const auto & k : selkeys)
+    addValue (k);
+  index.push_back (elt);
+  offset = ftell (fp);
+  return h;
+}
+
+// The end of the file was reached : messages with the same extension get their rank
+void containerPlain::finishIndex ()
+{
+  complete = true;
+  std::map<std::string,int> count;
+  for (const auto & e : index)
+    count[e.ext]++;
+  for (size_t rank = 0; rank < index.size (); rank++)
+    if (count[index[rank].ext] > 1)
+      index[rank].ext += ",rank=" + std::to_string (rank + 1);
 }
 
 void containerPlain::buildIndex ()
 {
-  if (index.size () > 0)
+  if (complete)
     return;
 
-  int err = 0;
-  
   this->open ();
 
   fseek (fp, offset, SEEK_SET);
 
-  while (1)
-    {
-      long off = ftell (fp);
-      codes_handle * h = codes_handle_new_from_file (0, fp, PRODUCT_GRIB, &err);
-      if (h == nullptr)
-        break;
-      std::string ext;
-      for (const auto & k : keys)
-        {
-	  size_t len = 256;
-          char tmp[len];
-          if (codes_is_defined (h, k.c_str ()))
-            {
-              if (ext != "")
-                ext += ",";
-              codes_get_string (h, k.c_str (), tmp, &len);
-	      ext += k + "=\"" + std::string (tmp) + "\"";
-	    }
-	}
-      index.add (ext, off);
-      codes_handle_delete (h);
-      h = nullptr;
-    }
-
-  offset = ftell (fp);
+  while (codes_handle * h = indexNext ())
+    codes_handle_delete (h);
 
   this->close ();
+
+  finishIndex ();
+}
+
+codes_handle * containerPlain::readAt (long off)
+{
+  int err = 0;
+  this->open ();
+  fseek (fp, off, SEEK_SET);
+  codes_handle * h = codes_handle_new_from_file (0, fp, PRODUCT_GRIB, &err);
+  this->close ();
+  return h;
+}
+
+namespace
+{
+
+// Compare the value val0 of a selector with the value of a key of type type : 1 if equal,
+// 0 if not, -1 if val0 is malformed. A value in double quotes, or a key of type string, is
+// compared as a string; other values must be whole integers or numbers, by the type of the
+// key. getStr, getDbl, getLng read the value of the key and return false on failure
+template <typename S, typename D, typename L>
+int matchValue (int type, std::string val0, S getStr, D getDbl, L getLng)
+{
+  const bool quoted = (val0.length () >= 2) && (val0.front () == '"') && (val0.back () == '"');
+
+  if (quoted)
+    val0 = val0.substr (1, val0.length () - 2);
+  else if (val0 == "")
+    return -1;
+
+  if (quoted || (type == CODES_TYPE_STRING))
+    {
+      std::string str;
+      if (! getStr (&str))
+        return 0;
+      return str == val0 ? 1 : 0;
+    }
+
+  size_t pos = 0;
+
+  if (type == CODES_TYPE_DOUBLE)
+    {
+      double v0 = 0.0, v1 = 0.0;
+      try
+        {
+          v0 = std::stod (val0, &pos);
+        }
+      catch (...)
+        {
+          return -1;
+        }
+      if (pos != val0.length ())
+        return -1;
+      if (! getDbl (&v1))
+        return 0;
+      return v0 == v1 ? 1 : 0;
+    }
+
+  long v0 = 0, v1 = 0;
+  try
+    {
+      v0 = std::stol (val0, &pos);
+    }
+  catch (...)
+    {
+      return -1;
+    }
+  if (pos != val0.length ())
+    return -1;
+  if (! getLng (&v1))
+    return 0;
+  return v0 == v1 ? 1 : 0;
+}
+
+// Compare the value val0 of a selector with the value of key in h
+int matchKey (codes_handle * h, const std::string & key, const std::string & val0)
+{
+  int type = CODES_TYPE_UNDEFINED;
+  if (codes_get_native_type (h, key.c_str (), &type) != 0)
+    type = CODES_TYPE_UNDEFINED;
+
+  auto getStr = [h, &key] (std::string * str)
+  {
+    size_t len = 0;
+    if (codes_get_length (h, key.c_str (), &len) != 0)
+      return false;
+    std::vector<char> tmp (len + 1, '\0');
+    if (codes_get_string (h, key.c_str (), tmp.data (), &len) != 0)
+      return false;
+    *str = std::string (tmp.data ());
+    return true;
+  };
+  auto getDbl = [h, &key] (double * v) { return codes_get_double (h, key.c_str (), v) == 0; };
+  auto getLng = [h, &key] (long * v) { return codes_get_long (h, key.c_str (), v) == 0; };
+
+  return matchValue (type, val0, getStr, getDbl, getLng);
+}
+
+const int UNDECIDED = 2;
+
+// A value that matchKey compares without error, whatever the type of the key
+bool safeValue (const std::string & val0)
+{
+  if ((val0.length () >= 2) && (val0.front () == '"') && (val0.back () == '"'))
+    return true;
+  if (val0 == "")
+    return false;
+  try
+    {
+      size_t pos1 = 0, pos2 = 0;
+      std::stol (val0, &pos1);
+      std::stod (val0, &pos2);
+      return (pos1 == val0.length ()) && (pos2 == val0.length ());
+    }
+  catch (...)
+    {
+      return false;
+    }
+}
+
+// Match a selector key1=val1,key2=val2,... with the message of position rank (from 1) :
+// 1 if it complies, 0 if not, UNDECIDED if matchTerm cannot tell; throws on a malformed
+// selector. The terms are taken in order and the first mismatch stops. matchTerm (key, val0)
+// returns 1, 0, -1 (malformed value) or UNDECIDED. After an undecided term, the next terms
+// may still reject the message, if the undecided term cannot throw (safeValue); an error
+// is then undecided too, since the message may not reach it
+template <typename T>
+int matchSelector (const std::string & ext, long rank, T matchTerm)
+{
+  std::string e = ext;
+  bool undecided = false;
+
+  auto malformed = [&ext, &undecided] ()
+  {
+    if (! undecided)
+      throw std::runtime_error (std::string ("Malformed GRIB selector ") + ext);
+    return UNDECIDED;
+  };
+
+  while (e.length ())
+    {
+      size_t p = e.find_first_of (',');
+      std::string m;
+
+      if (p == std::string::npos)
+        {
+          m = e;
+          e = "";
+        }
+      else
+        {
+          m = e.substr (0, p);
+          e = e.substr (p+1);
+        }
+
+      p = m.find_first_of ('=');
+
+      if (p == std::string::npos)
+        return malformed ();
+
+      // Key, value
+      std::string key = m.substr (0, p), val0 = m.substr (p+1);
+
+      if (key == "rank")
+        {
+          long r = 0;
+          size_t pos = 0;
+          try
+            {
+              r = std::stol (val0, &pos);
+            }
+          catch (...)
+            {
+              pos = std::string::npos;
+            }
+          if (pos != val0.length ())
+            return malformed ();
+          if (r != rank)
+            return 0;
+          continue;
+        }
+
+      int match = matchTerm (key, val0);
+      if (match < 0)
+        return malformed ();
+      if (match == 0)
+        return 0;
+      if (match == UNDECIDED)
+        {
+          if (! safeValue (val0))
+            return UNDECIDED;
+          undecided = true;
+        }
+    }
+
+  return undecided ? UNDECIDED : 1;
+}
+
+// Match a selector with the message h of position rank
+int matchHandle (const std::string & ext, long rank, codes_handle * h)
+{
+  return matchSelector (ext, rank, [h] (const std::string & key, const std::string & val0) 
+  {
+    if (! codes_is_defined (h, key.c_str ()))
+      return 0;
+    return matchKey (h, key, val0);
+  });
+}
+
 }
 
 codes_handle * containerPlain::searchHandleByExt (const std::string & ext)
 {
-  int err = 0;
+  // Messages of the index : read the message at its offset when the keys of the index
+  // do not reject it
+  for (size_t i = 0; i < index.size (); i++)
+    {
+      const index_elt_t & elt = index[i];
+      const long rank = i + 1;
+
+      int match = matchSelector (ext, rank, [&] (const std::string & key, const std::string & val0) 
+      {
+        // A key outside the index : the message must be read
+        if (! indexed (key))
+          return UNDECIDED;
+        auto it = elt.val.find (key);
+        if (it == elt.val.end ())
+          return 0;
+        const keyval_t & kv = it->second;
+        auto getStr = [&kv] (std::string * v) { *v = kv.str; return kv.str_ok; };
+        auto getDbl = [&kv] (double * v) { *v = kv.dbl; return kv.dbl_ok; };
+        auto getLng = [&kv] (long * v) { *v = kv.lng; return kv.lng_ok; };
+        return matchValue (kv.type, val0, getStr, getDbl, getLng);
+      });
+
+      if (match == 0)
+        continue;
+
+      codes_handle * h = readAt (elt.off);
+
+      if (h == nullptr)
+        continue;
+
+      if (match == UNDECIDED)
+        {
+          try
+            {
+              match = matchHandle (ext, rank, h);
+            }
+          catch (...)
+            {
+              codes_handle_delete (h);
+              throw;
+            }
+        }
+
+      if (match == 1)
+        return h;
+
+      codes_handle_delete (h);
+    }
+
+  if (complete)
+    return nullptr;
+
+  // The rest of the file, indexed while it is searched
   codes_handle * h = nullptr;
 
   this->open ();
 
-  while ((h = codes_handle_new_from_file (0, fp, PRODUCT_GRIB, &err)))
+  fseek (fp, offset, SEEK_SET);
+
+  while ((h = indexNext ()))
     {
-      std::string e = ext;
-
-      // Parse GRIB selector and see if current handle complies
-      while (e.length ())
+      int match = 0;
+      try
         {
-          size_t p;
-	  p = e.find_first_of (',');
-	  std::string m;
-
-	  if (p == std::string::npos)
-            {
-              m = e;
-	      e = "";
-	    }
-	  else
-	    {
-	      m = e.substr (0, p);
-	      e = e.substr (p+1);
-	    }
-
-          p = m.find_first_of ('=');
-
-          if (p == std::string::npos)
-            throw std::runtime_error (std::string ("Malformed GRIB selector ") + ext);
-
-	  // Key, value
-	  std::string key = m.substr (0, p), val0 = m.substr (p+1);
-          
-          if (! codes_is_defined (h, key.c_str ()))
-            goto next;
-
-	  // Handle string & integer values
-	  bool string = (val0[0] == '"') && (val0[val0.length ()-1] == '"');
-
-	  if (string)
-            val0 = val0.substr (1, val0.length () - 2);
-
-	  if (string)
-            {
-	      size_t len = 128;
-              char tmp[len];
-	      grib_get_string (h, key.c_str (), tmp, &len);
-	      std::string val1 = std::string (tmp);
-	      if (val0 != val1)
-                goto next;
-	    }
-	  else
-	    {
-	      long int v0, v1;
-
-	      try
-                {
-	          v0 = std::stoi (val0);
-	        }
-	      catch (...)
-	        {
-                  throw std::runtime_error (std::string ("Malformed GRIB selector ") + ext);
-	        }
-
-              codes_get_long (h, key.c_str (), &v1);
-	      if (v0 != v1)
-	        goto next;
-	    }
+          match = matchHandle (ext, index.size (), h);
         }
-
-      // If we got here, then the GRIB message complies with the selector : keep GRIB handle and exit the loop
-      
-      break;
-next:
-      // Free GRIB handle
+      catch (...)
+        {
+          codes_handle_delete (h);
+          this->close ();
+          throw;
+        }
+      if (match == 1)
+        break;
       codes_handle_delete (h);
       h = nullptr;
     }
 
   this->close ();
+
+  if (h == nullptr)
+    finishIndex ();
 
   return h;
 }
@@ -440,16 +756,14 @@ codes_handle * containerPlain::getHandleByExt (const std::string & ext)
 {
   codes_handle * h = nullptr;
 
-  if (index.size () > 0)
+  // Read the first message of the complete index with this extension at its offset
+  if (complete)
     for (const auto & e : index)
       if (e.ext == ext)
         {
-          int err = 0;
-          this->open ();
-          fseek (fp, e.off, SEEK_SET);
-          h = codes_handle_new_from_file (0, fp, PRODUCT_GRIB, &err);
-          this->close ();
-	}
+          h = readAt (e.off);
+          break;
+        }
 
   if (h == nullptr)
     h = searchHandleByExt (ext);
@@ -467,14 +781,20 @@ void containerFA::open ()
   lficomm.lfihl = nullptr;
 
   integer64 IREP, INIMES = 0, INBARP = 0, INBARI = 0;
-  logical LLNOMM = fort_TRUE, LLERFA = fort_TRUE, LLIMST = fort_FALSE;
+  // Errors are returned in IREP, they do not abort the process
+  logical LLNOMM = fort_TRUE, LLERFA = fort_FALSE, LLIMST = fort_FALSE;
   character * CLNOMF = (character*)getFile ().c_str (), * CLSTTO = (character*)"OLD";
   character_len CLNOMF_len = getFile ().length (), CLSTTO_len = 3;
   INUMER = 77;
   lfiouv_mt64_ (LFI, &IREP, &INUMER, &LLNOMM, CLNOMF, CLSTTO, &LLERFA, &LLIMST, 
       	  &INIMES, &INBARP, &INBARI, CLNOMF_len, CLSTTO_len);
   if (IREP != 0)
-    throw std::runtime_error (std::string ("Error opening file ") + getFile ());
+    {
+      // The unit is not open : do not close it
+      LFI = nullptr;
+      INUMER = 0;
+      throw std::runtime_error (std::string ("Error opening file ") + getFile ());
+    }
 
 }
 void containerFA::close ()
@@ -533,6 +853,10 @@ codes_handle * containerFA::getHandleByExt (const std::string & ext)
 {
   codes_handle * h = nullptr;
 
+  if (ext == "")
+    throw std::runtime_error (std::string ("An article is needed to read the FA file ") 
+                            + getFile () + " : " + getFile () + "%ARTICLE");
+
   character * CLNOMA = (character*)ext.c_str ();
   character_len CLNOMA_len = ext.length ();
 
@@ -543,22 +867,23 @@ codes_handle * containerFA::getHandleByExt (const std::string & ext)
 
   lfinfo_mt64_ (LFI, &IREP, &INUMER, CLNOMA, &ILONG, &IPOSEX, CLNOMA_len);
 
-  if (IREP != 0)
-    throw std::runtime_error (std::string ("File ") + getFile () + 
-		              std::string (" does not contains ") + ext);
+  // lfinfo gives ILONG = 0 for an article that does not exist
+  if ((IREP != 0) || (ILONG <= 3))
+    {
+      this->close ();
+      throw std::runtime_error (std::string ("File ") + getFile () + 
+		                std::string (" does not contain ") + ext);
+    }
 
   glGrib::Buffer<integer64> ITAB (ILONG);
 
   lfilec_mt64_ (LFI, &IREP, &INUMER, CLNOMA, &ITAB[0], &ILONG, CLNOMA_len);
 
-  if (IREP != 0)
-    throw std::runtime_error (std::string ("Reading ") + ext + 
-		    std::string (" in ") + getFile () + std::string (" failed"));
-
   this->close ();
 
   if (IREP != 0)
-    throw std::runtime_error (std::string ("Closing ") + getFile () + std::string (" failed"));
+    throw std::runtime_error (std::string ("Reading ") + ext + 
+		    std::string (" in ") + getFile () + std::string (" failed"));
 
   h = codes_handle_new_from_message_copy (0, &ITAB[3], 8 * (ILONG - 3));
 
@@ -568,4 +893,3 @@ codes_handle * containerFA::getHandleByExt (const std::string & ext)
  
   return h;
 }
-

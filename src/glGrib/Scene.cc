@@ -4,6 +4,7 @@
 #include "glGrib/Clear.h"
 #include "glGrib/FieldVector.h"
 
+#include <algorithm>
 #include <sys/time.h>
 
 namespace glGrib
@@ -294,7 +295,11 @@ void Scene::updateInterpolation ()
 
       for (size_t j = 0; j < fieldlist.size (); j++)
         {
-          d.opts.field[j].slot = slot;
+          // Each field stops at its own last slot
+          float slotj = slot;
+          if (fieldlist[j] != nullptr)
+            slotj = std::max (0.0f, std::min (slotj, static_cast<float> (fieldlist[j]->getSlotMax () - 1)));
+          d.opts.field[j].slot = slotj;
           setFieldOptions (j, d.opts.field[j]);
 	}
     }
@@ -441,26 +446,21 @@ void Scene::setup (const Options & o)
 
   setObjectOptions (d.image, d.opts.scene.image);
 
-  if (d.opts.scene.interpolation.on)
-    {
-      int size = 0;
-      for (auto f : d.opts.field)
-        {
-          bool defined = f.path.size () != 0;
-	  if (! defined)
-            continue;
-          size += 4;
-	}
-      ld.setSize (size);
-    }
-  else
-    {
-      int size = 0;
-      for (auto f : d.opts.field)
-        if (f.path.size () != 0)
-          size++;
-      ld.setSize (size);
-    }
+  // Handles kept by the loader : u and v for vector fields, two slots with
+  // interpolation; at least a few, for fields added later by the shell
+  {
+    size_t size = 0;
+    for (const auto & f : d.opts.field)
+      {
+        if (f.path.size () == 0)
+          continue;
+        std::string type = f.type;
+        std::transform (type.begin (), type.end (), type.begin (), ::toupper);
+        const bool vector = (type == "VECTOR") || (type == "STREAM") || (type == "PARTICLE");
+        size += (vector ? 2 : 1) * (d.opts.scene.interpolation.on ? 4 : 1);
+      }
+    ld.setSize (std::max (size, static_cast<size_t> (4)));
+  }
 
   setLandscapeOptions (d.opts.landscape);
   setGridOptions (d.opts.grid);

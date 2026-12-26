@@ -115,10 +115,13 @@ void FieldParticle::setup (const Field::Privatizer, Loader * ld, const OptionsFi
   FieldMetadata meta_u, meta_v, meta_n, meta_d;
   BufferPtr<float> data_u, data_v, data_n, data_d;
 
-  ld->load (&data_u, opts.path, opts.geometry, opts.slot, &meta_u, 2, 0);
-  ld->load (&data_v, opts.path, opts.geometry, opts.slot, &meta_v, 2, 1);
 
-  setGeometry (Geometry::load (ld, opts.path[int (2 * opts.slot)], opts.geometry));
+  ld->load (&data_u, Loader::Request (opts.path, opts.slot).setComponent (0, 2).setMissing (opts.missing),
+            opts.geometry, &meta_u);
+  ld->load (&data_v, Loader::Request (opts.path, opts.slot).setComponent (1, 2).setMissing (opts.missing),
+            opts.geometry, &meta_v);
+
+  setGeometry (ld->loadVectorGeometry (opts.path, opts.geometry, opts.slot));
 
   const auto & geometry = getGeometry ();
   const int np = geometry->getNumberOfPoints ();

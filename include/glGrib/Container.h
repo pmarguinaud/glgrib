@@ -7,20 +7,36 @@
 namespace glGrib
 {
 
+// Size, modification time and inode of a file, to tell that it changed on disk
+class FileStamp
+{
+public:
+  FileStamp () {}
+  explicit FileStamp (const std::string &);
+  bool operator== (const FileStamp &) const;
+  bool operator!= (const FileStamp & other) const { return ! (*this == other); }
+private:
+  bool ok = false;
+  long long size = 0, sec = 0, nsec = 0, ino = 0, dev = 0;
+};
+
 class Container
 {
 public:
+  // With keep, the container of the file is shared; if the file changed on disk since
+  // it was read (FileStamp), its index is dropped (and built again if it was complete)
   static Container * create (const std::string &, bool = false);
   static void remove (Container *);
   static void clear ();
-  explicit Container (const std::string & _file) : file (_file) {}
+  explicit Container (const std::string & _file) : file (_file), stamp (_file) {}
   virtual ~Container () {}
   virtual codes_handle * getHandleByExt (const std::string &) = 0;
   virtual bool hasExt (const std::string &) const = 0;
   const std::string & getFile () const { return file; }
   virtual void buildIndex () = 0;
-  virtual const std::string & getNextExt (const std::string &) = 0;
-  virtual const std::string & getPrevExt (const std::string &) = 0;
+  // Messages of the file, by position (after buildIndex)
+  virtual size_t size () const = 0;
+  virtual const std::string & getExt (size_t) const = 0;
   class _iterator 
   {
   public:
@@ -75,7 +91,10 @@ public:
   virtual iterator begin () = 0;
   virtual iterator end () = 0;
 private:
+  // Forget the messages of the file
+  virtual void reset () = 0;
   std::string file;
+  FileStamp stamp;
 };
 
 

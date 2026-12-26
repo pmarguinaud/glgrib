@@ -28,7 +28,7 @@ public:
   }
 private:
 
-  void setupMpiView (Loader *, const OptionsField &, float = 0);
+  void setupMpiView (Loader *, const OptionsField &);
   void setupBoundaries (const BufferPtr<float> &);
 
   class field_t

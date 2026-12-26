@@ -18,6 +18,9 @@ MD5::~MD5 ()
 
 const std::string MD5::asString () const
 {
+  if (digest != "")
+    return digest;
+
   const char * const lut = "0123456789ABCDEF";
   unsigned int md5_digest_length = EVP_MD_size (EVP_md5 ());
   unsigned char md5_digest[md5_digest_length];
@@ -34,7 +37,9 @@ const std::string MD5::asString () const
       str.push_back (lut[c & 15]);
     }   
 
-  return str;
+  digest = str;
+
+  return digest;
 }
 
 }

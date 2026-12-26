@@ -844,7 +844,7 @@ void FieldVertical::setup (const Field::Privatizer, Loader * ld, const OptionsFi
   // Load level k of a list of files, on the grid of the values
   auto loadLevel = [&] (const std::vector<OptionFieldRef> & path, int k, BufferPtr<float> * data, FieldMetadata * meta_k)
   {
-    ld->load (data, path, opts_geom, k, meta_k, 1, 0, false, opts_missing);
+    ld->load (data, Loader::Request (path, k).setMissing (opts_missing), opts_geom, meta_k);
     const auto geometry_k = Geometry::load (ld, path[k], opts_geom);
     if (! geometry->isEqual (*geometry_k))
       throw std::runtime_error (std::string ("Geometry mismatch : ") + path[k]);

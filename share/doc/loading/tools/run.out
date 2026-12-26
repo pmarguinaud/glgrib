@@ -1,0 +1,125 @@
+
+### L1 : slots and number of files
+slot 1 with one file
+share/doc/loading/tools/run.sh : ligne 34 : 56120 Erreur de segmentation  timeout ${TIMEOUT:-120} $G/bin/glgrib --render.backend egl --render.offscreen.on --render.offscreen.format TEST_%N.png "$@" > out.txt 2>&1
+  exit status 139 : 
+slot 0.5 with one file
+share/doc/loading/tools/run.sh : ligne 34 : 56133 Erreur de segmentation  timeout ${TIMEOUT:-120} $G/bin/glgrib --render.backend egl --render.offscreen.on --render.offscreen.format TEST_%N.png "$@" > out.txt 2>&1
+  exit status 139 : 
+slot -1
+share/doc/loading/tools/run.sh : ligne 34 : 56154 Erreur de segmentation  timeout ${TIMEOUT:-120} $G/bin/glgrib --render.backend egl --render.offscreen.on --render.offscreen.format TEST_%N.png "$@" > out.txt 2>&1
+  exit status 139 : 
+diff.on with one file
+share/doc/loading/tools/run.sh : ligne 34 : 56173 Erreur de segmentation  timeout ${TIMEOUT:-120} $G/bin/glgrib --render.backend egl --render.offscreen.on --render.offscreen.format TEST_%N.png "$@" > out.txt 2>&1
+  exit status 139 : 
+scene.interpolation.on, field[0] with 2 slots, field[1] with 1
+  exit status 0 : Cannot load field : Could not open GRIB2OPTIONS_IDX
+mpiview with slot 1
+share/doc/loading/tools/run.sh : ligne 34 : 56477 Erreur de segmentation  timeout ${TIMEOUT:-120} $G/bin/glgrib --render.backend egl --render.offscreen.on --render.offscreen.format TEST_%N.png "$@" > out.txt 2>&1
+  exit status 139 : 
+
+### L2 : FA errors and leaks
+FA article that does not exist
+share/doc/loading/tools/run.sh : ligne 34 : 56566 Abandon                 timeout ${TIMEOUT:-120} $G/bin/glgrib --render.backend egl --render.offscreen.on --render.offscreen.format TEST_%N.png "$@" > out.txt 2>&1
+  exit status 134 : *** LFILEC, KREP=-20
+FA file without article
+share/doc/loading/tools/run.sh : ligne 34 : 56597 Abandon                 timeout ${TIMEOUT:-120} $G/bin/glgrib --render.backend egl --render.offscreen.on --render.offscreen.format TEST_%N.png "$@" > out.txt 2>&1
+  exit status 134 : *** LFILEC, KREP=-20
+Loads that fail, 20 times each (file descriptors of the process)
+20 failed loads of joachim_surf.grib%level : 'Malformed GRIB selector level' ; open file descriptors 6 -> 26
+20 failed loads of joachim_surf.grib%level=abc : 'Malformed GRIB selector level=abc' ; open file descriptors 26 -> 46
+20 failed loads of joachim_surf.grib%shortName="zz" : 'No match for shortName="zz" in file share/glgrib/testdata/joachim_surf.grib' ; open file descriptors 46 -> 46
+20 failed loads of nonexistent.grb : 'Could not open share/glgrib/testdata/nonexistent.grb for reading' ; open file descriptors 46 -> 46
+
+### L3 : iteration over the messages of a GRIB file
+getNextExt over joachim_surf.grib :
+  0 level="0",indicatorOfParameter="msl",indicatorOfTypeOfLevel="sfc",table2Version="128"
+  1 level="0",indicatorOfParameter="10fg6",indicatorOfTypeOfLevel="sfc",table2Version="128"
+  2 level="0",indicatorOfParameter="10u",indicatorOfTypeOfLevel="sfc",table2Version="128"
+  3 level="0",indicatorOfParameter="10v",indicatorOfTypeOfLevel="sfc",table2Version="128"
+  4 level="0",indicatorOfParameter="tp",indicatorOfTypeOfLevel="sfc",table2Version="128"
+  5 level="0",indicatorOfParameter="msl",indicatorOfTypeOfLevel="sfc",table2Version="128"
+  ... (stopped after 6 steps)
+getNextExt over wgust_ens.grib :
+  0 level="0",indicatorOfParameter="10fg6",indicatorOfTypeOfLevel="sfc",table2Version="128"
+  1 level="0",indicatorOfParameter="10fg6",indicatorOfTypeOfLevel="sfc",table2Version="128"
+  2 level="0",indicatorOfParameter="10fg6",indicatorOfTypeOfLevel="sfc",table2Version="128"
+  3 level="0",indicatorOfParameter="10fg6",indicatorOfTypeOfLevel="sfc",table2Version="128"
+  4 level="0",indicatorOfParameter="10fg6",indicatorOfTypeOfLevel="sfc",table2Version="128"
+  5 level="0",indicatorOfParameter="10fg6",indicatorOfTypeOfLevel="sfc",table2Version="128"
+  ... (stopped after 6 steps)
+review of joachim_surf.grib (25 messages) in batch mode, stopped after 60 s
+  exit status 124 : 
+  378 images written
+
+### L4, L6 : metadata (date, name)
+t850.grb
+  name '255/255/255' CLNOMA '' shortName '' d/c/n 255/255/255
+  base 2010-03-04 12:00 forecastTime 255 unit 1 term 2010-03-15 03:00
+  ecCodes : stepRange 24 validityDate 20100305 validityTime 1200
+joachim_surf.grib%stepRange="18-24",shortName="10fg6"
+  name '255/255/255' CLNOMA '' shortName '' d/c/n 255/255/255
+  base 2011-12-15 12:00 forecastTime 255 unit 1 term 2011-12-26 03:00
+  ecCodes : stepRange 18-24 validityDate 20111216 validityTime 1200
+total_precipitation.grib
+  name '255/255/255' CLNOMA '' shortName '' d/c/n 255/255/255
+  base 2013-03-25 00:00 forecastTime 255 unit 1 term 2013-04-04 15:00
+  ecCodes : stepRange 24 validityDate 20130326 validityTime 0
+ATMONEBUL.BASSE.grb
+  name 'ATMONEBUL.BASSE' CLNOMA 'ATMONEBUL.BASSE' shortName '' d/c/n 0/6/3
+  base 2019-01-01 00:00 forecastTime 54 unit 1 term 2019-01-03 06:00
+  ecCodes : stepRange 54-60 validityDate 20190103 validityTime 1200
+lfpw_0_3_1_sfc_0_prmsl+0102.grib2
+  name '  0/  3/  1' CLNOMA '' shortName '' d/c/n 0/3/1
+  base 2019-07-10 00:00 forecastTime 102 unit 1 term 2019-07-14 06:00
+  ecCodes : stepRange 102 validityDate 20190714 validityTime 600
+01.grb
+  name '  0/  0/  0' CLNOMA '' shortName '' d/c/n 0/0/0
+  base 2019-07-10 00:00 forecastTime 1 unit 1 term 2019-07-10 01:00
+  ecCodes : stepRange 1 validityDate 20190710 validityTime 100
+PGD.t479.fa%SFX.FRAC_SEA
+  name 'SFX.FRAC_SEA' CLNOMA 'SFX.FRAC_SEA' shortName '' d/c/n 255/255/255
+  base 1990-02-15 12:00 forecastTime 0 unit 1 term 1990-02-15 12:00
+  ecCodes : stepRange 0 validityDate 19900215 validityTime 1200
+GRIB1 with indicatorOfUnitOfTimeRange 254 (second)
+exception: Unexpected indicatorOfUnitOfTimeRange found in `t850_sec.grb'
+
+### L5 : missing value of diff and time interpolation
+diff of 01.grb and 01.grb : min -0 max 0 valmis 0 ; 803757 of 803757 points equal valmis
+diff of shift.a and shift.b : min -2.00002 max 2.00002 valmis 0 ; 470097 of 803757 points equal valmis
+diff of shift.b and shift.a : min -2.00002 max 2.00002 valmis 2.20002 ; 138078 of 803757 points equal valmis
+interpolation of 01.grb and 36.grb : min 263.933 max 317.56 valmis 0 ; 138078 of 803757 points equal valmis
+
+### L7 : cost of loading
+S105WIND.U.PHYS.grb (4299136 points) : read message 30.3 ms, read + load (nullptr) 130.4 ms ; cached handle : load (nullptr) 0.2 ms, load (values) 77.8 ms ; ecCodes : values 27.1 ms (new array : 35.2 ms), minimum + maximum 0.0 ms
+SURFNEBUL.BASSE.grb (4299136 points) : read message 3.0 ms, read + load (nullptr) 51.9 ms ; cached handle : load (nullptr) 0.2 ms, load (values) 50.7 ms ; ecCodes : values 16.6 ms (new array : 37.4 ms), minimum + maximum 0.0 ms
+12_0_pres.grib2 (1038240 points) : read message 1.1 ms, read + load (nullptr) 22.6 ms ; cached handle : load (nullptr) 0.4 ms, load (values) 2.9 ms ; ecCodes : values 1.1 ms (new array : 1.7 ms), minimum + maximum 0.0 ms
+scalar field : 2 opens
+vector field : U 4 opens, V 2 opens
+field set by a shell script : 6 opens
+last message of joachim_surf.grib (4839000 bytes) : 4847192 bytes read
+
+### L8 : GRIB selectors
+joachim_surf.grib%stepRange=24,shortName="10fg6"
+  base 2011-12-15 12:00 forecastTime 255 unit 1 term 2011-12-26 03:00
+  ecCodes : stepRange 18-24 validityDate 20111216 validityTime 1200
+joachim_surf.grib%stepRange=24abc,shortName="msl"
+  base 2011-12-15 12:00 forecastTime 255 unit 1 term 2011-12-26 03:00
+  ecCodes : stepRange 24 validityDate 20111216 validityTime 1200
+
+### L9 : options ignored, grids not checked
+vector field, u on a 803757-point grid, v on a 259920-point grid
+  exit status 0 : 
+diff of two fields on different grids
+  exit status 0 : Cannot load field : Vector components have different geometries : share/glgrib/testdata/t850.grb, share/glgrib/testdata/glob01/lfpw_0_3_1_sf
+
+### L11 : file type (glgrib FILE)
+t850.grb : Grok GRIB ; shell.on 0 review.on 0 field[0].path 1
+header.grb : Grok UNKNOWN ; shell.on 1 review.on 0 field[0].path 0
+nonexistent.grb : Grok LFI ; shell.on 0 review.on 1 field[0].path 0
+t850.grb : Grok LFI_EXT ; shell.on 0 review.on 0 field[0].path 1
+PGD.t479.fa : Grok LFI ; shell.on 0 review.on 1 field[0].path 0
+exception: Could not open 50 for reading
+
+### L12 : Resolve and HOME
+Resolve (glGrib.db) = share/glgrib/glGrib.db ; HOME=home

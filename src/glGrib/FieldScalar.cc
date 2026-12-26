@@ -250,7 +250,8 @@ void FieldScalar<N>::setup (const Field::Privatizer, Loader * ld, const OptionsF
   FieldMetadata meta1;
 
   BufferPtr<float> data;
-  ld->load (&data, opts.path, opts.geometry, opts.slot, &meta1, 1, 0, opts.diff.on, opts.missing);
+  ld->load (&data, Loader::Request (opts.path, opts.slot).setDiff (opts.diff.on).setMissing (opts.missing),
+            opts.geometry, &meta1);
   this->meta.push_back (meta1);
 
   palette = Palette (opts.palette, this->getNormedMinValue (), this->getNormedMaxValue ());
@@ -286,7 +287,7 @@ void FieldScalar<N>::setup (const Field::Privatizer, Loader * ld, const OptionsF
   this->createMask (ld);
 
   if (opts.mpiview.on)
-    setupMpiView (ld, o, opts.slot);
+    setupMpiView (ld, o);
 
   if (opts.no_value_pointer.on)
     clear (data);
@@ -297,7 +298,7 @@ void FieldScalar<N>::setup (const Field::Privatizer, Loader * ld, const OptionsF
 }
 
 template <int N>
-void FieldScalar<N>::setupMpiView (Loader * ld, const OptionsField & o, float slot)
+void FieldScalar<N>::setupMpiView (Loader * ld, const OptionsField & o)
 {
   auto & opts = this->opts;
   const auto & geometry = this->getGeometry ();
@@ -306,8 +307,8 @@ void FieldScalar<N>::setupMpiView (Loader * ld, const OptionsField & o, float sl
   FieldMetadata mpiview_meta;
   BufferPtr<float> mpiview;
 
-  ld->load (&mpiview, std::vector<OptionFieldRef>{opts.mpiview.path}, 
-            opts.geometry, slot, &mpiview_meta, 1, 0);
+  // A single file, whatever the slot of the field
+  ld->load (&mpiview, opts.mpiview.path, opts.geometry, &mpiview_meta);
 
   float pmax = mpiview_meta.valmax;
 

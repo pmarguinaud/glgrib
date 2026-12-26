@@ -87,7 +87,9 @@ void WindowSet::updateWindows ()
       int rank = w->getScene ().getCurrentFieldRank ();
       auto fopts = opts.field[rank];
 
-      float slot = std::max (0.0f, std::min (float (f->getSlotMax ()-1), f->getSlot ()+d));
+      // A diff reads the slot and the next one
+      int last = f->getSlotMax () - 1 - (fopts.diff.on ? 1 : 0);
+      float slot = std::max (0.0f, std::min (float (last), f->getSlot ()+d));
       fopts.slot = slot;
 
       w->getScene ().setFieldOptions (rank, fopts);

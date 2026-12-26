@@ -1,8 +1,8 @@
 #!/bin/bash
 # Usage: tools/g.sh NAME glgrib-options...  (run from the top of the tree)
 # Renders one image off screen into $SCRATCH/NAME/TEST_0.png; prints stdout/stderr and the status
-top=/home/marguina/glgrib/study
-scratch=${SCRATCH:-/home/marguina/glgrib/tmp-study/fields}
+top=$(cd $(dirname $0)/../../../.. && pwd)
+scratch=${SCRATCH:-${TMPDIR:-/tmp}/glgrib-fields}
 name=$1; shift
 mkdir -p $scratch/$name
 rm -f $scratch/$name/TEST_*.png

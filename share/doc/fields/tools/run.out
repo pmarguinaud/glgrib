@@ -10,43 +10,43 @@
 ### F1 : --missing ignored by CONTOUR, VECTOR, STREAM
 [miss_SCALAR] status=0
 [nomiss_SCALAR] status=0
-/home/marguina/glgrib/tmp-study/fields/miss_SCALAR/TEST_0000.png vs /home/marguina/glgrib/tmp-study/fields/nomiss_SCALAR/TEST_0000.png: 70423 pixels differ
+$TMPDIR/fields/miss_SCALAR/TEST_0000.png vs $TMPDIR/fields/nomiss_SCALAR/TEST_0000.png: 70423 pixels differ
 [miss_CONTOUR] status=0
 [nomiss_CONTOUR] status=0
-/home/marguina/glgrib/tmp-study/fields/miss_CONTOUR/TEST_0000.png vs /home/marguina/glgrib/tmp-study/fields/nomiss_CONTOUR/TEST_0000.png: 0 pixels differ
+$TMPDIR/fields/miss_CONTOUR/TEST_0000.png vs $TMPDIR/fields/nomiss_CONTOUR/TEST_0000.png: 0 pixels differ
 [miss_ISOFILL] status=0
 [nomiss_ISOFILL] status=0
-/home/marguina/glgrib/tmp-study/fields/miss_ISOFILL/TEST_0000.png vs /home/marguina/glgrib/tmp-study/fields/nomiss_ISOFILL/TEST_0000.png: 71435 pixels differ
+$TMPDIR/fields/miss_ISOFILL/TEST_0000.png vs $TMPDIR/fields/nomiss_ISOFILL/TEST_0000.png: 71435 pixels differ
 [miss_VECTOR] status=0
 [nomiss_VECTOR] status=0
-/home/marguina/glgrib/tmp-study/fields/miss_VECTOR/TEST_0000.png vs /home/marguina/glgrib/tmp-study/fields/nomiss_VECTOR/TEST_0000.png: 3 pixels differ
+$TMPDIR/fields/miss_VECTOR/TEST_0000.png vs $TMPDIR/fields/nomiss_VECTOR/TEST_0000.png: 3 pixels differ
 [miss_STREAM] status=0
 [nomiss_STREAM] status=0
-/home/marguina/glgrib/tmp-study/fields/miss_STREAM/TEST_0000.png vs /home/marguina/glgrib/tmp-study/fields/nomiss_STREAM/TEST_0000.png: 0 pixels differ
+$TMPDIR/fields/miss_STREAM/TEST_0000.png vs $TMPDIR/fields/nomiss_STREAM/TEST_0000.png: 0 pixels differ
 
 ### F2 : --diff ignored by VECTOR (U V U V should give a zero field)
 [diff_VECTOR] status=0
 [nodiff_VECTOR] status=0
-/home/marguina/glgrib/tmp-study/fields/diff_VECTOR/TEST_0000.png vs /home/marguina/glgrib/tmp-study/fields/nodiff_VECTOR/TEST_0000.png: 0 pixels differ
+$TMPDIR/fields/diff_VECTOR/TEST_0000.png vs $TMPDIR/fields/nodiff_VECTOR/TEST_0000.png: 0 pixels differ
 
 ### F2 : geometry.height ignored by ISOFILL, STREAM, PARTICLE
 [height_SCALAR] status=0
 [noheight_SCALAR] status=0
-/home/marguina/glgrib/tmp-study/fields/height_SCALAR/TEST_0000.png vs /home/marguina/glgrib/tmp-study/fields/noheight_SCALAR/TEST_0000.png: 95331 pixels differ
+$TMPDIR/fields/height_SCALAR/TEST_0000.png vs $TMPDIR/fields/noheight_SCALAR/TEST_0000.png: 95331 pixels differ
 [height_ISOFILL] status=0
 [noheight_ISOFILL] status=0
-/home/marguina/glgrib/tmp-study/fields/height_ISOFILL/TEST_0000.png vs /home/marguina/glgrib/tmp-study/fields/noheight_ISOFILL/TEST_0000.png: 0 pixels differ
+$TMPDIR/fields/height_ISOFILL/TEST_0000.png vs $TMPDIR/fields/noheight_ISOFILL/TEST_0000.png: 0 pixels differ
 [height_STREAM] status=0
 [noheight_STREAM] status=0
-/home/marguina/glgrib/tmp-study/fields/height_STREAM/TEST_0000.png vs /home/marguina/glgrib/tmp-study/fields/noheight_STREAM/TEST_0000.png: 0 pixels differ
+$TMPDIR/fields/height_STREAM/TEST_0000.png vs $TMPDIR/fields/noheight_STREAM/TEST_0000.png: 0 pixels differ
 
 ### F2 : mpiview ignored by ISOFILL and CONTOUR
 [mpi_ISOFILL] status=0
 [nompi_ISOFILL] status=0
-/home/marguina/glgrib/tmp-study/fields/mpi_ISOFILL/TEST_0000.png vs /home/marguina/glgrib/tmp-study/fields/nompi_ISOFILL/TEST_0000.png: 0 pixels differ
+$TMPDIR/fields/mpi_ISOFILL/TEST_0000.png vs $TMPDIR/fields/nompi_ISOFILL/TEST_0000.png: 0 pixels differ
 [mpi_CONTOUR] status=0
 [nompi_CONTOUR] status=0
-/home/marguina/glgrib/tmp-study/fields/mpi_CONTOUR/TEST_0000.png vs /home/marguina/glgrib/tmp-study/fields/nompi_CONTOUR/TEST_0000.png: 0 pixels differ
+$TMPDIR/fields/mpi_CONTOUR/TEST_0000.png vs $TMPDIR/fields/nompi_CONTOUR/TEST_0000.png: 0 pixels differ
 
 ### F2 : geometry.frame drawn by SCALAR and VECTOR only (images frame_*)
 [frame_SCALAR] status=0
@@ -56,19 +56,19 @@
 [frame_STREAM] status=0
 
 ### F3 : slots out of range crash glgrib
-/home/marguina/glgrib/study/share/doc/fields/tools/g.sh : ligne 12 :   577 Erreur de segmentation  GLGRIB_PREFIX=$top MESA_SHADER_CACHE_DISABLE=true timeout 300 $top/bin/glgrib --render.backend egl --render.offscreen.on --render.offscreen.format $scratch/$name/TEST_%N.png --render.width ${W:-600} --render.height ${H:-600} "$@" > $scratch/$name/log 2>&1
+$SRC/share/doc/fields/tools/g.sh : ligne 12 :   577 Erreur de segmentation  GLGRIB_PREFIX=$top MESA_SHADER_CACHE_DISABLE=true timeout 300 $top/bin/glgrib --render.backend egl --render.offscreen.on --render.offscreen.format $scratch/$name/TEST_%N.png --render.width ${W:-600} --render.height ${H:-600} "$@" > $scratch/$name/log 2>&1
 [slot_1] status=139
-/home/marguina/glgrib/study/share/doc/fields/tools/g.sh : ligne 12 :   615 Erreur de segmentation  GLGRIB_PREFIX=$top MESA_SHADER_CACHE_DISABLE=true timeout 300 $top/bin/glgrib --render.backend egl --render.offscreen.on --render.offscreen.format $scratch/$name/TEST_%N.png --render.width ${W:-600} --render.height ${H:-600} "$@" > $scratch/$name/log 2>&1
+$SRC/share/doc/fields/tools/g.sh : ligne 12 :   615 Erreur de segmentation  GLGRIB_PREFIX=$top MESA_SHADER_CACHE_DISABLE=true timeout 300 $top/bin/glgrib --render.backend egl --render.offscreen.on --render.offscreen.format $scratch/$name/TEST_%N.png --render.width ${W:-600} --render.height ${H:-600} "$@" > $scratch/$name/log 2>&1
 [slot_05] status=139
-/home/marguina/glgrib/study/share/doc/fields/tools/g.sh : ligne 12 :   686 Erreur de segmentation  GLGRIB_PREFIX=$top MESA_SHADER_CACHE_DISABLE=true timeout 300 $top/bin/glgrib --render.backend egl --render.offscreen.on --render.offscreen.format $scratch/$name/TEST_%N.png --render.width ${W:-600} --render.height ${H:-600} "$@" > $scratch/$name/log 2>&1
+$SRC/share/doc/fields/tools/g.sh : ligne 12 :   686 Erreur de segmentation  GLGRIB_PREFIX=$top MESA_SHADER_CACHE_DISABLE=true timeout 300 $top/bin/glgrib --render.backend egl --render.offscreen.on --render.offscreen.format $scratch/$name/TEST_%N.png --render.width ${W:-600} --render.height ${H:-600} "$@" > $scratch/$name/log 2>&1
 [slot_neg] status=139
-/home/marguina/glgrib/study/share/doc/fields/tools/g.sh : ligne 12 :   779 Erreur de segmentation  GLGRIB_PREFIX=$top MESA_SHADER_CACHE_DISABLE=true timeout 300 $top/bin/glgrib --render.backend egl --render.offscreen.on --render.offscreen.format $scratch/$name/TEST_%N.png --render.width ${W:-600} --render.height ${H:-600} "$@" > $scratch/$name/log 2>&1
+$SRC/share/doc/fields/tools/g.sh : ligne 12 :   779 Erreur de segmentation  GLGRIB_PREFIX=$top MESA_SHADER_CACHE_DISABLE=true timeout 300 $top/bin/glgrib --render.backend egl --render.offscreen.on --render.offscreen.format $scratch/$name/TEST_%N.png --render.width ${W:-600} --render.height ${H:-600} "$@" > $scratch/$name/log 2>&1
 [slot_vec3] status=139
-/home/marguina/glgrib/study/share/doc/fields/tools/g.sh : ligne 12 :   833 Erreur de segmentation  GLGRIB_PREFIX=$top MESA_SHADER_CACHE_DISABLE=true timeout 300 $top/bin/glgrib --render.backend egl --render.offscreen.on --render.offscreen.format $scratch/$name/TEST_%N.png --render.width ${W:-600} --render.height ${H:-600} "$@" > $scratch/$name/log 2>&1
+$SRC/share/doc/fields/tools/g.sh : ligne 12 :   833 Erreur de segmentation  GLGRIB_PREFIX=$top MESA_SHADER_CACHE_DISABLE=true timeout 300 $top/bin/glgrib --render.backend egl --render.offscreen.on --render.offscreen.format $scratch/$name/TEST_%N.png --render.width ${W:-600} --render.height ${H:-600} "$@" > $scratch/$name/log 2>&1
 [vec_1path] status=139
-/home/marguina/glgrib/study/share/doc/fields/tools/g.sh : ligne 12 :   872 Erreur de segmentation  GLGRIB_PREFIX=$top MESA_SHADER_CACHE_DISABLE=true timeout 300 $top/bin/glgrib --render.backend egl --render.offscreen.on --render.offscreen.format $scratch/$name/TEST_%N.png --render.width ${W:-600} --render.height ${H:-600} "$@" > $scratch/$name/log 2>&1
+$SRC/share/doc/fields/tools/g.sh : ligne 12 :   872 Erreur de segmentation  GLGRIB_PREFIX=$top MESA_SHADER_CACHE_DISABLE=true timeout 300 $top/bin/glgrib --render.backend egl --render.offscreen.on --render.offscreen.format $scratch/$name/TEST_%N.png --render.width ${W:-600} --render.height ${H:-600} "$@" > $scratch/$name/log 2>&1
 [slot_diff_last] status=139
-/home/marguina/glgrib/study/share/doc/fields/tools/g.sh : ligne 12 :   974 Erreur de segmentation  GLGRIB_PREFIX=$top MESA_SHADER_CACHE_DISABLE=true timeout 300 $top/bin/glgrib --render.backend egl --render.offscreen.on --render.offscreen.format $scratch/$name/TEST_%N.png --render.width ${W:-600} --render.height ${H:-600} "$@" > $scratch/$name/log 2>&1
+$SRC/share/doc/fields/tools/g.sh : ligne 12 :   974 Erreur de segmentation  GLGRIB_PREFIX=$top MESA_SHADER_CACHE_DISABLE=true timeout 300 $top/bin/glgrib --render.backend egl --render.offscreen.on --render.offscreen.format $scratch/$name/TEST_%N.png --render.width ${W:-600} --render.height ${H:-600} "$@" > $scratch/$name/log 2>&1
 [interp_mixed] status=139
 
 ### F4 : missing values of diff and interpolation
@@ -95,11 +95,11 @@
 [hilocol_1] status=0
 [hilocol_2] status=0
 [hilocol_3] status=0
-/home/marguina/glgrib/tmp-study/fields/hilocol_1/TEST_0000.png vs /home/marguina/glgrib/tmp-study/fields/hilocol_2/TEST_0000.png: 572 pixels differ
-/home/marguina/glgrib/tmp-study/fields/hilocol_1/TEST_0000.png vs /home/marguina/glgrib/tmp-study/fields/hilocol_3/TEST_0000.png: 637 pixels differ
+$TMPDIR/fields/hilocol_1/TEST_0000.png vs $TMPDIR/fields/hilocol_2/TEST_0000.png: 572 pixels differ
+$TMPDIR/fields/hilocol_1/TEST_0000.png vs $TMPDIR/fields/hilocol_3/TEST_0000.png: 637 pixels differ
 [hilonocol_1] status=0
 [hilonocol_2] status=0
-/home/marguina/glgrib/tmp-study/fields/hilonocol_1/TEST_0000.png vs /home/marguina/glgrib/tmp-study/fields/hilonocol_2/TEST_0000.png: 0 pixels differ
+$TMPDIR/fields/hilonocol_1/TEST_0000.png vs $TMPDIR/fields/hilonocol_2/TEST_0000.png: 0 pixels differ
 
 ### F7 : user preferences change the type and the palette of a diff
 [pref_prmsl] status=0
@@ -120,7 +120,7 @@ cursor format %8.3g : [     285] [1.01e+05] [ 0.00123]
 ### F9 : VERTICAL ignores visible.off
 [vert_vis] status=0
 [vert_invis] status=0
-/home/marguina/glgrib/tmp-study/fields/vert_vis/TEST_0000.png vs /home/marguina/glgrib/tmp-study/fields/vert_invis/TEST_0000.png: 0 pixels differ
+$TMPDIR/fields/vert_vis/TEST_0000.png vs $TMPDIR/fields/vert_invis/TEST_0000.png: 0 pixels differ
 
 ### F10 : setPaletteOptions gives STREAM and PARTICLE the norm of (speed, direction)
   VECTOR setup: palette 0.00608886 .. 29.8964; after setPaletteOptions (same options): 0.00608886 .. 29.8964
@@ -135,7 +135,7 @@ cursor format %8.3g : [     285] [1.01e+05] [ 0.00123]
 ### F11 : fatal.on aborts without a message of glgrib
 [nofile] status=0
 Cannot load field : Could not open /nonexistent.grb for reading
-/home/marguina/glgrib/study/share/doc/fields/tools/g.sh : ligne 12 :  5965 Abandon                 GLGRIB_PREFIX=$top MESA_SHADER_CACHE_DISABLE=true timeout 300 $top/bin/glgrib --render.backend egl --render.offscreen.on --render.offscreen.format $scratch/$name/TEST_%N.png --render.width ${W:-600} --render.height ${H:-600} "$@" > $scratch/$name/log 2>&1
+$SRC/share/doc/fields/tools/g.sh : ligne 12 :  5965 Abandon                 GLGRIB_PREFIX=$top MESA_SHADER_CACHE_DISABLE=true timeout 300 $top/bin/glgrib --render.backend egl --render.offscreen.on --render.offscreen.format $scratch/$name/TEST_%N.png --render.width ${W:-600} --render.height ${H:-600} "$@" > $scratch/$name/log 2>&1
 [nofile_fatal] status=134
 terminate called after throwing an instance of 'std::runtime_error'
   what():  Could not open /nonexistent.grb for reading

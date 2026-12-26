@@ -8,7 +8,7 @@ set -u
 G=$(pwd)
 T=$G/share/doc/fields/tools
 D=$G/share/glgrib/testdata
-export SCRATCH=${SCRATCH:-/home/marguina/glgrib/tmp-study/fields}
+export SCRATCH=${SCRATCH:-${TMPDIR:-/tmp}/glgrib-fields}
 export GLGRIB_PREFIX=$G
 export MESA_SHADER_CACHE_DISABLE=true
 export LOGN=3

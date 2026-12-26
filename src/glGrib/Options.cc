@@ -497,6 +497,8 @@ bool OptionsParser::parse (int _argc, const char * _argv[],
   int argc = _argc;
   bool do_skip = false;
 
+  error = "";
+
   std::list<std::string> argv;
   for (int i = 1; i < argc; i++)
     argv.push_back (_argv[i]);
@@ -655,6 +657,7 @@ bool OptionsParser::parse (int _argc, const char * _argv[],
   catch (const std::exception & e)
     {
       std::cerr << "Failed to parse options : " << e.what () << std::endl;
+      error = e.what ();
       return false;
     }
 

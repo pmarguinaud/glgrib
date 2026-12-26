@@ -7,19 +7,21 @@ use Tk;
 sub getOptions
 {
   my $self = shift;
-  &Tk::glGrib::json2tree 
-    (&JSON::decode_json ('glGrib::glfw'->json (@_, "--$self->{glGrib}{name}.")));
+  # Nothing when the glgrib window was closed
+  my $json = &Tk::glGrib::getJson ($self, @_, "--$self->{glGrib}{name}.") or return;
+  &Tk::glGrib::json2tree ($json);
 }
 
 sub Apply
 {
   my $self = shift; 
 
-  my $opts = $self->getOptions ();
+  my $opts = $self->getOptions () or return;
 
   my @diff = &Tk::glGrib::diffOptions 
                ($opts, $self->{glGrib}{opts});
-  'glGrib::glfw'->set (@diff);
+  # Refused : a message, and Reload puts back the values of glgrib
+  &Tk::glGrib::set ($self, @diff);
   $self->Reload ();
   $self->saveOpts ();
 }
@@ -27,7 +29,7 @@ sub Apply
 sub Reload
 {
   my $self = shift;
-  my $opts = $self->getOptions ();
+  my $opts = $self->getOptions () or return;
   my @diff = &Tk::glGrib::diffOptions ($self->{glGrib}{opts}, $opts);
   $self->setOptions (@diff);
 }
@@ -75,7 +77,7 @@ sub setOptions
 sub Clear
 {
   my $self = shift;
-  my $opts = $self->getOptions ('+base');
+  my $opts = $self->getOptions ('+base') or return;
   my @diff = &Tk::glGrib::diffOptions ($self->{glGrib}{opts}, $opts);
   $self->setOptions (@diff);
 }
@@ -89,12 +91,12 @@ sub saveOpts
 sub Text_
 {
   my $self = shift;
-  my $opts = $self->getOptions ('+base');
+  my $opts = $self->getOptions ('+base') or return;
   my @diff = &Tk::glGrib::diffOptions ($opts, $self->{glGrib}{opts});
 
   use Tk::glGribTextOptions;
   'Tk::glGribTextOptions'->new (-opts => \@diff, -command => sub
-     { 'glGrib::glfw'->set (@_); $self->Reload () if (&Exists ($self)); },
+     { &Tk::glGrib::set ($self, @_); $self->Reload () if (&Exists ($self)); },
      -title => "$self->{glGrib}{name} options");
 }
 

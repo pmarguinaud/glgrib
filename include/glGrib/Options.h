@@ -592,6 +592,8 @@ public:
   // false on error, or if help was printed (then helpShown () is true)
   bool parse (int, const char * [], const std::set<std::string> * = nullptr);
   bool helpShown () const { return help; }
+  // The message of the error that made parse fail ("" when it did not fail, or showed help)
+  const std::string & getError () const { return error; }
 
   void showHelpShort ();
   void showHelpLong (const std::string & = "--");
@@ -635,6 +637,7 @@ private:
   std::vector<std::string> ctx;
   std::set<std::string> seen;
   bool help = false;
+  std::string error;
 
   typedef std::map<std::string,OptionsParserDetail::optionBase*> name2option_t;
 

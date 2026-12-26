@@ -306,8 +306,14 @@ void Shell::do_set (const std::vector<std::string> & args, Render * gwindow)
   OptionsParser p;
   opts.traverse ("", &p);
   
+  // Options refused : nothing is changed; the error is the result of set
+  // (the Perl bindings return it, the shell and Python ignore it)
   if (! p.parse (argc, argv.data ()))
-    return;
+    {
+      if (p.getError () != "")
+        listStr.push_back (p.getError ());
+      return;
+    }
 
   // Setters : each rebuilds the object of the options under its prefix
   typedef std::function<void ()> setter_t;

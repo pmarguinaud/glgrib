@@ -50,9 +50,10 @@ sub setColor
 
   my $color = ${ $self->{variable} };
 
-  if ($color =~ m/^(#[a-f0-9]{6})/o)
+  # Any case; Tk has no alpha
+  if ($color =~ m/^(#[a-f0-9]{6})/io)
     {
-      my $c = $1;
+      my $c = lc ($1);
       $self->{button}->configure (-background => $c);
     }
 
@@ -61,19 +62,28 @@ sub setColor
 sub getRGB
 {
   my ($self, $db) = @_;
+  my $file;
+  if ($db)
+    {
+      ($file) = 'glGrib::glfw'->resolve ('glGrib.db');
+      # Nothing : the glgrib window was closed
+      return &Tk::glGrib::closed ($self) unless ($file);
+    }
   my $picker = $db
-             ? 'Tk::glGribColorPickerDB'->new (-db => 'glGrib::glfw'->resolve ('glGrib.db'))
+             ? 'Tk::glGribColorPickerDB'->new (-db => $file)
              : 'Tk::glGribColorPicker'->new (-color => ${ $self->{variable} });
   my $color = $picker->Show ();
 
-  $picker->destroy ();
+  $picker->destroy () if (&Tk::Exists ($picker));
   return $color;
 }
 
 sub chooseRGB
 {
   my ($self, $db) = @_;
-  ${ $self->{variable} } = $self->getRGB ($db);
+  my $color = $self->getRGB ($db);
+  return unless (defined ($color));
+  ${ $self->{variable} } = $color;
   $self->setColor ();
 }
 

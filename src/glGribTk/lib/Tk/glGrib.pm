@@ -9,6 +9,7 @@ use Data::Dumper;
 use FileHandle;
 use Tk;
 use Tk::Pane;
+use Tk::Dialog;
 
 use Tk::glGrib_Frame;
 use Tk::glGrib_Entry;
@@ -92,6 +93,13 @@ sub optionsToList
   return @list;
 }
 
+# Class of the widget of an option type the GUI does not know (type without its non-letters)
+sub unknownType
+{
+  my $type = shift;
+  return ($type =~ m/LIST$/o) ? 'glGribSTRINGLIST' : 'glGribSTRING';
+}
+
 sub eqOptions
 {
   my ($o1, $o2) = @_;
@@ -108,6 +116,8 @@ sub eqOptions
   my $v2 = $o2->[3];
 
   my $class = "Tk::glGrib$type";
+  # A type unknown to the GUI : compared as a string, or a list of strings
+  $class = 'Tk::' . &unknownType ($type) unless (&exists ($class));
 
   return $class->eq ($v1, $v2);
 }
@@ -197,6 +207,71 @@ sub base
   return $tree;
 }
 
+my ($main, @start);
+
+# Show an error in a dialog
+sub error
+{
+  my ($w, $message) = @_;
+  $w = $main unless ($w && &Exists ($w));
+  my $d = $w->Dialog (-title => 'glgrib', -bitmap => 'error', -text => $message, 
+                      -buttons => ['OK'], -wraplength => '5i');
+  $d->Show ();
+  $d->destroy () if (&Exists ($d));
+}
+
+# Send options to glgrib (shell command set); when glgrib refuses them, nothing
+# is changed : show its message and return false
+sub set
+{
+  my ($w, @opts) = @_;
+  my ($error) = 'glGrib::glfw'->set (@opts);
+  return 1 unless (defined ($error));
+  &error ($w, "glgrib refused the options, nothing was changed:\n\n$error");
+  return 0;
+}
+
+# The main window and the options of glgrib, to start it again
+sub setMain
+{
+  ($main, @start) = @_;
+}
+
+# The glgrib window was closed (Escape, window manager) : the user chooses
+# between starting it again (the panels are closed) and quitting
+sub closed
+{
+  my ($w) = @_;
+  $w = $main unless ($w && &Exists ($w));
+  my $d = $w->Dialog (-title => 'glgrib', -bitmap => 'warning', 
+                      -text => 'The glgrib window was closed.', 
+                      -buttons => ['Restart', 'Quit'], -default_button => 'Restart');
+  my $answer = $d->Show () // '';
+  $d->destroy () if (&Exists ($d));
+
+  if ($answer eq 'Quit')
+    {
+      $main->quit ();
+    }
+  elsif ($answer eq 'Restart')
+    {
+      &destroyToplevel ();
+      eval { 'glGrib::glfw'->start (@start) };
+      &error ($main, "glgrib could not start again:\n\n$@") if ($@);
+    }
+
+  return;
+}
+
+# Options from glgrib (shell command json), decoded; nothing when the glgrib window was closed
+sub getJson
+{
+  my ($w, @args) = @_;
+  my ($json) = 'glGrib::glfw'->json (@args);
+  return &decode_json ($json) if (defined ($json) && length ($json));
+  return &closed ($w);
+}
+
 sub exists 
 {
   my $class = shift;
@@ -250,7 +325,7 @@ sub create
 {
   my ($win, $name, $opts, $default, @args) = @_;
 
-  my $class = 'glGrib::glfw' . ucfirst ($name);
+  my $class = 'glGrib' . ucfirst ($name);
   $class =~ s/[^a-z]+$//io;
   $class =~ s{_(\w)}{uc ($1)}egoms;
 
@@ -262,11 +337,16 @@ sub create
     {
       my $type = $opts->[1];
       $type =~ s/[^A-Z]//go;
-      $default = "glGrib$type" if (&exists ("Tk::glGrib$type"));
+      # A type unknown to the GUI : a string entry, or a list of strings
+      $default = &exists ("Tk::glGrib$type") ? "glGrib$type" : &unknownType ($type);
     }
 
+  # Only a panel (createPanel) has a class named after its block (Tk::glGribField for
+  # field[i]); not a leaf or a sub-block with the same name (--geopoints[i].field)
+  my $panel = defined ($default) && ($default eq 'glGrib_Panel');
+
   $class = $default 
-    unless (&exists ("Tk::$class"));
+    unless ($panel && &exists ("Tk::$class"));
 
   $class ||= 'glGrib_Frame';
 

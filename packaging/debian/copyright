@@ -29,8 +29,7 @@ License: LGPL-3+
 Comment: Shapefiles of GSHHG 2.3.7 (Paul Wessel and Walter H. F. Smith,
  https://www.soest.hawaii.edu/pwessel/gshhg/). Self-intersecting rings in
  11 of these files were repaired by src/gshhsClean/gshhs_clean; the changes
- are listed in README.cleaning.txt in that directory. The .db files are
- SQLite copies of the .dbf files, made by glgrib.
+ are listed in README.cleaning.txt in that directory.
 
 Files: src/glGribTk/*
        src/perl5/*

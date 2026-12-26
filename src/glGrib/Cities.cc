@@ -11,10 +11,10 @@ namespace glGrib
 
 void Cities::setup (const OptionsCities & o)
 {
+  opts = o;
+
   if (! o.on)
     return;
-
-  opts = o;
 
   std::vector<float> lon, lat, siz;
 
@@ -23,15 +23,7 @@ void Cities::setup (const OptionsCities & o)
 
 
   SQLite db (Resolve ("glGrib.db"));
-  SQLite::stmt st;
- 
-  st = db.prepare ("SELECT max (size) FROM CITIES;");
-
-  float maxsize;
-  if (! st.fetchRow (&maxsize))
-    return;
-
-  st = db.prepare ("SELECT name, lon, lat, size FROM CITIES;");
+  SQLite::stmt st = db.prepare ("SELECT name, lon, lat, size FROM CITIES;");
 
   float lon_, lat_;
   int siz_;

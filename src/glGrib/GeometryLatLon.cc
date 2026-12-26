@@ -705,3 +705,17 @@ void GeometryLatLon::getView (View * view) const
 }
 
 }
+
+namespace glGrib
+{
+
+LonLatBox GeometryLatLon::computeLonLatBox () const
+{
+  return LonLatBox::fromBounds (misc_latlon.longitudeOfFirstGridPointInDegrees,
+                                (grid_latlon.Ni - 1) * misc_latlon.dlon * rad2deg,
+                                misc_latlon.latitudeOfFirstGridPointInDegrees,
+                                misc_latlon.latitudeOfLastGridPointInDegrees,
+                                misc_latlon.periodic);
+}
+
+}

@@ -11,8 +11,8 @@ class Rivers : public Lines
 public:
   void setup (const OptionsRivers &);
   const OptionsRivers & getOptions () const { return opts; }
-  float getScale () const override { return opts.lines.scale; }
 private:
+  const OptionsLines & getLinesOptions () const override { return opts.lines; }
   OptionsRivers opts;
 };
 

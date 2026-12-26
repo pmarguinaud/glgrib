@@ -24,7 +24,7 @@ OBJECTS=$(O)/Grok.o $(O)/DBase.o $(O)/ShellInterpreter.o $(O)/ShellRegular.o $(O
 	$(O)/FieldVector.o $(O)/FieldScalar.o $(O)/GeometryLambert.o $(O)/Projection.o $(O)/Colorbar.o $(O)/Font.o \
 	$(O)/String.o $(O)/GeometryLatLon.o $(O)/Geometry.o $(O)/GeometryGaussian.o \
 	$(O)/Options.o $(O)/Shell.o $(O)/Bitmap.o $(O)/LandScape.o $(O)/Palette.o $(O)/Field.o $(O)/Loader.o \
-	$(O)/Polygon.o $(O)/Program.o $(O)/View.o $(O)/OpenGL.o $(O)/Png.o $(O)/Scene.o $(O)/Coast.o $(O)/Grid.o \
+	$(O)/LineStrips.o $(O)/Program.o $(O)/View.o $(O)/OpenGL.o $(O)/Png.o $(O)/Scene.o $(O)/Coast.o $(O)/Grid.o \
 	$(O)/Shader.o $(O)/FieldStream.o $(O)/FieldParticle.o $(O)/WindowReviewSet.o $(O)/GeoPoints.o $(O)/Render.o $(O)/MD5.o \
 	$(O)/KdTree.o $(O)/FieldVertical.o $(O)/Backend.o
 
@@ -61,14 +61,11 @@ $(TOP)/lib/glgrib/backends/egl.so: $(OBJECTS_egl) $(TOP)/lib/libglGrib.so.0
 $(TOP)/bin/glgrib: glGrib.cc $(TOP)/lib/libglGrib.so.0
 	g++ $(CXXFLAGS) -o $(TOP)/bin/glgrib glGrib.cc $(LDFLAGS) -I$(TOP)/include
 
-$(TOP)/bin/glGribDBase2SQLite.x: glGribDBase2SQLite.cc $(TOP)/lib/libglGrib.so
-	g++ $(CXXFLAGS) -o $(O)/glGribDBase2SQLite.x glGribDBase2SQLite.cc $(LDFLAGS)
-
 $(O)/%.o: %.cc
 	@mkdir -p $(O)
 	g++ $(CXXFLAGS) -o $@ -c $< -I$(TOP)/include
 
 clean: 
-	\rm -rf $(O) $(TOP)/lib/libglGrib.so* $(TOP)/lib/glgrib $(TOP)/bin/glgrib $(TOP)/bin/glgrib-glfw $(TOP)/bin/glgrib-egl $(TOP)/bin/glGribDBase2SQLite.x
+	\rm -rf $(O) $(TOP)/lib/libglGrib.so* $(TOP)/lib/glgrib $(TOP)/bin/glgrib $(TOP)/bin/glgrib-glfw $(TOP)/bin/glgrib-egl
 
 .PHONY: all make_binaries make_shaders clean

@@ -53,9 +53,12 @@ void Colorbar::createLabels (std::vector<float> & x, std::vector<float> & y,
   for (size_t i = 0; i < values.size (); i++)
     {
       float val = values[i];
-      char tmp[32];
-      sprintf (tmp, d.opts.format.c_str (), d.palette.getOffset () + val * d.palette.getScale ());
-      std::string s = std::string (tmp);
+      // The format has one floating point conversion (OptionNumberFormat)
+      double v = d.palette.getOffset () + val * d.palette.getScale ();
+      int len = snprintf (nullptr, 0, d.opts.format->c_str (), v);
+      std::vector<char> tmp (std::max (len, 0) + 1);
+      snprintf (tmp.data (), tmp.size (), d.opts.format->c_str (), v);
+      std::string s = std::string (tmp.data ());
       while (s.length () < 6)
         s += " ";
       str.push_back (s);
@@ -106,9 +109,9 @@ void Colorbar::updateNonLinear (const float min, const float max,
   
   createLabels (x, y, str, values, true);
 
-  size_t ncolors = d.palette.size ();
+  // Colour of the value of the middle of each band
   for (int i = 0; i < 256; i++)
-    d.rank2rgba[i] = 1 + (i * (ncolors-1)) / 256;
+    d.rank2rgba[i] = d.palette.getColorIndex (min + (max - min) * (i + 0.5f) / 256.0f);
 }
 
 void Colorbar::updateLinear (const float min, const float max, 
@@ -119,14 +122,12 @@ void Colorbar::updateLinear (const float min, const float max,
 
   createLabels (x, y, str, values_pal, false);
 
-  d.rank2rgba[0] = 0;
-  for (size_t i = 0; i < values_pal.size () - 1; i++)
+  // Classes of equal heights : colour of the middle of each class
+  const int nclass = values_pal.size () - 1;
+  for (int j = 0; j < 256; j++)
     {
-      int j1 = 1 + (255 * (i + 0)) / (values_pal.size () - 1);
-      int j2 = 1 + (255 * (i + 1)) / (values_pal.size () - 1);
-      int k = d.palette.getColorIndex (0.5f * (values_pal[i] + values_pal[i+1]));
-      for (int j = j1; j < j2; j++)
-        d.rank2rgba[j] = k;
+      int i = std::min ((j * nclass) / 256, nclass - 1);
+      d.rank2rgba[j] = d.palette.getColorIndex (0.5f * (values_pal[i] + values_pal[i+1]));
     }
 }
 
@@ -187,6 +188,17 @@ void Colorbar::render (const glm::mat4 & MVP) const
   program->set ("ymax", d.opts.position.ymax);
 
   VAID.bind ();
+
+  if (d.opts.frame.on)
+    {
+      // A rectangle wider than the bar by the width of the frame, under the bar
+      program->set ("frame", true);
+      program->set ("frame_width", d.opts.frame.width);
+      program->set ("frame_color", d.opts.frame.color);
+      glDrawElements (GL_TRIANGLES, 6, GL_UNSIGNED_INT, nullptr);
+      program->set ("frame", false);
+    }
+
   glDrawElements (GL_TRIANGLES, 3 * d.nt, GL_UNSIGNED_INT, nullptr);
   VAID.unbind ();
 

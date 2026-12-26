@@ -3,7 +3,6 @@
 
 uniform vec4 RGBAM = vec4 (0.0f, 0.0f, 0.0f, 0.0f);
 uniform float valmin, valmax;
-uniform float palmin, palmax;
 
 uniform vec3 lightDir = vec3 (0., 1., 0.);
 uniform vec3 lightCol = vec3 (1., 1., 1.);
@@ -19,7 +18,7 @@ uniform float creverse = 15.0f;
 // Colour of a value (not packed); dval : variation of the value
 // between neighbouring pixels (fwidth)
 
-vec4 paletteColor (float val, float dval)
+vec4 paletteColorSmooth (float val, float dval)
 {
   if (rgba_fixed)
     {
@@ -39,19 +38,16 @@ vec4 paletteColor (float val, float dval)
       return mix (rgba_[kd], rgba_[ku], t);
     }
 
-  float rgba_size1 = float (rgba_size - 1);
-  float rgba_size2 = float (rgba_size - 2);
-  float pal = palmax > palmin ? 1.0f + rgba_size2 * (val - palmin) / (palmax - palmin) 
-                              : 0.5f * (1.0f + rgba_size1);
-  pal = max (1.0f, min (pal, rgba_size1));
-     
-  if (smoothed)
-    {
-      int pal0 = int (floor (pal)), pal1 = int (ceil (pal));
-      return mix (rgba_[pal0], rgba_[pal1], pal - float (pal0));
-    }
+  if ((! smoothed) || (palmax <= palmin))
+    return paletteColor (val);
 
-  return rgba_[int (round (pal))];
+  // Entry k covers the fraction [(k-1)/(n-1), k/(n-1)) of the range : blend
+  // between the centres of the entries
+  float n1 = float (rgba_size - 1);
+  float pal = 0.5f + n1 * (val - palmin) / (palmax - palmin);
+  pal = clamp (pal, 1.0f, n1);
+  int pal0 = int (floor (pal)), pal1 = int (ceil (pal));
+  return mix (rgba_[pal0], rgba_[pal1], pal - float (pal0));
 }
 
 // normal: normal to the surface, used by the light
@@ -90,7 +86,7 @@ vec4 enlightFragment (vec3 normal, float fragmentVal,
         }
     }
 
-  color = paletteColor (val, dval);
+  color = paletteColorSmooth (val, dval);
 
   if (light && lreverse)
     {

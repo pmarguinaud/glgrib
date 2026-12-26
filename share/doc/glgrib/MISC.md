@@ -60,7 +60,7 @@
 ```
     --field[0].path share/glgrib/testdata/interp/01.grb 
     share/glgrib/testdata/interp/36.grb --field[0].scale 1.03 
-    --field[0].palette.name cold_hot_temp --view.lon 2 --view.lat 46.7 
+    --field[0].palette.name cold_hot --view.lon 2 --view.lat 46.7 
     --view.fov 5 --scene.interpolation.on --scene.interpolation.frames 200 
     --render.width 1000 --render.height 1000 
     --scene.date.font.bitmap.scale 0.03 --scene.date.font.color.foreground 

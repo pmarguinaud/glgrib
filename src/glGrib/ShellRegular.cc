@@ -1,3 +1,4 @@
+#include <fstream>
 #include "glGrib/ShellRegular.h"
 #include "glGrib/Backend.h"
 #include "glGrib/WindowSet.h"

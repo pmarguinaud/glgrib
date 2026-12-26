@@ -18,7 +18,7 @@ option (GLGRIB_WITH_GLFW    "Build the GLFW backend plugin (glgrib/backends/glfw
 option (GLGRIB_WITH_EGL     "Build the EGL backend plugin (glgrib/backends/egl.so)"        ON)
 option (GLGRIB_WITH_PERL    "Build the Perl XS module glGrib::glfw and install glgrib-tk"  ON)
 option (GLGRIB_WITH_PYTHON  "Build the Python extension glGrib.glfw"                       ON)
-option (GLGRIB_WITH_TOOLS   "Build gshhs_clean and glGribDBase2SQLite (not installed)"     OFF)
+option (GLGRIB_WITH_TOOLS   "Build gshhs_clean (not installed)"                            OFF)
 option (GLGRIB_WITH_MANPAGES "Generate man pages by running the programs with --pod"       ON)
 option (GLGRIB_CHECK_BOUND  "Enable bound checking (debug)"                                OFF)
 

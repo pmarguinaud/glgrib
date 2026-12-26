@@ -2,6 +2,8 @@
 
 #include <vector>
 #include <set>
+#include <iostream>
+#include <stdexcept>
 
 #include "glGrib/Font.h"
 #include "glGrib/Image.h"
@@ -28,6 +30,8 @@
 #include "glGrib/Clear.h"
 
 #include <set>
+#include <iostream>
+#include <stdexcept>
 
 namespace glGrib
 {
@@ -142,6 +146,24 @@ public:
     object.reSize (d.view);
   }
 
+  // Line layers, cities and land : a read error (missing file, bad selector) is reported,
+  // the layer is switched off with the options given, and glgrib goes on
+  template <typename T, typename O>
+  void setLayerOptions (T & object, const O & o)
+  {
+    try
+      {
+        setObjectOptions (object, o);
+      }
+    catch (const std::runtime_error & e)
+      {
+        std::cerr << "Error: " << e.what () << std::endl;
+        O off = o;
+        off.on = false;
+        setObjectOptions (object, off);
+      }
+  }
+
   void hideAllFields ()
   {
     for (auto f : fieldlist)
@@ -190,23 +212,23 @@ public:
   }
   void setLandOptions (const OptionsLand & o)
   {
-    setObjectOptions (d.land, o);
+    setLayerOptions (d.land, o);
   }
   void setCoastOptions (const OptionsCoast & o)
   {
-    setObjectOptions (d.coast, o);
+    setLayerOptions (d.coast, o);
   }
   void setBorderOptions (const OptionsBorder & o)
   {
-    setObjectOptions (d.border, o);
+    setLayerOptions (d.border, o);
   }
   void setRiversOptions (const OptionsRivers & o)
   {
-    setObjectOptions (d.rivers, o);
+    setLayerOptions (d.rivers, o);
   }
   void setDepartementsOptions (const OptionsDepartements & o)
   {
-    setObjectOptions (d.departements, o);
+    setLayerOptions (d.departements, o);
   }
   void setMapScaleOptions (const OptionsMapscale & o)
   {
@@ -223,7 +245,7 @@ public:
   }
   void setCitiesOptions (const OptionsCities & o)
   {
-    setObjectOptions (d.cities, o);
+    setLayerOptions (d.cities, o);
   }
   void setGeoPointsOptions (int, const OptionsGeoPoints &);
 

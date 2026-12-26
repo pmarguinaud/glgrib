@@ -1,46 +1,88 @@
 #include "glGrib/Lines.h"
 #include "glGrib/Program.h"
-#include "glGrib/Resolve.h"
 #include "glGrib/GSHHG.h"
 #include "glGrib/ShapeLib.h"
 
-#include <cmath>
 #include <iostream>
-#include <stdexcept>
 
 namespace glGrib
 {
 
-void Lines::setup (const OptionsLines & o, 
-                   const std::vector<unsigned int> & mask, 
-                   const std::vector<unsigned int> & code)
+bool Lines::isShapefile () const
 {
-  opts = o;
+  const OptionsLines & opts = getLinesOptions ();
+  const std::string & p = opts.path;
+  // A .shp file is a shapefile whatever the format
+  if ((p.length () > 4) && (p.substr (p.length () - 4) == ".shp"))
+    return true;
+  return opts.format == "shapeline";
+}
+
+void Lines::setup (const std::vector<unsigned int> & mask, 
+                   const std::vector<unsigned int> & code,
+                   const std::vector<std::string> & extra)
+{
+  const OptionsLines & opts = getLinesOptions ();
 
   std::vector <float> lonlat;
   std::vector <unsigned int> ind;
 
-  if (opts.format == "gshhg")
-     GSHHG::read (opts, &lonlat, &ind, mask, code);
+  if (isShapefile ())
+    {
+      ShapeLib::read (opts, &lonlat, &ind, opts.selector, true);
+      for (const auto & path : extra)
+        {
+          OptionsLines o = opts;
+          o.path = path;
+          ShapeLib::read (o, &lonlat, &ind, "", true);
+        }
+    }
   else
-     ShapeLib::read (opts, &lonlat, &ind, opts.selector);
+    {
+      if (opts.selector != "")
+        std::cerr << "Warning: selector ignored for the GSHHG file " << opts.path << std::endl;
+      GSHHG::read (opts, &lonlat, &ind, mask, code);
+    }
 
-  Polygon::setup (lonlat, ind);
+  LineStrips::style_t style;
+  style.width = opts.width;
+  style.pattern = opts.dash.patterns;
+  style.length = opts.dash.length;
+
+  LineStrips::setup (lonlat, ind, style);
 
   setReady ();
 }
 
 void Lines::render (const View & view, const OptionsLight & light) const
 {
-  Program * program = Program::load ("MONO");
+  const OptionsLines & opts = getLinesOptions ();
+  // Thin lines : MONO; wide or dashed lines : the program of the contours
+  Program * program = Program::load (getProgramName ());
   program->use ();
   view.setMVP (program);
-  program->set (light);
   program->set ("color0", opts.color);
-  program->set ("do_alpha", 1);
   program->set ("scale", opts.scale);
+  program->set ("scale0", opts.scale);
+  program->set ("height_scale", 0.0f);
 
-  Polygon::render (view, light);
+  // Globe : the far hemisphere is hidden as the sphere would hide it
+  const bool far = ! view.isPlane ();
+  program->set ("far_hide", far);
+  if (far)
+    {
+      program->set ("far_plane", view.getFarSidePlane ());
+      glEnable (GL_CLIP_DISTANCE0);
+    }
+
+  LineStrips::render (view, light);
+
+  if (far)
+    {
+      glDisable (GL_CLIP_DISTANCE0);
+      // The contour program is shared with the fields
+      program->set ("far_hide", false);
+    }
 
   view.delMVP (program);
 

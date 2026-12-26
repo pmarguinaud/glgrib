@@ -11,10 +11,10 @@ namespace glGrib
 
 void Grid::setup (const OptionsGrid & o)
 {
+  d.opts = o;
+
   if (! o.on)
     return;
-
-  d.opts = o;
 
   if (d.opts.labels.on)
     {

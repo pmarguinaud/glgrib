@@ -201,9 +201,16 @@ sub json2tree
   return $v;
 }
 
+# Blocks of the top level declared with a group (INCLUDE_G in Options.h) : [name, group, description],
+# in the order of Options.h; filled by base
+our @BLOCKS;
+
 sub base
 {
-  my $tree = &json2tree (&decode_json ('glGrib::glfw'->json ('+base', $_[0])));
+  my $list = &decode_json ('glGrib::glfw'->json ('+base', $_[0]));
+  @BLOCKS = map { [substr ($_->[0], 2), $_->[4], $_->[2]] }
+            grep { ($_->[1] eq 'BLOCK') && (scalar (@$_) > 4) } @$list;
+  my $tree = &json2tree ($list);
 # 'FileHandle'->new ('>glgrib.pl')->print (&Data::Dumper::Dumper ($tree));
   return $tree;
 }

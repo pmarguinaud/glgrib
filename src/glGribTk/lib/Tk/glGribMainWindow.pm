@@ -12,17 +12,10 @@ use glGrib::glfw;
 use Tk::glGrib;
 use Tk::glGrib_Panel;
 
-# Groups of panels of the main window, in this order; a block of glgrib not listed here goes
-# to the group 'Other', so that every block keeps a button. Blocks with an index (field[0] to
-# field[9]) get one row with an index selector. The group 'Advanced' is shown on demand.
-our @GROUP =
-(
-  ['Data',        qw (field geopoints)],
-  ['View',        qw (view scene landscape land)],
-  ['Map layers',  qw (coast border rivers departements cities grid ticks)],
-  ['Decorations', qw (colorbar mapscale arrowkey)],
-  ['Advanced',    qw (render shell review diff)],
-);
+# The groups of panels of the main window, their order and the order of their buttons come from
+# glgrib (INCLUDE_G in Options.h, fifth element of the blocks in the JSON); a block without a group
+# goes to the group 'Other'. Blocks with an index (field[0] to field[9]) get one row with an index
+# selector. The group 'Advanced' is shown on demand.
 
 # Most results shown by the search box
 our $MAXRESULTS = 300;
@@ -95,12 +88,18 @@ sub populate
   # Groups of panels
   my $gf = $self->{glGrib}{groups} = $self->Frame ()->pack (-side => 'top', -fill => 'both', -expand => 1);
 
-  my %group;
-  for my $g (@GROUP)
+  # Group, rank and description of each block, from glgrib
+  my (%group, %rank, %desc, @title);
+  for my $b (@Tk::glGrib::BLOCKS)
     {
-      my ($title, @name) = @$g;
-      $group{$_} = $title for (@name);
+      my ($name, $title, $desc) = @$b;
+      $name =~ s/\[\d+\]$//o;
+      next if (exists ($group{$name}));
+      push (@title, $title) unless (grep { $_ eq $title } @title);
+      ($group{$name}, $rank{$name}, $desc{$name}) = ($title, scalar (keys (%rank)), $desc);
     }
+  # Advanced last, after Other
+  @title = ((grep { $_ ne 'Advanced' } @title), 'Other', (grep { $_ eq 'Advanced' } @title));
 
   my %member;
   for my $name (@stem, @plain)
@@ -108,16 +107,14 @@ sub populate
       push (@{ $member{$group{$name} // 'Other'} }, $name);
     }
 
-  for my $title ((map { $_->[0] } @GROUP), 'Other')
+  for my $title (@title)
     {
       next unless ($member{$title});
       my $f = $self->{glGrib}{group}{$title} =
         $gf->LabFrame (-label => $title, -labelside => 'acrosstop');
       $f->pack (-side => 'top', -fill => 'x', -padx => 4) unless ($title eq 'Advanced');
 
-      # Order of @GROUP within a group
-      my @order = map { @$_[1 .. $#$_] } grep { $_->[0] eq $title } @GROUP;
-      my %rank = map { ($order[$_], $_) } (0 .. $#order);
+      # Order of Options.h within a group
       my @name = sort { ($rank{$a} // 999) <=> ($rank{$b} // 999) } @{ $member{$title} };
 
       my ($row, $col) = (0, 0);
@@ -130,7 +127,7 @@ sub populate
             }
           my $b = $f->Button (-text => ucfirst ($name), -command => sub { $self->createPanel ($name); })
             ->grid (-row => $row, -column => $col, -sticky => 'nswe');
-          &Tk::glGrib::tooltip ($b, "--$name");
+          &Tk::glGrib::tooltip ($b, $desc{$name} ? "--$name: $desc{$name}" : "--$name");
           $col++;
           ($row, $col) = ($row + 1, 0) if ($col == 2);
         }

@@ -69,8 +69,9 @@ From top to bottom (Figure 1):
 2. **Groups.** `Data` (`Field`, `Geopoints`), `View` (View, Scene, Landscape, Land),
    `Map layers` (Coast, Border, Rivers, Departements, Cities, Grid, Ticks), `Decorations`
    (Colorbar, Mapscale, Arrowkey), two buttons per row. The two columns have the same width in
-   every group (`-uniform` of the Tk grid), so the buttons line up from group to group. A block that glgrib adds later and that
-   is not in the list goes to a group `Other`, so it keeps a button without a change of the GUI.
+   every group (`-uniform` of the Tk grid), so the buttons line up from group to group. The groups
+   are declared in glgrib, not in the GUI (see *Groups declared in glgrib* below); a block
+   declared without a group goes to a group `Other`, so it keeps a button.
 3. **Index rows.** `Field [0 ⇕] Open Z.grb`: the selector chooses the index, `Open` opens the
    panel of `field[i]`, the label shows the file loaded in it (or `(empty)`), updated after each
    `Apply`. Same for `Geopoints`.
@@ -82,6 +83,34 @@ From top to bottom (Figure 1):
 6. A status line for the messages of the search and of `Clone`.
 
 Each button has a tooltip with the name of its block (`--grid`).
+
+## Groups declared in glgrib
+
+The GUI has always been driven by the JSON output of glgrib's options (shell command `json`),
+which keeps its maintenance low: a new option appears in its panel with no change to the Perl
+code. To keep it so, the groups of the main window are declared with the blocks themselves, in
+`Options::traverse` (`include/glGrib/Options.h`):
+
+```cpp
+INCLUDE_G (coast,        Map layers,  Coastlines);
+INCLUDE_G (border,       Map layers,  Borders);
+INCLUDE_G (colorbar,     Decorations, Colour bar);
+INCLUDE_G (render,       Advanced,    Window and rendering: read when glgrib starts);
+BLOC_G    (review,       Advanced,    Review mode: the fields of a file one after the other);
+```
+
+- `INCLUDE_G` (and `INCLUDE_GH` for the hidden `field[1]` to `field[9]`) declares a block entry
+  for each top-level block, with a description and a group; `BLOC_G` does it for `review` and
+  `diff`, which are plain options. The lines are ordered by group: the order of the groups and of
+  the buttons is the order of `Options.h`; `Advanced` is shown last, behind its tick box.
+- In the JSON, these entries carry the group as a fifth element:
+  `["--coast", "BLOCK", "Coastlines", "", "Map layers"]`. Other entries keep their four
+  elements, so a reader of four elements is not affected.
+- The GUI reads the groups from the JSON (`@Tk::glGrib::BLOCKS`, filled by `base`); it contains
+  no list of block names. The tooltip of a button shows the block's description
+  (`--coast: Coastlines`).
+- Adding a block to glgrib: one `INCLUDE_G` line gives it its button in its group; without a group
+  it goes to `Other`.
 
 ## Panels
 
@@ -156,8 +185,9 @@ are untouched.
 
 | File | Change |
 |---|---|
-| `glGribMainWindow.pm` | rewritten: groups, index rows, search, advanced, clone, status (148 → 446 lines) |
-| `glGrib.pm` | +108 lines: tooltips, wheel, `fitPane`, `showWidget` |
+| `glGribMainWindow.pm` | rewritten: groups from the JSON, index rows, search, advanced, clone, status (148 → 453 lines) |
+| `glGrib.pm` | +114 lines: tooltips, wheel, `fitPane`, `showWidget`, `@BLOCKS` |
+| `Options.h`, `Options.cc` | `INCLUDE_G`, `INCLUDE_GH`, `BLOC_G`; group and description of the top-level blocks; group in the JSON (+50 lines) |
 | `glGribField.pm` | +30 lines: every tab scrolled, size to the screen, `tabOf` |
 | `glGrib_Panel.pm`, `glGribLIST.pm` | +10 lines: size, grow with `on`, wheel in new list elements |
 | `tools/tkdrive.pl` | scenarios `kd1` and `shots`; panels placed within the screen |

@@ -205,5 +205,30 @@ has 'KD1 Clone opens window 1 and selects it' kd1 'title: glgrib-tk (window #1)'
 has 'KD1 panels act on the copy' kd1 'get in the copy: --field[0].palette.name Reds'
 has 'KD1 the first window is unchanged' kd1 'get in window 0: --field[0].palette.name topo'
 
+# KD1 : the groups of the main window come from glgrib (INCLUDE_G in Options.h, JSON), not from the GUI
+json=$(env -u DISPLAY GLGRIB_PREFIX=$G $G/bin/glgrib --json 2> /dev/null)
+for e in '["--coast","BLOCK","Coastlines","","Map layers"]' '["--field[3]","BLOCK","Field","","Data"]' \
+         '["--review","BLOCK","Review mode: the fields of a file one after the other","","Advanced"]'
+do
+  if echo "$json" | grep -qF -- "$e"
+  then
+    ok "KD1 group in the JSON: $e"
+  else
+    ko "KD1 group in the JSON: no $e"
+  fi
+done
+if echo "$json" | grep -qF '["--coast.on","BOOLEAN","Display coastlines",false]'
+then
+  ok 'KD1 options keep four elements in the JSON'
+else
+  ko 'KD1 options keep four elements in the JSON: --coast.on changed'
+fi
+if grep -qE "qw \((coast|field|render)" $G/src/glGribTk/lib/Tk/glGribMainWindow.pm
+then
+  ko 'KD1 no list of blocks in glGribMainWindow.pm'
+else
+  ok 'KD1 no list of blocks in glGribMainWindow.pm'
+fi
+
 echo "$fail failure(s)"
 exit $fail

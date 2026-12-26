@@ -12,6 +12,8 @@ void Border::setup (const OptionsBorder & o)
   if (! o.on)
     return;
 
+  prepare ();
+
   std::vector<unsigned int> mask, code;
 
   if (opts.countries.on)

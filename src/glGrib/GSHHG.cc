@@ -116,39 +116,51 @@ void GSHHG::read (const OptionsLines & opts,
   // Records outside the box are skipped at read time
   const LonLatSelection box (opts);
 
-  // First pass on the headers : check the file, count the points to keep
+  // Read the header at pos and check it; pos moves to the next header
   GSHHG_t h;
-  long npts = 0, nrec = 0;
-  for (long pos = 0; pos < size; )
+  auto header = [&] (long * pos)
+  {
+    if ((size - *pos < GSHHG_t::size) || (! h.read (fh)))
+      throw std::runtime_error (std::string ("Not a GSHHG file (truncated record) : ") + opts.path);
+    if ((h.version () < 12) || (h.version () > 15))
+      throw std::runtime_error (std::string ("Not a GSHHG file (version) : ") + opts.path);
+    *pos += GSHHG_t::size;
+    if ((h.n < 0) || (8L * h.n > size - *pos))
+      throw std::runtime_error (std::string ("Not a GSHHG file (number of points) : ") + opts.path);
+    *pos += 8L * h.n;
+  };
+
+  // Without a box, a first pass on the headers checks the file and counts the points to 
+  // keep; with a box, few points are kept and the headers are checked in the single pass
+  if (! box.isOn ())
     {
-      if ((size - pos < GSHHG_t::size) || (! h.read (fh)))
-        throw std::runtime_error (std::string ("Not a GSHHG file (truncated record) : ") + opts.path);
-      if ((h.version () < 12) || (h.version () > 15))
-        throw std::runtime_error (std::string ("Not a GSHHG file (version) : ") + opts.path);
-      pos += GSHHG_t::size;
-      if ((h.n < 0) || (8L * h.n > size - pos))
-        throw std::runtime_error (std::string ("Not a GSHHG file (number of points) : ") + opts.path);
-      pos += 8L * h.n;
-      skip (fh, 8L * h.n);
-      if (selected (h) && inDomain (box, h))
+      long npts = 0, nrec = 0;
+      for (long pos = 0; pos < size; )
         {
-          npts += h.n;
-          nrec++;
+          header (&pos);
+          skip (fh, 8L * h.n);
+          if (selected (h))
+            {
+              npts += h.n;
+              nrec++;
+            }
         }
+     
+      lonlat->reserve (lonlat->size () + 2 * npts);
+      ind->reserve (ind->size () + npts + nrec);
+     
+      fh.clear ();
+      fh.seekg (0, std::ios::beg);
     }
-
-  lonlat->reserve (lonlat->size () + 2 * npts);
-  ind->reserve (ind->size () + npts + nrec);
-
-  fh.clear ();
-  fh.seekg (0, std::ios::beg);
 
   LonLatStrips strips (opts, lonlat, ind);
 
   std::vector<unsigned char> buf;
 
-  while (h.read (fh))
+  for (long pos = 0; pos < size; )
     {   
+      header (&pos);
+
       if (! selected (h))
         {
           skip (fh, 8L * h.n);

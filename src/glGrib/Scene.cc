@@ -5,6 +5,8 @@
 #include "glGrib/FieldVector.h"
 
 #include <sys/time.h>
+#include <cmath>
+#include <algorithm>
 
 namespace glGrib
 {
@@ -424,6 +426,7 @@ void Scene::update ()
   updateGeoPoints ();
   updateFields ();
   updateArrowKey ();
+  updateLinesResolution ();
 
   d.nupdate++;
 
@@ -590,6 +593,8 @@ void Scene::setViewOptions (const OptionsView & o)
 {
   d.view.setup (o);
   reSize ();
+  // A view set from the shell may need another resolution at once (no frame without a window)
+  updateLinesResolution ();
 }
 
 void Scene::setLandscapeOptions (const OptionsLandscape & o)
@@ -667,6 +672,124 @@ void Scene::updateLinesDomain ()
     setRiversOptions (OptionsRivers (d.rivers.getOptions ()));
   if (d.departements.fitsFieldBox () && (d.departements.getFieldBox () != box))
     setDepartementsOptions (OptionsDepartements (d.departements.getOptions ()));
+}
+
+namespace
+{
+
+// --*.lines.resolution auto : the resolution is the coarsest one (c l i h f) whose threshold
+// is not above the size of a pixel at the centre of the view (km); the threshold of each
+// resolution is the tolerance of the GSHHG simplification (25, 5, 1, 0.2 km for c l i h) : 
+// the lines are within a pixel of the full resolution. The resolution read changes only when 
+// the size of a pixel is lines_hyst times past a threshold
+const char lines_res[] = "clihf";
+const float lines_kmpp[] = {25.0f, 5.0f, 1.0f, 0.2f};
+const float lines_hyst = 1.25f;
+const float earth_km = 6371.229f;
+
+int linesLevel (float kmpp)
+{
+  for (int i = 0; i < 4; i++)
+    if (kmpp >= lines_kmpp[i])
+      return i;
+  return 4;
+}
+
+}
+
+LonLatBox Scene::getViewBox () const
+{
+  const View & view = d.view;
+  const float w = view.getWidth (), h = view.getHeight ();
+  const int n = 16;
+  std::vector<float> lon, lat;
+
+  // Points of the edge of the screen
+  for (int i = 0; i <= n; i++)
+    {
+      const float f = static_cast<float> (i) / static_cast<float> (n);
+      const float xy[4][2] = {{f * w, 0.0f}, {f * w, h}, {0.0f, f * h}, {w, f * h}};
+      for (const auto & p : xy)
+        {
+          float la, lo;
+          if (! view.getLatLonFromScreenCoords (p[0], p[1], &la, &lo))
+            return LonLatBox ();
+          lon.push_back (lo);
+          lat.push_back (la);
+        }
+    }
+
+  // A pole on the screen : all longitudes
+  auto seen = [&view, w, h] (float z)
+  {
+    float x, y;
+    view.getScreenCoordsFromXYZ (&x, &y, glm::vec3 (0.0f, 0.0f, z));
+    return (x >= 0.0f) && (x <= w) && (y >= 0.0f) && (y <= h) 
+        && view.isOnVisibleSide (glm::vec3 (0.0f, 0.0f, z));
+  };
+
+  return LonLatBox::fromPoints (lon, lat, seen (+1.0f), seen (-1.0f));
+}
+
+LinesAuto Scene::chooseLinesAuto (const OptionsLines & o, const LinesAuto * current)
+{
+  LinesAuto a;
+
+  // No resolution letter in the name of the file : auto does nothing
+  if (Lines::pathOfResolution (o.path, 'c') == "")
+    return a;
+
+  // Size of a pixel : mean over an eighth of the height of the screen (one pixel is 
+  // too small for the float computations at large zooms), one pixel if this is off the Earth
+  const float n = std::max (1.0f, std::floor (d.view.getHeight () / 8.0f));
+  float dist = d.view.pixelToDistAtNadir (n);
+  float kmpp = earth_km * dist / n;
+  if (dist >= pi - 1e-3f)
+    kmpp = earth_km * d.view.pixelToDistAtNadir (1.0f);
+  int k = linesLevel (kmpp);
+
+  // Hysteresis : keep the current resolution while it is between the coarsest and the 
+  // finest that a pixel lines_hyst times larger or smaller would choose
+  if ((current != nullptr) && (current->resolution.length () == 1))
+    {
+      const int lo = linesLevel (kmpp * lines_hyst), hi = linesLevel (kmpp / lines_hyst);
+      const int c = std::string (lines_res).find (current->resolution[0]);
+      k = std::min (std::max (c, lo), hi);
+    }
+
+  a.resolution = std::string (1, lines_res[k]);
+  a.kmpp = kmpp;
+
+  // Resolutions h and f : the box of the view, widened by half its size (at least 1 degree), 
+  // unless bounds are given or the lines fit a field; kept while the view stays inside
+  const bool fitted = o.fit.on && getFieldBox ().on;
+  if ((k >= 3) && (! LonLatSelection (o).isOn ()) && (! fitted))
+    {
+      const LonLatBox v = getViewBox ();
+      if (v.on)
+        {
+          if ((current != nullptr) && (current->resolution == a.resolution) 
+           && current->box.on && current->box.contains (v))
+            {
+              a.box = current->box;
+            }
+          else
+            {
+              const float size = std::max (v.latmax - v.latmin, v.alllon ? 0.0f : v.width);
+              a.box = v.widen (std::max (1.0f, 0.5f * size));
+            }
+        }
+    }
+
+  return a;
+}
+
+void Scene::updateLinesResolution ()
+{
+  updateLinesAuto (d.coast);
+  updateLinesAuto (d.border);
+  updateLinesAuto (d.rivers);
+  updateLinesAuto (d.departements);
 }
 
 void Scene::setColorBarOptions (const OptionsColorbar & o)

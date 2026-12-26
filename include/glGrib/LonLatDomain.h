@@ -124,6 +124,41 @@ public:
     check ();
   }
 
+  // Does this box hold the box b ? A box that is not on holds every box
+  bool contains (const LonLatBox & b) const
+  {
+    if (! on)
+      return true;
+    if (! b.on)
+      return false;
+    if ((b.latmin < latmin) || (b.latmax > latmax))
+      return false;
+    if (alllon)
+      return true;
+    if (b.alllon)
+      return false;
+    return norm360 (b.lonmin - lonmin) + b.width <= width;
+  }
+
+  // This box widened by margin (degrees)
+  LonLatBox widen (float margin) const
+  {
+    LonLatBox b = *this;
+    if (! on)
+      return b;
+    b.latmin = std::max (-90.0f, latmin - margin);
+    b.latmax = std::min (90.0f, latmax + margin);
+    if ((! alllon) && (width + 2.0f * margin >= 355.0f))
+      b.alllon = true;
+    if (! b.alllon)
+      {
+        b.lonmin = norm180 (lonmin - margin);
+        b.width = width + 2.0f * margin;
+      }
+    b.check ();
+    return b;
+  }
+
   // Bounds of the domain of the lines, widened by margin (degrees)
   void apply (OptionsLines * opts, float margin) const
   {

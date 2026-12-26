@@ -3,10 +3,80 @@
 #include "glGrib/GSHHG.h"
 #include "glGrib/ShapeLib.h"
 
+#include "glGrib/Resolve.h"
+
 #include <iostream>
+#include <fstream>
+#include <regex>
+#include <chrono>
+#include <cstdlib>
+#include <cstdio>
 
 namespace glGrib
 {
+
+std::string Lines::pathOfResolution (const std::string & path, char r)
+{
+  static const std::regex re ("^(.*(gshhs|wdb_borders|wdb_rivers|GSHHS)_)[clihf](\\.b|_L[1-6]\\.shp)$");
+  std::smatch m;
+  if (! std::regex_match (path, m, re))
+    return "";
+  return m[1].str () + r + m[3].str ();
+}
+
+void Lines::prepare ()
+{
+  const OptionsLines & opts = getLinesOptions ();
+
+  ropts = opts;
+
+  // Resolution : a letter, or the letter chosen by auto
+  std::string res = opts.resolution;
+  if (res == "auto")
+    res = autostate.resolution;
+
+  if ((opts.resolution != "path") && (pathOfResolution (opts.path, 'c') == ""))
+    {
+      std::cerr << "Warning: resolution " << opts.resolution << " ignored for the file " 
+                << opts.path << " (no resolution letter in its name)" << std::endl;
+    }
+  else if (res.length () == 1)
+    {
+      std::string path = pathOfResolution (opts.path, res[0]);
+      if (opts.resolution != "auto")
+        {
+          ropts.path = path;
+        }
+      else
+        {
+          // auto : the nearest resolution whose file exists, finer first 
+          // (GSHHS_l_L1.shp and GSHHS_f_Ln.shp do not exist)
+          static const std::string order = "clihf";
+          const int k = order.find (res[0]);
+          ropts.path = opts.path;
+          bool found = false;
+          for (int d = 0; (d < 5) && (! found); d++)
+            for (int kk : {k + d, k - d})
+              {
+                if (found || (kk < 0) || (kk >= 5) || ((d == 0) && (kk != k)))
+                  continue;
+                std::string p = pathOfResolution (opts.path, order[kk]);
+                if (std::ifstream (Resolve (p)))
+                  {
+                    ropts.path = p;
+                    found = true;
+                  }
+              }
+        }
+    }
+
+  // Domain of the readers : explicit bounds, else the box of the fields (fit), else
+  // the box of the view (auto)
+  if (fitsFieldBox ())
+    fieldbox.apply (&ropts, opts.fit.margin);
+  else if ((opts.resolution == "auto") && autostate.box.on && (! LonLatSelection (opts).isOn ()))
+    autostate.box.apply (&ropts, 0.0f);
+}
 
 bool Lines::isShapefile () const
 {
@@ -27,11 +97,9 @@ void Lines::setup (const std::vector<unsigned int> & mask,
   std::vector <float> lonlat;
   std::vector <unsigned int> ind;
 
-  // Options of the readers : the domain of the fields, unless bounds are given
-  OptionsLines ropts = opts;
-  if (fitsFieldBox ())
-    fieldbox.apply (&ropts, opts.fit.margin);
+  auto t0 = std::chrono::steady_clock::now ();
 
+  // Options of the readers : see prepare
   if (isShapefile ())
     {
       ShapeLib::read (ropts, &lonlat, &ind, opts.selector, true);
@@ -49,12 +117,29 @@ void Lines::setup (const std::vector<unsigned int> & mask,
       GSHHG::read (ropts, &lonlat, &ind, mask, code);
     }
 
+  auto t1 = std::chrono::steady_clock::now ();
+
   LineStrips::style_t style;
   style.width = opts.width;
   style.pattern = opts.dash.patterns;
   style.length = opts.dash.length;
 
   LineStrips::setup (lonlat, ind, style);
+
+  // GLGRIB_LINES_LOG : one line per read of a line layer
+  if (std::getenv ("GLGRIB_LINES_LOG") != nullptr)
+    {
+      auto t2 = std::chrono::steady_clock::now ();
+      char box[128] = "globe";
+      if (LonLatSelection (ropts).isOn ())
+        snprintf (box, sizeof (box), "%.2f %.2f %.2f %.2f", ropts.lonmin, ropts.lonmax, ropts.latmin, ropts.latmax);
+      std::cerr << "Lines: resolution " << opts.resolution;
+      if (opts.resolution == "auto")
+        std::cerr << " " << autostate.resolution << " (" << autostate.kmpp << " km/pixel)";
+      std::cerr << " file " << ropts.path << " box " << box << " points " << lonlat.size () / 2
+                << " read_ms " << std::chrono::duration<double, std::milli> (t1 - t0).count ()
+                << " total_ms " << std::chrono::duration<double, std::milli> (t2 - t0).count () << std::endl;
+    }
 
   setReady ();
 }

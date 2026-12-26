@@ -4,6 +4,7 @@
 #include <set>
 #include <iostream>
 #include <stdexcept>
+#include <type_traits>
 
 #include "glGrib/Font.h"
 #include "glGrib/Image.h"
@@ -166,16 +167,22 @@ public:
 
   // Line layers : with --*.lines.fit.on, the lines are read in the box of the fields
   // (set after glGrib::clear, before setup); a read error as in setLayerOptions
+  // With --*.lines.resolution auto, the resolution and the box of the view are chosen from
+  // the view (chooseLinesAuto), or given (a, from updateLinesResolution)
   template <typename T, typename O>
-  void setLinesOptions (T & object, const O & o)
+  void setLinesOptions (T & object, const O & o, const LinesAuto * a = nullptr)
   {
     LonLatBox box;
     if (o.on && o.lines.fit.on && (! LonLatSelection (o.lines).isOn ()))
       box = getFieldBox ();
+    LinesAuto state;
+    if (o.on && (o.lines.resolution == "auto"))
+      state = a ? *a : chooseLinesAuto (o.lines, nullptr);
     try
       {
         glGrib::clear (object);
         object.setFieldBox (box);
+        object.setAuto (state);
         object.setup (o);
         object.reSize (d.view);
       }
@@ -359,6 +366,25 @@ public:
 private:
   const LonLatBox & getFieldBox ();
   void updateLinesDomain ();
+  // --*.lines.resolution auto : resolution and box of the view for the current view;
+  // current : the state of the layer (hysteresis, box kept while the view stays inside)
+  LinesAuto chooseLinesAuto (const OptionsLines &, const LinesAuto * current);
+  // Box of the lat/lon seen (not on if a point of the edge of the screen is off the Earth)
+  LonLatBox getViewBox () const;
+  // Read again the line layers in auto whose state changes with the view
+  void updateLinesResolution ();
+  template <typename T>
+  void updateLinesAuto (T & object)
+  {
+    if ((! object.getOptions ().on) || (! object.isAuto ()))
+      return;
+    LinesAuto a = chooseLinesAuto (object.getOptions ().lines, &object.getAuto ());
+    if (a == object.getAuto ())
+      return;
+    // A copy of the options : the setter clears the object first
+    typename std::decay<decltype (object.getOptions ())>::type o = object.getOptions ();
+    setLinesOptions (object, o, &a);
+  }
   std::vector<Field*> fieldlist;
   std::vector<GeoPoints*> geopointslist;
 

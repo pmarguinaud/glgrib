@@ -12,6 +12,8 @@ void Rivers::setup (const OptionsRivers & o)
   if (! o.on)
     return;
 
+  prepare ();
+
   if (opts.levels.size () == 0)
     {
       Lines::setup ();

@@ -10,6 +10,8 @@ void Departements::setup (const OptionsDepartements & o)
   if (! o.on)
     return;
 
+  prepare ();
+
   Lines::setup ();
 }
 

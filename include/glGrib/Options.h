@@ -1644,6 +1644,7 @@ public:
   {
     DESC (visible.on,         Lines are visible);
     DESC (path,               Path to lines file);
+    DESC_C (resolution, "path c l i h f auto", Resolution of GSHHG/WDBII lines : path = the file of path; c l i h f = that letter in the file name of path; auto = chosen from the size of a pixel);
     DESC (color,              Line color);
     DESC (scale,              Radius of the lines on the globe (1 = surface));
     DESC_C (format, "gshhg shapeline", Input format : GSHHG binary file or shapefile);
@@ -1669,6 +1670,7 @@ public:
   } fit;
   std::string selector;
   std::string path;
+  std::string resolution = "path";
   std::string format = "gshhg";
   OptionColor color;
   OptionScale scale = 1.005;

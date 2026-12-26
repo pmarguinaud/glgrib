@@ -12,6 +12,8 @@ void glGrib::Coast::setup (const glGrib::OptionsCoast & o)
   if (! o.on)
     return;
 
+  prepare ();
+
   if (isShapefile () && opts.lakes.on)
     std::cerr << "Warning: --coast.lakes.on ignored for the shapefile " << opts.lines.path << std::endl;
 
@@ -34,7 +36,7 @@ void glGrib::Coast::setup (const glGrib::OptionsCoast & o)
           // GSHHS_x_L1.shp : Antarctica is in GSHHS_x_L5.shp or GSHHS_x_L6.shp
           static const std::regex re ("^(.*GSHHS_[a-z]_L)1(\\.shp)$");
           std::smatch m;
-          if (std::regex_match (opts.lines.path, m, re))
+          if (std::regex_match (getReadOptions ().path, m, re))
             {
               std::string path = m[1].str () + std::to_string (ant) + m[2].str ();
               if (std::ifstream (glGrib::Resolve (path)))

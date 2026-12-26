@@ -69,35 +69,56 @@ get +diff --view
 
 ## Python and Perl
 
-The Python module `glGrib.glfw` and the Perl module `glGrib::glfw` run the same commands. `start`
-takes the options of the command line; with `--render.offscreen.on`, nothing renders but
-`snapshot`; otherwise a thread opens the window and renders it. `stop` closes the windows. An
-error raises `RuntimeError` in Python and dies (`croak`) in Perl. Once the window is closed (Escape),
-the commands return nothing, and `start` opens a new window.
+The Python module `glGrib.shell` and the Perl module `glGrib::shell` have one function (Python) or
+class method (Perl) per command of the shell, made when the module is loaded from the table of the
+commands of glgrib, and `start` and `stop`. `start` takes the options of the command line; with
+`--render.offscreen.on`, nothing renders but `snapshot`; otherwise a thread opens the window and
+renders it. `stop` closes the windows. Once the window is closed (Escape), the commands return
+nothing, and `start` opens a new window.
+
+- A command with a result (`get`, `window`, `list`, `resolve`, `pick`) returns a list of strings;
+  the others return nothing (`None`).
+- `json` returns the decoded JSON, a list with one element per prefix; `help` returns the text.
+- `set` raises `RuntimeError` (Python) or dies (Perl) with the message of glgrib when glgrib refuses
+  the options (nothing is changed); any other error does the same.
+- Strings are characters: Python `str`; in Perl, the arguments are encoded and the results decoded
+  as UTF-8 (`use utf8` for accented strings in a script).
 
 ```python
-import glGrib.glfw as g
+import glGrib.shell as g
 g.start ('--render.offscreen.on', '--field[0].path', 'share/glgrib/testdata/t850.grb')
 g.set ('--colorbar.on')
 g.snapshot ()
 print (g.get ('--field[0].palette'))
+view, = g.json ('--view')
+try:
+  g.set ('--view.fov', 'abc')
+except RuntimeError as e:
+  print (e)
 g.stop ()
 ```
 
 ```perl
-use glGrib::glfw;
-'glGrib::glfw'->start ('--render.offscreen.on', '--grid.on');
-'glGrib::glfw'->snapshot ();
-print join (' ', 'glGrib::glfw'->get ('--grid')), "\n";
-'glGrib::glfw'->stop ();
+use glGrib::shell;
+'glGrib::shell'->start ('--render.offscreen.on', '--grid.on');
+'glGrib::shell'->snapshot ();
+print join (' ', 'glGrib::shell'->get ('--grid')), "\n";
+my ($view) = 'glGrib::shell'->json ('--view');
+eval { 'glGrib::shell'->set ('--view.fov', 'abc') };
+print $@ if ($@);
+'glGrib::shell'->stop ();
 ```
 
-| Command | Python | Perl |
+`glGrib.glfw` and `glGrib::glfw`, the former names, are kept for one release with their former
+behaviour, and are deprecated:
+
+| Command | `glGrib.glfw` (Python) | `glGrib::glfw` (Perl) |
 |---|---|---|
-| `start`, `stop`, `set`, `snapshot`, `clone` | yes | yes |
+| `start`, `stop`, `set`, `snapshot`, `clone` | yes; `set` returns `None` | yes; `set` returns the message of a refused option |
 | `get`, `window` | yes (list) | yes (list) |
 | `json` | yes (string) | yes (list of one string) |
 | `help`, `sleep` | yes | no |
 | `list`, `resolve` | no | yes |
+| `close`, `clear`, `goto`, `pick` | no | no |
 
-The Perl/Tk interface `glgrib-tk` is built on the Perl module.
+The Perl/Tk interface `glgrib-tk` is built on the Perl module `glGrib::shell`.

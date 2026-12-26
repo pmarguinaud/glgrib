@@ -1,3 +1,5 @@
+usr/lib/*/perl5/*/glGrib/shell.pm
 usr/lib/*/perl5/*/glGrib/glfw.pm
-usr/lib/*/perl5/*/auto/glGrib/glfw/glfw.so
+usr/lib/*/perl5/*/auto/glGrib/shell/shell.so
+usr/share/man/man3/glGrib::shell.3pm
 usr/share/man/man3/glGrib::glfw.3pm

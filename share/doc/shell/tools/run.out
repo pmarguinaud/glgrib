@@ -1,4 +1,4 @@
-Work directory: /home/marguina/glgrib/tmp-study/shell/runs/glgrib-shell.XXXXXX
+Work directory: $TMPDIR/glgrib-shell.XXXXXX
 
 === Build the Python and Perl bindings in the work directory
 Python glGrib.glfw built
@@ -101,7 +101,7 @@ exit status 124 (killed by timeout: hang)
 === H7: synchronous mode (EGL), snapshot without Scene::update
 glGrib> set --colorbar.on --scene.title.on
 glGrib> snapshot
-glGrib> set --field[0].path /home/marguina/glgrib/study/share/glgrib/testdata/t850.grb
+glGrib> set --field[0].path $SRC/share/glgrib/testdata/t850.grb
 glGrib> snapshot
 exit status 0
 pixels that differ, shell snapshot vs command line (same options): 209
@@ -138,7 +138,7 @@ exit status 0
 === H11: set --field[0].path keeps the preferences of the previous field
 glGrib> get --field[0].palette.name --field[0].palette.min --field[0].palette.max
 --field[0].palette.name topo --field[0].palette.min 0 --field[0].palette.max 8000 
-glGrib> set --field[0].path /home/marguina/glgrib/study/share/glgrib/testdata/t850.grb
+glGrib> set --field[0].path $SRC/share/glgrib/testdata/t850.grb
 glGrib> get --field[0].palette.name --field[0].palette.min --field[0].palette.max
 --field[0].palette.name topo --field[0].palette.min 0 --field[0].palette.max 8000 
 exit status 0

@@ -256,7 +256,7 @@ out=$(probe 5 -- $I --field[0].user_pref.off --field[0].palette.name cold_hot --
 check "range of all the time steps at every frame" "255.56 338.03" \
       "$(echo "$out" | awk '{ for (i = 1; i < NF; i++) if ($i == "palette") print $(i+1), $(i+2) }' | sort -u)"
 check "range of the preferences kept (test interpolation)" "253.15 313.15" \
-      "$(probe 3 -- $I --field[0].palette.name cold_hot_temp --scene.interpolation.on --scene.interpolation.frames 1 \
+      "$(probe 3 -- $I --field[0].palette.name cold_hot --scene.interpolation.on --scene.interpolation.frames 1 \
          | awk '{ for (i = 1; i < NF; i++) if ($i == "palette") print $(i+1), $(i+2) }' | sort -u)"
 check "range given on the command line kept" "260.00 300.00" \
       "$(probe 3 -- $I --field[0].user_pref.off --field[0].palette.name cold_hot --field[0].palette.min 260 \

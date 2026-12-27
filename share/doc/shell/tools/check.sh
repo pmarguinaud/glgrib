@@ -209,7 +209,8 @@ g.stop ()" | head -1)"
 
 echo "## H11 : set --field[0].path and the preferences"
 out=$(shell "set --field[0].path $D/t850.grb\nget --field[0].palette.name --field[0].palette.min\n" egl --field[0].path $Z --shell.on)
-check "preferences of the new field" 1 "$(echo "$out" | grep -c -- '--field\[0\].palette.name default --field\[0\].palette.min 233.34')"
+# t850.grb (paramId 130) has the preferences of GRIB2 0/0/0 since fields-fixes (#47) : cold_hot from 253.15
+check "preferences of the new field" 1 "$(echo "$out" | grep -c -- '--field\[0\].palette.name cold_hot --field\[0\].palette.min 253.15')"
 out=$(shell "set --field[0].path $D/t850.grb\nget --field[0].palette.name --field[0].scale\n" egl --field[0].path $Z --field[0].palette.name cold_hot --field[0].scale 1.02 --shell.on)
 check "options given by the user are kept" 1 "$(echo "$out" | grep -c -- '--field\[0\].palette.name cold_hot --field\[0\].scale 1.02')"
 

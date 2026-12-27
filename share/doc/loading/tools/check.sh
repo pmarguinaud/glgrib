@@ -40,6 +40,7 @@ newrun ()
 }
 
 # Run glgrib off screen in $W/run; print the exit status and the "Cannot load field" message, if any
+# A field that cannot be loaded gives the exit status 1 since the shell fixes (#54, decision HD3)
 glgrib ()
 {
   newrun
@@ -55,19 +56,19 @@ images ()
 }
 
 echo "## L1 : slots and number of files"
-check "slot 1, one file"           "0 Cannot load field : Slot 1 needs 2 files, 1 given" \
+check "slot 1, one file"           "1 Cannot load field : Slot 1 needs 2 files, 1 given" \
       "$(glgrib --field[0].path $D/t850.grb --field[0].slot 1)"
-check "slot 0.5, one file"         "0 Cannot load field : Slot 0.5 needs 2 files, 1 given" \
+check "slot 0.5, one file"         "1 Cannot load field : Slot 0.5 needs 2 files, 1 given" \
       "$(glgrib --field[0].path $D/t850.grb --field[0].slot 0.5)"
-check "slot -1"                    "0 Cannot load field : Slot -1 is negative" \
+check "slot -1"                    "1 Cannot load field : Slot -1 is negative" \
       "$(glgrib --field[0].path $D/interp/01.grb --field[0].slot -1)"
-check "diff.on, one file"          "0 Cannot load field : Slot 0 with diff.on needs 2 files, 1 given" \
+check "diff.on, one file"          "1 Cannot load field : Slot 0 with diff.on needs 2 files, 1 given" \
       "$(glgrib --field[0].path $D/t850.grb --field[0].diff.on)"
-check "diff.on, two files, slot 1" "0 Cannot load field : Slot 1 with diff.on needs 3 files, 2 given" \
+check "diff.on, two files, slot 1" "1 Cannot load field : Slot 1 with diff.on needs 3 files, 2 given" \
       "$(glgrib --field[0].path $D/interp/01.grb $D/interp/36.grb --field[0].diff.on --field[0].slot 1)"
-check "vector, one file"           "0 Cannot load field : Slot 0 needs 2 files, 1 given" \
+check "vector, one file"           "1 Cannot load field : Slot 0 needs 2 files, 1 given" \
       "$(glgrib --field[0].path $D/interp/01.grb --field[0].type VECTOR)"
-check "vector, three files, slot 0.5" "0 Cannot load field : Slot 0.5 needs 4 files, 3 given" \
+check "vector, three files, slot 0.5" "1 Cannot load field : Slot 0.5 needs 4 files, 3 given" \
       "$(glgrib --field[0].path $D/interp/01.grb $D/interp/01.grb $D/interp/36.grb --field[0].type VECTOR --field[0].slot 0.5)"
 check "interpolation, fields of 2 and 1 slots" "0 " \
       "$(glgrib --field[0].path $D/interp/01.grb $D/interp/36.grb --field[1].path $D/t850.grb \
@@ -78,11 +79,11 @@ check "mpiview, slot 1"            "0 " \
                 --field[0].mpiview.on --field[0].mpiview.path $D/discrete/MYPROC.grb)"
 
 echo "## L2 : FA errors and leaks"
-check "FA article that does not exist" "0 Cannot load field : File does not contain NOT.A.FIELD" \
+check "FA article that does not exist" "1 Cannot load field : File does not contain NOT.A.FIELD" \
       "$(glgrib --field[0].path $D/fa/PGD.t479.fa%NOT.A.FIELD)"
-check "FA file without article"    "0 Cannot load field : An article is needed to read the FA file :" \
+check "FA file without article"    "1 Cannot load field : An article is needed to read the FA file :" \
       "$(glgrib --field[0].path $D/fa/PGD.t479.fa | sed -e 's/ [^ ]*%ARTICLE//')"
-check "FA article after a missing one" "0 " \
+check "FA article after a missing one" "1 " \
       "$(glgrib --field[0].path $D/fa/PGD.t479.fa%NOT.A.FIELD --field[1].path $D/fa/PGD.t479.fa%SFX.FRAC_SEA \
          | sed -e 's/Cannot load field : File does not contain NOT.A.FIELD//')"
 for ref in "$D/joachim_surf.grib%level" "$D/joachim_surf.grib%level=abc" "$D/joachim_surf.grib%shortName=\"zz\"" \
@@ -170,11 +171,11 @@ check "stepRange=18-24 unquoted"     "stepRange 18-24" "$(sel 'stepRange=18-24,s
 check "level=0 (integer) : first message" "stepRange 12" "$(sel 'level=0')"
 
 echo "## L9 : checks in the callers"
-check "u and v on different grids" "0 Cannot load field : Components u and v have different grids :," \
+check "u and v on different grids" "1 Cannot load field : Components u and v have different grids :," \
       "$(glgrib --field[0].path $D/interp/01.grb $D/t850.grb --field[0].type VECTOR)"
-check "diff of two grids : message" "0 Cannot load field : The two fields of the diff have different grids :," \
+check "diff of two grids : message" "1 Cannot load field : The two fields of the diff have different grids :," \
       "$(glgrib --field[0].path $D/t850.grb $D/glob01/lfpw_0_3_1_sfc_0_prmsl+0102.grib2 --field[0].diff.on)"
-check "interpolation of two grids : message" "0 Cannot load field : Slots 0 and 1 have different grids :," \
+check "interpolation of two grids : message" "1 Cannot load field : Slots 0 and 1 have different grids :," \
       "$(glgrib --field[0].path $D/t850.grb $D/glob01/lfpw_0_3_1_sfc_0_prmsl+0102.grib2 --field[0].slot 0.5)"
 # diff.on for vector fields : no longer rejected (decisions LP14 and FP10 : the difference of vectors
 # comes from fields-fixes)

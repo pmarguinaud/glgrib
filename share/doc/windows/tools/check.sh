@@ -242,8 +242,9 @@ w=$(win "Window #0") ; sleep 2
 keys $w g g g d Prior ; sleep 2
 keys $w d
 quit $w ; status w4.log > /dev/null
-check "G G G, D : scale 1.03" '--field[0].scale "1.03"' "$(opts snapshot_0000.png 'scale')"
-check "Page Up, D : scale kept, slot 1" '--field[0].scale "1.03" --field[0].slot "1"' "$(opts snapshot_0001.png 'scale|slot')"
+# The default field scale is 1.001 since opengl-fixes (#45) : 1.031 after G G G
+check "G G G, D : scale 1.031" '--field[0].scale "1.031"' "$(opts snapshot_0000.png 'scale')"
+check "Page Up, D : scale kept, slot 1" '--field[0].scale "1.031" --field[0].slot "1"' "$(opts snapshot_0001.png 'scale|slot')"
 cd $W
 
 echo "## W5 : shell thread"
@@ -338,8 +339,9 @@ keys $w ctrl+Up d ; waitfile snapshot_0001.png
 quit $w ; status x3.log > /dev/null
 check "Alt-Up Alt-Up Alt-Left : light at 10N 5W, view unchanged" \
       '--scene.light.on --scene.light.lon "-5" --scene.light.lat "10"' "$(opts snapshot_0000.png 'light|view')"
+# Order of the options in the merged tree : view before scene
 check "Ctrl-Up : camera pitch 1, light unchanged" \
-      '--scene.light.on --scene.light.lon "-5" --scene.light.lat "10" --view.pitch "1"' "$(opts snapshot_0001.png 'light|view')"
+      '--view.pitch "1" --scene.light.on --scene.light.lon "-5" --scene.light.lat "10"' "$(opts snapshot_0001.png 'light|view')"
 cd $W
 
 echo "## WP15 : scroll up zooms in"
@@ -513,14 +515,21 @@ printf 'snapshot\nclone\nsleep 2\nclear\nsleep 1\nsnapshot\nsleep 1\n' > l3.txt
 TMO=60 gl l3.out l3.log $Z --shell.on --shell.script l3.txt
 status l3.log > /dev/null
 check "shell snapshot, clone, clear : no OpenGL call without a context" none "$(noctx l3.out)"
-# Errors : window created, scene setup fails
+# Errors : window created, scene setup fails. Since the merge with the other fix PRs the field
+# error comes before any OpenGL object is created : glnoctx writes no report (no OpenGL call)
+noctx0 ()
+{
+  local r=$(noctx $1)
+  [ "$r" == "no report" ] && r=none
+  echo $r
+}
 gl l4.out l4.log --coast.on --field[0].path nonexistent.grb --field[0].fatal.on
-check "GLFW window, field error : status 1, no OpenGL call without a context" "1 none" "$(status l4.log) $(noctx l4.out)"
+check "GLFW window, field error : status 1, no OpenGL call without a context" "1 none" "$(status l4.log) $(noctx0 l4.out)"
 gl l5.out l5.log --render.offscreen.on --coast.on --field[0].path nonexistent.grb --field[0].fatal.on
-check "GLFW offscreen, field error : status 1, no OpenGL call without a context" "1 none" "$(status l5.log) $(noctx l5.out)"
+check "GLFW offscreen, field error : status 1, no OpenGL call without a context" "1 none" "$(status l5.log) $(noctx0 l5.out)"
 GLNOCTX_OUT=$PWD/l6.out LD_PRELOAD=$W/glnoctx.so egl --render.offscreen.on --coast.on --field[0].path nonexistent.grb --field[0].fatal.on > l6.log 2>&1
 st=$?
-check "EGL, field error : status 1, no OpenGL call without a context" "1 none" "$st $(noctx l6.out)"
+check "EGL, field error : status 1, no OpenGL call without a context" "1 none" "$st $(noctx0 l6.out)"
 # EGL : the context is released before it is destroyed
 GLNOCTX_OUT=$PWD/l7.out LD_PRELOAD=$W/glnoctx.so egl --render.offscreen.on --render.offscreen.frames 3 $Z > l7.log 2>&1
 check "EGL, 3 frames : no OpenGL call without a context, programs deleted" "none yes" \

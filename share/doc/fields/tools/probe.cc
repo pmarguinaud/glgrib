@@ -113,7 +113,7 @@ void load (glGrib::Loader * ld, float slot, bool diff, const std::vector<std::st
   glGrib::OptionsGeometry og;
   glGrib::FieldMetadata meta;
   glGrib::BufferPtr<float> data;
-  ld->load (&data, path, og, slot, &meta, 1, 0, diff);
+  ld->load (&data, glGrib::Loader::Request (path, slot).setDiff (diff), og, &meta);
   const int n = data->size ();
   int nmis = 0, nzero = 0;
   for (int i = 0; i < n; i++)

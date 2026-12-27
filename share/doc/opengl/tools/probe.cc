@@ -273,9 +273,11 @@ void container (const std::string & dir)
   glGrib::Container * c = glGrib::Container::create (file);
   c->buildIndex ();
   std::cout << "Container " << file << " : index built, hasExt (x) = " << c->hasExt ("x") << std::endl;
-  std::cout << "getNextExt (x) ..." << std::endl;
-  const std::string & n = c->getNextExt ("x");
-  std::cout << "getNextExt (x) = '" << n << "'" << std::endl;
+  // getNextExt was replaced by size and getExt (PR #46) : the first message, if any
+  std::cout << "size () ..." << std::endl;
+  const size_t size = c->size ();
+  const std::string n = size > 0 ? c->getExt (0) : "";
+  std::cout << "size () = " << size << ", first = '" << n << "'" << std::endl;
   delete c;
 }
 

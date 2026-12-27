@@ -82,7 +82,8 @@ out=$(cd $W && $G/bin/glgrib --render.backend egl --render.offscreen.on --field[
 check "goto max on the SST : not the missing point 83.6 N 330 E" "--view.lat -21.999998 --view.lon 123 " "$out"
 (cd $W && $G/bin/glgrib --render.backend egl --render.offscreen.on --field[0].path $D/sst.grib $NP \
    --field[0].no_value_pointer.on --shell.on --shell.script $W/gotomax.cmd > /dev/null 2>&1)
-check "goto max with no_value_pointer.on : no crash" 0 "$?"
+# "goto: the field keeps no values" is a failed command : exit status 1 since the shell fixes (#54, HD3)
+check "goto max with no_value_pointer.on : no crash" 1 "$?"
 check "cursor : 'missing' and %8.6g (code)" 2 \
   "$(grep -c -e '" %8s", "missing"' -e '" %8.6g"' $G/src/glGrib/Window.cc)"
 
@@ -220,17 +221,19 @@ do
   check "mpiview.on on $t : warning" "Warning: mpiview.on is not supported by $t fields; ignored" \
     "$($P pref --user_pref.off --type $t $F --mpiview.on 2>&1 | grep Warning)"
 done
+# Only the warnings of unsupported options : the height in K has its own warning since landscape-fixes (#51, Q10)
 check "no warning for SCALAR with geometry.height.on and mpiview.on" 0 \
-  "$($P pref --user_pref.off --path $TT --geometry.height.on --mpiview.on 2>&1 | grep -c Warning)"
+  "$($P pref --user_pref.off --path $TT --geometry.height.on --mpiview.on 2>&1 | grep -c 'Warning: .* not supported')"
 
 echo "## FP12 : sign of a difference in the help, difference in the title"
 check "help of --field[].diff.on gives the sign" 1 \
   "$($G/bin/glgrib --help-long --field[0].diff 2>&1 | grep -c 'path\[slot\] - path\[slot+1\] : first path minus second')"
 TD="--field[0].diff.on --field[0].path $D/interp/01.grb $D/interp/36.grb --field[0].scale 1.01 --view.lon 2 --view.lat 46.7 --view.fov 5 $NP --scene.title.on"
+# GRIB fields are named by their shortName since loading-fixes (#46, LP13 (a)) : t, not 0/0/0
 render title_auto $TD
-render title_text $TD --scene.title.text "  0/  0/  0 (difference)"
+render title_text $TD --scene.title.text "t (difference)"
 render title_nodiff --field[0].path $D/interp/01.grb --field[0].scale 1.01 --view.lon 2 --view.lat 46.7 --view.fov 5 $NP --scene.title.on
-render title_nodiff_text --field[0].path $D/interp/01.grb --field[0].scale 1.01 --view.lon 2 --view.lat 46.7 --view.fov 5 $NP --scene.title.on --scene.title.text "  0/  0/  0"
+render title_nodiff_text --field[0].path $D/interp/01.grb --field[0].scale 1.01 --view.lon 2 --view.lat 46.7 --view.fov 5 $NP --scene.title.on --scene.title.text "t"
 check "title of a difference : NAME (difference)" same "$(ndiff title_auto title_text)"
 check "title of a field : NAME" same "$(ndiff title_nodiff title_nodiff_text)"
 
@@ -239,9 +242,10 @@ H3=$W/home3 H4=$W/home4 H5=$W/home5
 mkdir -p $H3 $H4/.glGribrc $H5/.glGribrc
 check "installed glGrib.db : 8 paramId entries, palette options only" "8|0" \
   "$(sqlite3 $DB 'SELECT COUNT(*) FROM PARAMID2OPTIONS;')|$(sqlite3 $DB 'SELECT options FROM PARAMID2OPTIONS;' | tr ' ' '\n' | grep '^--' | grep -vc '^--palette\.')"
-check "GRIB1 t850 (paramId 130) : palette of GRIB2 0/0/0" "type=SCALAR palette=cold_hot_temp min=253.15 max=313.15" \
+# cold_hot_temp is cold_hot in glGrib.db since the palette fixes (#40, decision P4)
+check "GRIB1 t850 (paramId 130) : palette of GRIB2 0/0/0" "type=SCALAR palette=cold_hot min=253.15 max=313.15" \
   "$(cd $W && HOME=$H3 $P pref --path $D/t850.grib | cut -d' ' -f1-4)"
-check "GRIB1 2 m temperature (paramId 167) : same palette" "palette=cold_hot_temp" \
+check "GRIB1 2 m temperature (paramId 167) : same palette" "palette=cold_hot" \
   "$(cd $W && HOME=$H3 $P pref --path $D/2m_temperature.grib | cut -d' ' -f2)"
 check "GRIB1 z500 (paramId 129, no entry) : default palette" "palette=default" \
   "$(cd $W && HOME=$H3 $P pref --path $D/z500.grb | cut -d' ' -f2)"

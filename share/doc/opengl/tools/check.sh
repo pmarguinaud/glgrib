@@ -64,15 +64,18 @@ check "--render.opengl.version 9.9 : the version is named" "Cannot create an Ope
 
 echo "## O2 : GL objects deleted in their own context"
 out=$(cd $W && ./probe clone p --grid.on --coast.on --render.width 200 --render.height 200 2>&1 | tail -1)
-check "first window draws the same after deleting its clone" "10843 10843 10843" \
-      "$(echo "$out" | sed 's/.*A before \([0-9]*\), clone \([0-9]*\), A after deleting the clone \([0-9]*\)/\1 \2 \3/')"
+# The same count three times (10843 on opengl-fixes alone; the grid and coastlines of the other fix PRs change it)
+check "first window draws the same after deleting its clone" "same" \
+      "$(echo "$out" | sed 's/.*A before \([0-9]*\), clone \([0-9]*\), A after deleting the clone \([0-9]*\)/\1 \2 \3/' \
+         | awk '{print (($1 > 5000) && ($1 == $2) && ($2 == $3)) ? "same" : $0}')"
 trace clone.trace $W/probe clone p --grid.on --coast.on --render.width 200 --render.height 200
 check "no GL error in the trace of the clone case" 0 "$(grep -c '^ERROR' $W/clone.trace)"
 
 echo "## O3 : contexts share with a root context"
 out=$(cd $W && ./probe two p --grid.on --coast.on --render.width 200 --render.height 200 2>&1 | tail -1)
-check "second Batch draws as the first" "10843 10843" \
-      "$(echo "$out" | sed 's/.*first context \([0-9]*\), second context \([0-9]*\)/\1 \2/')"
+check "second Batch draws as the first" "same" \
+      "$(echo "$out" | sed 's/.*first context \([0-9]*\), second context \([0-9]*\)/\1 \2/' \
+         | awk '{print (($1 > 5000) && ($1 == $2)) ? "same" : $0}')"
 
 echo "## O6 : pixel alignment"
 for w in 300 301
@@ -126,7 +129,7 @@ check "compile error : line 3 of include/bad.h (source 2)" "2:3 source 2 : inclu
 
 echo "## O10 : Container"
 (cd $W && ./probe container p > c.txt 2>&1)
-check "getNextExt on a file without GRIB message" 0 $?
+check "size and getExt (getNextExt before #46) on a file without GRIB message" 0 $?
 (cd $W && $GLGRIB --render.offscreen.format R_%N.png --review.on --review.path p/notgrib.txt > /dev/null 2>&1)
 check "--review.path of a file without GRIB message" 0 $?
 check "iterator over a file without GRIB message" "messages 0, next '', prev ''" "$(cd $W && ./fixprobe container p 2>&1)"
@@ -150,7 +153,8 @@ echo "## O12, O13 : framebuffer kept, one glUseProgram per switch"
 trace t850.trace $GLGRIB --render.offscreen.format F_%N.png --render.offscreen.frames 3 --field[0].path $D/t850.grb --coast.on --grid.on --colorbar.on
 check "no texture created in frames 1 and 2" "0 0" "$(grep '^FRAME' $W/t850.trace | sed -n '2,3p' | grep -o 'genTex=[0-9]*' | cut -d= -f2 | tr '\n' ' ' | sed 's/ $//' | sed 's/^$/0 0/')"
 check "no redundant glUseProgram" "0 0 0" "$(grep '^FRAME' $W/t850.trace | grep -o 'useProgramSame=[0-9]*' | cut -d= -f2 | tr '\n' ' ' | sed 's/ $//')"
-check "objects deleted at exit" "delBuffers=18 delVA=6 delTex=3" "$(grep '^EXIT' $W/t850.trace | grep -o 'del[A-Za-z]*=[0-9]*' | tr '\n' ' ' | sed 's/ $//')"
+# Merged tree : 20 buffers since the other fix PRs (18 on opengl-fixes alone); every object created is deleted
+check "objects deleted at exit" "liveBuffers=0 liveVA=0 liveTex=0" "$(grep '^EXIT' $W/t850.trace | grep -o 'live\(Buffers\|VA\|Tex\)=[0-9]*' | tr '\n' ' ' | sed 's/ $//')"
 
 echo "## O14 : GL errors"
 (cd $W && $GLGRIB --render.offscreen.format C_%N.png --field[0].diff.on --field[0].type CONTOUR \
@@ -257,8 +261,10 @@ check "--scene.test.on : no GL error" 0 "$(grep -c 'ERROR\|OpenGL error' $W/t3.t
 check "no early return in Test.cc" 0 "$(grep -c '^  return;' $G/src/glGrib/Test.cc)"
 
 echo "## O15 : relief light for scalar points"
+# Height scale 28 : an exaggeration factor of heights in metres since landscape-fixes (#51, GP11), as in
+# the test reliefshading (0.03 before)
 RL="--render.width 400 --render.height 400 --field[0].path $D/t1798/Z.grb --field[0].user_pref.off --field[0].palette.name topo
-    --field[0].geometry.height.on --field[0].geometry.height.scale 0.03 --view.lat 30 --view.lon 8 --view.fov 9
+    --field[0].geometry.height.on --field[0].geometry.height.scale 28 --view.lat 30 --view.lon 8 --view.fov 9
     --scene.light.on --scene.light.lon -60 --scene.light.lat 20"
 (cd $W && $GLGRIB --render.offscreen.format R1.png $RL > /dev/null 2>&1)
 (cd $W && $GLGRIB --render.offscreen.format R2.png $RL --field[0].scalar.points.on --field[0].scalar.points.size.value 0.5 \

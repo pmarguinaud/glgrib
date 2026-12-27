@@ -83,7 +83,10 @@ void container (const std::string & dir)
   int n = 0;
   for (auto it = c->begin (); it != c->end (); ++it)
     n++;
-  std::cout << "messages " << n << ", next '" << c->getNextExt ("") << "', prev '" << c->getPrevExt ("") << "'" << std::endl;
+  // getNextExt and getPrevExt were replaced by size and getExt (PR #46) : first and last messages
+  const size_t size = c->size ();
+  std::cout << "messages " << n << ", next '" << (size > 0 ? c->getExt (0) : "")
+            << "', prev '" << (size > 0 ? c->getExt (size - 1) : "") << "'" << std::endl;
   glGrib::Container::clear ();
 }
 

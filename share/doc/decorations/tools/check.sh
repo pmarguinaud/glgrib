@@ -204,7 +204,8 @@ S=$G/src/glGrib
 check "GRID.vs, FRAME.vs : no do_alpha"          0 "$(cat $S/shaders/src/GRID.vs $S/shaders/src/FRAME.vs | grep -c do_alpha)"
 check "GRID.fs : no frag_resolution"             0 "$(grep -c frag_resolution $S/shaders/src/GRID.fs $S/Grid.cc | awk -F: '{n += $2} END {print n}')"
 check "Ticks.cc : no clamp of lines.kind"        0 "$(grep -c 'std::min (1, std::max (0' $S/Ticks.cc)"
-check "updateDate checks meta.size ()"           1 "$(sed -n '/^void Scene::updateDate/,/^}/p' $S/Scene.cc | grep -c 'meta.size () >= 1')"
+# Since animation-fixes (#48), updateDate takes the date from Scene::getDate, which checks meta.size ()
+check "updateDate checks meta.size ()"           1 "$(sed -n '/^const OptionDate \* Scene::getDate/,/^}/p' $S/Scene.cc | grep -c 'meta.size () >= 1')"
 printf 'get --grid.color --mapscale.color1 --scene.image.path\nclose\n' > $W/get.cmd
 mkdir -p $W/get
 (cd $W/get && timeout 60 $G/bin/glgrib --render.backend egl --render.offscreen.on --grid.color red \

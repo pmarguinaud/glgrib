@@ -47,3 +47,83 @@
     --land.layers[1].path share/glgrib/coastlines/shp/GSHHS_i_L2.shp 
     --view.fov 5 --view.lat 44.5394 --view.lon 27.5924 --render.width 1200 
 ```
+## Coastlines restricted to a lat/lon domain (France, with lakes) -- coast_domain
+![](samples/coast_domain/TEST_0000.png)
+
+```
+    --landscape.on --landscape.scale 0.999 --landscape.color white 
+    --grid.on --grid.color grey --coast.on --coast.lakes.on 
+    --coast.lines.color black --coast.lines.lonmin -5 --coast.lines.lonmax 
+    10 --coast.lines.latmin 41 --coast.lines.latmax 52 --view.lon 2.5 
+    --view.lat 46.5 --view.fov 3.5 
+```
+## Coastlines of a shapefile in a lat/lon domain across 180 degrees -- coast_domain180
+![](samples/coast_domain180/TEST_0000.png)
+
+```
+    --landscape.on --landscape.scale 0.999 --landscape.color white 
+    --grid.on --grid.color grey --coast.on --coast.lines.color black 
+    --coast.lines.format shapeline --coast.lines.path 
+    share/glgrib/coastlines/shp/GSHHS_h_L1.shp --coast.lines.lonmin 165 
+    --coast.lines.lonmax 185 --coast.lines.latmin -48 --coast.lines.latmax 
+    -33 --view.lon 178 --view.lat -40 --view.fov 9 
+```
+## Coastlines and borders fitted to a Lambert field (AROME 2.5 km) -- coast_fit
+![](samples/coast_fit/TEST_0000.png)
+
+```
+    --field[0].path share/glgrib/testdata/aro2.5/SURFTEMPERATURE.grb 
+    --field[0].palette.name cold_hot --field[0].scale 1.001 --landscape.on 
+    --landscape.scale 0.999 --landscape.color white --coast.on 
+    --coast.lines.color black --coast.lines.path 
+    share/glgrib/coastlines/gshhg/GSHHS_bin/gshhs_h.b --coast.lines.fit.on 
+    --border.on --border.lines.color red --border.lines.fit.on --view.lon 
+    2 --view.lat 46.7 --view.fov 6.5 --render.width 1200 
+```
+## Coasts, borders, rivers fitted to a lat/lon field, no margin -- coast_fit_latlon
+![](samples/coast_fit_latlon/TEST_0000.png)
+
+```
+    --field[0].path 
+    share/glgrib/testdata/eurat01/lfpw_0_0_0_pl_1000_t.grib2 
+    --field[0].palette.name cold_hot --field[0].scale 1.001 --landscape.on 
+    --landscape.scale 0.999 --landscape.color white --coast.on 
+    --coast.lines.color black --coast.lines.fit.on 
+    --coast.lines.fit.margin 0 --border.on --border.lines.color red 
+    --border.lines.fit.on --border.lines.fit.margin 0 --rivers.on 
+    --rivers.lines.color blue --rivers.lines.fit.on 
+    --rivers.lines.fit.margin 0 --view.lon 5 --view.lat 47 --view.fov 14 
+    --render.width 1200 
+```
+## Coasts, borders, rivers, resolution auto : globe (l) -- coast_auto_globe
+![](samples/coast_auto_globe/TEST_0000.png)
+
+```
+    --landscape.on --landscape.scale 0.999 --landscape.color white 
+    --coast.on --coast.lines.color black --coast.lines.resolution auto 
+    --border.on --border.lines.color red --border.lines.resolution auto 
+    --rivers.on --rivers.lines.color blue --rivers.lines.resolution auto 
+    --view.lon 10 --view.lat 45 --view.fov 20 --render.width 1200 
+```
+## Coasts, borders, rivers, resolution auto : lat/lon, regional (i) -- coast_auto_latlon
+![](samples/coast_auto_latlon/TEST_0000.png)
+
+```
+    --landscape.on --landscape.scale 0.999 --landscape.color white 
+    --coast.on --coast.lines.color black --coast.lines.resolution auto 
+    --border.on --border.lines.color red --border.lines.resolution auto 
+    --rivers.on --rivers.lines.color blue --rivers.lines.resolution auto 
+    --view.projection LATLON --view.lon 12 --view.lat 43 --view.fov 2.5 
+    --render.width 1200 
+```
+## Coasts, borders, rivers, resolution auto : local (f, view box) -- coast_auto_local
+![](samples/coast_auto_local/TEST_0000.png)
+
+```
+    --landscape.on --landscape.scale 0.999 --landscape.color white 
+    --coast.on --coast.lines.color black --coast.lines.resolution auto 
+    --border.on --border.lines.color red --border.lines.resolution auto 
+    --rivers.on --rivers.lines.color blue --rivers.lines.resolution auto 
+    --coast.lakes.on --view.lon -2.85 --view.lat 47.58 --view.fov 0.15 
+    --render.width 1200 
+```

@@ -35,8 +35,8 @@
 ```
     --landscape.on --field[0].type ISOFILL --field[0].user_pref.off 
     --field[0].path share/glgrib/testdata/aro_guyane/SURFTEMPERATURE.grb 
-    --field[0].palette.name cold_hot --field[0].scale 1.01 --view.lat 
-    5 --view.lon -52 --view.fov 2 --coast.on --grid.on --colorbar.on 
+    --field[0].palette.name cold_hot --field[0].scale 1.01 --view.lat 5 
+    --view.lon -52 --view.fov 2 --coast.on --grid.on --colorbar.on 
     --render.width 1200 --coast.lines.scale 1.02 --coast.lines.color black 
 ```
 ## Isofill latlon -- isofilllatlon

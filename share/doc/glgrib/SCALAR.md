@@ -12,8 +12,8 @@
 ```
     --landscape.on --field[0].user_pref.off --field[0].path 
     share/glgrib/testdata/aro_guyane/SURFTEMPERATURE.grb 
-    --field[0].palette.name cold_hot --field[0].scale 1.01 --view.lat 
-    5 --view.lon -51 --view.fov 3 --coast.on --grid.on 
+    --field[0].palette.name cold_hot --field[0].scale 1.01 --view.lat 5 
+    --view.lon -51 --view.fov 3 --coast.on --grid.on 
 ```
 ## Scalar field on octahedral grid -- gauss_octahedral
 ![](samples/gauss_octahedral/TEST_0000.png)

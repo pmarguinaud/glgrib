@@ -44,8 +44,8 @@
     share/glgrib/testdata/t1198c2.2/SURFNEBUL.MOYENN.grb --field[2].path 
     share/glgrib/testdata/t1198c2.2/SURFNEBUL.HAUTE.grb --field[0].scale 
     1.03 --field[1].scale 1.04 --field[2].scale 1.05 
-    --field[0].palette.name cloud --field[1].palette.name cloud 
-    --field[2].palette.name cloud --field[3].path 
+    --field[0].palette.name cloud_auto --field[1].palette.name cloud_auto 
+    --field[2].palette.name cloud_auto --field[3].path 
     share/glgrib/testdata/t1198c2.2/Z.grb --field[3].type CONTOUR 
     --field[3].scale 1.06 --field[3].palette.colors black 
 ```

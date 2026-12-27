@@ -232,8 +232,8 @@ Running the tests : [./share/doc/glgrib/TESTING.md](./share/doc/glgrib/TESTING.m
     green --field[0].scalar.discrete.missing_color black 
     --field[0].palette.colors #00000000 --field[1].path 
     share/glgrib/testdata/discrete/SURFTEMPERATURE.grb --field[1]-{ 
-    --palette.max 313.15 --palette.min 253.15 --palette.name cold_hot 
-    }- --view.lat 36 --view.lon -15 
+    --palette.max 313.15 --palette.min 253.15 --palette.name cold_hot }- 
+    --view.lat 36 --view.lon -15 
 ```
 # [Land ...](./share/doc/glgrib/LAND.md)
 ## Display land surface -- land

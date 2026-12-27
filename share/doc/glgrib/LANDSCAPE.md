@@ -20,6 +20,6 @@
 ```
     --landscape.on --landscape.grid.path 
     ./share/glgrib/testdata/t479/Z.grb --landscape.geometry.height.on 
-    --landscape.geometry.height.scale 0.2 --landscape.geometry.height.path 
+    --landscape.geometry.height.scale 200 --landscape.geometry.height.path 
     ./share/glgrib/testdata/t479/Z.grb --landscape.flat.off 
 ```

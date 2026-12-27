@@ -1,0 +1,149 @@
+
+### Machine
+GL_RENDERER          Mesa Intel(R) Graphics (MTL)
+GL_MAX_TEXTURE_SIZE  16384
+GL_UNPACK_ALIGNMENT  4
+ 22:55:35 up 14:44,  2 users,  load average: 3.05, 0.79, 0.42
+
+### G1 : RGB images whose width is not a multiple of 4
+even2000 : exit status 0, 0.42 s, peak RSS 106728 kB
+odd2001 : exit status 0, 0.43 s, peak RSS 106808 kB
+    pixels that differ : 461573 of 640000, max difference 253
+odd7999 : exit status 139, 1.20 s, peak RSS 298144 kB
+    Command terminated by signal 11
+tile5995 : exit status 139, 1.64 s, peak RSS 571072 kB
+    Command terminated by signal 11
+    black.png                                                                                     640 x   480  row of   1920 bytes, aligned
+    WebMercator_00006_00021_00028_00026_00035.GEOGRAPHICALGRIDSYSTEMS.MAPS.png                   2048 x  1536  row of   6144 bytes, aligned
+    WebMercator_00006_00021_00028_00026_00035.GEOGRAPHICALGRIDSYSTEMS.MAPS.SCAN-EXPRESS.STANDARD.png   2048 x  1536  row of   6144 bytes, aligned
+    WebMercator_00006_00021_00028_00026_00035.GEOGRAPHICALGRIDSYSTEMS.PLANIGN.png                2048 x  1536  row of   6144 bytes, aligned
+    WebMercator_00006_00021_00028_00037_00035.ORTHOIMAGERY.ORTHOPHOTOS.png                       2048 x  4352  row of   6144 bytes, aligned
+    white.png                                                                                     640 x   480  row of   1920 bytes, aligned
+    Whole_world_-_land_and_oceans_08000.png                                                      8000 x  4000  row of  24000 bytes, aligned
+    Whole_world_-_land_and_oceans_12000.png                                                     12000 x  6000  row of  36000 bytes, aligned
+    Whole_world_-_land_and_oceans_16000.png                                                     16000 x  8000  row of  48000 bytes, aligned
+    Whole_world_-_land_and_oceans_24000+000+090.png                                              6000 x 12000  row of  18000 bytes, aligned
+    Whole_world_-_land_and_oceans_24000-090-000.png                                              6016 x 12000  row of  18048 bytes, aligned
+    Whole_world_-_land_and_oceans_24000+090+180.png                                              6000 x 12000  row of  18000 bytes, aligned
+    Whole_world_-_land_and_oceans_24000-180-090.png                                              5995 x 12000  row of  17985 bytes, NOT a multiple of 4
+    black.bmp                                                                                     640 x   480  row of   1920 bytes, aligned
+    WebMercator_00006_00021_00028_00026_00035.GEOGRAPHICALGRIDSYSTEMS.MAPS.bmp                   2048 x  1536  row of   6144 bytes, aligned
+    WebMercator_00006_00021_00028_00026_00035.GEOGRAPHICALGRIDSYSTEMS.MAPS.SCAN-EXPRESS.STANDARD.bmp   2048 x  1536  row of   6144 bytes, aligned
+    WebMercator_00006_00021_00028_00026_00035.GEOGRAPHICALGRIDSYSTEMS.PLANIGN.bmp                2048 x  1536  row of   6144 bytes, aligned
+    white.bmp                                                                                     640 x   480  row of   1920 bytes, aligned
+
+### G2 : landscape.flat.on has no effect
+flat_off : exit status 0, 0.96 s, peak RSS 308824 kB
+flat_on : exit status 0, 1.20 s, peak RSS 309392 kB
+    pixels that differ : 0 of 640000, max difference 0
+
+### G3 : relief in plane projections
+relief_LATLON : exit status 0, 1.01 s, peak RSS 308756 kB
+norelief_LATLON : exit status 0, 1.12 s, peak RSS 308696 kB
+    pixels that differ : 583071 of 640000, max difference 243
+relief_POLAR_NORTH : exit status 0, 1.15 s, peak RSS 308364 kB
+norelief_POLAR_NORTH : exit status 0, 0.87 s, peak RSS 309240 kB
+    pixels that differ : 594353 of 640000, max difference 245
+
+### G4 : hole at the poles (first row of the grid)
+pole_default_89 : exit status 0, 0.18 s, peak RSS 104600 kB
+pole_default_88.5 : exit status 0, 0.24 s, peak RSS 104220 kB
+    default grid : 80.0 pixels per degree, landscape ends at 89.72 N
+pole_t479_89 : exit status 0, 0.38 s, peak RSS 114248 kB
+pole_t479_88.5 : exit status 0, 0.30 s, peak RSS 114580 kB
+    t479 grid : 80.0 pixels per degree, landscape ends at 89.71 N
+    Gaussian grid of 500 latitudes : first latitude 89.725 N, hole of radius 0.275 deg = 31 km
+    Gaussian grid of 480 latitudes : first latitude 89.713 N, hole of radius 0.287 deg = 32 km
+
+### G5 : texture edges (GL_REPEAT)
+small : exit status 0, 0.23 s, peak RSS 104728 kB
+    left edge (column 2, row 500) : [129, 0, 125]  expected red [255, 0, 0]
+    right edge (column 797, row 500) : [125, 0, 129]  expected blue [0, 0, 255]
+
+### G6 : no mipmaps (minification aliasing)
+alias1 : exit status 0, 1.13 s, peak RSS 298704 kB
+alias4 : exit status 0, 1.94 s, peak RSS 298164 kB
+alias16 : exit status 0, 2.97 s, peak RSS 954692 kB
+alias16_4 : exit status 0, 3.22 s, peak RSS 954720 kB
+prefilt : exit status 0, 0.28 s, peak RSS 106688 kB
+    8000 x 4000 image            RMS difference with a 4x4 supersampled render : 4.92, pixels off by more than 16 : 2.4 %
+    16000 x 8000 image           RMS difference with a 4x4 supersampled render : 6.53, pixels off by more than 16 : 4.3 %
+    2000 x 1000 image, filtered  RMS difference with a 4x4 supersampled render : 3.12, pixels off by more than 16 : 0.9 %
+
+### G7 : cost of the image
+    black.bmp                                                                     640 x   480  decode  0.00 s  upload  0.01 s  buffer    0 MB  peak RSS of decoding    1 MB  texture (RGBA8 in GPU memory)    1 MB
+    WebMercator_00006_00021_00028_00026_00035.GEOGRAPHICALGRIDSYSTEMS.PLANIGN.png  2048 x  1536  decode  0.06 s  upload  0.02 s  buffer    9 MB  peak RSS of decoding   21 MB  texture (RGBA8 in GPU memory)   12 MB
+    WebMercator_00006_00021_00028_00037_00035.ORTHOIMAGERY.ORTHOPHOTOS.png       2048 x  4352  decode  0.15 s  upload  0.03 s  buffer   25 MB  peak RSS of decoding   60 MB  texture (RGBA8 in GPU memory)   34 MB
+    Whole_world_-_land_and_oceans_08000.png                                      8000 x  4000  decode  0.48 s  upload  0.09 s  buffer   91 MB  peak RSS of decoding  214 MB  texture (RGBA8 in GPU memory)  122 MB
+    Whole_world_-_land_and_oceans_12000.png                                     12000 x  6000  decode  1.23 s  upload  0.34 s  buffer  205 MB  peak RSS of decoding  481 MB  texture (RGBA8 in GPU memory)  274 MB
+    Whole_world_-_land_and_oceans_16000.png                                     16000 x  8000  decode  2.18 s  upload  0.66 s  buffer  366 MB  peak RSS of decoding  854 MB  texture (RGBA8 in GPU memory)  488 MB
+    08000.png, prototype reader (RGB rows read in place)                         8000 x  4000  decode  0.47 s  upload  0.18 s  buffer   91 MB  peak RSS of decoding   92 MB  texture (RGBA8 in GPU memory)  122 MB
+    same image in JPEG (quality 92, 4830561 bytes) : djpeg in 0.11 s
+    Start of glgrib, one frame (best of 3) :
+      []                                                       0.15 s, peak RSS   84 MB
+      [--landscape.on]                                         0.86 s, peak RSS  291 MB
+      [--landscape.on --landscape.color #0b0b40]               0.17 s, peak RSS  101 MB
+      [--landscape.on --landscape.path landscape/black.bmp]    0.21 s, peak RSS  101 MB
+    default grid, number_of_latitudes 500 : 318692 points
+    default grid, number_of_latitudes 250 :  79758 points
+    default grid, number_of_latitudes 100 :  12810 points
+    Tests of runtest.pl that read each image :
+        70 Whole_world_-_land_and_oceans_08000.png (default)
+        11 white.bmp
+        11 (none: --landscape.color)
+         6 black.bmp
+         1 white.png
+         1 ""
+         1 WebMercator_00006_00021_00028_00037_00035.ORTHOIMAGERY.ORTHOPHOTOS.png
+         1 black.png
+
+### G8 : missing checks
+nopath : exit status 139, 0.65 s, peak RSS 298440 kB
+    Command terminated by signal 11
+nogrid : exit status 134, 0.78 s, peak RSS 298452 kB
+    terminate called after throwing an instance of 'std::runtime_error'
+      what():  Landscape and height have different geometries
+short : exit status 134, 0.11 s, peak RSS 81020 kB
+    terminate called after throwing an instance of 'std::out_of_range'
+      what():  basic_string::substr: __pos (which is 18446744073709551613) > this->size() (which is 1)
+upper : exit status 134, 0.11 s, peak RSS 80796 kB
+    terminate called after throwing an instance of 'std::runtime_error'
+      what():  Unknown image format :$TMPDIR/landscape/tmp/glgrib-landscape.2049/WHITE.PNG
+jpeg : exit status 134, 0.07 s, peak RSS 81324 kB
+    terminate called after throwing an instance of 'std::runtime_error'
+      what():  Unknown image format :$SRC/share/glgrib/landscape/Whole_world_-_land_and_oceans_24000.jpg
+bmp32 : exit status 0, 0.28 s, peak RSS 106648 kB
+wmname : exit status 0, 0.89 s, peak RSS 298308 kB
+    bmp32  : 86963 distinct colours in the centre of the globe, mean [93.0, 93.0, 93.0]
+    wmname : 7 distinct colours in the centre of the globe, mean [117.0, 112.0, 124.0]
+
+### G10 : data files
+366M	$SRC/share/glgrib/landscape/
+        921654  black.bmp
+           330  black.png
+       9437322  WebMercator_00006_00021_00028_00026_00035.GEOGRAPHICALGRIDSYSTEMS.MAPS.bmp
+       4947259  WebMercator_00006_00021_00028_00026_00035.GEOGRAPHICALGRIDSYSTEMS.MAPS.png
+       9437322  WebMercator_00006_00021_00028_00026_00035.GEOGRAPHICALGRIDSYSTEMS.MAPS.SCAN-EXPRESS.STANDARD.bmp
+       3206144  WebMercator_00006_00021_00028_00026_00035.GEOGRAPHICALGRIDSYSTEMS.MAPS.SCAN-EXPRESS.STANDARD.png
+       9437322  WebMercator_00006_00021_00028_00026_00035.GEOGRAPHICALGRIDSYSTEMS.PLANIGN.bmp
+       1804878  WebMercator_00006_00021_00028_00026_00035.GEOGRAPHICALGRIDSYSTEMS.PLANIGN.png
+       7388065  WebMercator_00006_00021_00028_00037_00035.ORTHOIMAGERY.ORTHOPHOTOS.png
+        921654  white.bmp
+           427  white.png
+      22165532  Whole_world_-_land_and_oceans_08000.png
+      49494629  Whole_world_-_land_and_oceans_12000.png
+      82541300  Whole_world_-_land_and_oceans_16000.png
+      52662347  Whole_world_-_land_and_oceans_24000+000+090.png
+      34652276  Whole_world_-_land_and_oceans_24000-090-000.png
+      41196379  Whole_world_-_land_and_oceans_24000+090+180.png
+      24560871  Whole_world_-_land_and_oceans_24000-180-090.png
+      28050024  Whole_world_-_land_and_oceans_24000.jpg
+            74  Whole_world_-_land_and_oceans_LICENSE.txt
+    Whole_world_-_land_and_oceans_08000.png  blue channel, mean of columns 0, 1, -2, -1 : [57.5, 58.1, 58.1, 47.7]
+    Whole_world_-_land_and_oceans_12000.png  blue channel, mean of columns 0, 1, -2, -1 : [57.3, 58.1, 53.1, 45.9]
+    Whole_world_-_land_and_oceans_16000.png  blue channel, mean of columns 0, 1, -2, -1 : [57.0, 58.1, 51.0, 46.1]
+https://commons.wikimedia.org/wiki/File:Whole_world_-_land_and_oceans.jpg
+5:Files: *
+6-Copyright: 2020 Philippe Marguinaud
+7-License: GPL-3
+8-

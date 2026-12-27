@@ -60,8 +60,8 @@ namespace
 // The libpng calls that may fail, with setjmp; libpng longjmps here on an error, 
 // so no C++ object may live in these functions. They return false on an error.
 
-// Read the header, and set the transformations to 8-bit RGBA
-bool readInfo (png_structp png, png_infop info, FILE * fp, int * width, int * height, size_t * rowsize)
+// Read the header, and set the transformations to 8-bit RGB or RGBA (format)
+bool readInfo (png_structp png, png_infop info, FILE * fp, GLint format, int * width, int * height, size_t * rowsize)
 {
   if (setjmp (png_jmpbuf (png))) 
     return false;
@@ -75,7 +75,7 @@ bool readInfo (png_structp png, png_infop info, FILE * fp, int * width, int * he
   png_byte color_type = png_get_color_type   (png, info);
   png_byte bit_depth  = png_get_bit_depth    (png, info);
  
-  // Read any color_type into 8bit depth, RGBA format.
+  // Read any color_type into 8bit depth, RGB or RGBA format.
   // See http://www.libpng.org/pub/png/libpng-manual.txt
  
   if(bit_depth == 16)
@@ -91,11 +91,18 @@ bool readInfo (png_structp png, png_infop info, FILE * fp, int * width, int * he
   if (png_get_valid (png, info, PNG_INFO_tRNS))
     png_set_tRNS_to_alpha (png);
  
-  // These color_type don't have an alpha channel then fill it with 0xff.
-  if(color_type == PNG_COLOR_TYPE_RGB  ||
-     color_type == PNG_COLOR_TYPE_GRAY ||
-     color_type == PNG_COLOR_TYPE_PALETTE)
-    png_set_filler (png, 0xFF, PNG_FILLER_AFTER);
+  if (format == GL_RGBA)
+    {
+      // These color_type don't have an alpha channel then fill it with 0xff.
+      if(color_type == PNG_COLOR_TYPE_RGB  ||
+         color_type == PNG_COLOR_TYPE_GRAY ||
+         color_type == PNG_COLOR_TYPE_PALETTE)
+        png_set_filler (png, 0xFF, PNG_FILLER_AFTER);
+    }
+  else
+    {
+      png_set_strip_alpha (png);
+    }
  
   if(color_type == PNG_COLOR_TYPE_GRAY ||
      color_type == PNG_COLOR_TYPE_GRAY_ALPHA)
@@ -194,14 +201,20 @@ void ReadPng (const std::string & filename, int * pwidth, int * pheight,
   int width = 0, height = 0;
   size_t rowsize = 0;
 
-  if (! readInfo (r.png, r.info, r.fp, &width, &height, &rowsize))
+  if (! readInfo (r.png, r.info, r.fp, format, &width, &height, &rowsize))
     fail ("Failed decoding PNG image");
 
+  // Rows are decoded in place, bottom-up, into the final buffer
+  const size_t t = format == GL_RGBA ? 4 : 3;
+  if (rowsize != t * width)
+    fail ("Unexpected PNG row size");
+
+  pixels = BufferPtr<unsigned char> (rowsize * height);
+
   Buffer<png_bytep> png_rows (height);
-  Buffer<png_byte> png_bytes (rowsize * height);
  
-  for(int j = 0; j < height; j++) 
-    png_rows[j] = &png_bytes[0] + j * rowsize;
+  for (int j = 0; j < height; j++) 
+    png_rows[j] = &pixels[0] + (height - 1 - j) * rowsize;
  
   if (! readImage (r.png, &png_rows[0]))
     fail ("Failed decoding PNG image");
@@ -210,32 +223,6 @@ void ReadPng (const std::string & filename, int * pwidth, int * pheight,
   r.fp = nullptr;
   if (fclose (fp) != 0)
     fail ("Cannot close file");
- 
-  if (format == GL_RGB)
-    {
-      pixels = BufferPtr<unsigned char>(width * height * 3);
-     
-      for (int j = 0; j < height; j++)
-        for (int i = 0; i < width; i++)
-          {
-            pixels[3*(width*j+i)+0] = png_rows[height-j-1][4*i+0];
-            pixels[3*(width*j+i)+1] = png_rows[height-j-1][4*i+1];
-            pixels[3*(width*j+i)+2] = png_rows[height-j-1][4*i+2];
-          }
-    }
-  else
-    {
-      pixels = BufferPtr<unsigned char>(width * height * 4);
-     
-      for (int j = 0; j < height; j++)
-        for (int i = 0; i < width; i++)
-          {
-            pixels[4*(width*j+i)+0] = png_rows[height-j-1][4*i+0];
-            pixels[4*(width*j+i)+1] = png_rows[height-j-1][4*i+1];
-            pixels[4*(width*j+i)+2] = png_rows[height-j-1][4*i+2];
-            pixels[4*(width*j+i)+3] = png_rows[height-j-1][4*i+3];
-          }
-    }
  
   *pwidth = width;
   *pheight = height;

@@ -4,7 +4,7 @@
 ```
     --field[0].path share/glgrib/testdata/harmonics/SPEC.+0008.+0004.grb 
     --field[0].palette-{ --colors blue green red --values -1 0. 1 }- 
-    --field[0].geometry.height.on --field[0].geometry.height.scale 0.2 
+    --field[0].geometry.height.on --field[0].geometry.height.scale 186000 
     --view.fov 25 --view.lon 20 --scene.light.on 
 ```
 ## Spherical harmonic (T1198C2.2) -- harmonic_stretch
@@ -14,7 +14,7 @@
     --field[0].path 
     share/glgrib/testdata/harmonics/SPEC.+0008.+0004_stretched.grb 
     --field[0].palette-{ --colors blue green red --values -1 0. 1 }- 
-    --field[0].geometry.height.on --field[0].geometry.height.scale 0.2 
+    --field[0].geometry.height.on --field[0].geometry.height.scale 186000 
     --view.fov 25 --view.lon 20 --scene.light.on 
 ```
 ## Spherical harmonic (T1198) -- tharmonic1
@@ -34,7 +34,7 @@
 ```
     --field[0].path 
     share/glgrib/testdata/wind+temp/t1198/S105TEMPERATURE.grb 
-    --field[0].geometry.height.on --field[0].geometry.height.scale 0.2 
+    --field[0].geometry.height.on --field[0].geometry.height.scale 186000 
     --field[0].geometry.height.path 
     share/glgrib/testdata/harmonics/SPEC.+0008.+0004.grb --field[0].scale 
     0.8 --scene.light.on --grid.on --view.lon -25 --view.lat 25 
@@ -56,7 +56,7 @@
 ```
     --field[0].path 
     share/glgrib/testdata/wind+temp/t1198/S105TEMPERATURE.grb 
-    --field[0].geometry.height.on --field[0].geometry.height.scale 0.2 
+    --field[0].geometry.height.on --field[0].geometry.height.scale 140000 
     --field[0].geometry.height.path 
     share/glgrib/testdata/wind+temp/t1198/spectral/SPEC.+0020.-0020.grb 
     --field[0].scale 0.8 --scene.light.on --grid.on --view.lon -25 

@@ -143,7 +143,7 @@ void FieldVector::setup
         meta_n.valmin, meta_n.valmax, meta_n.valmis, 
         d.buffer_n);
 
-  loadHeight (d.buffer_n, ld);
+  loadHeight (d.buffer_n, ld, meta_n);
 
   // Packed norm, direction and height kept on the CPU : the arrows are copied from them
   // to compact buffers each time they are chosen again (reSample)
@@ -235,7 +235,8 @@ const
   program->set ("valmax", valmax[0]);
   program->set ("palmin", palette.getMin ());
   program->set ("palmax", palette.getMax ());
-  program->set ("height_scale", opts.geometry.height.scale);
+  program->set ("height_scale", field->height_scale);
+  program->set ("height_offset", field->height_offset);
   program->set ("Nmax", 255.0f);
   program->set ("discrete", false);
   program->set ("dinteger", false);
@@ -324,7 +325,8 @@ const
   program->set ("valmin", valmin[0]);
   program->set ("valmax", valmax[0]);
   program->set ("vscale", field->d.vscale);
-  program->set ("height_scale", opts.geometry.height.scale);
+  program->set ("height_scale", field->height_scale);
+  program->set ("height_offset", field->height_offset);
 
   const arrow_t * arrow = nullptr;
   arrow_t barbs (0);

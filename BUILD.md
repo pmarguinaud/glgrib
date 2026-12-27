@@ -10,7 +10,7 @@ On Debian or Ubuntu:
 ```sh
 apt install cmake pkgconf g++ perl libperl-dev python3-dev \
   libopengl-dev libegl-dev libgbm-dev libglfw3-dev libx11-dev libglm-dev \
-  libeccodes-dev libnetcdf-c++4-dev libnetcdf-dev libshp-dev libpng-dev libreadline-dev \
+  libeccodes-dev libnetcdf-c++4-dev libnetcdf-dev libshp-dev libpng-dev libjpeg-dev libreadline-dev \
   libsqlite3-dev libssl-dev libcurl4-openssl-dev
 ```
 

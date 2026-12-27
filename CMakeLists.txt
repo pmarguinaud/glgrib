@@ -67,6 +67,7 @@ endif ()
 find_package (PkgConfig REQUIRED)
 find_package (OpenMP REQUIRED COMPONENTS C CXX)
 find_package (PNG REQUIRED)
+find_package (JPEG REQUIRED)
 find_package (CURL REQUIRED)
 find_package (SQLite3 REQUIRED)
 # CMake >= 4.3 names the target SQLite3::SQLite3, older versions SQLite::SQLite3

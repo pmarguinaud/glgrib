@@ -34,7 +34,8 @@ uniform float pointSiz = 1.0f;
 uniform bool lpointZoo = false;
 uniform bool factor = true;
 
-uniform float height_scale = 0.05;
+uniform float height_scale = 0.0;
+uniform float height_offset = 0.0;
 uniform int frame = 0;
 uniform bool useVertexMask = false;
 uniform bool reliefLight = false;
@@ -87,7 +88,7 @@ void main ()
   pos = scalePosition (pos, normedPos, scale0);
 
   if (proj == XYZ)
-    pos = pos * (1.0f + height_scale * vertexHeight);
+    pos = pos * (1.0f + height_offset + height_scale * vertexHeight);
 
   pos = mpiviewDisplace (pos, vertexMPIView.yz);
 

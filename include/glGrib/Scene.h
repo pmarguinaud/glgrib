@@ -9,7 +9,7 @@
 #include "glGrib/View.h"
 #include "glGrib/Object.h"
 #include "glGrib/Program.h"
-#include "glGrib/LandScape.h"
+#include "glGrib/Landscape.h"
 #include "glGrib/Grid.h"
 #include "glGrib/Ticks.h"
 #include "glGrib/Field.h"

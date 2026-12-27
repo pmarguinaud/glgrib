@@ -126,13 +126,21 @@ const std::vector<OptionColor> namedColors (const std::string & name)
 
   std::vector<OptionColor> colors;
 
-  SQLite db (Resolve ("glGrib.db"));
-  SQLite::stmt st = db.prepare ("SELECT hexa FROM PALETTES WHERE name = ?;");
-  st.bindall (&key);
-
+  // The glGrib.db of the user, then the installed one (an older glGrib.db of the user
+  // lacks the palettes that were built in glgrib, default for instance)
   std::string hexa;
+  bool found = false;
 
-  if (! st.fetchRow (&hexa))
+  for (const auto & path : ResolveAll ("glGrib.db"))
+    {
+      SQLite db (path);
+      SQLite::stmt st = db.prepare ("SELECT hexa FROM PALETTES WHERE name = ?;");
+      st.bindall (&key);
+      if ((found = st.fetchRow (&hexa)))
+        break;
+    }
+
+  if (! found)
     throw std::runtime_error ("Unknown palette " + key + " : not in table PALETTES of glGrib.db");
 
   for (size_t i = 0; 8 * i + 7 < hexa.length (); i++)

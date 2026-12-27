@@ -29,7 +29,16 @@ std::string userDir ()
   return std::string (home) + "/.glGribrc";
 }
 
-std::string Resolve (const std::string & file)
+std::vector<std::string> ResolveAll (const std::string & file)
+{
+  std::vector<std::string> list = {Resolve (file)};
+  const std::string inst = Resolve (file, false);
+  if (inst != list[0])
+    list.push_back (inst);
+  return list;
+}
+
+std::string Resolve (const std::string & file, bool user_dir)
 {
   struct stat st;
 
@@ -42,7 +51,7 @@ std::string Resolve (const std::string & file)
 
   std::string path;
 
-  const std::string user = userDir ();
+  const std::string user = user_dir ? userDir () : "";
   if (user != "")
     {
       path = user + "/" + file;

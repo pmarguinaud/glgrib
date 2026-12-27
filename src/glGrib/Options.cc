@@ -82,12 +82,17 @@ void OptionPaletteName::check (const std::string & name)
   if (name == "none")
     return;
 
-  SQLite db (Resolve ("glGrib.db"));
-  SQLite::stmt st = db.prepare ("SELECT name FROM PALETTES WHERE name = ?;");
-  st.bindall (&name);
-  std::string n;
-  if (! st.fetchRow (&n))
-    throw std::runtime_error ("unknown palette " + name + " : not in table PALETTES of glGrib.db");
+  // The glGrib.db of the user, then the installed one (see namedColors)
+  for (const auto & path : ResolveAll ("glGrib.db"))
+    {
+      SQLite db (path);
+      SQLite::stmt st = db.prepare ("SELECT name FROM PALETTES WHERE name = ?;");
+      st.bindall (&name);
+      std::string n;
+      if (st.fetchRow (&n))
+        return;
+    }
+  throw std::runtime_error ("unknown palette " + name + " : not in table PALETTES of glGrib.db");
 }
 
 void OptionNumberFormat::check (const std::string & format)

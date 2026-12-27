@@ -74,7 +74,8 @@ window ()
           [ -f $dir/snapshot_0000.png ] && break
           sleep 0.2
         done
-      local win=$(xdotool search --name . 2> /dev/null | head -1)
+      # Visible windows only : the root context of the OpenGL fixes (#45) is a hidden window
+      local win=$(xdotool search --onlyvisible --name . 2> /dev/null | head -1)
       [ "$win" != "" ] && xdotool windowfocus --sync $win key $keys
     fi
   wait $pid

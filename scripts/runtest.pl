@@ -639,17 +639,18 @@ sub runTest
         }
       $output .= $out;
 
-      if ($status)
-        {
-          $failed = 1;
-          $error ||= "exit status " . ($status & 127 ? "signal " . ($status & 127) : ($status >> 8));
-        }
-
-      # A field that cannot be read is an error, even if glgrib goes on
+      # A field that cannot be read is an error, even if glgrib goes on; the reason comes
+      # before the exit status (1 since the shell fixes, #54)
       if ($out =~ m/^(Cannot load field.*)$/om)
         {
           $failed = 1;
           $error ||= $1;
+        }
+
+      if ($status)
+        {
+          $failed = 1;
+          $error ||= "exit status " . ($status & 127 ? "signal " . ($status & 127) : ($status >> 8));
         }
 
       # Frames of one of several runs, and images written by the shell command snapshot

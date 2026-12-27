@@ -1,0 +1,216 @@
+\documentclass[a4paper,10pt]{article}
+\usepackage[margin=1.5cm]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage[hidelinks]{hyperref}
+\usepackage[T1]{fontenc}
+\graphicspath{{fig/}}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.5em}
+\title{Merge of PR #48 (animation-fixes)\\[0.3em]\large Differences in the rendered test cases}
+\date{\today}
+\author{}
+\begin{document}
+\maketitle
+
+Branch \texttt{master+40+41+45+46+47+48+49+51+52+54+55}: the eleven open fix PRs
+merged into master (18049ab8), one merge commit each (decision Q14 (b)). 
+
+Merge 7 of 11: PR~\#48 (\texttt{animation-fixes}, interpolation, travelling, palette range
+over all time steps), commit 2b3361de.
+
+Conflicts: frame numbers passed to \texttt{framebuffer}/\texttt{snapshot} in
+\texttt{renderOffscreen}, which renders the whole timeline when \texttt{offscreen.frames} is 0;
+\texttt{runtest.pl}: \texttt{RUN\_\%N} for tests of several runs and
+\texttt{--render.offscreen.metadata.off}; \texttt{cold\_hot} in the new tests; \texttt{Scene}:
+stable sort, view version and resize, slot clamp, \texttt{getDate}; \texttt{PARTICLE.fs} with
+the light of \#48.
+
+Result: 5 tests change, all with references updated by the PR, and 3 tests are added
+(\texttt{lightdate}, \texttt{lightgrib}, \texttt{lonathour}).
+ Column \emph{noise}: the same tests rendered twice before the merge; a change within
+twice the noise (or 10 pixels per frame) is counted as noise only. Particle tests vary from run
+to run until PR~\#52 (data race of the particle update).
+
+
+Every test of \texttt{scripts/runtest.pl} is rendered with
+\texttt{glgrib-egl} (\texttt{AUTO=1}) before and after the merge, and
+every frame is compared. AE is the number of differing pixels, summed
+over the frames. Tests that differ are rendered a second time before the
+merge: when the difference after the merge is not larger than twice this
+run-to-run noise, or not larger than 10 pixels per frame, the test is
+listed as noise and not shown, unless the branch announces a change for
+it (then its noise is given in the table).
+
+For each changed test (frame with the largest difference): before,
+after, and the changed pixels in red (thickened when few pixels changed); then a zoom
+(nearest-neighbour enlargement) on the changed pixels, or on their
+densest cluster when they are spread over the image.
+
+210 tests: 5 changed, 15 noise only, 3 added, 0 removed; the others are identical.
+
+\begin{longtable}{lp{8cm}rrr}
+\toprule
+Test & Change & frames & AE & noise \\
+\midrule
+\hyperref[citylight]{\texttt{citylight}} & Reference updated by PR \#48 & 36/36 & 9076334 & 135 \\
+\hyperref[interpolation]{\texttt{interpolation}} & Reference updated by PR \#48 & 71/72 & 20466670 & 0 \\
+\hyperref[offscreen]{\texttt{offscreen}} & Reference updated by PR \#48 & 36/36 & 9051456 & 2 \\
+\hyperref[tharmonic1]{\texttt{tharmonic1}} & Reference updated by PR \#48 & 1/1 & 26438 & 0 \\
+\hyperref[travelling]{\texttt{travelling}} & Reference updated by PR \#48 & 71/72 & 35401590 & 46 \\
+\bottomrule
+\end{longtable}
+
+Noise only (difference after the merge not larger than twice the
+difference between two renderings before the merge, or than 10 pixels
+per frame):
+
+\begin{longtable}{lrrr}
+\toprule
+Test & frames & AE & noise \\
+\midrule
+\texttt{debug} & 1/1 & 1 & 0 \\
+\texttt{isofill\_light} & 1/1 & 5 & 0 \\
+\texttt{joachim} & 1/1 & 4 & 3 \\
+\texttt{mpihalo} & 10/10 & 85802 & 78064 \\
+\texttt{obsqc} & 1/1 & 1 & 1 \\
+\texttt{palette\_values} & 1/1 & 2 & 3 \\
+\texttt{palette\_values\_grad} & 1/1 & 7 & 9 \\
+\texttt{particle\_latlon} & 19/20 & 2463543 & 2463543 \\
+\texttt{particle\_stream} & 19/20 & 3036646 & 3036646 \\
+\texttt{precipeurope} & 1/1 & 5 & 5 \\
+\texttt{precipfixed} & 1/1 & 4 & 3 \\
+\texttt{ptypefixed} & 1/1 & 38 & 40 \\
+\texttt{streammotion} & 36/36 & 7305310 & 6875146 \\
+\texttt{verticaltkelevel} & 1/1 & 1 & 1 \\
+\texttt{z500t850} & 1/1 & 1 & 1 \\
+\bottomrule
+\end{longtable}
+
+Added tests: \texttt{lightdate}, \texttt{lightgrib}, \texttt{lonathour}.
+\clearpage
+\section*{\texttt{citylight}}\label{citylight}
+Reference updated by PR \#48
+
+AE = 9076334 pixels in 36 of 36 frame(s); shown: TEST\_0034.png, 800x800.
+
+Run-to-run noise before the merge: 135 pixels.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{citylight/base.png} &
+\includegraphics[width=0.31\textwidth]{citylight/new.png} &
+\includegraphics[width=0.31\textwidth]{citylight/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 320x320+0+190} \\
+\includegraphics[width=0.31\textwidth]{citylight/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{citylight/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{citylight/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{interpolation}}\label{interpolation}
+Reference updated by PR \#48
+
+AE = 20466670 pixels in 71 of 72 frame(s); shown: TEST\_0070.png, 1000x1000.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{interpolation/base.png} &
+\includegraphics[width=0.31\textwidth]{interpolation/new.png} &
+\includegraphics[width=0.31\textwidth]{interpolation/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 320x320+190+590} \\
+\includegraphics[width=0.31\textwidth]{interpolation/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{interpolation/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{interpolation/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{offscreen}}\label{offscreen}
+Reference updated by PR \#48
+
+AE = 9051456 pixels in 36 of 36 frame(s); shown: TEST\_0034.png, 800x800.
+
+Run-to-run noise before the merge: 2 pixels.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{offscreen/base.png} &
+\includegraphics[width=0.31\textwidth]{offscreen/new.png} &
+\includegraphics[width=0.31\textwidth]{offscreen/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 320x320+480+290} \\
+\includegraphics[width=0.31\textwidth]{offscreen/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{offscreen/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{offscreen/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{tharmonic1}}\label{tharmonic1}
+Reference updated by PR \#48
+
+AE = 26438 pixels in 1 of 1 frame(s); shown: TEST\_0000.png, 800x800.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{tharmonic1/base.png} &
+\includegraphics[width=0.31\textwidth]{tharmonic1/new.png} &
+\includegraphics[width=0.31\textwidth]{tharmonic1/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 320x320+0+0} \\
+\includegraphics[width=0.31\textwidth]{tharmonic1/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{tharmonic1/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{tharmonic1/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{travelling}}\label{travelling}
+Reference updated by PR \#48
+
+AE = 35401590 pixels in 71 of 72 frame(s); shown: TEST\_0048.png, 800x800.
+
+Run-to-run noise before the merge: 46 pixels.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{travelling/base.png} &
+\includegraphics[width=0.31\textwidth]{travelling/new.png} &
+\includegraphics[width=0.31\textwidth]{travelling/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 320x320+0+480} \\
+\includegraphics[width=0.31\textwidth]{travelling/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{travelling/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{travelling/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{lightdate} (new test)}\label{lightdate}
+Reference updated by PR \#48
+
+\begin{center}
+\includegraphics[width=0.8\textwidth]{lightdate/TEST_0000.png}
+\end{center}
+\clearpage
+\section*{\texttt{lightgrib} (new test)}\label{lightgrib}
+Reference updated by PR \#48
+
+5 frames; shown: TEST\_0000.png, TEST\_0001.png, TEST\_0003.png, TEST\_0004.png.
+
+\begin{center}
+\begin{tabular}{cc}
+\includegraphics[width=0.47\textwidth]{lightgrib/TEST_0000.png} &
+\includegraphics[width=0.47\textwidth]{lightgrib/TEST_0001.png} \\
+\includegraphics[width=0.47\textwidth]{lightgrib/TEST_0003.png} &
+\includegraphics[width=0.47\textwidth]{lightgrib/TEST_0004.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{lonathour} (new test)}\label{lonathour}
+Reference updated by PR \#48
+
+\begin{center}
+\includegraphics[width=0.8\textwidth]{lonathour/TEST_0000.png}
+\end{center}
+\end{document}

@@ -1,0 +1,19 @@
+Branch \texttt{master+40+41+45+46+47+48+49+51+52+54+55}: the eleven open fix PRs
+merged into master (18049ab8), one merge commit each (decision Q14 (b)). 
+
+Merge 9 of 11: PR~\#51 (\texttt{landscape-fixes}, heights in metres, JPEG default image
+\texttt{Whole\_world\_-\_land\_and\_oceans\_08000.jpg}, uniform colour, Web Mercator precision, RGBA
+detection; test orographies of T479 and T1798 in metres), commit e5dce41f.
+
+Conflicts: \texttt{Bitmap.cc} of \#51; \texttt{Png.cc}: reader of \#45 (setjmp, RAII) with the
+decoding of \#51 (RGB or RGBA, rows decoded in place); \texttt{LANDSCAPE.fs}: normal of the
+relief (\#51) given to the light of \#48; \texttt{FieldContour.cc}: heights in metres with the
+light of \#48; \texttt{fixLandscape} stays removed (\#41).
+
+Result: 84 tests change: 79 references updated by the PR; \texttt{ptypefixed}, the same with
+PR~\#51 alone; \texttt{lightdate}, \texttt{lightgrib} and \texttt{lonathour}, tests of \#48 with
+the default landscape, get the new default image as the other landscape tests of \#51;
+\texttt{particle\_glob025} is particle noise.
+ Column \emph{noise}: the same tests rendered twice before the merge; a change within
+twice the noise (or 10 pixels per frame) is counted as noise only. Particle tests vary from run
+to run until PR~\#52 (data race of the particle update).

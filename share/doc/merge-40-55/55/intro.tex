@@ -1,0 +1,18 @@
+Branch \texttt{master+40+41+45+46+47+48+49+51+52+54+55}: the eleven open fix PRs
+merged into master (18049ab8), one merge commit each (decision Q14 (b)). 
+
+Merge 10 of 11: PR~\#55 (\texttt{lines-resolution}, \texttt{--*.lines.resolution} with
+\texttt{auto}; it contains \#42 \texttt{coast-domain} and \#50 \texttt{lines-fixes}), commit
+f5c50f31.
+
+Conflicts: \texttt{Scene}: members of \#48 and \#55; \texttt{LandScape.cc}, renamed by \#51: the
+change of \#55 ported to \texttt{Landscape.cc}; \texttt{Grid.cc} and \texttt{Image.cc} of \#49;
+\texttt{CONTOUR.vs}: normal of \#48 and far clipping of \#55; build files; \texttt{LineStrips.cc}
+used \texttt{drawElementsInstanced}, removed by \#45: an \texttt{OpenGLElements} member instead.
+
+Result: 59 tests change and 7 are added: 53 references updated by the PR; 4 tests change in the
+same way with PR~\#55 alone; \texttt{lightdate} and \texttt{lonathour}, tests of \#48 with
+\texttt{--coast.on}, get the coastlines of \#55.
+ Column \emph{noise}: the same tests rendered twice before the merge; a change within
+twice the noise (or 10 pixels per frame) is counted as noise only. Particle tests vary from run
+to run until PR~\#52 (data race of the particle update).

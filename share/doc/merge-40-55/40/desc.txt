@@ -1,0 +1,155 @@
+colorbar	Reference updated by PR #40
+contour5	Reference updated by PR #40
+contour9	Reference updated by PR #40
+contour_height	Reference updated by PR #40
+fixedpalscalrough	Reference updated by PR #40
+fixedpalscalsmooth	Reference updated by PR #40
+fixedpaltemp	Reference updated by PR #40
+gauss_octahedral	Reference updated by PR #40
+glob025verticaltke	Reference updated by PR #40
+isofilllambert	Reference updated by PR #40
+isofilllatlon	Reference updated by PR #40
+isofill_level	Reference updated by PR #40
+isofill_light	Reference updated by PR #40
+isofill_missing	Reference updated by PR #40
+isofill_negative	Reference updated by PR #40
+isofilltemp	Reference updated by PR #40
+joachim	Reference updated by PR #40
+mpihalo3	Reference updated by PR #40
+obsall	Reference updated by PR #40
+obschannelkm	Reference updated by PR #40
+obskmglobe	Reference updated by PR #40
+obskmpolar	Reference updated by PR #40
+obslevel	Reference updated by PR #40
+obsocean	Reference updated by PR #40
+obsomb	Reference updated by PR #40
+obsomb500	Reference updated by PR #40
+obsombmodel	Reference updated by PR #40
+obspick	Reference updated by PR #40
+obspickchannel	Reference updated by PR #40
+obspickheight	Reference updated by PR #40
+obsqc	Reference updated by PR #40
+obsqcflag	Reference updated by PR #40
+obsqchide	Reference updated by PR #40
+obssalinity	Reference updated by PR #40
+obstrackaircraft	Reference updated by PR #40
+obstrackbuoy	Reference updated by PR #40
+obstrackgnssro	Reference updated by PR #40
+obstracklatlon	Reference updated by PR #40
+obstracksonde	Reference updated by PR #40
+obswindarrows	Reference updated by PR #40
+obswindlatlon	Reference updated by PR #40
+obswindow	Reference updated by PR #40
+orography_height	Reference updated by PR #40
+palette_values	Reference updated by PR #40
+palette_values_grad	Reference updated by PR #40
+particle_glob025	Reference updated by PR #40
+particle_lambert	Reference updated by PR #40
+particle_t1198c22	Reference updated by PR #40
+polynesie	Reference updated by PR #40
+precipeurope	Reference updated by PR #40
+precipfixed	Reference updated by PR #40
+ptypefixed	Reference updated by PR #40
+ptypenearest	Reference updated by PR #40
+reliefshading	Reference updated by PR #40
+roughvertical	Reference updated by PR #40
+shading	Reference updated by PR #40
+southamerica	Reference updated by PR #40
+sst	Reference updated by PR #40
+stream_eurat01	Reference updated by PR #40
+stream_glob025	Reference updated by PR #40
+stream_lambert	Reference updated by PR #40
+stream_t1198c22	Reference updated by PR #40
+tempcontour	Reference updated by PR #40
+tempvertical4	Reference updated by PR #40
+text	Reference updated by PR #40
+verticalgeopotential	Reference updated by PR #40
+verticalground	Reference updated by PR #40
+verticallevel	Reference updated by PR #40
+verticalrelief	Reference updated by PR #40
+verticaltkelevel	Reference updated by PR #40
+wind4	Reference updated by PR #40
+windaustralia3	Reference updated by PR #40
+windlatlon	Reference updated by PR #40
+wirevertical	Reference updated by PR #40
+z500t850	Reference updated by PR #40
+aro	Same change with PR #40 alone (AE 173327 against master); reference not updated by the PR
+aro_polar	Same change with PR #40 alone (AE 6984 against master); reference not updated by the PR
+arome13	Same change with PR #40 alone (AE 281935 against master); reference not updated by the PR
+background	Same change with PR #40 alone (AE 341145 against master); reference not updated by the PR
+bw	Same change with PR #40 alone (AE 341145 against master); reference not updated by the PR
+citylight	Same change with PR #40 alone (AE 3947880 against master); reference not updated by the PR
+contour1	Same change with PR #40 alone (AE 2453 against master); reference not updated by the PR
+contour2	Same change with PR #40 alone (AE 43626 against master); reference not updated by the PR
+contour3	Same change with PR #40 alone (AE 16194 against master); reference not updated by the PR
+contour_aro1	Same change with PR #40 alone (AE 193607 against master); reference not updated by the PR
+contour_aro2	Same change with PR #40 alone (AE 289059 against master); reference not updated by the PR
+contour_diff	Same change with PR #40 alone (AE 10765 against master); reference not updated by the PR
+contour_latlon3	Same change with PR #40 alone (AE 22768 against master); reference not updated by the PR
+contour_latlon4	Same change with PR #40 alone (AE 739253 against master); reference not updated by the PR
+contour_stretched	Same change with PR #40 alone (AE 38629 against master); reference not updated by the PR
+debug	Same change with PR #40 alone (AE 341145 against master); reference not updated by the PR
+eurat01	Same change with PR #40 alone (AE 373867 against master); reference not updated by the PR
+fa	Same change with PR #40 alone (AE 307010 against master); reference not updated by the PR
+gauss_greenwich	Same change with PR #40 alone (AE 261607 against master); reference not updated by the PR
+gauss_wireframe	Same change with PR #40 alone (AE 205134 against master); reference not updated by the PR
+glob01	Same change with PR #40 alone (AE 451964 against master); reference not updated by the PR
+guyane	Same change with PR #40 alone (AE 264278 against master); reference not updated by the PR
+harmonic	Same change with PR #40 alone (AE 267860 against master); reference not updated by the PR
+harmonic_stretch	Same change with PR #40 alone (AE 267221 against master); reference not updated by the PR
+height_scalar	Same change with PR #40 alone (AE 412392 against master); reference not updated by the PR
+height_vector	Same change with PR #40 alone (AE 164046 against master); reference not updated by the PR
+hilo	Same change with PR #40 alone (AE 454961 against master); reference not updated by the PR
+image	Same change with PR #40 alone (AE 341145 against master); reference not updated by the PR
+interpolation	Same change with PR #40 alone (AE 34389359 against master); reference not updated by the PR
+isofill	Same change with PR #40 alone (AE 746455 against master); reference not updated by the PR
+isofillwire	Same change with PR #40 alone (AE 107140 against master); reference not updated by the PR
+mercator	Same change with PR #40 alone (AE 20403 against master); reference not updated by the PR
+mercator_origin	Same change with PR #40 alone (AE 529623 against master); reference not updated by the PR
+missingvalue	Same change with PR #40 alone (AE 115009 against master); reference not updated by the PR
+mpihalo	Same change with PR #40 alone (AE 4524646 against master); reference not updated by the PR
+mpihalo1	Same change with PR #40 alone (AE 450907 against master); reference not updated by the PR
+mpihalo2	Same change with PR #40 alone (AE 456834 against master); reference not updated by the PR
+mpitrans	Same change with PR #40 alone (AE 10705616 against master); reference not updated by the PR
+mpiview	Same change with PR #40 alone (AE 313891 against master); reference not updated by the PR
+mpiviewlatlon	Same change with PR #40 alone (AE 295806 against master); reference not updated by the PR
+mpiviewpoints	Same change with PR #40 alone (AE 324006 against master); reference not updated by the PR
+myproc	Same change with PR #40 alone (AE 451612 against master); reference not updated by the PR
+myproc22	Same change with PR #40 alone (AE 453977 against master); reference not updated by the PR
+myprocpoints	Same change with PR #40 alone (AE 619533 against master); reference not updated by the PR
+novalue	Same change with PR #40 alone (AE 257843 against master); reference not updated by the PR
+offscreen	Same change with PR #40 alone (AE 3841279 against master); reference not updated by the PR
+oldarpege	Same change with PR #40 alone (AE 449524 against master); reference not updated by the PR
+optionsfile	Same change with PR #40 alone (AE 341145 against master); reference not updated by the PR
+points_scalar	Same change with PR #40 alone (AE 332368 against master); reference not updated by the PR
+points_scalar_rot	Same change with PR #40 alone (AE 69806 against master); reference not updated by the PR
+polar_origin	Same change with PR #40 alone (AE 913549 against master); reference not updated by the PR
+scalar_diff	Same change with PR #40 alone (AE 144977 against master); reference not updated by the PR
+select_grib	Same change with PR #40 alone (AE 341145 against master); reference not updated by the PR
+shell	Same change with PR #40 alone (AE 341145 against master); reference not updated by the PR
+small	Same change with PR #40 alone (AE 132652 against master); reference not updated by the PR
+small_aro	Same change with PR #40 alone (AE 161420 against master); reference not updated by the PR
+ssmigeopointlatlon	Same change with PR #40 alone (AE 472621 against master); reference not updated by the PR
+ssmigeopoints	Same change with PR #40 alone (AE 267778 against master); reference not updated by the PR
+ssmigeopointspolar	Same change with PR #40 alone (AE 360570 against master); reference not updated by the PR
+t1198_3l	Same change with PR #40 alone (AE 338170 against master); reference not updated by the PR
+t1798_3l	Same change with PR #40 alone (AE 385494 against master); reference not updated by the PR
+tempvertical1	Same change with PR #40 alone (AE 39275 against master); reference not updated by the PR
+tempvertical2	Same change with PR #40 alone (AE 21288 against master); reference not updated by the PR
+tempvertical3	Same change with PR #40 alone (AE 11864 against master); reference not updated by the PR
+tharmonic1	Same change with PR #40 alone (AE 398523 against master); reference not updated by the PR
+tharmonic2	Same change with PR #40 alone (AE 325804 against master); reference not updated by the PR
+tharmonic3	Same change with PR #40 alone (AE 431980 against master); reference not updated by the PR
+tharmonic4	Same change with PR #40 alone (AE 13645144 against master); reference not updated by the PR
+title	Same change with PR #40 alone (AE 341145 against master); reference not updated by the PR
+travelling	Same change with PR #40 alone (AE 19502248 against master); reference not updated by the PR
+vector	Same change with PR #40 alone (AE 101696 against master); reference not updated by the PR
+vector_missing_v	Same change with PR #40 alone (AE 366843 against master); reference not updated by the PR
+vector_norm_mask	Same change with PR #40 alone (AE 2296231 against master); reference not updated by the PR
+verticalcap	Same change with PR #40 alone (AE 8371 against master); reference not updated by the PR
+verticalhybrid	Same change with PR #40 alone (AE 3382 against master); reference not updated by the PR
+verticallight	Same change with PR #40 alone (AE 4341 against master); reference not updated by the PR
+verticalshort	Same change with PR #40 alone (AE 222 against master); reference not updated by the PR
+verticalsingle	Same change with PR #40 alone (AE 5399 against master); reference not updated by the PR
+zoomschmidt1	Same change with PR #40 alone (AE 456697 against master); reference not updated by the PR
+particle_latlon	Particles: colours of PR #40 (honours the palette range) plus run-to-run variation of the particles (data race, fixed by PR #52)

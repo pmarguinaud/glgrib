@@ -1,0 +1,191 @@
+\documentclass[a4paper,10pt]{article}
+\usepackage[margin=1.5cm]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage[hidelinks]{hyperref}
+\usepackage[T1]{fontenc}
+\graphicspath{{fig/}}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.5em}
+\title{Merge of PR #52 (tests-fixes)\\[0.3em]\large Differences in the rendered test cases}
+\date{\today}
+\author{}
+\begin{document}
+\maketitle
+
+Branch \texttt{master+40+41+45+46+47+48+49+51+52+54+55}: the eleven open fix PRs
+merged into master (18049ab8), one merge commit each (decision Q14 (b)). 
+
+Merge 11 of 11: PR~\#52 (\texttt{tests-fixes}, check mode, particle data race, test
+directories, new tests), commit d3770e09, then cd24a583 (\texttt{t1198\_4f} of \#52 used the
+palette \texttt{cloud}, removed by \#40).
+
+Conflicts: \texttt{runtest.pl}: \texttt{runTest} of \#52 with the changes of \#48 moved into it
+(\texttt{RUN\_\%N}, metadata off); \texttt{Resolve.cc}: \texttt{\$HOME} first already in
+\texttt{userDir} (\#47); \texttt{Scene::setFieldOptions}: \texttt{reSize} (\#48) and
+\texttt{setOffscreen} (\#52).
+
+Result: 4 tests change (\texttt{mpihalo}, \texttt{shell}, \texttt{shell\_batch},
+\texttt{streammotion}), all with references updated by the PR, and 7 tests are added. With the
+particle data race fixed, the particle tests no longer vary from run to run.
+ Column \emph{noise}: the same tests rendered twice before the merge; a change within
+twice the noise (or 10 pixels per frame) is counted as noise only. Particle tests vary from run
+to run until PR~\#52 (data race of the particle update).
+
+
+Every test of \texttt{scripts/runtest.pl} is rendered with
+\texttt{glgrib-egl} (\texttt{AUTO=1}) before and after the merge, and
+every frame is compared. AE is the number of differing pixels, summed
+over the frames. Tests that differ are rendered a second time before the
+merge: when the difference after the merge is not larger than twice this
+run-to-run noise, or not larger than 10 pixels per frame, the test is
+listed as noise and not shown, unless the branch announces a change for
+it (then its noise is given in the table).
+
+For each changed test (frame with the largest difference): before,
+after, and the changed pixels in red (thickened when few pixels changed); then a zoom
+(nearest-neighbour enlargement) on the changed pixels, or on their
+densest cluster when they are spread over the image.
+
+224 tests: 4 changed, 13 noise only, 7 added, 0 removed; the others are identical.
+
+\begin{longtable}{lp{8cm}rrr}
+\toprule
+Test & Change & frames & AE & noise \\
+\midrule
+\hyperref[mpihalo]{\texttt{mpihalo}} & Reference updated by PR \#52 & 10/10 & 81782 & 82872 \\
+\hyperref[shell]{\texttt{shell}} & Reference updated by PR \#52 & 1/1 & 0 & 0 \\
+\hyperref[shell_batch]{\texttt{shell\_batch}} & Reference updated by PR \#52 & 1/0 & 0 & 0 \\
+\hyperref[streammotion]{\texttt{streammotion}} & Reference updated by PR \#52 & 36/36 & 7384046 & 7403076 \\
+\bottomrule
+\end{longtable}
+
+Noise only (difference after the merge not larger than twice the
+difference between two renderings before the merge, or than 10 pixels
+per frame):
+
+\begin{longtable}{lrrr}
+\toprule
+Test & frames & AE & noise \\
+\midrule
+\texttt{background} & 1/1 & 1 & 0 \\
+\texttt{citylight} & 33/36 & 66 & 71 \\
+\texttt{joachim} & 1/1 & 3 & 4 \\
+\texttt{palette\_values} & 1/1 & 5 & 3 \\
+\texttt{palette\_values\_grad} & 1/1 & 7 & 7 \\
+\texttt{particle\_latlon} & 1/20 & 1 & 1 \\
+\texttt{precipeurope} & 1/1 & 3 & 5 \\
+\texttt{precipfixed} & 1/1 & 4 & 5 \\
+\texttt{ptypefixed} & 1/1 & 36 & 37 \\
+\texttt{select\_grib} & 1/1 & 1 & 0 \\
+\texttt{travelling} & 42/72 & 150 & 167 \\
+\texttt{verticaltkelevel} & 1/1 & 2 & 1 \\
+\texttt{z500t850} & 1/1 & 1 & 1 \\
+\bottomrule
+\end{longtable}
+
+Added tests: \texttt{arrowkey}, \texttt{fatal\_missing}, \texttt{offscreen\_format}, \texttt{polar\_south}, \texttt{review}, \texttt{rotate\_earth}, \texttt{t1198\_4f}.
+\clearpage
+\section*{\texttt{mpihalo}}\label{mpihalo}
+Reference updated by PR \#52
+
+AE = 81782 pixels in 10 of 10 frame(s); shown: TEST\_0001.png, 800x800.
+
+Run-to-run noise before the merge: 82872 pixels.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{mpihalo/base.png} &
+\includegraphics[width=0.31\textwidth]{mpihalo/new.png} &
+\includegraphics[width=0.31\textwidth]{mpihalo/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 320x320+290+90} \\
+\includegraphics[width=0.31\textwidth]{mpihalo/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{mpihalo/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{mpihalo/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{shell}}\label{shell}
+Reference updated by PR \#52
+
+AE = 0 pixels in 1 of 1 frame(s); shown: TEST\_0000.png, 800x800.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{shell/base.png} &
+\includegraphics[width=0.31\textwidth]{shell/new.png} &
+\includegraphics[width=0.31\textwidth]{shell/diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{shell\_batch}}\label{shell_batch}
+Reference updated by PR \#52
+
+AE = 0 pixels in 1 of 0 frame(s); shown: .
+
+\clearpage
+\section*{\texttt{streammotion}}\label{streammotion}
+Reference updated by PR \#52
+
+AE = 7384046 pixels in 36 of 36 frame(s); shown: TEST\_0011.png, 1200x800.
+
+Run-to-run noise before the merge: 7403076 pixels.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{streammotion/base.png} &
+\includegraphics[width=0.31\textwidth]{streammotion/new.png} &
+\includegraphics[width=0.31\textwidth]{streammotion/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 320x320+90+390} \\
+\includegraphics[width=0.31\textwidth]{streammotion/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{streammotion/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{streammotion/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{arrowkey} (new test)}\label{arrowkey}
+Reference updated by PR \#52
+
+\begin{center}
+\includegraphics[width=0.8\textwidth]{arrowkey/TEST_0000.png}
+\end{center}
+\clearpage
+\section*{\texttt{offscreen\_format} (new test)}\label{offscreen_format}
+Reference updated by PR \#52
+
+\begin{center}
+\includegraphics[width=0.8\textwidth]{offscreen_format/TEST_0000_SURFNEBUL.TOTALE_20190103_120000.png}
+\end{center}
+\clearpage
+\section*{\texttt{polar\_south} (new test)}\label{polar_south}
+Reference updated by PR \#52
+
+\begin{center}
+\includegraphics[width=0.8\textwidth]{polar_south/TEST_0000.png}
+\end{center}
+\clearpage
+\section*{\texttt{review} (new test)}\label{review}
+Reference updated by PR \#52
+
+\begin{center}
+\includegraphics[width=0.8\textwidth]{review/TEST_0000.png}
+\end{center}
+\clearpage
+\section*{\texttt{rotate\_earth} (new test)}\label{rotate_earth}
+Reference updated by PR \#52
+
+\begin{center}
+\includegraphics[width=0.8\textwidth]{rotate_earth/TEST_0000.png}
+\end{center}
+\clearpage
+\section*{\texttt{t1198\_4f} (new test)}\label{t1198_4f}
+Reference updated by PR \#52
+
+\begin{center}
+\includegraphics[width=0.8\textwidth]{t1198_4f/TEST_0000.png}
+\end{center}
+\end{document}

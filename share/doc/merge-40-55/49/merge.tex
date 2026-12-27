@@ -1,0 +1,197 @@
+\documentclass[a4paper,10pt]{article}
+\usepackage[margin=1.5cm]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage[hidelinks]{hyperref}
+\usepackage[T1]{fontenc}
+\graphicspath{{fig/}}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.5em}
+\title{Merge of PR #49 (decorations-fixes)\\[0.3em]\large Differences in the rendered test cases}
+\date{\today}
+\author{}
+\begin{document}
+\maketitle
+
+Branch \texttt{master+40+41+45+46+47+48+49+51+52+54+55}: the eleven open fix PRs
+merged into master (18049ab8), one merge commit each (decision Q14 (b)). 
+
+Merge 6 of 11: PR~\#49 (\texttt{decorations-fixes}, tick labels, grid spacing in degrees, polar
+labels, map scale, image alignment), commit f135b12e.
+
+Conflicts: the automatic merge left two copies of \texttt{OptionNumberFormat::check}
+(\texttt{Options.cc}), one removed; references \texttt{grid\_labels} and \texttt{shading} of the PR.
+
+Result: 6 tests change: 4 references updated by the PR, and the particle tests
+\texttt{particle\_latlon} and \texttt{particle\_stream} (noise).
+ Column \emph{noise}: the same tests rendered twice before the merge; a change within
+twice the noise (or 10 pixels per frame) is counted as noise only. Particle tests vary from run
+to run until PR~\#52 (data race of the particle update).
+
+
+Every test of \texttt{scripts/runtest.pl} is rendered with
+\texttt{glgrib-egl} (\texttt{AUTO=1}) before and after the merge, and
+every frame is compared. AE is the number of differing pixels, summed
+over the frames. Tests that differ are rendered a second time before the
+merge: when the difference after the merge is not larger than twice this
+run-to-run noise, or not larger than 10 pixels per frame, the test is
+listed as noise and not shown, unless the branch announces a change for
+it (then its noise is given in the table).
+
+For each changed test (frame with the largest difference): before,
+after, and the changed pixels in red (thickened when few pixels changed); then a zoom
+(nearest-neighbour enlargement) on the changed pixels, or on their
+densest cluster when they are spread over the image.
+
+207 tests: 6 changed, 17 noise only, 0 added, 0 removed; the others are identical.
+
+\begin{longtable}{lp{8cm}rrr}
+\toprule
+Test & Change & frames & AE & noise \\
+\midrule
+\hyperref[grid_labels]{\texttt{grid\_labels}} & Reference updated by PR \#49 & 1/1 & 2980 & 0 \\
+\hyperref[mapscale]{\texttt{mapscale}} & Reference updated by PR \#49 & 1/1 & 1312 & 0 \\
+\hyperref[particle_latlon]{\texttt{particle\_latlon}} & Particles vary from run to run (data race of the particle update, fixed by PR \#52): not a change of PR \#49 & 19/20 & 2463543 & 0 \\
+\hyperref[particle_stream]{\texttt{particle\_stream}} & Particles vary from run to run (data race of the particle update, fixed by PR \#52): not a change of PR \#49 & 19/20 & 3036646 & 0 \\
+\hyperref[shading]{\texttt{shading}} & Reference updated by PR \#49 & 1/1 & 6378 & 0 \\
+\hyperref[tickslabels]{\texttt{tickslabels}} & Reference updated by PR \#49 & 1/1 & 2071 & 0 \\
+\bottomrule
+\end{longtable}
+
+Noise only (difference after the merge not larger than twice the
+difference between two renderings before the merge, or than 10 pixels
+per frame):
+
+\begin{longtable}{lrrr}
+\toprule
+Test & frames & AE & noise \\
+\midrule
+\texttt{citylight} & 36/36 & 145 & 142 \\
+\texttt{glob025verticaltke} & 1/1 & 2 & 1 \\
+\texttt{joachim} & 1/1 & 3 & 2 \\
+\texttt{mpihalo} & 10/10 & 87330 & 81386 \\
+\texttt{obsall} & 1/1 & 1 & 1 \\
+\texttt{obsqc} & 1/1 & 1 & 0 \\
+\texttt{obswindow} & 1/1 & 1 & 1 \\
+\texttt{offscreen} & 1/36 & 1 & 0 \\
+\texttt{optionsfile} & 1/1 & 1 & 1 \\
+\texttt{palette\_values} & 1/1 & 5 & 5 \\
+\texttt{palette\_values\_grad} & 1/1 & 7 & 12 \\
+\texttt{precipeurope} & 1/1 & 7 & 4 \\
+\texttt{precipfixed} & 1/1 & 2 & 4 \\
+\texttt{ptypefixed} & 1/1 & 41 & 48 \\
+\texttt{streammotion} & 36/36 & 7221556 & 7268491 \\
+\texttt{travelling} & 29/72 & 54 & 63 \\
+\texttt{verticaltkelevel} & 1/1 & 1 & 1 \\
+\bottomrule
+\end{longtable}
+\clearpage
+\section*{\texttt{grid\_labels}}\label{grid_labels}
+Reference updated by PR \#49
+
+AE = 2980 pixels in 1 of 1 frame(s); shown: TEST\_0000.png, 800x800.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{grid_labels/base.png} &
+\includegraphics[width=0.31\textwidth]{grid_labels/new.png} &
+\includegraphics[width=0.31\textwidth]{grid_labels/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 120x120+351+0} \\
+\includegraphics[width=0.31\textwidth]{grid_labels/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{grid_labels/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{grid_labels/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{mapscale}}\label{mapscale}
+Reference updated by PR \#49
+
+AE = 1312 pixels in 1 of 1 frame(s); shown: TEST\_0000.png, 800x800.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{mapscale/base.png} &
+\includegraphics[width=0.31\textwidth]{mapscale/new.png} &
+\includegraphics[width=0.31\textwidth]{mapscale/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 150x150+53+650} \\
+\includegraphics[width=0.31\textwidth]{mapscale/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{mapscale/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{mapscale/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{particle\_latlon}}\label{particle_latlon}
+Particles vary from run to run (data race of the particle update, fixed by PR \#52): not a change of PR \#49
+
+AE = 2463543 pixels in 19 of 20 frame(s); shown: TEST\_0019.png, 1200x800.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{particle_latlon/base.png} &
+\includegraphics[width=0.31\textwidth]{particle_latlon/new.png} &
+\includegraphics[width=0.31\textwidth]{particle_latlon/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 320x320+490+290} \\
+\includegraphics[width=0.31\textwidth]{particle_latlon/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{particle_latlon/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{particle_latlon/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{particle\_stream}}\label{particle_stream}
+Particles vary from run to run (data race of the particle update, fixed by PR \#52): not a change of PR \#49
+
+AE = 3036646 pixels in 19 of 20 frame(s); shown: TEST\_0019.png, 1200x800.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{particle_stream/base.png} &
+\includegraphics[width=0.31\textwidth]{particle_stream/new.png} &
+\includegraphics[width=0.31\textwidth]{particle_stream/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 320x320+390+190} \\
+\includegraphics[width=0.31\textwidth]{particle_stream/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{particle_stream/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{particle_stream/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{shading}}\label{shading}
+Reference updated by PR \#49
+
+AE = 6378 pixels in 1 of 1 frame(s); shown: TEST\_0000.png, 1200x800.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{shading/base.png} &
+\includegraphics[width=0.31\textwidth]{shading/new.png} &
+\includegraphics[width=0.31\textwidth]{shading/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 120x120+393+595} \\
+\includegraphics[width=0.31\textwidth]{shading/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{shading/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{shading/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{tickslabels}}\label{tickslabels}
+Reference updated by PR \#49
+
+AE = 2071 pixels in 1 of 1 frame(s); shown: TEST\_0000.png, 800x800.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{tickslabels/base.png} &
+\includegraphics[width=0.31\textwidth]{tickslabels/new.png} &
+\includegraphics[width=0.31\textwidth]{tickslabels/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 120x120+0+680} \\
+\includegraphics[width=0.31\textwidth]{tickslabels/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{tickslabels/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{tickslabels/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\end{document}

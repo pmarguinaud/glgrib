@@ -1,0 +1,18 @@
+Branch \texttt{master+40+41+45+46+47+48+49+51+52+54+55}: the eleven open fix PRs
+merged into master (18049ab8), one merge commit each (decision Q14 (b)). 
+
+Merge 4 of 11: PR~\#40 (\texttt{palette-fixes}, checked options, one value-to-colour
+mapping, exact classes, colour bar; decision P4: no built-in palettes, \texttt{cold\_hot\_temp}
+and \texttt{cloud} removed), commit 962f6647. Before \#47 (\texttt{glGrib.db}) and \#49
+(\texttt{OptionNumberFormat}).
+
+Conflicts: \texttt{runtest.pl} and \texttt{MPI.md} (\texttt{mpihalo}): scales of \#45 with
+\texttt{cold\_hot}; \texttt{Window.cc}: key table of \#41; \texttt{STREAM.fs} without the
+unused uniforms.
+
+Result: 155 tests change. 75 are the references updated by the PR, 79 change in the same way
+with PR~\#40 alone (the PR updated only some of the references its palette change affects), and
+\texttt{particle\_latlon} has the colours of \#40 plus particle noise.
+ Column \emph{noise}: the same tests rendered twice before the merge; a change within
+twice the noise (or 10 pixels per frame) is counted as noise only. Particle tests vary from run
+to run until PR~\#52 (data race of the particle update).

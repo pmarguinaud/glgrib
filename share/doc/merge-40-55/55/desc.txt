@@ -1,0 +1,66 @@
+aro	Reference updated by PR #55
+coast_auto_globe	Reference updated by PR #55
+coast_auto_latlon	Reference updated by PR #55
+coast_auto_local	Reference updated by PR #55
+coast_domain	Reference updated by PR #55
+coast_domain180	Reference updated by PR #55
+coast_fit	Reference updated by PR #55
+coast_fit_latlon	Reference updated by PR #55
+coastlines	Reference updated by PR #55
+contour_aro2	Reference updated by PR #55
+contourlabels2	Reference updated by PR #55
+departements	Reference updated by PR #55
+fixedpalscalrough	Reference updated by PR #55
+fixedpalscalsmooth	Reference updated by PR #55
+fixedpaltemp	Reference updated by PR #55
+gauss_greenwich	Reference updated by PR #55
+gauss_wireframe	Reference updated by PR #55
+glob01	Reference updated by PR #55
+interpolation	Reference updated by PR #55
+isofill_light	Reference updated by PR #55
+isofill_missing	Reference updated by PR #55
+isofilltemp	Reference updated by PR #55
+landscape_eurat01	Reference updated by PR #55
+mercator_origin	Reference updated by PR #55
+missingvalue	Reference updated by PR #55
+obsall	Reference updated by PR #55
+obskmglobe	Reference updated by PR #55
+obslevel	Reference updated by PR #55
+obsocean	Reference updated by PR #55
+obsombmodel	Reference updated by PR #55
+obspickchannel	Reference updated by PR #55
+obsqc	Reference updated by PR #55
+obsqcflag	Reference updated by PR #55
+obsqchide	Reference updated by PR #55
+obssalinity	Reference updated by PR #55
+obswindarrows	Reference updated by PR #55
+obswindbarbs	Reference updated by PR #55
+obswindow	Reference updated by PR #55
+particle_glob025	Reference updated by PR #55
+particle_t1198c22	Reference updated by PR #55
+points_scalar	Reference updated by PR #55
+points_scalar_rot	Reference updated by PR #55
+polar_origin	Reference updated by PR #55
+small	Reference updated by PR #55
+stream_t1198c22	Reference updated by PR #55
+vector	Reference updated by PR #55
+vector_glob25	Reference updated by PR #55
+vector_t1798	Reference updated by PR #55
+verticalcap	Reference updated by PR #55
+verticalgeopotential	Reference updated by PR #55
+verticalground	Reference updated by PR #55
+verticalhybrid	Reference updated by PR #55
+verticallevel	Reference updated by PR #55
+verticallight	Reference updated by PR #55
+verticalshort	Reference updated by PR #55
+verticalsingle	Reference updated by PR #55
+wind_arp	Reference updated by PR #55
+wind_glob25	Reference updated by PR #55
+windlatlon	Reference updated by PR #55
+wind_t1798	Reference updated by PR #55
+ssmigeopointlatlon	Same change with PR #55 alone (AE 180 against master); reference not updated by the PR
+ssmigeopoints	Same change with PR #55 alone (AE 1494 against master); reference not updated by the PR
+stream_glob025	Same change with PR #55 alone (AE 442 against master); reference not updated by the PR
+windaustralia3	Same change with PR #55 alone (AE 24 against master); reference not updated by the PR
+lightdate	Test added by PR #48, with --coast.on: coastlines of PR #55 (resolution chosen from the view), as in the other coast tests of #55
+lonathour	Test added by PR #48, with --coast.on: coastlines of PR #55 (resolution chosen from the view), as in the other coast tests of #55

@@ -1,0 +1,1698 @@
+\documentclass[a4paper,10pt]{article}
+\usepackage[margin=1.5cm]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage[hidelinks]{hyperref}
+\usepackage[T1]{fontenc}
+\graphicspath{{fig/}}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.5em}
+\title{Merge of PR #51 (landscape-fixes)\\[0.3em]\large Differences in the rendered test cases}
+\date{\today}
+\author{}
+\begin{document}
+\maketitle
+
+Branch \texttt{master+40+41+45+46+47+48+49+51+52+54+55}: the eleven open fix PRs
+merged into master (18049ab8), one merge commit each (decision Q14 (b)). 
+
+Merge 9 of 11: PR~\#51 (\texttt{landscape-fixes}, heights in metres, JPEG default image
+\texttt{Whole\_world\_-\_land\_and\_oceans\_08000.jpg}, uniform colour, Web Mercator precision, RGBA
+detection; test orographies of T479 and T1798 in metres), commit e5dce41f.
+
+Conflicts: \texttt{Bitmap.cc} of \#51; \texttt{Png.cc}: reader of \#45 (setjmp, RAII) with the
+decoding of \#51 (RGB or RGBA, rows decoded in place); \texttt{LANDSCAPE.fs}: normal of the
+relief (\#51) given to the light of \#48; \texttt{FieldContour.cc}: heights in metres with the
+light of \#48; \texttt{fixLandscape} stays removed (\#41).
+
+Result: 84 tests change: 79 references updated by the PR; \texttt{ptypefixed}, the same with
+PR~\#51 alone; \texttt{lightdate}, \texttt{lightgrib} and \texttt{lonathour}, tests of \#48 with
+the default landscape, get the new default image as the other landscape tests of \#51;
+\texttt{particle\_glob025} is particle noise.
+ Column \emph{noise}: the same tests rendered twice before the merge; a change within
+twice the noise (or 10 pixels per frame) is counted as noise only. Particle tests vary from run
+to run until PR~\#52 (data race of the particle update).
+
+
+Every test of \texttt{scripts/runtest.pl} is rendered with
+\texttt{glgrib-egl} (\texttt{AUTO=1}) before and after the merge, and
+every frame is compared. AE is the number of differing pixels, summed
+over the frames. Tests that differ are rendered a second time before the
+merge: when the difference after the merge is not larger than twice this
+run-to-run noise, or not larger than 10 pixels per frame, the test is
+listed as noise and not shown, unless the branch announces a change for
+it (then its noise is given in the table).
+
+For each changed test (frame with the largest difference): before,
+after, and the changed pixels in red (thickened when few pixels changed); then a zoom
+(nearest-neighbour enlargement) on the changed pixels, or on their
+densest cluster when they are spread over the image.
+
+210 tests: 84 changed, 13 noise only, 0 added, 0 removed; the others are identical.
+
+\begin{longtable}{lp{8cm}rrr}
+\toprule
+Test & Change & frames & AE & noise \\
+\midrule
+\hyperref[background]{\texttt{background}} & Reference updated by PR \#51 & 1/1 & 159579 & 0 \\
+\hyperref[bw]{\texttt{bw}} & Reference updated by PR \#51 & 1/1 & 159580 & 1 \\
+\hyperref[cities]{\texttt{cities}} & Reference updated by PR \#51 & 1/1 & 515978 & 0 \\
+\hyperref[cities_collision]{\texttt{cities\_collision}} & Reference updated by PR \#51 & 1/1 & 346119 & 0 \\
+\hyperref[cities_proportional]{\texttt{cities\_proportional}} & Reference updated by PR \#51 & 1/1 & 546112 & 0 \\
+\hyperref[cities_sdf]{\texttt{cities\_sdf}} & Reference updated by PR \#51 & 1/1 & 535805 & 0 \\
+\hyperref[citylight]{\texttt{citylight}} & Reference updated by PR \#51 & 36/36 & 5122930 & 173 \\
+\hyperref[colorbar]{\texttt{colorbar}} & Reference updated by PR \#51 & 1/1 & 159008 & 0 \\
+\hyperref[contour_height]{\texttt{contour\_height}} & Reference updated by PR \#51 & 1/1 & 58592 & 0 \\
+\hyperref[contour_missing]{\texttt{contour\_missing}} & Reference updated by PR \#51 & 1/1 & 660185 & 0 \\
+\hyperref[contourlabels]{\texttt{contourlabels}} & Reference updated by PR \#51 & 1/1 & 384285 & 0 \\
+\hyperref[contourlabels2]{\texttt{contourlabels2}} & Reference updated by PR \#51 & 1/1 & 252602 & 0 \\
+\hyperref[dashed1]{\texttt{dashed1}} & Reference updated by PR \#51 & 1/1 & 124580 & 0 \\
+\hyperref[dashed2]{\texttt{dashed2}} & Reference updated by PR \#51 & 1/1 & 121008 & 0 \\
+\hyperref[dashed3]{\texttt{dashed3}} & Reference updated by PR \#51 & 1/1 & 120998 & 0 \\
+\hyperref[debug]{\texttt{debug}} & Reference updated by PR \#51 & 1/1 & 159579 & 0 \\
+\hyperref[eurat01]{\texttt{eurat01}} & Reference updated by PR \#51 & 1/1 & 114251 & 1 \\
+\hyperref[glob025verticaltke]{\texttt{glob025verticaltke}} & Reference updated by PR \#51 & 1/1 & 110696 & 0 \\
+\hyperref[grid_labels]{\texttt{grid\_labels}} & Reference updated by PR \#51 & 1/1 & 191729 & 0 \\
+\hyperref[guyane]{\texttt{guyane}} & Reference updated by PR \#51 & 1/1 & 145506 & 0 \\
+\hyperref[harmonic]{\texttt{harmonic}} & Reference updated by PR \#51 & 1/1 & 54595 & 0 \\
+\hyperref[harmonic_stretch]{\texttt{harmonic\_stretch}} & Reference updated by PR \#51 & 1/1 & 59462 & 0 \\
+\hyperref[height_scalar]{\texttt{height\_scalar}} & Reference updated by PR \#51 & 1/1 & 859 & 0 \\
+\hyperref[height_vector]{\texttt{height\_vector}} & Reference updated by PR \#51 & 1/1 & 10359 & 0 \\
+\hyperref[image]{\texttt{image}} & Reference updated by PR \#51 & 1/1 & 159579 & 0 \\
+\hyperref[isofilllambert]{\texttt{isofilllambert}} & Reference updated by PR \#51 & 1/1 & 123937 & 0 \\
+\hyperref[isofilllatlon]{\texttt{isofilllatlon}} & Reference updated by PR \#51 & 1/1 & 181756 & 0 \\
+\hyperref[land_orography]{\texttt{land\_orography}} & Reference updated by PR \#51 & 1/1 & 238303 & 0 \\
+\hyperref[landscape_eurat01]{\texttt{landscape\_eurat01}} & Reference updated by PR \#51 & 1/1 & 51042 & 0 \\
+\hyperref[lightdate]{\texttt{lightdate}} & Test added by PR \#48 with the default landscape: new default landscape image of PR \#51 (Whole\_world\_-\_land\_and\_oceans\_08000.jpg), as in the other landscape tests of \#51 & 1/1 & 210535 & 0 \\
+\hyperref[lightgrib]{\texttt{lightgrib}} & Test added by PR \#48 with the default landscape: new default landscape image of PR \#51 (Whole\_world\_-\_land\_and\_oceans\_08000.jpg), as in the other landscape tests of \#51 & 5/5 & 1256949 & 0 \\
+\hyperref[lonathour]{\texttt{lonathour}} & Test added by PR \#48 with the default landscape: new default landscape image of PR \#51 (Whole\_world\_-\_land\_and\_oceans\_08000.jpg), as in the other landscape tests of \#51 & 1/1 & 141056 & 0 \\
+\hyperref[mapscale]{\texttt{mapscale}} & Reference updated by PR \#51 & 1/1 & 193175 & 0 \\
+\hyperref[mercator]{\texttt{mercator}} & Reference updated by PR \#51 & 1/1 & 251298 & 0 \\
+\hyperref[novalue]{\texttt{novalue}} & Reference updated by PR \#51 & 1/1 & 184930 & 0 \\
+\hyperref[obsheightwind]{\texttt{obsheightwind}} & Reference updated by PR \#51 & 1/1 & 702265 & 0 \\
+\hyperref[obsomb]{\texttt{obsomb}} & Reference updated by PR \#51 & 1/1 & 514169 & 0 \\
+\hyperref[obsomb500]{\texttt{obsomb500}} & Reference updated by PR \#51 & 1/1 & 561554 & 0 \\
+\hyperref[obspick]{\texttt{obspick}} & Reference updated by PR \#51 & 1/1 & 598539 & 0 \\
+\hyperref[obspickheight]{\texttt{obspickheight}} & Reference updated by PR \#51 & 1/1 & 713430 & 0 \\
+\hyperref[obsstation]{\texttt{obsstation}} & Reference updated by PR \#51 & 1/1 & 610204 & 0 \\
+\hyperref[obsstationthin]{\texttt{obsstationthin}} & Reference updated by PR \#51 & 1/1 & 520799 & 0 \\
+\hyperref[obstrackaircraft]{\texttt{obstrackaircraft}} & Reference updated by PR \#51 & 1/1 & 591349 & 0 \\
+\hyperref[obstrackbuoy]{\texttt{obstrackbuoy}} & Reference updated by PR \#51 & 1/1 & 59773 & 0 \\
+\hyperref[obstrackgnssro]{\texttt{obstrackgnssro}} & Reference updated by PR \#51 & 1/1 & 575730 & 0 \\
+\hyperref[obstracksonde]{\texttt{obstracksonde}} & Reference updated by PR \#51 & 1/1 & 592480 & 0 \\
+\hyperref[offscreen]{\texttt{offscreen}} & Reference updated by PR \#51 & 36/36 & 5136125 & 1 \\
+\hyperref[optionsfile]{\texttt{optionsfile}} & Reference updated by PR \#51 & 1/1 & 159580 & 0 \\
+\hyperref[orography_height]{\texttt{orography\_height}} & Reference updated by PR \#51 & 1/1 & 168560 & 0 \\
+\hyperref[palette_values]{\texttt{palette\_values}} & Reference updated by PR \#51 & 1/1 & 47066 & 4 \\
+\hyperref[palette_values_grad]{\texttt{palette\_values\_grad}} & Reference updated by PR \#51 & 1/1 & 46343 & 12 \\
+\hyperref[particle_glob025]{\texttt{particle\_glob025}} & Particle noise (data race fixed by PR \#52): AE 578 over 20 frames & 20/20 & 578 & 0 \\
+\hyperref[points_scalar_rot]{\texttt{points\_scalar\_rot}} & Reference updated by PR \#51 & 1/1 & 184793 & 0 \\
+\hyperref[ptypefixed]{\texttt{ptypefixed}} & Same change with PR \#51 alone (AE 191180 against master); reference not updated by the PR & 1/1 & 191170 & 50 \\
+\hyperref[ptypenearest]{\texttt{ptypenearest}} & Reference updated by PR \#51 & 1/1 & 170695 & 0 \\
+\hyperref[reliefshading]{\texttt{reliefshading}} & Reference updated by PR \#51 & 1/1 & 398894 & 0 \\
+\hyperref[select_grib]{\texttt{select\_grib}} & Reference updated by PR \#51 & 1/1 & 159579 & 0 \\
+\hyperref[shell]{\texttt{shell}} & Reference updated by PR \#51 & 1/1 & 159579 & 0 \\
+\hyperref[small]{\texttt{small}} & Reference updated by PR \#51 & 1/1 & 2340 & 0 \\
+\hyperref[ssmigeopointlatlon]{\texttt{ssmigeopointlatlon}} & Reference updated by PR \#51 & 1/1 & 132395 & 0 \\
+\hyperref[ssmigeopoints]{\texttt{ssmigeopoints}} & Reference updated by PR \#51 & 1/1 & 99758 & 0 \\
+\hyperref[ssmigeopointspolar]{\texttt{ssmigeopointspolar}} & Reference updated by PR \#51 & 1/1 & 225495 & 0 \\
+\hyperref[t1198_3l]{\texttt{t1198\_3l}} & Reference updated by PR \#51 & 1/1 & 156776 & 0 \\
+\hyperref[t1798_3l]{\texttt{t1798\_3l}} & Reference updated by PR \#51 & 1/1 & 145439 & 0 \\
+\hyperref[tempvertical1]{\texttt{tempvertical1}} & Reference updated by PR \#51 & 1/1 & 200776 & 0 \\
+\hyperref[tempvertical2]{\texttt{tempvertical2}} & Reference updated by PR \#51 & 1/1 & 160881 & 0 \\
+\hyperref[tempvertical4]{\texttt{tempvertical4}} & Reference updated by PR \#51 & 1/1 & 141961 & 0 \\
+\hyperref[text]{\texttt{text}} & Reference updated by PR \#51 & 1/1 & 159579 & 0 \\
+\hyperref[text_overlap]{\texttt{text\_overlap}} & Reference updated by PR \#51 & 1/1 & 546352 & 0 \\
+\hyperref[text_sdf]{\texttt{text\_sdf}} & Reference updated by PR \#51 & 1/1 & 306842 & 0 \\
+\hyperref[tharmonic2]{\texttt{tharmonic2}} & Reference updated by PR \#51 & 1/1 & 78242 & 0 \\
+\hyperref[tharmonic4]{\texttt{tharmonic4}} & Reference updated by PR \#51 & 41/41 & 14427391 & 0 \\
+\hyperref[tickslabels]{\texttt{tickslabels}} & Reference updated by PR \#51 & 1/1 & 317647 & 0 \\
+\hyperref[title]{\texttt{title}} & Reference updated by PR \#51 & 1/1 & 159579 & 0 \\
+\hyperref[travelling]{\texttt{travelling}} & Reference updated by PR \#51 & 72/72 & 17358863 & 186 \\
+\hyperref[vector_glob25]{\texttt{vector\_glob25}} & Reference updated by PR \#51 & 1/1 & 182926 & 0 \\
+\hyperref[vector_missing_v]{\texttt{vector\_missing\_v}} & Reference updated by PR \#51 & 1/1 & 441 & 0 \\
+\hyperref[vector_t1798]{\texttt{vector\_t1798}} & Reference updated by PR \#51 & 1/1 & 184408 & 0 \\
+\hyperref[verticalrelief]{\texttt{verticalrelief}} & Reference updated by PR \#51 & 1/1 & 195538 & 0 \\
+\hyperref[verticaltkelevel]{\texttt{verticaltkelevel}} & Reference updated by PR \#51 & 1/1 & 116505 & 1 \\
+\hyperref[webmercator]{\texttt{webmercator}} & Reference updated by PR \#51 & 1/1 & 83701 & 0 \\
+\hyperref[wind_arp]{\texttt{wind\_arp}} & Reference updated by PR \#51 & 1/1 & 187513 & 0 \\
+\hyperref[wind_glob25]{\texttt{wind\_glob25}} & Reference updated by PR \#51 & 1/1 & 188210 & 0 \\
+\hyperref[wind_t1798]{\texttt{wind\_t1798}} & Reference updated by PR \#51 & 1/1 & 188326 & 0 \\
+\bottomrule
+\end{longtable}
+
+Noise only (difference after the merge not larger than twice the
+difference between two renderings before the merge, or than 10 pixels
+per frame):
+
+\begin{longtable}{lrrr}
+\toprule
+Test & frames & AE & noise \\
+\midrule
+\texttt{contour1} & 1/1 & 1 & 0 \\
+\texttt{contour2} & 1/1 & 2 & 0 \\
+\texttt{contour3} & 1/1 & 3 & 0 \\
+\texttt{contour\_diff} & 1/1 & 4 & 0 \\
+\texttt{isofill\_level} & 1/1 & 1 & 0 \\
+\texttt{joachim} & 1/1 & 3 & 1 \\
+\texttt{mpihalo} & 10/10 & 85226 & 86103 \\
+\texttt{particle\_t1198c22} & 20/20 & 98 & 0 \\
+\texttt{precipeurope} & 1/1 & 7 & 6 \\
+\texttt{precipfixed} & 1/1 & 7 & 5 \\
+\texttt{stream\_glob025} & 1/1 & 2 & 0 \\
+\texttt{stream\_t1198c22} & 1/1 & 3 & 0 \\
+\texttt{streammotion} & 36/36 & 6591483 & 7401743 \\
+\bottomrule
+\end{longtable}
+\clearpage
+\section*{\texttt{background}}\label{background}
+Reference updated by PR \#51
+
+AE = 159579 pixels in 1 of 1 frame(s); shown: TEST\_0000.png, 800x800.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{background/base.png} &
+\includegraphics[width=0.31\textwidth]{background/new.png} &
+\includegraphics[width=0.31\textwidth]{background/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 320x320+290+90} \\
+\includegraphics[width=0.31\textwidth]{background/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{background/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{background/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{bw}}\label{bw}
+Reference updated by PR \#51
+
+AE = 159580 pixels in 1 of 1 frame(s); shown: TEST\_0000.png, 800x800.
+
+Run-to-run noise before the merge: 1 pixels.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{bw/base.png} &
+\includegraphics[width=0.31\textwidth]{bw/new.png} &
+\includegraphics[width=0.31\textwidth]{bw/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 320x320+290+90} \\
+\includegraphics[width=0.31\textwidth]{bw/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{bw/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{bw/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{cities}}\label{cities}
+Reference updated by PR \#51
+
+AE = 515978 pixels in 1 of 1 frame(s); shown: TEST\_0000.png, 800x800.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{cities/base.png} &
+\includegraphics[width=0.31\textwidth]{cities/new.png} &
+\includegraphics[width=0.31\textwidth]{cities/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 320x320+90+480} \\
+\includegraphics[width=0.31\textwidth]{cities/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{cities/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{cities/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{cities\_collision}}\label{cities_collision}
+Reference updated by PR \#51
+
+AE = 346119 pixels in 1 of 1 frame(s); shown: TEST\_0000.png, 800x800.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{cities_collision/base.png} &
+\includegraphics[width=0.31\textwidth]{cities_collision/new.png} &
+\includegraphics[width=0.31\textwidth]{cities_collision/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 320x320+190+480} \\
+\includegraphics[width=0.31\textwidth]{cities_collision/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{cities_collision/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{cities_collision/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{cities\_proportional}}\label{cities_proportional}
+Reference updated by PR \#51
+
+AE = 546112 pixels in 1 of 1 frame(s); shown: TEST\_0000.png, 800x800.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{cities_proportional/base.png} &
+\includegraphics[width=0.31\textwidth]{cities_proportional/new.png} &
+\includegraphics[width=0.31\textwidth]{cities_proportional/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 320x320+480+290} \\
+\includegraphics[width=0.31\textwidth]{cities_proportional/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{cities_proportional/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{cities_proportional/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{cities\_sdf}}\label{cities_sdf}
+Reference updated by PR \#51
+
+AE = 535805 pixels in 1 of 1 frame(s); shown: TEST\_0000.png, 800x800.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{cities_sdf/base.png} &
+\includegraphics[width=0.31\textwidth]{cities_sdf/new.png} &
+\includegraphics[width=0.31\textwidth]{cities_sdf/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 320x320+480+290} \\
+\includegraphics[width=0.31\textwidth]{cities_sdf/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{cities_sdf/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{cities_sdf/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{citylight}}\label{citylight}
+Reference updated by PR \#51
+
+AE = 5122930 pixels in 36 of 36 frame(s); shown: TEST\_0000.png, 800x800.
+
+Run-to-run noise before the merge: 173 pixels.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{citylight/base.png} &
+\includegraphics[width=0.31\textwidth]{citylight/new.png} &
+\includegraphics[width=0.31\textwidth]{citylight/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 320x320+290+90} \\
+\includegraphics[width=0.31\textwidth]{citylight/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{citylight/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{citylight/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{colorbar}}\label{colorbar}
+Reference updated by PR \#51
+
+AE = 159008 pixels in 1 of 1 frame(s); shown: TEST\_0000.png, 1000x800.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{colorbar/base.png} &
+\includegraphics[width=0.31\textwidth]{colorbar/new.png} &
+\includegraphics[width=0.31\textwidth]{colorbar/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 320x320+390+90} \\
+\includegraphics[width=0.31\textwidth]{colorbar/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{colorbar/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{colorbar/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{contour\_height}}\label{contour_height}
+Reference updated by PR \#51
+
+AE = 58592 pixels in 1 of 1 frame(s); shown: TEST\_0000.png, 800x800.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{contour_height/base.png} &
+\includegraphics[width=0.31\textwidth]{contour_height/new.png} &
+\includegraphics[width=0.31\textwidth]{contour_height/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 320x320+0+0} \\
+\includegraphics[width=0.31\textwidth]{contour_height/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{contour_height/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{contour_height/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{contour\_missing}}\label{contour_missing}
+Reference updated by PR \#51
+
+AE = 660185 pixels in 1 of 1 frame(s); shown: TEST\_0000.png, 1024x1024.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{contour_missing/base.png} &
+\includegraphics[width=0.31\textwidth]{contour_missing/new.png} &
+\includegraphics[width=0.31\textwidth]{contour_missing/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 320x320+290+490} \\
+\includegraphics[width=0.31\textwidth]{contour_missing/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{contour_missing/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{contour_missing/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{contourlabels}}\label{contourlabels}
+Reference updated by PR \#51
+
+AE = 384285 pixels in 1 of 1 frame(s); shown: TEST\_0000.png, 800x800.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{contourlabels/base.png} &
+\includegraphics[width=0.31\textwidth]{contourlabels/new.png} &
+\includegraphics[width=0.31\textwidth]{contourlabels/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 320x320+480+0} \\
+\includegraphics[width=0.31\textwidth]{contourlabels/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{contourlabels/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{contourlabels/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{contourlabels2}}\label{contourlabels2}
+Reference updated by PR \#51
+
+AE = 252602 pixels in 1 of 1 frame(s); shown: TEST\_0000.png, 800x800.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{contourlabels2/base.png} &
+\includegraphics[width=0.31\textwidth]{contourlabels2/new.png} &
+\includegraphics[width=0.31\textwidth]{contourlabels2/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 320x320+290+480} \\
+\includegraphics[width=0.31\textwidth]{contourlabels2/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{contourlabels2/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{contourlabels2/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{dashed1}}\label{dashed1}
+Reference updated by PR \#51
+
+AE = 124580 pixels in 1 of 1 frame(s); shown: TEST\_0000.png, 1024x1024.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{dashed1/base.png} &
+\includegraphics[width=0.31\textwidth]{dashed1/new.png} &
+\includegraphics[width=0.31\textwidth]{dashed1/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 320x320+490+0} \\
+\includegraphics[width=0.31\textwidth]{dashed1/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{dashed1/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{dashed1/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{dashed2}}\label{dashed2}
+Reference updated by PR \#51
+
+AE = 121008 pixels in 1 of 1 frame(s); shown: TEST\_0000.png, 1024x1024.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{dashed2/base.png} &
+\includegraphics[width=0.31\textwidth]{dashed2/new.png} &
+\includegraphics[width=0.31\textwidth]{dashed2/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 320x320+690+0} \\
+\includegraphics[width=0.31\textwidth]{dashed2/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{dashed2/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{dashed2/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{dashed3}}\label{dashed3}
+Reference updated by PR \#51
+
+AE = 120998 pixels in 1 of 1 frame(s); shown: TEST\_0000.png, 1024x1024.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{dashed3/base.png} &
+\includegraphics[width=0.31\textwidth]{dashed3/new.png} &
+\includegraphics[width=0.31\textwidth]{dashed3/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 320x320+690+0} \\
+\includegraphics[width=0.31\textwidth]{dashed3/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{dashed3/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{dashed3/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{debug}}\label{debug}
+Reference updated by PR \#51
+
+AE = 159579 pixels in 1 of 1 frame(s); shown: TEST\_0000.png, 800x800.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{debug/base.png} &
+\includegraphics[width=0.31\textwidth]{debug/new.png} &
+\includegraphics[width=0.31\textwidth]{debug/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 320x320+290+90} \\
+\includegraphics[width=0.31\textwidth]{debug/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{debug/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{debug/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{eurat01}}\label{eurat01}
+Reference updated by PR \#51
+
+AE = 114251 pixels in 1 of 1 frame(s); shown: TEST\_0000.png, 800x800.
+
+Run-to-run noise before the merge: 1 pixels.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{eurat01/base.png} &
+\includegraphics[width=0.31\textwidth]{eurat01/new.png} &
+\includegraphics[width=0.31\textwidth]{eurat01/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 320x320+480+190} \\
+\includegraphics[width=0.31\textwidth]{eurat01/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{eurat01/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{eurat01/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{glob025verticaltke}}\label{glob025verticaltke}
+Reference updated by PR \#51
+
+AE = 110696 pixels in 1 of 1 frame(s); shown: TEST\_0000.png, 1200x800.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{glob025verticaltke/base.png} &
+\includegraphics[width=0.31\textwidth]{glob025verticaltke/new.png} &
+\includegraphics[width=0.31\textwidth]{glob025verticaltke/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 320x320+590+190} \\
+\includegraphics[width=0.31\textwidth]{glob025verticaltke/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{glob025verticaltke/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{glob025verticaltke/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{grid\_labels}}\label{grid_labels}
+Reference updated by PR \#51
+
+AE = 191729 pixels in 1 of 1 frame(s); shown: TEST\_0000.png, 800x800.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{grid_labels/base.png} &
+\includegraphics[width=0.31\textwidth]{grid_labels/new.png} &
+\includegraphics[width=0.31\textwidth]{grid_labels/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 320x320+390+390} \\
+\includegraphics[width=0.31\textwidth]{grid_labels/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{grid_labels/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{grid_labels/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{guyane}}\label{guyane}
+Reference updated by PR \#51
+
+AE = 145506 pixels in 1 of 1 frame(s); shown: TEST\_0000.png, 800x800.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{guyane/base.png} &
+\includegraphics[width=0.31\textwidth]{guyane/new.png} &
+\includegraphics[width=0.31\textwidth]{guyane/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 320x320+90+480} \\
+\includegraphics[width=0.31\textwidth]{guyane/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{guyane/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{guyane/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{harmonic}}\label{harmonic}
+Reference updated by PR \#51
+
+AE = 54595 pixels in 1 of 1 frame(s); shown: TEST\_0000.png, 800x800.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{harmonic/base.png} &
+\includegraphics[width=0.31\textwidth]{harmonic/new.png} &
+\includegraphics[width=0.31\textwidth]{harmonic/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 320x320+390+0} \\
+\includegraphics[width=0.31\textwidth]{harmonic/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{harmonic/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{harmonic/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{harmonic\_stretch}}\label{harmonic_stretch}
+Reference updated by PR \#51
+
+AE = 59462 pixels in 1 of 1 frame(s); shown: TEST\_0000.png, 800x800.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{harmonic_stretch/base.png} &
+\includegraphics[width=0.31\textwidth]{harmonic_stretch/new.png} &
+\includegraphics[width=0.31\textwidth]{harmonic_stretch/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 320x320+90+0} \\
+\includegraphics[width=0.31\textwidth]{harmonic_stretch/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{harmonic_stretch/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{harmonic_stretch/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{height\_scalar}}\label{height_scalar}
+Reference updated by PR \#51
+
+AE = 859 pixels in 1 of 1 frame(s); shown: TEST\_0000.png, 800x800.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{height_scalar/base.png} &
+\includegraphics[width=0.31\textwidth]{height_scalar/new.png} &
+\includegraphics[width=0.31\textwidth]{height_scalar/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 140x140+480+79} \\
+\includegraphics[width=0.31\textwidth]{height_scalar/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{height_scalar/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{height_scalar/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{height\_vector}}\label{height_vector}
+Reference updated by PR \#51
+
+AE = 10359 pixels in 1 of 1 frame(s); shown: TEST\_0000.png, 800x800.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{height_vector/base.png} &
+\includegraphics[width=0.31\textwidth]{height_vector/new.png} &
+\includegraphics[width=0.31\textwidth]{height_vector/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 140x140+580+580} \\
+\includegraphics[width=0.31\textwidth]{height_vector/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{height_vector/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{height_vector/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{image}}\label{image}
+Reference updated by PR \#51
+
+AE = 159579 pixels in 1 of 1 frame(s); shown: TEST\_0000.png, 800x800.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{image/base.png} &
+\includegraphics[width=0.31\textwidth]{image/new.png} &
+\includegraphics[width=0.31\textwidth]{image/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 320x320+290+90} \\
+\includegraphics[width=0.31\textwidth]{image/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{image/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{image/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{isofilllambert}}\label{isofilllambert}
+Reference updated by PR \#51
+
+AE = 123937 pixels in 1 of 1 frame(s); shown: TEST\_0000.png, 1200x800.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{isofilllambert/base.png} &
+\includegraphics[width=0.31\textwidth]{isofilllambert/new.png} &
+\includegraphics[width=0.31\textwidth]{isofilllambert/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 320x320+0+480} \\
+\includegraphics[width=0.31\textwidth]{isofilllambert/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{isofilllambert/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{isofilllambert/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{isofilllatlon}}\label{isofilllatlon}
+Reference updated by PR \#51
+
+AE = 181756 pixels in 1 of 1 frame(s); shown: TEST\_0000.png, 1200x800.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{isofilllatlon/base.png} &
+\includegraphics[width=0.31\textwidth]{isofilllatlon/new.png} &
+\includegraphics[width=0.31\textwidth]{isofilllatlon/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 320x320+880+0} \\
+\includegraphics[width=0.31\textwidth]{isofilllatlon/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{isofilllatlon/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{isofilllatlon/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{land\_orography}}\label{land_orography}
+Reference updated by PR \#51
+
+AE = 238303 pixels in 1 of 1 frame(s); shown: TEST\_0000.png, 800x800.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{land_orography/base.png} &
+\includegraphics[width=0.31\textwidth]{land_orography/new.png} &
+\includegraphics[width=0.31\textwidth]{land_orography/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 320x320+390+390} \\
+\includegraphics[width=0.31\textwidth]{land_orography/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{land_orography/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{land_orography/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{landscape\_eurat01}}\label{landscape_eurat01}
+Reference updated by PR \#51
+
+AE = 51042 pixels in 1 of 1 frame(s); shown: TEST\_0000.png, 800x800.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{landscape_eurat01/base.png} &
+\includegraphics[width=0.31\textwidth]{landscape_eurat01/new.png} &
+\includegraphics[width=0.31\textwidth]{landscape_eurat01/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 320x320+290+0} \\
+\includegraphics[width=0.31\textwidth]{landscape_eurat01/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{landscape_eurat01/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{landscape_eurat01/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{lightdate}}\label{lightdate}
+Test added by PR \#48 with the default landscape: new default landscape image of PR \#51 (Whole\_world\_-\_land\_and\_oceans\_08000.jpg), as in the other landscape tests of \#51
+
+AE = 210535 pixels in 1 of 1 frame(s); shown: TEST\_0000.png, 800x800.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{lightdate/base.png} &
+\includegraphics[width=0.31\textwidth]{lightdate/new.png} &
+\includegraphics[width=0.31\textwidth]{lightdate/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 320x320+290+290} \\
+\includegraphics[width=0.31\textwidth]{lightdate/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{lightdate/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{lightdate/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{lightgrib}}\label{lightgrib}
+Test added by PR \#48 with the default landscape: new default landscape image of PR \#51 (Whole\_world\_-\_land\_and\_oceans\_08000.jpg), as in the other landscape tests of \#51
+
+AE = 1256949 pixels in 5 of 5 frame(s); shown: TEST\_0004.png, 800x800.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{lightgrib/base.png} &
+\includegraphics[width=0.31\textwidth]{lightgrib/new.png} &
+\includegraphics[width=0.31\textwidth]{lightgrib/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 320x320+290+480} \\
+\includegraphics[width=0.31\textwidth]{lightgrib/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{lightgrib/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{lightgrib/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{lonathour}}\label{lonathour}
+Test added by PR \#48 with the default landscape: new default landscape image of PR \#51 (Whole\_world\_-\_land\_and\_oceans\_08000.jpg), as in the other landscape tests of \#51
+
+AE = 141056 pixels in 1 of 1 frame(s); shown: TEST\_0000.png, 800x800.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{lonathour/base.png} &
+\includegraphics[width=0.31\textwidth]{lonathour/new.png} &
+\includegraphics[width=0.31\textwidth]{lonathour/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 320x320+480+90} \\
+\includegraphics[width=0.31\textwidth]{lonathour/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{lonathour/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{lonathour/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{mapscale}}\label{mapscale}
+Reference updated by PR \#51
+
+AE = 193175 pixels in 1 of 1 frame(s); shown: TEST\_0000.png, 800x800.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{mapscale/base.png} &
+\includegraphics[width=0.31\textwidth]{mapscale/new.png} &
+\includegraphics[width=0.31\textwidth]{mapscale/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 320x320+390+390} \\
+\includegraphics[width=0.31\textwidth]{mapscale/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{mapscale/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{mapscale/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{mercator}}\label{mercator}
+Reference updated by PR \#51
+
+AE = 251298 pixels in 1 of 1 frame(s); shown: TEST\_0000.png, 800x800.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{mercator/base.png} &
+\includegraphics[width=0.31\textwidth]{mercator/new.png} &
+\includegraphics[width=0.31\textwidth]{mercator/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 320x320+390+90} \\
+\includegraphics[width=0.31\textwidth]{mercator/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{mercator/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{mercator/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{novalue}}\label{novalue}
+Reference updated by PR \#51
+
+AE = 184930 pixels in 1 of 1 frame(s); shown: TEST\_0000.png, 800x800.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{novalue/base.png} &
+\includegraphics[width=0.31\textwidth]{novalue/new.png} &
+\includegraphics[width=0.31\textwidth]{novalue/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 320x320+290+90} \\
+\includegraphics[width=0.31\textwidth]{novalue/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{novalue/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{novalue/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{obsheightwind}}\label{obsheightwind}
+Reference updated by PR \#51
+
+AE = 702265 pixels in 1 of 1 frame(s); shown: TEST\_0000.png, 1200x800.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{obsheightwind/base.png} &
+\includegraphics[width=0.31\textwidth]{obsheightwind/new.png} &
+\includegraphics[width=0.31\textwidth]{obsheightwind/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 320x320+0+290} \\
+\includegraphics[width=0.31\textwidth]{obsheightwind/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{obsheightwind/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{obsheightwind/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{obsomb}}\label{obsomb}
+Reference updated by PR \#51
+
+AE = 514169 pixels in 1 of 1 frame(s); shown: TEST\_0000.png, 1200x800.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{obsomb/base.png} &
+\includegraphics[width=0.31\textwidth]{obsomb/new.png} &
+\includegraphics[width=0.31\textwidth]{obsomb/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 320x320+880+190} \\
+\includegraphics[width=0.31\textwidth]{obsomb/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{obsomb/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{obsomb/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{obsomb500}}\label{obsomb500}
+Reference updated by PR \#51
+
+AE = 561554 pixels in 1 of 1 frame(s); shown: TEST\_0000.png, 1200x800.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{obsomb500/base.png} &
+\includegraphics[width=0.31\textwidth]{obsomb500/new.png} &
+\includegraphics[width=0.31\textwidth]{obsomb500/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 320x320+880+190} \\
+\includegraphics[width=0.31\textwidth]{obsomb500/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{obsomb500/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{obsomb500/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{obspick}}\label{obspick}
+Reference updated by PR \#51
+
+AE = 598539 pixels in 1 of 1 frame(s); shown: TEST\_0000.png, 1200x800.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{obspick/base.png} &
+\includegraphics[width=0.31\textwidth]{obspick/new.png} &
+\includegraphics[width=0.31\textwidth]{obspick/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 320x320+590+290} \\
+\includegraphics[width=0.31\textwidth]{obspick/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{obspick/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{obspick/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{obspickheight}}\label{obspickheight}
+Reference updated by PR \#51
+
+AE = 713430 pixels in 1 of 1 frame(s); shown: TEST\_0000.png, 1200x800.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{obspickheight/base.png} &
+\includegraphics[width=0.31\textwidth]{obspickheight/new.png} &
+\includegraphics[width=0.31\textwidth]{obspickheight/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 320x320+490+90} \\
+\includegraphics[width=0.31\textwidth]{obspickheight/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{obspickheight/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{obspickheight/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{obsstation}}\label{obsstation}
+Reference updated by PR \#51
+
+AE = 610204 pixels in 1 of 1 frame(s); shown: TEST\_0000.png, 1200x800.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{obsstation/base.png} &
+\includegraphics[width=0.31\textwidth]{obsstation/new.png} &
+\includegraphics[width=0.31\textwidth]{obsstation/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 320x320+490+480} \\
+\includegraphics[width=0.31\textwidth]{obsstation/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{obsstation/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{obsstation/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{obsstationthin}}\label{obsstationthin}
+Reference updated by PR \#51
+
+AE = 520799 pixels in 1 of 1 frame(s); shown: TEST\_0000.png, 1200x800.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{obsstationthin/base.png} &
+\includegraphics[width=0.31\textwidth]{obsstationthin/new.png} &
+\includegraphics[width=0.31\textwidth]{obsstationthin/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 320x320+880+390} \\
+\includegraphics[width=0.31\textwidth]{obsstationthin/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{obsstationthin/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{obsstationthin/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{obstrackaircraft}}\label{obstrackaircraft}
+Reference updated by PR \#51
+
+AE = 591349 pixels in 1 of 1 frame(s); shown: TEST\_0000.png, 1200x800.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{obstrackaircraft/base.png} &
+\includegraphics[width=0.31\textwidth]{obstrackaircraft/new.png} &
+\includegraphics[width=0.31\textwidth]{obstrackaircraft/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 320x320+880+290} \\
+\includegraphics[width=0.31\textwidth]{obstrackaircraft/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{obstrackaircraft/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{obstrackaircraft/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{obstrackbuoy}}\label{obstrackbuoy}
+Reference updated by PR \#51
+
+AE = 59773 pixels in 1 of 1 frame(s); shown: TEST\_0000.png, 1200x800.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{obstrackbuoy/base.png} &
+\includegraphics[width=0.31\textwidth]{obstrackbuoy/new.png} &
+\includegraphics[width=0.31\textwidth]{obstrackbuoy/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 320x320+880+0} \\
+\includegraphics[width=0.31\textwidth]{obstrackbuoy/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{obstrackbuoy/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{obstrackbuoy/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{obstrackgnssro}}\label{obstrackgnssro}
+Reference updated by PR \#51
+
+AE = 575730 pixels in 1 of 1 frame(s); shown: TEST\_0000.png, 1200x800.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{obstrackgnssro/base.png} &
+\includegraphics[width=0.31\textwidth]{obstrackgnssro/new.png} &
+\includegraphics[width=0.31\textwidth]{obstrackgnssro/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 320x320+880+290} \\
+\includegraphics[width=0.31\textwidth]{obstrackgnssro/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{obstrackgnssro/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{obstrackgnssro/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{obstracksonde}}\label{obstracksonde}
+Reference updated by PR \#51
+
+AE = 592480 pixels in 1 of 1 frame(s); shown: TEST\_0000.png, 1200x800.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{obstracksonde/base.png} &
+\includegraphics[width=0.31\textwidth]{obstracksonde/new.png} &
+\includegraphics[width=0.31\textwidth]{obstracksonde/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 320x320+880+290} \\
+\includegraphics[width=0.31\textwidth]{obstracksonde/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{obstracksonde/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{obstracksonde/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{offscreen}}\label{offscreen}
+Reference updated by PR \#51
+
+AE = 5136125 pixels in 36 of 36 frame(s); shown: TEST\_0000.png, 800x800.
+
+Run-to-run noise before the merge: 1 pixels.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{offscreen/base.png} &
+\includegraphics[width=0.31\textwidth]{offscreen/new.png} &
+\includegraphics[width=0.31\textwidth]{offscreen/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 320x320+290+90} \\
+\includegraphics[width=0.31\textwidth]{offscreen/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{offscreen/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{offscreen/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{optionsfile}}\label{optionsfile}
+Reference updated by PR \#51
+
+AE = 159580 pixels in 1 of 1 frame(s); shown: TEST\_0000.png, 800x800.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{optionsfile/base.png} &
+\includegraphics[width=0.31\textwidth]{optionsfile/new.png} &
+\includegraphics[width=0.31\textwidth]{optionsfile/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 320x320+290+90} \\
+\includegraphics[width=0.31\textwidth]{optionsfile/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{optionsfile/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{optionsfile/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{orography\_height}}\label{orography_height}
+Reference updated by PR \#51
+
+AE = 168560 pixels in 1 of 1 frame(s); shown: TEST\_0000.png, 800x800.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{orography_height/base.png} &
+\includegraphics[width=0.31\textwidth]{orography_height/new.png} &
+\includegraphics[width=0.31\textwidth]{orography_height/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 320x320+480+0} \\
+\includegraphics[width=0.31\textwidth]{orography_height/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{orography_height/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{orography_height/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{palette\_values}}\label{palette_values}
+Reference updated by PR \#51
+
+AE = 47066 pixels in 1 of 1 frame(s); shown: TEST\_0000.png, 1200x800.
+
+Run-to-run noise before the merge: 4 pixels.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{palette_values/base.png} &
+\includegraphics[width=0.31\textwidth]{palette_values/new.png} &
+\includegraphics[width=0.31\textwidth]{palette_values/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 320x320+490+90} \\
+\includegraphics[width=0.31\textwidth]{palette_values/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{palette_values/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{palette_values/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{palette\_values\_grad}}\label{palette_values_grad}
+Reference updated by PR \#51
+
+AE = 46343 pixels in 1 of 1 frame(s); shown: TEST\_0000.png, 1200x800.
+
+Run-to-run noise before the merge: 12 pixels.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{palette_values_grad/base.png} &
+\includegraphics[width=0.31\textwidth]{palette_values_grad/new.png} &
+\includegraphics[width=0.31\textwidth]{palette_values_grad/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 320x320+490+90} \\
+\includegraphics[width=0.31\textwidth]{palette_values_grad/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{palette_values_grad/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{palette_values_grad/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{particle\_glob025}}\label{particle_glob025}
+Particle noise (data race fixed by PR \#52): AE 578 over 20 frames
+
+AE = 578 pixels in 20 of 20 frame(s); shown: TEST\_0000.png, 1000x1000.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{particle_glob025/base.png} &
+\includegraphics[width=0.31\textwidth]{particle_glob025/new.png} &
+\includegraphics[width=0.31\textwidth]{particle_glob025/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 120x120+441+75} \\
+\includegraphics[width=0.31\textwidth]{particle_glob025/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{particle_glob025/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{particle_glob025/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{points\_scalar\_rot}}\label{points_scalar_rot}
+Reference updated by PR \#51
+
+AE = 184793 pixels in 1 of 1 frame(s); shown: TEST\_0000.png, 800x800.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{points_scalar_rot/base.png} &
+\includegraphics[width=0.31\textwidth]{points_scalar_rot/new.png} &
+\includegraphics[width=0.31\textwidth]{points_scalar_rot/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 320x320+390+390} \\
+\includegraphics[width=0.31\textwidth]{points_scalar_rot/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{points_scalar_rot/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{points_scalar_rot/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{ptypefixed}}\label{ptypefixed}
+Same change with PR \#51 alone (AE 191180 against master); reference not updated by the PR
+
+AE = 191170 pixels in 1 of 1 frame(s); shown: TEST\_0000.png, 1000x800.
+
+Run-to-run noise before the merge: 50 pixels.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{ptypefixed/base.png} &
+\includegraphics[width=0.31\textwidth]{ptypefixed/new.png} &
+\includegraphics[width=0.31\textwidth]{ptypefixed/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 320x320+680+390} \\
+\includegraphics[width=0.31\textwidth]{ptypefixed/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{ptypefixed/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{ptypefixed/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{ptypenearest}}\label{ptypenearest}
+Reference updated by PR \#51
+
+AE = 170695 pixels in 1 of 1 frame(s); shown: TEST\_0000.png, 1000x800.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{ptypenearest/base.png} &
+\includegraphics[width=0.31\textwidth]{ptypenearest/new.png} &
+\includegraphics[width=0.31\textwidth]{ptypenearest/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 320x320+680+90} \\
+\includegraphics[width=0.31\textwidth]{ptypenearest/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{ptypenearest/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{ptypenearest/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{reliefshading}}\label{reliefshading}
+Reference updated by PR \#51
+
+AE = 398894 pixels in 1 of 1 frame(s); shown: TEST\_0000.png, 800x800.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{reliefshading/base.png} &
+\includegraphics[width=0.31\textwidth]{reliefshading/new.png} &
+\includegraphics[width=0.31\textwidth]{reliefshading/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 320x320+290+0} \\
+\includegraphics[width=0.31\textwidth]{reliefshading/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{reliefshading/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{reliefshading/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{select\_grib}}\label{select_grib}
+Reference updated by PR \#51
+
+AE = 159579 pixels in 1 of 1 frame(s); shown: TEST\_0000.png, 800x800.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{select_grib/base.png} &
+\includegraphics[width=0.31\textwidth]{select_grib/new.png} &
+\includegraphics[width=0.31\textwidth]{select_grib/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 320x320+290+90} \\
+\includegraphics[width=0.31\textwidth]{select_grib/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{select_grib/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{select_grib/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{shell}}\label{shell}
+Reference updated by PR \#51
+
+AE = 159579 pixels in 1 of 1 frame(s); shown: TEST\_0000.png, 800x800.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{shell/base.png} &
+\includegraphics[width=0.31\textwidth]{shell/new.png} &
+\includegraphics[width=0.31\textwidth]{shell/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 320x320+290+90} \\
+\includegraphics[width=0.31\textwidth]{shell/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{shell/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{shell/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{small}}\label{small}
+Reference updated by PR \#51
+
+AE = 2340 pixels in 1 of 1 frame(s); shown: TEST\_0000.png, 800x800.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{small/base.png} &
+\includegraphics[width=0.31\textwidth]{small/new.png} &
+\includegraphics[width=0.31\textwidth]{small/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 140x140+380+660} \\
+\includegraphics[width=0.31\textwidth]{small/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{small/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{small/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{ssmigeopointlatlon}}\label{ssmigeopointlatlon}
+Reference updated by PR \#51
+
+AE = 132395 pixels in 1 of 1 frame(s); shown: TEST\_0000.png, 1200x800.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{ssmigeopointlatlon/base.png} &
+\includegraphics[width=0.31\textwidth]{ssmigeopointlatlon/new.png} &
+\includegraphics[width=0.31\textwidth]{ssmigeopointlatlon/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 320x320+490+190} \\
+\includegraphics[width=0.31\textwidth]{ssmigeopointlatlon/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{ssmigeopointlatlon/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{ssmigeopointlatlon/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{ssmigeopoints}}\label{ssmigeopoints}
+Reference updated by PR \#51
+
+AE = 99758 pixels in 1 of 1 frame(s); shown: TEST\_0000.png, 1200x800.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{ssmigeopoints/base.png} &
+\includegraphics[width=0.31\textwidth]{ssmigeopoints/new.png} &
+\includegraphics[width=0.31\textwidth]{ssmigeopoints/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 320x320+290+90} \\
+\includegraphics[width=0.31\textwidth]{ssmigeopoints/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{ssmigeopoints/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{ssmigeopoints/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{ssmigeopointspolar}}\label{ssmigeopointspolar}
+Reference updated by PR \#51
+
+AE = 225495 pixels in 1 of 1 frame(s); shown: TEST\_0000.png, 1200x800.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{ssmigeopointspolar/base.png} &
+\includegraphics[width=0.31\textwidth]{ssmigeopointspolar/new.png} &
+\includegraphics[width=0.31\textwidth]{ssmigeopointspolar/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 320x320+190+290} \\
+\includegraphics[width=0.31\textwidth]{ssmigeopointspolar/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{ssmigeopointspolar/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{ssmigeopointspolar/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{t1198\_3l}}\label{t1198_3l}
+Reference updated by PR \#51
+
+AE = 156776 pixels in 1 of 1 frame(s); shown: TEST\_0000.png, 800x800.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{t1198_3l/base.png} &
+\includegraphics[width=0.31\textwidth]{t1198_3l/new.png} &
+\includegraphics[width=0.31\textwidth]{t1198_3l/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 320x320+290+90} \\
+\includegraphics[width=0.31\textwidth]{t1198_3l/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{t1198_3l/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{t1198_3l/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{t1798\_3l}}\label{t1798_3l}
+Reference updated by PR \#51
+
+AE = 145439 pixels in 1 of 1 frame(s); shown: TEST\_0000.png, 800x800.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{t1798_3l/base.png} &
+\includegraphics[width=0.31\textwidth]{t1798_3l/new.png} &
+\includegraphics[width=0.31\textwidth]{t1798_3l/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 320x320+480+190} \\
+\includegraphics[width=0.31\textwidth]{t1798_3l/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{t1798_3l/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{t1798_3l/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{tempvertical1}}\label{tempvertical1}
+Reference updated by PR \#51
+
+AE = 200776 pixels in 1 of 1 frame(s); shown: TEST\_0000.png, 1200x800.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{tempvertical1/base.png} &
+\includegraphics[width=0.31\textwidth]{tempvertical1/new.png} &
+\includegraphics[width=0.31\textwidth]{tempvertical1/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 320x320+690+90} \\
+\includegraphics[width=0.31\textwidth]{tempvertical1/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{tempvertical1/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{tempvertical1/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{tempvertical2}}\label{tempvertical2}
+Reference updated by PR \#51
+
+AE = 160881 pixels in 1 of 1 frame(s); shown: TEST\_0000.png, 800x800.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{tempvertical2/base.png} &
+\includegraphics[width=0.31\textwidth]{tempvertical2/new.png} &
+\includegraphics[width=0.31\textwidth]{tempvertical2/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 320x320+0+90} \\
+\includegraphics[width=0.31\textwidth]{tempvertical2/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{tempvertical2/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{tempvertical2/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{tempvertical4}}\label{tempvertical4}
+Reference updated by PR \#51
+
+AE = 141961 pixels in 1 of 1 frame(s); shown: TEST\_0000.png, 1200x800.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{tempvertical4/base.png} &
+\includegraphics[width=0.31\textwidth]{tempvertical4/new.png} &
+\includegraphics[width=0.31\textwidth]{tempvertical4/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 320x320+590+90} \\
+\includegraphics[width=0.31\textwidth]{tempvertical4/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{tempvertical4/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{tempvertical4/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{text}}\label{text}
+Reference updated by PR \#51
+
+AE = 159579 pixels in 1 of 1 frame(s); shown: TEST\_0000.png, 800x800.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{text/base.png} &
+\includegraphics[width=0.31\textwidth]{text/new.png} &
+\includegraphics[width=0.31\textwidth]{text/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 320x320+290+90} \\
+\includegraphics[width=0.31\textwidth]{text/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{text/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{text/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{text\_overlap}}\label{text_overlap}
+Reference updated by PR \#51
+
+AE = 546352 pixels in 1 of 1 frame(s); shown: TEST\_0000.png, 800x800.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{text_overlap/base.png} &
+\includegraphics[width=0.31\textwidth]{text_overlap/new.png} &
+\includegraphics[width=0.31\textwidth]{text_overlap/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 320x320+480+290} \\
+\includegraphics[width=0.31\textwidth]{text_overlap/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{text_overlap/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{text_overlap/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{text\_sdf}}\label{text_sdf}
+Reference updated by PR \#51
+
+AE = 306842 pixels in 1 of 1 frame(s); shown: TEST\_0000.png, 900x400.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{text_sdf/base.png} &
+\includegraphics[width=0.31\textwidth]{text_sdf/new.png} &
+\includegraphics[width=0.31\textwidth]{text_sdf/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 320x320+580+80} \\
+\includegraphics[width=0.31\textwidth]{text_sdf/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{text_sdf/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{text_sdf/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{tharmonic2}}\label{tharmonic2}
+Reference updated by PR \#51
+
+AE = 78242 pixels in 1 of 1 frame(s); shown: TEST\_0000.png, 800x800.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{tharmonic2/base.png} &
+\includegraphics[width=0.31\textwidth]{tharmonic2/new.png} &
+\includegraphics[width=0.31\textwidth]{tharmonic2/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 320x320+90+480} \\
+\includegraphics[width=0.31\textwidth]{tharmonic2/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{tharmonic2/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{tharmonic2/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{tharmonic4}}\label{tharmonic4}
+Reference updated by PR \#51
+
+AE = 14427391 pixels in 41 of 41 frame(s); shown: TEST\_0019.png, 800x800.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{tharmonic4/base.png} &
+\includegraphics[width=0.31\textwidth]{tharmonic4/new.png} &
+\includegraphics[width=0.31\textwidth]{tharmonic4/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 320x320+90+90} \\
+\includegraphics[width=0.31\textwidth]{tharmonic4/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{tharmonic4/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{tharmonic4/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{tickslabels}}\label{tickslabels}
+Reference updated by PR \#51
+
+AE = 317647 pixels in 1 of 1 frame(s); shown: TEST\_0000.png, 800x800.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{tickslabels/base.png} &
+\includegraphics[width=0.31\textwidth]{tickslabels/new.png} &
+\includegraphics[width=0.31\textwidth]{tickslabels/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 320x320+390+290} \\
+\includegraphics[width=0.31\textwidth]{tickslabels/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{tickslabels/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{tickslabels/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{title}}\label{title}
+Reference updated by PR \#51
+
+AE = 159579 pixels in 1 of 1 frame(s); shown: TEST\_0000.png, 800x800.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{title/base.png} &
+\includegraphics[width=0.31\textwidth]{title/new.png} &
+\includegraphics[width=0.31\textwidth]{title/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 320x320+290+90} \\
+\includegraphics[width=0.31\textwidth]{title/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{title/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{title/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{travelling}}\label{travelling}
+Reference updated by PR \#51
+
+AE = 17358863 pixels in 72 of 72 frame(s); shown: TEST\_0071.png, 800x800.
+
+Run-to-run noise before the merge: 186 pixels.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{travelling/base.png} &
+\includegraphics[width=0.31\textwidth]{travelling/new.png} &
+\includegraphics[width=0.31\textwidth]{travelling/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 320x320+390+480} \\
+\includegraphics[width=0.31\textwidth]{travelling/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{travelling/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{travelling/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{vector\_glob25}}\label{vector_glob25}
+Reference updated by PR \#51
+
+AE = 182926 pixels in 1 of 1 frame(s); shown: TEST\_0000.png, 800x800.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{vector_glob25/base.png} &
+\includegraphics[width=0.31\textwidth]{vector_glob25/new.png} &
+\includegraphics[width=0.31\textwidth]{vector_glob25/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 320x320+290+90} \\
+\includegraphics[width=0.31\textwidth]{vector_glob25/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{vector_glob25/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{vector_glob25/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{vector\_missing\_v}}\label{vector_missing_v}
+Reference updated by PR \#51
+
+AE = 441 pixels in 1 of 1 frame(s); shown: TEST\_0000.png, 800x800.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{vector_missing_v/base.png} &
+\includegraphics[width=0.31\textwidth]{vector_missing_v/new.png} &
+\includegraphics[width=0.31\textwidth]{vector_missing_v/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 153x153+381+323} \\
+\includegraphics[width=0.31\textwidth]{vector_missing_v/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{vector_missing_v/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{vector_missing_v/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{vector\_t1798}}\label{vector_t1798}
+Reference updated by PR \#51
+
+AE = 184408 pixels in 1 of 1 frame(s); shown: TEST\_0000.png, 800x800.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{vector_t1798/base.png} &
+\includegraphics[width=0.31\textwidth]{vector_t1798/new.png} &
+\includegraphics[width=0.31\textwidth]{vector_t1798/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 320x320+390+390} \\
+\includegraphics[width=0.31\textwidth]{vector_t1798/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{vector_t1798/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{vector_t1798/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{verticalrelief}}\label{verticalrelief}
+Reference updated by PR \#51
+
+AE = 195538 pixels in 1 of 1 frame(s); shown: TEST\_0000.png, 800x800.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{verticalrelief/base.png} &
+\includegraphics[width=0.31\textwidth]{verticalrelief/new.png} &
+\includegraphics[width=0.31\textwidth]{verticalrelief/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 320x320+290+0} \\
+\includegraphics[width=0.31\textwidth]{verticalrelief/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{verticalrelief/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{verticalrelief/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{verticaltkelevel}}\label{verticaltkelevel}
+Reference updated by PR \#51
+
+AE = 116505 pixels in 1 of 1 frame(s); shown: TEST\_0000.png, 1200x800.
+
+Run-to-run noise before the merge: 1 pixels.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{verticaltkelevel/base.png} &
+\includegraphics[width=0.31\textwidth]{verticaltkelevel/new.png} &
+\includegraphics[width=0.31\textwidth]{verticaltkelevel/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 320x320+590+190} \\
+\includegraphics[width=0.31\textwidth]{verticaltkelevel/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{verticaltkelevel/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{verticaltkelevel/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{webmercator}}\label{webmercator}
+Reference updated by PR \#51
+
+AE = 83701 pixels in 1 of 1 frame(s); shown: TEST\_0000.png, 800x800.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{webmercator/base.png} &
+\includegraphics[width=0.31\textwidth]{webmercator/new.png} &
+\includegraphics[width=0.31\textwidth]{webmercator/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 320x320+290+90} \\
+\includegraphics[width=0.31\textwidth]{webmercator/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{webmercator/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{webmercator/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{wind\_arp}}\label{wind_arp}
+Reference updated by PR \#51
+
+AE = 187513 pixels in 1 of 1 frame(s); shown: TEST\_0000.png, 800x800.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{wind_arp/base.png} &
+\includegraphics[width=0.31\textwidth]{wind_arp/new.png} &
+\includegraphics[width=0.31\textwidth]{wind_arp/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 320x320+390+390} \\
+\includegraphics[width=0.31\textwidth]{wind_arp/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{wind_arp/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{wind_arp/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{wind\_glob25}}\label{wind_glob25}
+Reference updated by PR \#51
+
+AE = 188210 pixels in 1 of 1 frame(s); shown: TEST\_0000.png, 800x800.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{wind_glob25/base.png} &
+\includegraphics[width=0.31\textwidth]{wind_glob25/new.png} &
+\includegraphics[width=0.31\textwidth]{wind_glob25/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 320x320+390+390} \\
+\includegraphics[width=0.31\textwidth]{wind_glob25/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{wind_glob25/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{wind_glob25/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{wind\_t1798}}\label{wind_t1798}
+Reference updated by PR \#51
+
+AE = 188326 pixels in 1 of 1 frame(s); shown: TEST\_0000.png, 800x800.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{wind_t1798/base.png} &
+\includegraphics[width=0.31\textwidth]{wind_t1798/new.png} &
+\includegraphics[width=0.31\textwidth]{wind_t1798/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 320x320+390+390} \\
+\includegraphics[width=0.31\textwidth]{wind_t1798/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{wind_t1798/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{wind_t1798/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\end{document}

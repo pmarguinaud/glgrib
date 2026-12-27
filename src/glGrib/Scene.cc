@@ -717,8 +717,10 @@ void Scene::setInterpolationRange (OptionsField * o)
     {
       for (const auto & path : o->path)
         {
+          // A metadata-only load (nullptr) gives no range since loading-fixes (#46) : decode
           FieldMetadata meta;
-          ld.load (nullptr, path, o->geometry, &meta, o->missing);
+          BufferPtr<float> data;
+          ld.load (&data, path, o->geometry, &meta, o->missing);
           min = std::min (min, meta.valmin);
           max = std::max (max, meta.valmax);
         }

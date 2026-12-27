@@ -129,6 +129,8 @@ FieldVertical * FieldVertical::clone () const
 
 void FieldVertical::render (const View & view, const OptionsLight & light) const
 {
+  renderFrame (view);
+
   // Plane projections : the wall would collapse to a line
   if ((Nx < 0) || (Nz < 0) || view.isPlane ())
     return;
@@ -141,7 +143,6 @@ void FieldVertical::render (const View & view, const OptionsLight & light) const
   view.setMVP (program);
   palette.set (program);
   program->set ("Nx", Nx);
-  program->set ("Nz", Nz);
 
   program->set ("valmin", meta[0].valmin);
   program->set ("valmax", meta[0].valmax);
@@ -162,7 +163,7 @@ void FieldVertical::render (const View & view, const OptionsLight & light) const
 
   d.VAID.bind ();
 
-  drawElementsInstanced (GL_TRIANGLES, {0, 1, 2, 1, 2, 3}, (Nz - 1) * (Nx - 1));
+  d.elements.drawInstanced (GL_TRIANGLES, (Nz - 1) * (Nx - 1));
 
   d.VAID.unbind ();
 
@@ -181,6 +182,7 @@ void FieldVertical::vertical_vaid::setupVertexAttributes () const
   valuesbuffer->bind (GL_SHADER_STORAGE_BUFFER, verticalValues_idx);
   if (heightbuffer->size () > 0)
     heightbuffer->bind (GL_SHADER_STORAGE_BUFFER, verticalHeight_idx);
+  elements.bind ();
 }
 
 void FieldVertical::setup (const Field::Privatizer, Loader * ld, const OptionsField & o)
@@ -844,7 +846,7 @@ void FieldVertical::setup (const Field::Privatizer, Loader * ld, const OptionsFi
   // Load level k of a list of files, on the grid of the values
   auto loadLevel = [&] (const std::vector<OptionFieldRef> & path, int k, BufferPtr<float> * data, FieldMetadata * meta_k)
   {
-    ld->load (data, path, opts_geom, k, meta_k, 1, 0, false, opts_missing);
+    ld->load (data, Loader::Request (path, k).setMissing (opts_missing), opts_geom, meta_k);
     const auto geometry_k = Geometry::load (ld, path[k], opts_geom);
     if (! geometry->isEqual (*geometry_k))
       throw std::runtime_error (std::string ("Geometry mismatch : ") + path[k]);
@@ -863,10 +865,9 @@ void FieldVertical::setup (const Field::Privatizer, Loader * ld, const OptionsFi
     });
   };
 
-  // Relief : height in metres at each point, and its scale (as drawn by fields with geometry.height.on :
-  // scale x (h - hmin) / (hmax - hmin) Earth radii)
+  // Relief : height in metres at each point (as drawn by fields with geometry.height.on :
+  // scale x h / a Earth radii, GP11)
   std::vector<float> ground;
-  float rmin = 0.0f, rmax = 0.0f;
   if (relief)
     {
       FieldMetadata rmeta;
@@ -874,10 +875,6 @@ void FieldVertical::setup (const Field::Privatizer, Loader * ld, const OptionsFi
       const float factor = heightFactor (rmeta, hopts.factor > 0.0f ? hopts.factor : 1.0f);
       for (auto & g : ground)
         g = g == valmis ? 0.0f : g * factor;
-      rmin = rmeta.valmin * factor;
-      rmax = rmeta.valmax * factor;
-      if (rmax <= rmin)
-        rmax = rmin + 1.0f;
     }
 
   // Surface pressure (Pa) at each point; its logarithm is recognised by its values
@@ -1024,8 +1021,7 @@ void FieldVertical::setup (const Field::Privatizer, Loader * ld, const OptionsFi
       float exaggeration = hopts.exaggeration, hbase = 0.0f;
       if (relief)
         {
-          exaggeration = ropts.scale * earthRadius / (rmax - rmin);
-          hbase = rmin;
+          exaggeration = ropts.scale;
         }
       else if (exaggeration <= 0.0f)
         {
@@ -1062,7 +1058,7 @@ void FieldVertical::setup (const Field::Privatizer, Loader * ld, const OptionsFi
           // On the relief
           for (int k = 0; k < Nz; k++)
             for (int j = 0; j < Nx; j++)
-              height[Nx*k+j] = hl[k] + ropts.scale * (ground[j] - rmin) / (rmax - rmin);
+              height[Nx*k+j] = hl[k] + ropts.scale * ground[j] / earthRadius;
         }
       else if (heightMode == HEIGHT_CONSTANT)
         {

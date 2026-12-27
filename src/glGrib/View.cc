@@ -407,6 +407,24 @@ bool View::isOnVisibleSide (const glm::vec3 & xyz) const
   return glm::dot (xyz, camera - xyz) > 0.0f;
 }
 
+glm::vec4 View::getFarSidePlane () const
+{
+  glm::mat4 inv = glm::inverse (view * model);
+  if (typeFromString (opts.transformation) == ORTHOGRAPHIC)
+    {
+      // Parallel rays : the visible hemisphere faces the camera
+      glm::vec3 back = glm::normalize (glm::vec3 (inv * glm::vec4 (0.0f, 0.0f, 1.0f, 0.0f)));
+      return glm::vec4 (back, 0.0f);
+    }
+  glm::vec4 c = inv * glm::vec4 (0.0f, 0.0f, 0.0f, 1.0f);
+  glm::vec3 camera = glm::vec3 (c) / c.w;
+  // Camera inside the sphere : nothing hidden
+  if (glm::length (camera) <= 1.0f)
+    return glm::vec4 (0.0f, 0.0f, 0.0f, -1.0f);
+  // Points beyond the horizon of the camera : dot (p, camera) < 1
+  return glm::vec4 (camera, 1.0f);
+}
+
 int View::getXYZFromScreenCoords (float xpos, float ypos, glm::vec3 * xyz) const
 {
   if (isPlane ())

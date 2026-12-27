@@ -633,3 +633,40 @@ void GeometryLambert::getView (View * view) const
 }
 
 
+
+namespace glGrib
+{
+
+LonLatBox GeometryLambert::computeLonLatBox () const
+{
+  // The extreme latitudes and longitudes of a grid without a pole inside are
+  // on its boundary
+  std::vector<float> lon, lat;
+  auto add = [&] (int i, int j)
+  {
+    latlon_t latlon = misc_lambert.p_pj.xy_to_latlon (gridXY (i, j));
+    lon.push_back (latlon.lon * rad2deg);
+    lat.push_back (latlon.lat * rad2deg);
+  };
+
+  const int Nx = grid_lambert.Nx, Ny = grid_lambert.Ny;
+
+  for (int i = 0; i < Nx; i++)
+    {
+      add (i, 0);
+      add (i, Ny - 1);
+    }
+  for (int j = 1; j < Ny - 1; j++)
+    {
+      add (0, j);
+      add (Nx - 1, j);
+    }
+
+  // The pole of the hemisphere of the projection (the other one is at infinity)
+  const bool north = misc_lambert.LaDInDegrees >= 0.0;
+  const bool pole = latlon2index (north ? 90.0f : -90.0f, misc_lambert.LoVInDegrees) >= 0;
+
+  return LonLatBox::fromPoints (lon, lat, north && pole, (! north) && pole);
+}
+
+}

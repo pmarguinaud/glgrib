@@ -105,6 +105,7 @@ void FieldVector::vector_t::setupVertexAttributes () const
       glVertexAttrib1f (hattr, 0.0f);
     }
 
+  elements.bind ();
 }
 
 void FieldVector::setup 
@@ -118,10 +119,13 @@ void FieldVector::setup
 
   BufferPtr<float> data_u, data_v;
 
-  ld->load (&data_u, opts.path, opts.geometry, opts.slot, &meta_u, 2, 0);
-  ld->load (&data_v, opts.path, opts.geometry, opts.slot, &meta_v, 2, 1);
 
-  setGeometry (Geometry::load (ld, opts.path[int (2 * opts.slot)], opts.geometry));
+  ld->load (&data_u, Loader::Request (opts.path, opts.slot).setComponent (0, 2).setDiff (opts.diff.on).setMissing (opts.missing),
+            opts.geometry, &meta_u);
+  ld->load (&data_v, Loader::Request (opts.path, opts.slot).setComponent (1, 2).setDiff (opts.diff.on).setMissing (opts.missing),
+            opts.geometry, &meta_v);
+
+  setGeometry (ld->loadVectorGeometry (opts.path, opts.geometry, opts.slot));
 
 
   const auto & geometry = getGeometry ();
@@ -139,7 +143,7 @@ void FieldVector::setup
         meta_n.valmin, meta_n.valmax, meta_n.valmis, 
         d.buffer_n);
 
-  loadHeight (d.buffer_n, ld);
+  loadHeight (d.buffer_n, ld, meta_n);
 
   // Packed norm, direction and height kept on the CPU : the arrows are copied from them
   // to compact buffers each time they are chosen again (reSample)
@@ -173,6 +177,10 @@ void FieldVector::setup
 
   meta.push_back (meta_n);
   meta.push_back (meta_d);
+
+  // High and low labels of the norm
+  if (opts.hilo.on)
+    setupHilo (data_n);
 
   if (opts.no_value_pointer.on)
     {
@@ -227,7 +235,8 @@ const
   program->set ("valmax", valmax[0]);
   program->set ("palmin", palette.getMin ());
   program->set ("palmax", palette.getMax ());
-  program->set ("height_scale", opts.geometry.height.scale);
+  program->set ("height_scale", field->height_scale);
+  program->set ("height_offset", field->height_offset);
   program->set ("Nmax", 255.0f);
   program->set ("discrete", false);
   program->set ("dinteger", false);
@@ -254,28 +263,28 @@ namespace
 class arrow_t
 {
 public:
-  arrow_t (int _numPoints, const std::vector<unsigned int> & _ind) 
-      : ind (_ind), numPoints (_numPoints), fillable (true) {}
+  // Filled : triangles of list _list of the elements
+  static arrow_t filled (int _numPoints, int _list)
+  {
+    arrow_t a (_numPoints);
+    a.list = _list;
+    a.fillable = true;
+    return a;
+  }
   arrow_t (int _numPoints, GLenum _linemode = GL_LINE_STRIP) 
-      : ind (), numPoints (_numPoints), fillable (false), linemode (_linemode) {}
-  arrow_t (const std::vector<unsigned int> & _ind) 
-      : ind (_ind), numPoints (_ind.size ()), fillable (false), linemode (GL_LINES) {}
-  // Shapes of arrows
-  std::vector<unsigned int> ind = {0, 0, 0};
+      : numPoints (_numPoints), fillable (false), linemode (_linemode) {}
+  // Shape of filled arrows : list of the elements of the vertex array
+  int list = -1;
   // Number of points for each arrow kind
   int numPoints;
   bool fillable;
   GLenum linemode = GL_LINE_STRIP;
-  void render (int numberOfPoints, bool fill) const
+  void render (const OpenGLElements & elements, int numberOfPoints, bool fill) const
   {
     if (fillable && fill)
-      drawElementsInstanced (GL_TRIANGLES, ind, numberOfPoints);
-    else if (linemode == GL_LINE_STRIP) 
-      glDrawArraysInstanced (GL_LINE_STRIP, 0, numPoints, numberOfPoints); 
-    else if ((linemode == GL_LINES) && ind.empty ())
-      glDrawArraysInstanced (GL_LINES, 0, numPoints, numberOfPoints);
-    else if (linemode == GL_LINES)
-      drawElementsInstanced (GL_LINES, ind, numberOfPoints);
+      elements.drawInstanced (GL_TRIANGLES, numberOfPoints, list);
+    else
+      glDrawArraysInstanced (linemode, 0, numPoints, numberOfPoints); 
   }
 };
 
@@ -316,7 +325,8 @@ const
   program->set ("valmin", valmin[0]);
   program->set ("valmax", valmax[0]);
   program->set ("vscale", field->d.vscale);
-  program->set ("height_scale", opts.geometry.height.scale);
+  program->set ("height_scale", field->height_scale);
+  program->set ("height_offset", field->height_offset);
 
   const arrow_t * arrow = nullptr;
   arrow_t barbs (0);
@@ -336,8 +346,8 @@ const
       static const std::vector<arrow_t> arrows =
       {
         arrow_t (5),
-        arrow_t (8, {2, 1, 6, 2, 3, 4}),
-        arrow_t (8, {0, 2, 1}),
+        arrow_t::filled (8, 0),
+        arrow_t::filled (8, 1),
       };
      
       int kind = std::min (int (arrows.size () - 1), std::max (opts.vector.arrow.kind, 0));
@@ -381,7 +391,7 @@ const
     }
 
   // One instance per arrow kept by sample
-  arrow->render (field->d.nkept, opts.vector.arrow.fill.on);
+  arrow->render (elements, field->d.nkept, opts.vector.arrow.fill.on);
 
   view.delMVP (program);
 }
@@ -396,10 +406,9 @@ const
   if (opts.vector.norm.on)
     scalar.VAID.render (view, light);
 
-  const auto & geometry = this->getGeometry ();
+  renderHilo (view);
 
-  if (opts.geometry.frame.on && geometry->hasFrame ())
-    this->renderFrame (view);
+  renderFrame (view);
 }
 
 void FieldVector::reSample (const View & view)

@@ -5,25 +5,45 @@
 #include "glGrib/Backend.h"
 #include "glGrib/ShellRegular.h"
 
+#include <algorithm>
+
 
 namespace glGrib
 {
 
+void WindowSet::copyView (Render * wl)
+{
+  const OptionsView view = wl->getScene ().getViewOptions ();
+  for (auto w : *this)
+    if (w != wl)
+      {
+        // setViewOptions may rebuild buffers (vector arrows...)
+        auto cg = w->getContext ();
+        w->getScene ().setViewOptions (view);
+        w->setDirty ();
+      }
+  // The copies are not changes to copy back
+  for (auto w : *this)
+    viewVersion = std::max (viewVersion, w->getScene ().getViewVersion ());
+}
+
 void WindowSet::handleMasterWindow ()
 {
-  const Render * wl = nullptr;
+  Render * wl = nullptr;
   
+  // The window made master last, not the first one in the set (ordered by address)
   for (auto w : *this)
-    if (w->isMaster ())
-      {
-        if (wl != nullptr)
-          w->unsetMaster ();
-        else
-          wl = w;
-      }
-  if (wl != nullptr)
-    for (auto w : *this)
-      w->getScene ().setViewOptions (wl->getScene ().getViewOptions ());
+    if (w->isMaster () && ((wl == nullptr) || (w->getMasterRank () > wl->getMasterRank ())))
+      wl = w;
+  for (auto w : *this)
+    if (w->isMaster () && (w != wl))
+      w->unsetMaster ();
+
+  // Its view is copied when it changes, or when it becomes master; not at every pass
+  if ((wl != nullptr) && ((wl != master) || (wl->getScene ().getViewVersion () > viewVersion)))
+    copyView (wl);
+
+  master = wl;
 }
 
 void WindowSet::runShell (Shell ** _shell, bool render)
@@ -56,7 +76,9 @@ void WindowSet::runShell (Shell ** _shell, bool render)
 	}
       if (w->isCleared ())
         {
+          auto cg = w->getContext ();
           w->clear ();
+          w->setDirty ();
         }
     }
 
@@ -85,12 +107,16 @@ void WindowSet::updateWindows ()
         continue;
 
       int rank = w->getScene ().getCurrentFieldRank ();
-      auto fopts = opts.field[rank];
+      // The current options of the field (keys, shell), not those of the command line
+      auto fopts = f->getOptions ();
 
-      float slot = std::max (0.0f, std::min (float (f->getSlotMax ()-1), f->getSlot ()+d));
+      // A diff reads the slot and the next one
+      int last = f->getSlotMax () - 1 - (fopts.diff.on ? 1 : 0);
+      float slot = std::max (0.0f, std::min (float (last), f->getSlot ()+d));
       fopts.slot = slot;
 
       w->getScene ().setFieldOptions (rank, fopts);
+      w->setDirty ();
 
     }
 }
@@ -99,10 +125,27 @@ void WindowSet::run (Shell * shell)
 {
   while (! empty ())
     {
+      // No lock : the shell thread queues its commands, run here between two passes
+      // (Shell::runQueue); the lock of WP17 would deadlock with a command waiting for its result
       handleMasterWindow ();
       updateWindows ();
+      // The commands queued by the shell, between two frames
+      if (shell)
+        shell->runQueue ();
       runShell (&shell);
+      // Render on demand (WP17) : no window has anything new to draw
+      bool idle = true;
+      for (auto w : *this)
+        if (w->needsFrame ())
+          idle = false;
+      // Wait for an event, at most 0.1 s; a command queued by the shell thread wakes the 
+      // main thread (Backend::postEmptyEvent)
+      if (idle && (! empty ()))
+        (*begin ())->waitEvents (shell, 0.1);
     }
+  // The commands still queued, and those that follow, return nothing
+  if (shell)
+    shell->closeQueue ();
 }
 
 Render * WindowSet::getWindowById (int id)
@@ -142,10 +185,19 @@ WindowSet::WindowSet (const Options & o, bool newwin)
     createWindow (opts);
 }
 
+WindowSet::~WindowSet ()
+{
+  // The windows left (bindings stop, synchronous shell)
+  for (auto w : *this)
+    delete w;
+  clear ();
+}
+
 WindowSet * WindowSet::create (const Options & opts)
 {
-  // Interactive window sets
-  if (getBackend () && getBackend ()->isInteractive ())
+  // Interactive window sets; offscreen review and diff are rendered by the window 
+  // (Render::renderOffscreen), with EGL as with GLFW
+  if (getBackend () && getBackend ()->isInteractive () && (! opts.render.offscreen.on))
     {
       if (opts.diff.on)
         return new WindowDiffSet (opts);

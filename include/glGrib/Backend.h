@@ -28,6 +28,14 @@ public:
   virtual bool isInteractive () const = 0;
   // Size of the screen; false if there is no screen
   virtual bool getScreenSize (int *, int *) { return false; }
+  // Every context shares its objects with a hidden root context, created with
+  // the first one; make it current (if it exists), for glStop to delete the
+  // objects of the caches (programs, geometries, fonts)
+  virtual void makeRootCurrent () = 0;
+  // Help of the keys and mouse of interactive renders (glgrib --help-keys)
+  virtual std::string getKeysHelp () { return ""; }
+  // Wake up the main loop waiting for events (a command of the shell is queued)
+  virtual void postEmptyEvent () {}
 };
 
 // The backend started by glStart; nullptr before glStart and after glStop
@@ -42,10 +50,12 @@ void stopBackend ();
 // Directory of the plugins, and a report of the known ones (found, or why not)
 std::string getBackendDirectory ();
 std::string getBackendReport ();
+// Help of the keys, from the glfw plugin
+std::string getKeysHelp ();
 
 // Version of the interface between libglGrib.so and the plugins; the plugins use
 // glGrib's C++ classes, and must come from the same build as libglGrib.so
-const int backendABI = 1;
+const int backendABI = 2;
 
 }
 

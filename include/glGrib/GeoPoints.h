@@ -45,6 +45,8 @@ private:
   mutable int thinWidth = -1, thinHeight = -1;
   mutable int nkept = 0;
   mutable OpenGLBufferPtr<float> buffer_ll, buffer_n, buffer_d, buffer_h;
+  // Filled arrow heads of FieldVector, kinds 1 and 2
+  OpenGLElements elements {{2, 1, 6, 2, 3, 4}, {0, 2, 1}};
   mutable OpenGLVertexArray<GeoWinds> VAID;
   friend class OpenGLVertexArray<GeoWinds>;
 };
@@ -65,7 +67,7 @@ public:
               const std::vector<float> &);
   // Stations drawn in this view (one flag per observation)
   const std::vector<char> & thin (const View &) const;
-  void render (const View &) const;
+  void render (const View &, const OptionsLight &) const;
   void setupVertexAttributes () const;
   bool isReady () const { return ready; }
   int getNumberOfStations () const { return nkept; }
@@ -82,6 +84,7 @@ private:
   mutable int nkept = 0;
   mutable OpenGLBufferPtr<float> buffer;
   mutable std::vector<std::shared_ptr<String3D<0,0>>> labels;
+  OpenGLElements elements {{0, 1, 2, 2, 3, 0}};
   mutable OpenGLVertexArray<GeoStations> VAID;
   friend class OpenGLVertexArray<GeoStations>;
 };
@@ -93,7 +96,7 @@ public:
   GeoTracks () : VAID (this) { }
   // Segments : 8 floats each (longitude, latitude in radians, height in Earth radii, value ; twice)
   void setup (const OptionsGeoPoints &, const std::vector<float> &);
-  void render (const View &, const Palette &, bool) const;
+  void render (const View &, const OptionsLight &, const Palette &, bool) const;
   void setupVertexAttributes () const;
   bool isReady () const { return nseg > 0; }
   int getNumberOfSegments () const { return nseg; }
@@ -101,6 +104,7 @@ private:
   OptionsGeoPoints opts;
   int nseg = 0;
   OpenGLBufferPtr<float> buffer;
+  OpenGLElements elements {{0, 1, 2, 2, 3, 0}};
   OpenGLVertexArray<GeoTracks> VAID;
   friend class OpenGLVertexArray<GeoTracks>;
 };

@@ -1,14 +1,16 @@
+# glGrib::shell and glGrib::glfw (deprecated alias), built by ExtUtils::MakeMaker;
+# make -f Makefile runs every time (it does not track the headers of glgrib)
 
-all: blib/arch/auto/glGrib/glGrib/glfw.so
+.PHONY: all install clean test
+
+all: Makefile
+	make -f Makefile
 
 install: Makefile
 	make install -f Makefile
 
-Makefile:
+Makefile: Makefile.PL
 	perl Makefile.PL
-
-blib/arch/auto/glGrib/glGrib/glfw.so: glfw.xs Makefile
-	make -f Makefile
 
 clean: Makefile
 	make clean -f Makefile

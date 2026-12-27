@@ -87,6 +87,9 @@ void main ()
               A = A + pi / 2.0f + (p - 1.0f) * pi / 2.0f +
                   atan (gl_Position.y - pole_gl_Position.y, 
                         gl_Position.x - pole_gl_Position.x);
+              // Tangent, but never upside down : turn by 180 degrees if the angle is in (90, 270)
+              if (cos (A) < 0.0f)
+                A = A + pi;
             }
 
           float cosA = cos (A), sinA = sin (A);

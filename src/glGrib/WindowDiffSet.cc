@@ -2,6 +2,7 @@
 #include "glGrib/Backend.h"
 
 #include <iostream>
+#include <algorithm>
 
 
 namespace glGrib
@@ -49,15 +50,23 @@ WindowDiffSet::WindowDiffSet (const Options & o)
   if (getBackend ())
     getBackend ()->getScreenSize (&maxWidth, &maxHeight);
 
+  // Side by side, each half the screen; a size given on the command line is kept
+  const OptionsRender ropts;
+  int width = maxWidth / 2, height = maxHeight;
+  if (o.render.width != ropts.width)
+    width = o.render.width;
+  if (o.render.height != ropts.height)
+    height = o.render.height;
+
   opts1.render.position.x = 0;
   opts1.render.position.y = 0;
-  opts1.render.width = maxWidth / 2;
-  opts1.render.height = maxWidth / 2;
+  opts1.render.width = width;
+  opts1.render.height = height;
 
   opts2.render.position.x = opts1.render.position.x + opts1.render.width;
   opts2.render.position.y = 0;
-  opts2.render.width = maxWidth / 2;
-  opts2.render.height = maxWidth / 2;
+  opts2.render.width = width;
+  opts2.render.height = height;
 
   cont1 = Container::create (getOptions ().diff.path[0], true);
   cont2 = Container::create (getOptions ().diff.path[1], true);
@@ -66,14 +75,20 @@ WindowDiffSet::WindowDiffSet (const Options & o)
   cont1->buildIndex ();
   cont2->buildIndex ();
 
-  ext = getNextExt ();
+  rank = getNextRank ();
+
+  if (rank < 0)
+    throw std::runtime_error (std::string ("No common field in ") + getOptions ().diff.path[0] 
+                            + " and " + getOptions ().diff.path[1]);
+
+  const std::string & ext = cont1->getExt (rank);
 
   setDiffOptions (opts1.field[0], opts2.field[0], 
                   getOptions ().diff.path[0] + "%" + ext, 
-                  getOptions ().diff.path[1] + "%" + ext);
+                  getOptions ().diff.path[1] + "%" + cont2->diffExt (ext));
 
-  Render * gwindow1 = createWindow (opts1);
-  Render * gwindow2 = gwindow1->clone ();
+  gwindow1 = createWindow (opts1);
+  gwindow2 = gwindow1->clone ();
 
   gwindow2->setOptions (opts2.render);
 
@@ -82,79 +97,103 @@ WindowDiffSet::WindowDiffSet (const Options & o)
     gwindow2->setup (opts2);
   }
 
-  gwindow1->setMaster ();
-
   insert (gwindow2);
-  
+
+  // Both windows have the view of the command line
+  for (auto w : *this)
+    viewVersion = std::max (viewVersion, w->getScene ().getViewVersion ());
 }
 
-const std::string WindowDiffSet::getNextExt () const
+void WindowDiffSet::handleMasterWindow ()
 {
-  std::string e = ext;
-  while (1)
-    {
-      e = cont1->getNextExt (e);
-      if (e == "") 
-        break;
-      if (cont2->hasExt (e))
-        break;
-      e = "";
-    }
-  return e;
+  gwindow1 = getWindow (gwindow1);
+  gwindow2 = getWindow (gwindow2);
+
+  // The window whose view changed last (input, shell, animation) since the last copy
+  Render * wl = nullptr;
+  for (auto w : {gwindow1, gwindow2})
+    if ((w != nullptr) && (w->getScene ().getViewVersion () > viewVersion))
+      if ((wl == nullptr) || (w->getScene ().getViewVersion () > wl->getScene ().getViewVersion ()))
+        wl = w;
+
+  if (wl != nullptr)
+    copyView (wl);
 }
 
-const std::string WindowDiffSet::getPrevExt () const
+// Messages of the first file are walked by position, skipping those that the
+// second file does not have; the walk stops at both ends of the file
+int WindowDiffSet::getNextRank () const
 {
-  std::string e = ext;
-  while (1)
-    {
-      e = cont1->getPrevExt (e);
-      if (e == "") 
-        break;
-      if (cont2->hasExt (e))
-        break;
-      e = "";
-    }
-  return e;
+  for (int r = rank + 1; r < static_cast<int> (cont1->size ()); r++)
+    if (cont2->diffExt (cont1->getExt (r)) != "")
+      return r;
+  return -1;
+}
+
+int WindowDiffSet::getPrevRank () const
+{
+  for (int r = std::min (rank, static_cast<int> (cont1->size ())) - 1; r >= 0; r--)
+    if (cont2->diffExt (cont1->getExt (r)) != "")
+      return r;
+  return -1;
 }
 
 void WindowDiffSet::updateWindows ()
 {
-  Render * gwindow1 = getWindowById (0);
-  Render * gwindow2 = getWindowById (1);
-  if ((gwindow1 == nullptr) || (gwindow2 == nullptr))
+  gwindow1 = getWindow (gwindow1);
+  gwindow2 = getWindow (gwindow2);
+
+  bool next = false, prev = false;
+  for (auto w : {gwindow1, gwindow2})
+    if (w != nullptr)
+      {
+        next = w->getNext () || next;
+        prev = w->getPrev () || prev;
+      }
+
+  int r = -1;
+
+  // The indexes of files changed on disk are built again : the walk keeps its rank;
+  // next and prev come from the windows still open (#41)
+  if (next || prev)
+    {
+      cont1 = Container::create (cont1->getFile (), true);
+      cont2 = Container::create (cont2->getFile (), true);
+    }
+  
+  if (next)
+    r = getNextRank ();
+  
+  if (prev)
+    r = getPrevRank ();
+  
+  if (r < 0)
     return;
 
-  std::string e;
-  
-  if (gwindow1->getNext () || gwindow2->getNext ())
-    e = getNextExt ();
-  
-  if (gwindow1->getPrev () || gwindow2->getPrev ())
-    e = getPrevExt ();
-  
-  
-  if (e == "")
-    return;
+  rank = r;
 
-  ext = e;
+  const std::string & ext = cont1->getExt (rank);
   
   auto fopts1 = getOptions ().field[0];
   auto fopts2 = getOptions ().field[0];
   
-  setDiffOptions (fopts1, fopts2, cont1->getFile () + "%" + ext, cont2->getFile () + "%" + ext);
+  setDiffOptions (fopts1, fopts2, cont1->getFile () + "%" + ext, cont2->getFile () + "%" + cont2->diffExt (ext));
   
-  {
-    // First window
-    auto cg = gwindow1->getContext ();
-    gwindow1->getScene ().setFieldOptions (0, fopts1);
-  }
+  if (gwindow1 != nullptr)
+    {
+      // First window
+      auto cg = gwindow1->getContext ();
+      gwindow1->getScene ().setFieldOptions (0, fopts1);
+      gwindow1->setDirty ();
+    }
   
-  {
-    // Second window
-    auto cg = gwindow2->getContext ();
-    gwindow2->getScene ().setFieldOptions (0, fopts2);
-  }
+  if (gwindow2 != nullptr)
+    {
+      // Second window
+      auto cg = gwindow2->getContext ();
+      gwindow2->getScene ().setFieldOptions (0, fopts2);
+      gwindow2->setDirty ();
+    }
 }
 
 }

@@ -123,7 +123,7 @@ void FieldContour::isoline_t::setup (const OptionsField & opts,
   if (opts.geometry.height.on)
     d.heightbuffer   = OpenGLBufferPtr<float> (data.height);
   d.distancebuffer = OpenGLBufferPtr<float> (data.length);
-  d.size = data.size () - 1;
+  d.size = data.size () > 0 ? data.size () - 1 : 0;
   
   if (rank < opts.contour.widths.size ())
     {
@@ -194,11 +194,16 @@ void FieldContour::isoline_t::setupVertexAttributes () const
       glVertexAttribPointer (attr, 1, GL_FLOAT, GL_FALSE, 0, (const void *)(j * sizeof (float))); 
       glVertexAttribDivisor (attr, 1);
     }
-  
+
+  elements.bind ();
 }
 
 void FieldContour::isoline_t::render (const View & view, const OptionsLight & light) const
 {
+  // An isoline without point : no segment to draw
+  if (d.size == 0)
+    return;
+
   Program * program = Program::load ("CONTOUR");
 
   program->set ("dash", d.dash);
@@ -216,7 +221,7 @@ void FieldContour::isoline_t::render (const View & view, const OptionsLight & li
     {
       float width = view.pixelToDistAtNadir (this->d.width);
       program->set ("width", width);
-      drawElementsInstanced (GL_TRIANGLES, {1, 0, 2, 3, 1, 2, 1, 3, 4, 1, 4, 5}, d.size);
+      elements.drawInstanced (GL_TRIANGLES, d.size);
     }
   else
     {
@@ -237,12 +242,13 @@ void FieldContour::setup (const Field::Privatizer, Loader * ld, const OptionsFie
 
   FieldMetadata meta1;
   BufferPtr<float> data;
-  ld->load (&data, opts.path, opts.geometry, opts.slot, &meta1, 1, 0, opts.diff.on);
+  ld->load (&data, Loader::Request (opts.path, opts.slot).setDiff (opts.diff.on).setMissing (opts.missing),
+            opts.geometry, &meta1);
   meta.push_back (meta1);
 
   palette = Palette (opts.palette, getNormedMinValue (), getNormedMaxValue ());
 
-  setGeometry (Geometry::load (ld, opts.path[0], opts.geometry));
+  setGeometry (Geometry::load (ld, opts.path[int (opts.slot)], opts.geometry));
 
   const auto & geometry = getGeometry ();
 
@@ -260,6 +266,8 @@ void FieldContour::setup (const Field::Privatizer, Loader * ld, const OptionsFie
 
       ld->load (&height, opts.geometry.height.path, opts.geometry, &meta_height);
     }
+  if (opts.geometry.height.on)
+    warnHeightUnits (meta_height);
 
   std::vector<float> levels = opts.contour.levels;
 
@@ -302,7 +310,7 @@ void FieldContour::setup (const Field::Privatizer, Loader * ld, const OptionsFie
           const BufferPtr<float> & h = *H;
           V = (h[jgloA] == meta_height.valmis) || (h[jgloB] == meta_height.valmis) 
             ? 0.0f 
-           : ((1 - a) * h[jgloA] + a * h[jgloB] - meta_height.valmin) / (meta_height.valmax - meta_height.valmin);
+           : ((1 - a) * h[jgloA] + a * h[jgloB] - heightBase (meta_height)) * heightToMetre (meta_height);
         }
       
       iso->push (X, Y, Z, V);
@@ -379,7 +387,9 @@ void FieldContour::render (const View & view, const OptionsLight & light) const
 
   view.setMVP (program);
   program->set ("scale0", opts.scale);
-  program->set ("height_scale", opts.geometry.height.scale);
+  // GP11 : heights in metres, radius = 1 + scale * h / a
+  program->set ("height_scale", opts.geometry.height.scale / 6371229.0f);
+  program->set (light);
 
   for (const auto & is : iso)
     is.VAID.render (view, light);
@@ -391,6 +401,8 @@ void FieldContour::render (const View & view, const OptionsLight & light) const
   if (opts.contour.labels.on)
     for (const auto & is : iso)
       is.d.labels.render (view, OptionsLight ());
+
+  renderFrame (view);
 
 }
 

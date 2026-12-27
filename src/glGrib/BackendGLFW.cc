@@ -5,7 +5,6 @@
 #include "glGrib/WindowOffscreen.h"
 
 #include <cstdio>
-#include <cstdlib>
 
 namespace glGrib
 {
@@ -15,8 +14,8 @@ namespace
 
 void errorCallback (int c, const char * desc)
 {
+  // Reported; the caller checks the result of the GLFW function
   fprintf (stderr, "Error: %4d | %s\n", c, desc);
-  abort ();
 }
 
 class BackendGLFW : public Backend
@@ -37,7 +36,12 @@ public:
   }
   void stop () override
   {
+    Window::destroyRoot ();
     glfwTerminate ();
+  }
+  void makeRootCurrent () override
+  {
+    Window::makeRootCurrent ();
   }
   Render * createRender (const Options & opts) override
   {
@@ -49,10 +53,24 @@ public:
   {
     return true;
   }
+  std::string getKeysHelp () override
+  {
+    // Local key names need GLFW, which needs a display
+    glfwSetErrorCallback (nullptr);
+    bool init = glfwInit ();
+    std::string help = Window::getHelp (init);
+    if (init)
+      glfwTerminate ();
+    return help;
+  }
   bool getScreenSize (int * width, int * height) override
   {
     Window::getScreenSize (width, height);
     return true;
+  }
+  void postEmptyEvent () override
+  {
+    glfwPostEmptyEvent ();
   }
 };
 

@@ -1,0 +1,42 @@
+diff -ru lib/Tk/glGribLIST.pm lib/Tk/glGribLIST.pm
+--- lib/Tk/glGribLIST.pm	2026-12-25 09:50:45.876678977 +0100
++++ lib/Tk/glGribLIST.pm	2026-12-25 19:42:55.129252097 +0100
+@@ -171,8 +171,7 @@
+     {
+       my $e = $c[$i];
+       (undef, $e) = $e->children ();
+-      my $text = $e->cget ('-textvariable');
+-      $$text = $value->[$i];
++      $e->set ($value->[$i]);
+     }
+ }
+ 
+diff -ru lib/Tk/glGrib.pm lib/Tk/glGrib.pm
+--- lib/Tk/glGrib.pm	2026-12-25 09:50:45.873068073 +0100
++++ lib/Tk/glGrib.pm	2026-12-25 19:43:38.786359643 +0100
+@@ -108,6 +108,7 @@
+   my $v2 = $o2->[3];
+ 
+   my $class = "Tk::glGrib$type";
++  $class = 'Tk::glGribSTRING' unless (&exists ($class));
+ 
+   return $class->eq ($v1, $v2);
+ }
+@@ -250,7 +251,7 @@
+ {
+   my ($win, $name, $opts, $default, @args) = @_;
+ 
+-  my $class = 'glGrib::glfw' . ucfirst ($name);
++  my $class = 'glGrib' . ucfirst ($name);
+   $class =~ s/[^a-z]+$//io;
+   $class =~ s{_(\w)}{uc ($1)}egoms;
+ 
+@@ -262,7 +263,7 @@
+     {
+       my $type = $opts->[1];
+       $type =~ s/[^A-Z]//go;
+-      $default = "glGrib$type" if (&exists ("Tk::glGrib$type"));
++      $default = &exists ("Tk::glGrib$type") ? "glGrib$type" : 'glGribSTRING';
+     }
+ 
+   $class = $default 

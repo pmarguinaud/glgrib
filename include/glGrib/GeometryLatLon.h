@@ -44,6 +44,7 @@ public:
   void setProgramParameters (Program *) const override;
 private:
   const std::string md5 () const override;
+  LonLatBox computeLonLatBox () const override;
   void setupCoordinates ();
   void setupFrame ();
   void getTriangleNeighboursLatLon (int, int [3], int [3], float &, float &, float &, float &) const;

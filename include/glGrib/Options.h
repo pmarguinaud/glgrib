@@ -186,12 +186,21 @@ DEF_OPTION_STRING (OptionTransformation,      "TRANSFORMATION");
 DEF_OPTION_STRING (OptionLandscapeProjection, "LANDSCAPE-PROJECTION");
 DEF_OPTION_STRING (OptionFieldRef,            "FIELD-REF");
 
-// The name of a palette of glGrib.db, or one of the palettes built in
+// The name of a palette of table PALETTES of glGrib.db, or none (no palette)
 class OptionPaletteName : public OptionStringLike
 {
 public:
   using OptionStringLike::OptionStringLike;
   static const char * typeName () { return "PALETTE-NAME"; }
+  static void check (const std::string &);
+};
+
+// A printf format of one floating point number
+class OptionNumberFormat : public OptionStringLike
+{
+public:
+  using OptionStringLike::OptionStringLike;
+  static const char * typeName () { return "FORMAT"; }
   static void check (const std::string &);
 };
 
@@ -513,11 +522,15 @@ namespace OptionsParserDetail
     }
   };
 
-  // A group of options (BLOC and INCLUDE_N) : for the help and the JSON tree; no value
+  // A group of options (BLOC and INCLUDE_N) : for the help and the JSON tree; no value.
+  // The blocks of the top level have a group (INCLUDE_G, BLOC_G), which glgrib-tk uses to
+  // arrange its panels; it is the fifth element of their entry in the JSON.
   class optionBlock : public optionBase
   {
   public:
-    optionBlock (const std::string & n, const std::string & d) : optionBase (n, d) {}
+    optionBlock (const std::string & n, const std::string & d, const std::string & g = "")
+      : optionBase (n, d), group (g) {}
+    const std::string group;
     bool hasArg () const override { return false; }
     bool isBlock () const override { return true; }
     void set () override
@@ -592,6 +605,8 @@ public:
   // false on error, or if help was printed (then helpShown () is true)
   bool parse (int, const char * [], const std::set<std::string> * = nullptr);
   bool helpShown () const { return help; }
+  // The message of the error that made parse fail ("" when it did not fail, or showed help)
+  const std::string & getError () const { return error; }
 
   void showHelpShort ();
   void showHelpLong (const std::string & = "--");
@@ -635,6 +650,7 @@ private:
   std::vector<std::string> ctx;
   std::set<std::string> seen;
   bool help = false;
+  std::string error;
 
   typedef std::map<std::string,OptionsParserDetail::optionBase*> name2option_t;
 
@@ -694,6 +710,27 @@ public:
     cb->add (new OptionsParserDetail::optionBlock ("--" + pp, #desc), o); \
   } while (0)
 
+// Blocks of the top level, with the group of panels of glgrib-tk they belong to
+#define INCLUDE_G(name,group,desc) \
+  do { \
+    const std::string pp = p + ( p == "" ? "" : ".") + #name; \
+    cb->add (new OptionsParserDetail::optionBlock ("--" + pp, #desc, #group), o); \
+    name.traverse (pp, cb, o); \
+  } while (0)
+
+#define INCLUDE_GH(name,group,desc) \
+  do { OptionsCallback::opt h; h.hidden = true; \
+    const std::string pp = p + ( p == "" ? "" : ".") + #name; \
+    cb->add (new OptionsParserDetail::optionBlock ("--" + pp, #desc, #group), &h); \
+    name.traverse (pp, cb, &h); \
+  } while (0)
+
+#define BLOC_G(name,group,desc) \
+  do { \
+    const std::string pp = p + ( p == "" ? "" : ".") + #name; \
+    cb->add (new OptionsParserDetail::optionBlock ("--" + pp, #desc, #group), o); \
+  } while (0)
+
 #define INCLUDE(name) do { name.traverse (p + ( p == "" ? "" : ".") + #name, cb, o); } while (0)
 
 #define INCLUDE_H(name) \
@@ -715,7 +752,7 @@ public:
     BLOC (height,             Height parameters);
     DESC (height.on,          Enable height);
     DESC (height.path,        Height field path);
-    DESC (height.scale,       Scale to apply to height field);
+    DESC (height.scale,       Exaggeration factor of heights in metres (radius = 1 + scale * h / a; other units : h = value - minimum));
 
     BLOC (frame,              Domain frame);
     DESC (frame.on,           Draw frame around domain);
@@ -751,7 +788,7 @@ public:
   {
     bool on = false;
     OptionFieldRef path;
-    float scale = 0.05;
+    float scale = 50.0f; // GP11 : exaggeration of heights in metres; 50 * 5990 m / a = 0.047 (t479 orography; was 0.05 of the range)
   } height;
   struct 
   {
@@ -886,6 +923,7 @@ public:
     DESC (motion.on,     Enable stream lines motion);
     DESC (motion.timeaccel, Time acceleration);
     DESC (motion.nwaves,    Number of waves over 1000km);
+    DESC_R (motion.fps, 1, 1e6, Offscreen rendering : frames per second of the motion (the time comes from the frame number));
     DESC (dsep,          Distance between stream lines in km (0 : from density and domain size));
     DESC (minspeed,      Lines stop where the wind speed is below minspeed (0 : no limit));
     DESC (maxlen,        Maximum length of a line in km (0 : no limit));
@@ -897,6 +935,7 @@ public:
     bool on = false;
     float timeaccel = 10000.0f;
     float nwaves = 10.f;
+    float fps = 25.0f;
   } motion;
   float dsep = 0.0f;
   float minspeed = 0.0f;
@@ -1033,15 +1072,16 @@ public:
     DESC (max,         Palette max value);                              
     DESC (values,      Palette values);
     DESC (colors,      Palette colors);
-    DESC (ncolors,     Number of colors);
+    DESC_R (ncolors, 3, 65536, Number of entries of the table : the missing colour and ncolors-1 classes);
     DESC (linear.on,   Linear colorbar display);
     DESC (scale,       Scale for colorbar figures);
     DESC (offset,      Offset for colorbar figures);
     DESC (rainbow.on,  Generate rainbow palette);
     DESC (rainbow.direct.on,  Direct/indirect rainbow);
     DESC (generate.on,        Generate values);
-    DESC (generate.levels,    Number of values to generate);
+    DESC_R (generate.levels, 2, 65536, Number of values to generate);
     DESC (fixed.on,           Fixed palette);
+    DESC (reverse.on,         Colours in reverse order);
   }
   OptionPaletteName name = "default";
   float min = defaultMin ();
@@ -1072,6 +1112,10 @@ public:
   {
     bool on = false;
   } fixed;
+  struct
+  {
+    bool on = false;
+  } reverse;
 };
 
 class OptionsScalar : public OptionsBase
@@ -1303,7 +1347,8 @@ public:
     DESC (path,                List of GRIB files);                    
     DESC (scale,               Scales to be applied to fields);        
     DESC (no_value_pointer.on, Do not keep field values in memory);    
-    DESC (diff.on,             Show field difference);
+    DESC (diff.on,             Show the difference path[slot] - path[slot+1] : first path minus second (u and v pairs for vector types));
+    DESC (light.on,            Field darkened by the scene light);
 
     BLOC (hilo,                High & low values);
     DESC (hilo.on,             Display low & high);
@@ -1352,8 +1397,12 @@ public:
   {
     bool on = true;
   } user_pref;
+  struct
+  {
+    bool on = true;
+  } light;
   std::vector<OptionFieldRef> path;
-  OptionScale scale = 1.0f;
+  OptionScale scale = 1.001f;  // Above the landscape (1.0)
   struct
   {
     bool on = false;
@@ -1390,8 +1439,8 @@ public:
   DEFINE
   {
     DESC (on, Enable side);
-    DESC (dlon, Longitude interval);
-    DESC (dlat, Latitude interval);
+    DESC_R (dlon, 1e-3, 360, Longitude interval);
+    DESC_R (dlat, 1e-3, 180, Latitude interval);
     DESC (nswe.on, North/South/West/East labels instead of +/-);
   }
   bool on = true;
@@ -1419,7 +1468,7 @@ public:
 
     BLOC (labels,                  Tick labels options);
     DESC (labels.on,               Display tick labels);
-    DESC (labels.format,           Format for tick labels);
+    DESC (labels.format,           Format (printf) of tick labels : one conversion e f g E F G a A);
     INCLUDE (labels.font);
 
     BLOC (frame,                   Window frame);
@@ -1441,7 +1490,7 @@ public:
   {
     bool on = false;
     OptionsFont font = OptionsFont (0.02f);
-    std::string format = "%+06.2f";
+    OptionNumberFormat format = "%.0f";
   } labels;
   struct
   {
@@ -1467,10 +1516,12 @@ public:
   {
     DESC (on,                Display grid);
     DESC (visible.on,        Grid is visible);
-    DESC (resolution,        Grid resolution);
-    DESC (interval,          Interval between non dashed lines);
-    DESC (dash_length,       Dash length in degrees);
-    DESC (points,            Number of points along a parallel);
+    DESC_R (resolution, 2, 1800, Grid resolution : number of latitude bands (if dlat or dlon is 0));
+    DESC_R (dlat, 0, 90,     Latitude interval in degrees : parallels at multiples of dlat (0 : use resolution));
+    DESC_R (dlon, 0, 180,    Longitude interval in degrees : meridians at multiples of dlon (0 : use resolution));
+    DESC_R (interval, 1, 1800,   Interval between non dashed lines);
+    DESC_R (dash_length, 1e-3, 360, Dash length in degrees);
+    DESC_R (points, 2, 100000,   Number of points along a parallel);
     DESC (color,             Grid color);
     DESC (scale,             Grid scale);
 
@@ -1479,6 +1530,8 @@ public:
     DESC (labels.lon,        Longitude of latitude labels);
     DESC (labels.lat,        Latitude of longitude labels);
     DESC (labels.angle,      Angle of labels);
+    DESC (labels.format,     Format (printf) of labels : one conversion e f g E F G a A);
+    DESC (labels.nswe.on,    North/South/West/East labels instead of +/-);
     INCLUDE (labels.font);
     DESC (labels.collision.on, Hide labels which overlap a label drawn before);
   }
@@ -1488,6 +1541,8 @@ public:
     bool on = true;
   } visible;
   int resolution = 9;
+  float dlat = 0.0f;
+  float dlon = 0.0f;
   int points = 200;
   int interval = 2;
   float dash_length = 4.0f;
@@ -1500,6 +1555,11 @@ public:
     OptionLongitude lon = 0.0f;
     OptionLatitude lat = 0.0f;
     float angle = 0.0f;
+    OptionNumberFormat format = "%+4.0f";
+    struct
+    {
+      bool on = false;
+    } nswe;
     OptionsFont font = OptionsFont (0.03125f);  // 3D labels : 25 pixels at 800 pixels
     struct
     {
@@ -1591,18 +1651,19 @@ public:
     DESC (on,                  Enable landscape);
     DESC (visible.on,          Landscape is visible);
     DESC_C (projection, "LONLAT WEBMERCATOR", Projection of the landscape image);
-    DESC (flat.on,             Make Earth flat);
-    DESC (path,                Path to landscape image in BMP format);
+    DESC (flat.on,             Make Earth flat (no relief));
+    DESC (path,                Path to landscape image (JPEG, PNG or BMP));
  
     BLOC (grid,                Landscape geometry);
     DESC (grid.path,           Take geometry from this file);
     DESC (grid.number_of_latitudes, Number of latitudes);
     DESC (wireframe.on,        Draw landscape in wireframe mode);
     DESC (scale,               Scale);
-    DESC (color,               Color);
+    DESC (color,               Color of the landscape when uniform.on is set);
+    DESC (uniform.on,          Draw the landscape in landscape.color instead of the image (implied by landscape.color));
     INCLUDE (lonlat.position);
     INCLUDE (geometry);
-    DESC_C (format, "RGB RGBA", Format of the landscape image);
+    DESC_C (format, "AUTO RGB RGBA", Channels of the landscape image : AUTO (from the file) or RGB (no alpha) or RGBA);
   }
 
   struct
@@ -1610,7 +1671,7 @@ public:
     bool on = true;
   } visible;
   OptionLandscapeProjection projection = "LONLAT";
-  std::string path  = "landscape/Whole_world_-_land_and_oceans_08000.png";
+  std::string path  = "landscape/Whole_world_-_land_and_oceans_08000.jpg";
   struct
   {
     std::string path = "";
@@ -1623,7 +1684,7 @@ public:
   bool on = false;
   struct
   {
-    bool on = true;
+    bool on = false;
   } flat;
   struct
   {
@@ -1632,7 +1693,11 @@ public:
   OptionsGeometry geometry;
   OptionScale scale = 1.0f;
   OptionColor color = OptionColor ("#00000000");
-  std::string format = "RGB";
+  struct
+  {
+    bool on = false;
+  } uniform;
+  std::string format = "AUTO";
 };
 
 class OptionsLines : public OptionsBase
@@ -1644,25 +1709,43 @@ public:
   {
     DESC (visible.on,         Lines are visible);
     DESC (path,               Path to lines file);
+    DESC_C (resolution, "path c l i h f auto", Resolution of GSHHG/WDBII lines : path = the file of path; c l i h f = that letter in the file name of path; auto = chosen from the size of a pixel);
     DESC (color,              Line color);
-    DESC (scale,              Line scale);
+    DESC (scale,              Radius of the lines on the globe (1 = surface));
     DESC_C (format, "gshhg shapeline", Input format : GSHHG binary file or shapefile);
-    DESC (selector,           Selector);
-    DESC (latmin,             Minimum latitude);
-    DESC (latmax,             Maximum latitude);
-    DESC (lonmin,             Minimum longitude);
-    DESC (lonmax,             Maximum longitude);
+    DESC (selector,           SQL condition on the attributes of a shapefile (.dbf));
+    DESC (latmin,             Keep the points north of this latitude);
+    DESC (latmax,             Keep the points south of this latitude);
+    DESC (lonmin,             Keep the points east of this longitude (lonmin = lonmax : all longitudes));
+    DESC (lonmax,             Keep the points west of this longitude (lonmin > lonmax : box across 180));
+    DESC (fit.on,             Restrict the lines to the lat/lon domain of the fields displayed);
+    DESC_R (fit.margin, 0, 90, Margin around the domain of the fields in degrees);
+    DESC (width,              Line width in pixels (0 : thin lines));
+    DESC (dash.patterns,      Dash pattern : a character equal to the first one is drawn (as --field[i].contour.patterns));
+    DESC (dash.length,        Length of the dash pattern in pixels);
   }
   struct
   {
     bool on = true;
   } visible;
+  struct
+  {
+    bool on = false;
+    float margin = 2.0f;
+  } fit;
   std::string selector;
   std::string path;
+  std::string resolution = "path";
   std::string format = "gshhg";
   OptionColor color;
   OptionScale scale = 1.005;
-  float latmin = 0.0f, latmax = 0.0f, lonmin = 0.0f, lonmax = 0.0f;
+  float latmin = -90.0f, latmax = 90.0f, lonmin = 0.0f, lonmax = 0.0f;
+  float width = 0.0f;
+  struct
+  {
+    std::string patterns;
+    float length = 10.0f;
+  } dash;
 };
 
 class OptionsOffscreen : public OptionsBase
@@ -1671,12 +1754,17 @@ public:
   DEFINE
   {
     DESC (on,       Run in offline mode);
-    DESC_R (frames, 0, 1e9, Number of frames to issue in offline mode);
+    DESC_R (frames, 0, 1e9, Number of frames to issue in offline mode (0 : the whole timeline of the travelling and the interpolation));
     DESC (format,   PNG format output);
+    DESC (metadata.on, Write the author and the time in the PNG files);
   }
   bool on  = false;
   int  frames  = 1;
   std::string format = "snapshot_%N.png";
+  struct
+  {
+    bool on = true;
+  } metadata;
 };
 
 class OptionsRender : public OptionsBase
@@ -1694,7 +1782,6 @@ public:
     DESC (opengl.version,        OpenGL version);
     INCLUDE (offscreen);
     DESC (info.on,               Show hardware info);
-    DESC_H (fixlandscape.on,     Fix landscape position);
 
     BLOC (position,              Window position);
     DESC (position.x,            Window x position);
@@ -1731,13 +1818,9 @@ public:
   } debug;
   struct
   {
-    float version = 4.3;
+    float version = 4.5;
   } opengl;
   OptionsOffscreen offscreen;
-  struct
-  {
-    bool on = false;
-  } fixlandscape;
   struct
   {
     bool on = false;
@@ -1779,10 +1862,11 @@ public:
     DESC (lon,               Light longitude);
     DESC (lat,               Light latitude);
     DESC (date,              Date for sunlight position);
-    DESC (night,             Fraction of light during for night);
+    DESC_R (night, 0, 1,     Fraction of light during the night);
+    DESC_R (twilight, 0, 180, Width of the day/night boundary in degrees (0 : Lambert shading));
    
-    BLOC (rotate,            Control light rotation);
-    DESC (rotate.on,         Make sunlight move);
+    BLOC (rotate,            Control light rotation (a date of the light overrides it));
+    DESC (rotate.on,         Make sunlight move westward (overridden by date and date_from_grib));
     DESC (rotate.rate,       Rate of rotation : angle/frame);
   }
   OptionDate date;
@@ -1799,6 +1883,7 @@ public:
   OptionLongitude lon  = 0.0f;
   OptionLatitude  lat  = 0.0f;
   float  night = 0.1f;
+  float  twilight = 0.0f;
 };
 
 class OptionsPosition : public OptionsBase
@@ -1808,7 +1893,7 @@ public:
   {
     DESC (lon,            Longitude);
     DESC (lat,            Latitude);
-    DESC (fov,            Field of view);
+    DESC_R (fov, 0, 180,   Field of view (0 : keep the field of view of the view));
   }
   OptionLongitude  lon  = 0.0f;
   OptionLatitude   lat  = 0.0f;
@@ -1820,13 +1905,18 @@ class OptionsTravelling : public OptionsBase
 public:
   DEFINE
   {
-    DESC (on,             Enable travelling); 
+    DESC (on,             Enable travelling on the great circle from pos1 to pos2 (overrides lon_at_hour and rotate_earth)); 
     DESC_R (frames, 1, 1e9, Number of frames);
+    DESC (ease.on,        Start and stop slowly (smoothstep));
     INCLUDE (pos1);
     INCLUDE (pos2);
   }
   bool   on     = false;
   int    frames = 100;
+  struct
+  {
+    bool on = false;
+  } ease;
   OptionsPosition pos1;
   OptionsPosition pos2;
 };
@@ -1854,7 +1944,7 @@ public:
     DESC (y0,            Lower ordinate);
     DESC (x1,            Right abscissa);
     DESC (y1,            Upper ordinate);
-    DESC_C (align, "C N S W E NE SE NW SW", Image alignment);
+    DESC_C (align, "C N S W E NE SE NW SW", Alignment of the picture inside the box x0..y1 (aspect ratio kept); empty : stretched);
   }  
   bool on = false;
   OptionPath path;
@@ -1890,9 +1980,19 @@ public:
   DEFINE
   {
     DESC (on, Display date);
+    DESC (x,  Coordinates);
+    DESC (y,  Coordinates);
+    DESC_C (a, "C N S W E NE SE NW SW", Alignment);
+    DESC_C (side, "LEFT RIGHT", Side of the window x refers to : RIGHT for x from 1 - width / height to 1 or LEFT for x from 0 to width / height);
+    DESC (format, Format of the date (strftime));
     INCLUDE (font);
   }
   bool on = false;
+  float x = 1.0f;
+  float y = 0.0f;
+  std::string a = "SE";
+  std::string side = "RIGHT";
+  std::string format = "%Y/%m/%d_%H:%M:%S";
   OptionsFont font;
 };
 
@@ -1905,6 +2005,7 @@ public:
     DESC (x,  Coordinates);
     DESC (y,  Coordinates);
     DESC_C (a, "C N S W E NE SE NW SW", Alignment);
+    DESC_C (side, "LEFT RIGHT", Side of the window x refers to : RIGHT for x from 1 - width / height to 1 or LEFT for x from 0 to width / height);
     INCLUDE (font);
     DESC (text, Title);
   }
@@ -1912,6 +2013,7 @@ public:
   float x = 0.;
   float y = 0.99;  // Margin above the capitals
   std::string a = "NW";
+  std::string side = "LEFT";
   std::string text = "";
   OptionsFont font = OptionsFont (0.035f);  // Clear of the colour bar labels
 };
@@ -1921,11 +2023,13 @@ class OptionsScene : public OptionsBase
 public:
   DEFINE
   {
-    DESC (lon_at_hour,         Set longitude at solar time);
+    DESC_R (lon_at_hour, -1, 24, Set longitude at solar time (-1 : off; overridden by travelling; overrides rotate_earth));
 
     BLOC (rotate_earth,        Earth rotation control);
-    DESC (rotate_earth.on,     Make earth rotate);
+    DESC (rotate_earth.on,     Make earth rotate eastward (overridden by travelling and lon_at_hour));
     DESC (rotate_earth.rate,   Rate of rotation : angle/frame);
+
+    DESC_R (fps, 0, 1000,      In a window : frames of the animations per second (0 : one per frame displayed));
 
     INCLUDE_N (light,          Light options);
     INCLUDE_N (travelling,     Travelling options);
@@ -1939,6 +2043,8 @@ public:
 
     DESC (center.on, Center on first field);
     DESC (center.gridpoint, Rank of grid point to set focus on);
+
+    DESC (test.on,   Draw a test triangle with the TEST shaders (debugging aid));
   }
   struct
   {
@@ -1946,6 +2052,7 @@ public:
     float rate = 1.0f;
   } rotate_earth;
   float   lon_at_hour = -1.0f;
+  float   fps = 0.0f;
   OptionsLight light;  
   OptionsTravelling travelling;
   OptionsInterpolation interpolation;
@@ -1962,6 +2069,10 @@ public:
     bool on = false;
     int gridpoint = -1;
   } center;
+  struct
+  {
+    bool on = false;
+  } test;
 };
 
 class OptionsClip : public OptionsBase
@@ -2059,7 +2170,10 @@ public:
     BLOC (levels,        Colorbar levels);
     DESC (levels.number, Colorbar number of levels);
     DESC (levels.values, Colorbar level values);
-    DESC (format, Format (sprintf) use to display numbers);
+    DESC (format, Format (printf) of the numbers : one conversion e f g E F G a A);
+    DESC (frame.on,      Draw a frame around the colorbar);
+    DESC (frame.color,   Colorbar frame color);
+    DESC (frame.width,   Colorbar frame width (fraction of the window height));
    
     BLOC (position,      Colorbar position);
     DESC (position.xmin, Colorbar xmin);
@@ -2069,7 +2183,13 @@ public:
   }
   bool on = false;
   OptionsFont font = OptionsFont ("fonts/dejavu-sans.sdf.txt", 0.02f);
-  std::string format = "%6.4g";
+  OptionNumberFormat format = "%6.4g";
+  struct
+  {
+    bool on = false;
+    OptionColor color = OptionColor (255, 255, 255);
+    float width = 0.002f;
+  } frame;
   struct
   {
     int number = 11;
@@ -2153,10 +2273,12 @@ public:
   DEFINE
   {
     DESC (on, Display rivers);
+    DESC (levels, WDBII classes of the rivers to draw (empty : all));
     INCLUDE (lines);
   }
   bool on = false;
-  OptionsLines lines = OptionsLines ("coastlines/gshhg/WDBII_bin/wdb_rivers_f.b", "gshhg");
+  std::vector<int> levels;
+  OptionsLines lines = OptionsLines ("coastlines/gshhg/WDBII_bin/wdb_rivers_h.b", "gshhg");
 };
 
 class OptionsBorder : public OptionsBase
@@ -2183,7 +2305,7 @@ public:
   {
     bool on = false;
   } sea;
-  OptionsLines lines = OptionsLines ("coastlines/gshhg/WDBII_bin/wdb_borders_f.b", "gshhg");
+  OptionsLines lines = OptionsLines ("coastlines/gshhg/WDBII_bin/wdb_borders_h.b", "gshhg");
 };
 
 class OptionsPoints : public OptionsBase
@@ -2226,6 +2348,7 @@ public:
   DEFINE 
   {
     DESC (on, Display geopoints);
+    DESC (light.on, Points darkened by the scene light);
     DESC (time.on, Make points appear with time);
     DESC (time.rate, Number of points to add at each new frame);
     INCLUDE (points);
@@ -2317,6 +2440,10 @@ public:
     DESC (omb.symmetric.on,      Palette range symmetric around zero (unless palette.min and palette.max are given));
   }
   bool on = false;
+  struct
+  {
+    bool on = true;
+  } light;
   struct
   {
     bool on = false;
@@ -2520,12 +2647,15 @@ public:
     DESC (on, Display coastlines);
     INCLUDE (lines);
     DESC (lakes.on, Display lakes coastlines);
+    DESC_C (antarctica, "ice_front grounding_line none", 
+            Coast of Antarctica : edge of the ice shelves (GSHHG level 5) or grounding line (level 6) or none);
   }
   bool on = false;
   struct
   {
     bool on = false;
   } lakes;
+  std::string antarctica = "ice_front";
   OptionsLines lines = OptionsLines ("coastlines/gshhg/GSHHS_bin/gshhs_h.b", "gshhg");
 };
 
@@ -2547,8 +2677,9 @@ public:
   DEFINE
   {
     DESC (on, Run command line);
-    DESC_H (script, Script to execute);
+    DESC (script, Script of shell commands to execute (implies --shell.on));
     DESC (prompt.on, Start interactive session after batch script completion);
+    DESC (errexit.on, Stop a script or the commands read from a pipe at the first failed command (exit status 1));
   }
   bool on = false; 
   std::string script;
@@ -2556,6 +2687,10 @@ public:
   {
     bool on = false;
   } prompt;
+  struct
+  {
+    bool on = false;
+  } errexit;
 };
 
 class Options : public OptionsBase
@@ -2563,37 +2698,46 @@ class Options : public OptionsBase
 public:
   DEFINE
   {
-    INCLUDE   (field[0]); INCLUDE_H (field[1]); 
-    INCLUDE_H (field[2]); INCLUDE_H (field[3]); 
-    INCLUDE_H (field[4]); INCLUDE_H (field[5]); 
-    INCLUDE_H (field[6]); INCLUDE_H (field[7]); 
-    INCLUDE_H (field[8]); INCLUDE_H (field[9]); 
+    // The groups of panels of glgrib-tk, in this order; the order of the blocks within a group
+    // is the order of their buttons. A block without a group goes to the group Other.
+    INCLUDE_G  (field[0], Data, Field);
+    INCLUDE_GH (field[1], Data, Field); INCLUDE_GH (field[2], Data, Field);
+    INCLUDE_GH (field[3], Data, Field); INCLUDE_GH (field[4], Data, Field);
+    INCLUDE_GH (field[5], Data, Field); INCLUDE_GH (field[6], Data, Field);
+    INCLUDE_GH (field[7], Data, Field); INCLUDE_GH (field[8], Data, Field);
+    INCLUDE_GH (field[9], Data, Field);
 
-    INCLUDE   (geopoints[0]); INCLUDE_H (geopoints[1]); 
-    INCLUDE_H (geopoints[2]); INCLUDE_H (geopoints[3]); 
-    INCLUDE_H (geopoints[4]); INCLUDE_H (geopoints[5]); 
-    INCLUDE_H (geopoints[6]); INCLUDE_H (geopoints[7]); 
-    INCLUDE_H (geopoints[8]); INCLUDE_H (geopoints[9]); 
+    INCLUDE_G  (geopoints[0], Data, Points from a file);
+    INCLUDE_GH (geopoints[1], Data, Points from a file); INCLUDE_GH (geopoints[2], Data, Points from a file);
+    INCLUDE_GH (geopoints[3], Data, Points from a file); INCLUDE_GH (geopoints[4], Data, Points from a file);
+    INCLUDE_GH (geopoints[5], Data, Points from a file); INCLUDE_GH (geopoints[6], Data, Points from a file);
+    INCLUDE_GH (geopoints[7], Data, Points from a file); INCLUDE_GH (geopoints[8], Data, Points from a file);
+    INCLUDE_GH (geopoints[9], Data, Points from a file);
 
-    INCLUDE (coast);
-    INCLUDE (cities);
-    INCLUDE (border);
-    INCLUDE (rivers);
-    INCLUDE (render);
-    INCLUDE (landscape);
-    INCLUDE (grid);
-    INCLUDE (ticks);
-    INCLUDE (scene);
-    INCLUDE (view);
-    INCLUDE (colorbar);
-    INCLUDE (mapscale);
-    INCLUDE (arrowkey);
-    INCLUDE (departements);
-    INCLUDE (shell);
-    INCLUDE (land);
+    INCLUDE_G (view,         View,        Projection and point of view);
+    INCLUDE_G (scene,        View,        Scene: light; title; date; image; text);
+    INCLUDE_G (landscape,    View,        Background image of the Earth);
+    INCLUDE_G (land,         View,        Land surface);
+
+    INCLUDE_G (coast,        Map layers,  Coastlines);
+    INCLUDE_G (border,       Map layers,  Borders);
+    INCLUDE_G (rivers,       Map layers,  Rivers);
+    INCLUDE_G (departements, Map layers,  French departements);
+    INCLUDE_G (cities,       Map layers,  Cities);
+    INCLUDE_G (grid,         Map layers,  Grid of meridians and parallels);
+    INCLUDE_G (ticks,        Map layers,  Ticks and labels of longitude and latitude);
+
+    INCLUDE_G (colorbar,     Decorations, Colour bar);
+    INCLUDE_G (mapscale,     Decorations, Map scale);
+    INCLUDE_G (arrowkey,     Decorations, Arrow key of vector fields);
+
+    INCLUDE_G (render,       Advanced,    Window and rendering: read when glgrib starts);
+    INCLUDE_G (shell,        Advanced,    Shell);
+    BLOC_G    (review,       Advanced,    Review mode: the fields of a file one after the other);
     DESC (review.on, Enable review mode);
     DESC (review.path, File to review);
-    DESC (diff.on, Enable difference mode);
+    BLOC_G    (diff,         Advanced,    Difference mode: two files compared);
+    DESC (diff.on, Enable difference mode : first file of diff.path minus second);
     DESC (diff.path, Files to show in diff mode);
   }
   struct
@@ -2638,5 +2782,8 @@ public:
 #undef DESC_R
 #undef INCLUDE
 #undef INCLUDE_H
+#undef INCLUDE_G
+#undef INCLUDE_GH
+#undef BLOC_G
 
 }

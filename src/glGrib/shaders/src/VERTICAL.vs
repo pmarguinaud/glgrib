@@ -26,7 +26,7 @@ out
 #include "SCALAR_VS.h"
 
 uniform mat4 MVP;
-uniform int Nx, Nz;
+uniform int Nx;
 uniform float dz = 0.05f;
 uniform bool luniformz = true;
 uniform bool lconstantz = false;

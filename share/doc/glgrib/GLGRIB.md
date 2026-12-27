@@ -1,6 +1,7 @@
 
 Display GRIB2 fields with OpenGL. Raster, contour, vector, colorbar, mapscale, coastlines, borders. Lat/lon, lambert, gaussian grid.
 GLFW backend for interactive display, EGL backend for batch processing without X11 display. Backends are plugins, chosen at run time (`--render.backend`; `glgrib --backends` lists those installed).
+Requires OpenGL 4.5 (core profile).
 
 Perl/Tk interface.
 
@@ -10,8 +11,11 @@ Tested on :
 * VGA compatible controller: Intel Corporation HD Graphics 530 (rev 06) 
 * VGA compatible controller: Advanced Micro Devices, Inc. [AMD/ATI] Wani [Radeon R5/R6/R7 Graphics] (rev c8) 
 * 3D controller: NVIDIA Corporation GV100GL [Tesla V100S PCIe 32GB] (rev a1) 
+* 3D controller: NVIDIA A100-SXM4-40GB (ECMWF Atos HPC GPU nodes, EGL backend without display, NVIDIA driver 595.91.07, OpenGL 4.3)
+* 3D controller: NVIDIA Corporation GH100 [GH200 120GB / 480GB] (rev a1) (ECMWF Atos HPC aarch64 GPU nodes, EGL backend without display, NVIDIA driver 615.71.09, OpenGL 4.3)
 
   
+Running the tests : [TESTING.md](TESTING.md).
 
 ![](./perltk/tk1.png)
 ![](./perltk/tk2.png)
@@ -27,8 +31,8 @@ Tested on :
     share/glgrib/testdata/t1198c2.2/SURFNEBUL.MOYENN.grb --field[2].path 
     share/glgrib/testdata/t1198c2.2/SURFNEBUL.HAUTE.grb --field[0].scale 
     1.03 --field[1].scale 1.04 --field[2].scale 1.05 
-    --field[0].palette.name cloud --field[1].palette.name cloud 
-    --field[2].palette.name cloud 
+    --field[0].palette.name cloud_auto --field[1].palette.name cloud_auto 
+    --field[2].palette.name cloud_auto 
 ```
 # [Lambert ...](LAMBERT.md)
 ## AROME 1.3km -- arome13
@@ -85,7 +89,8 @@ Tested on :
 ![](samples/contour_latlon4/TEST_0000.png)
 
 ```
-    --render.width 1024 --render.height 1024 --field[0].path 
+    --render.width 1024 --render.height 1024 --field[0].scale 1.0 
+    --field[0].path 
     share/glgrib/testdata/glob025/lfpw_0_0_0_pl_1000_t.grib2 
     --field[1].path 
     share/glgrib/testdata/glob025/lfpw_0_0_0_pl_1000_t.grib2 
@@ -109,7 +114,7 @@ Tested on :
 
 ```
     --field[0].path share/glgrib/testdata/glob01/lfpw_0_0_0_sfc_0_t.grib2 
-    --field[0].scale 1.00 --field[0].palette.name cold_hot_temp --coast.on 
+    --field[0].scale 1.00 --field[0].palette.name cold_hot --coast.on 
     --grid.on 
 ```
 # [Landscape ...](LANDSCAPE.md)
@@ -134,13 +139,11 @@ Tested on :
     --view.fov 67.2 
 ```
 # [Shell ...](SHELL.md)
-## Test interactive shell -- shell
-![](samples/shell/TEST_0000.png)
+## Read commands from a file -- shell_batch
+![](samples/shell_batch/TEST_0000.png)
 
 ```
-    --landscape.on --landscape.grid.path 
-    share/glgrib/testdata/t1198c2.2/Z.grb --field[0].path 
-    share/glgrib/testdata/t1198c2.2/N.grb --field[0].scale 1.03 --shell.on 
+    --shell.on --shell.script scripts/tests/shell_batch.in 
 ```
 # [Vector ...](VECTOR.md)
 ## Wind Australia -- windaustralia3
@@ -198,7 +201,7 @@ Tested on :
 ```
     --field[0].path share/glgrib/testdata/harmonics/SPEC.+0008.+0004.grb 
     --field[0].palette-{ --colors blue green red --values -1 0. 1 }- 
-    --field[0].geometry.height.on --field[0].geometry.height.scale 0.2 
+    --field[0].geometry.height.on --field[0].geometry.height.scale 186000 
     --view.fov 25 --view.lon 20 --scene.light.on 
 ```
 # [Height ...](HEIGHT.md)
@@ -229,8 +232,8 @@ Tested on :
     green --field[0].scalar.discrete.missing_color black 
     --field[0].palette.colors #00000000 --field[1].path 
     share/glgrib/testdata/discrete/SURFTEMPERATURE.grb --field[1]-{ 
-    --palette.max 313.15 --palette.min 253.15 --palette.name cold_hot_temp 
-    }- --view.lat 36 --view.lon -15 
+    --palette.max 313.15 --palette.min 253.15 --palette.name cold_hot }- 
+    --view.lat 36 --view.lon -15 
 ```
 # [Land ...](LAND.md)
 ## Display land surface -- land
@@ -248,7 +251,7 @@ Tested on :
     share/glgrib/testdata/wind+temp/t1798/S105TEMPERATURE.grb 
     --field[0].type ISOFILL --field[0]-{ --palette.min 294 --palette.max 
     296 --user_pref.off --isofill.min 294 --isofill.max 296 --palette.name 
-    cold_hot_temp }- --view.lat 2.32 --view.lon 14.12 --view.fov 0.5 
+    cold_hot }- --view.lat 2.32 --view.lon 14.12 --view.fov 0.5 
     --render.width 1200 
 ```
 # [Particle ...](PARTICLE.md)

@@ -3,12 +3,12 @@
 #include "glGrib/OpenGL.h"
 #include "glGrib/Scene.h"
 #include "glGrib/Clear.h"
-#include "glGrib/Container.h"
 
 #include <iostream>
 #include <stdexcept>
 
 #include <string.h>
+#include <stdio.h>
 
 namespace glGrib
 {
@@ -22,10 +22,10 @@ int idcount = 0;
 
 Batch::Batch (const Options & o) : Render::Render (o)
 {
-  setup (o, EGL_NO_CONTEXT);
+  setup (o);
 }
 
-void Batch::setup (const Options & o, EGLContext c)
+void Batch::setup (const Options & o)
 {
   opts = o.render;
 
@@ -41,19 +41,49 @@ void Batch::setup (const Options & o, EGLContext c)
     EGL_NONE
   };
 
-  context = eglCreateContext (egl->display, egl->config, c, ctxAttr); 
-  context || preEGLError ();
+  // All contexts share their objects with the root context, so that the caches
+  // of programs, geometries and fonts are right in every context
+  if (egl->root == EGL_NO_CONTEXT)
+    {
+      egl->root = eglCreateContext (egl->display, egl->config, EGL_NO_CONTEXT, ctxAttr);
+      if (egl->root == EGL_NO_CONTEXT)
+        {
+          // preEGLError prints the EGL error and exits
+          fprintf (stderr, "Cannot create an OpenGL %d.%d context\n", version.major, version.minor);
+          preEGLError ();
+        }
+    }
 
-  auto cg = getContext ();
+  context = eglCreateContext (egl->display, egl->config, egl->root, ctxAttr); 
 
-  // Needs a current context, as in Window::create
-  glSetupDebug (o.render);
+  if (context == EGL_NO_CONTEXT)
+    {
+      // preEGLError prints the EGL error and exits
+      fprintf (stderr, "Cannot create an OpenGL %d.%d context\n", version.major, version.minor);
+      preEGLError ();
+    }
 
-  scene.setup (o);
+  try
+    {
+      auto cg = getContext ();
 
-  reSize (opts.width, opts.height);
+      // Needs a current context, as in Window::create
+      glSetupDebug (o.render);
+      glCheckVersion (o.render);
 
-  glInit ();
+      // Before the textures of the scene are created (pixel alignment)
+      glInit ();
+
+      scene.setup (o);
+
+      reSize (opts.width, opts.height);
+    }
+  catch (...)
+    {
+      // ~Batch is not called
+      destroy ();
+      throw;
+    }
 
   id_ = idcount++;
 
@@ -68,84 +98,10 @@ Batch::ContextGuard Batch::getContext ()
 
 void Batch::run (Shell * shell)
 {
-  const auto & opts = getOptions ();
+  auto cg = getContext ();
 
-  const auto & sopts = scene.getOptions ();
-
-  if (sopts.diff.on)
-    {
-      if (sopts.diff.path.size () != 2)
-        throw std::runtime_error (std::string ("Option --diff.path requires two arguments"));
-      auto cont1 = Container::create (sopts.diff.path[0], true);
-      auto cont2 = Container::create (sopts.diff.path[1], true);
-      cont1->buildIndex ();
-      cont2->buildIndex ();
-
-      std::string e;
-    
-      while (1)
-        {
-          e = cont1->getNextExt (e);
-          if (e == "")
-            break;
-
-          if (! cont2->hasExt (e))
-            continue;
-
-          auto fopts = sopts.field[0];
-
-          fopts.path.resize (2);
-          fopts.path[0] = sopts.diff.path[0] + "%" + e;
-          fopts.path[1] = sopts.diff.path[1] + "%" + e;
-          fopts.diff.on = true;
-          fopts.palette.name = "cold_hot";
-          fopts.user_pref.on = false;
-
-          scene.setFieldOptions (0, fopts);
-
-          scene.update ();
-
-          framebuffer (opts.offscreen.format);
-        }  
-
-
-    }  
-  else if (sopts.review.on && sopts.review.path->size ())
-    {
-      auto cont = Container::create (sopts.review.path, true);
-      cont->buildIndex ();
-      
-      std::string e;
-    
-      while (1)
-        {
-          e = cont->getNextExt (e);
-          if (e == "")
-            break;
-
-          auto fopts = sopts.field[0];
-
-          fopts.path.resize (1);
-          fopts.path[0] = sopts.review.path + "%" + e;
-
-          scene.setFieldOptions (0, fopts);
-
-          scene.update ();
-
-          framebuffer (opts.offscreen.format);
-        }  
-
-    }
-  else
-    {
-      for (int i = 0; i < opts.offscreen.frames; i++)
-        {
-          scene.update ();
-          framebuffer (opts.offscreen.format);
-        }
-    }
-
-  close ();
+  // Review, diff or frames of the scene, as WindowOffscreen (GLFW)
+  renderOffscreen ();
 }
 
 void Batch::setOptions (const OptionsRender & o) 
@@ -166,7 +122,7 @@ class Render * Batch::clone (bool deep)
   Batch * batch = new Batch ();
 
   batch->egl = egl;
-  batch->setup (opts, context);
+  batch->setup (opts);
 
   if (deep)
     batch->scene = scene;
@@ -176,9 +132,27 @@ class Render * Batch::clone (bool deep)
 
 Batch::~Batch ()
 {
-// Destroy the scene *before* the EGL context/display is destroyed
-  clear ();
+  destroy ();
+}
+
+void Batch::destroy ()
+{
+  if (context == nullptr)
+    return;
+
+  // The context current before, if not this one, is current again afterwards
+  EGLContext current = eglGetCurrentContext ();
+
+  // Destroy the scene *before* the EGL context/display is destroyed, in its context
+  destroyScene ();
+
+  if ((current != EGL_NO_CONTEXT) && (current != context))
+    eglMakeCurrent (egl->display, EGL_NO_SURFACE, EGL_NO_SURFACE, current) || preEGLError ();
+  else
+    eglMakeCurrent (egl->display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT) || preEGLError ();
+
   eglDestroyContext (egl->display, context) || preEGLError ();
+  context = nullptr;
 }
 
 }

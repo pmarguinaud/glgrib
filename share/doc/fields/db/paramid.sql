@@ -1,0 +1,18 @@
+CREATE TABLE IF NOT EXISTS PARAMID2OPTIONS (paramId INTEGER PRIMARY KEY, OPTIONS VARCHAR (500));
+DELETE FROM PARAMID2OPTIONS;
+-- 0/0/0 -> paramId 130 (t)
+INSERT INTO PARAMID2OPTIONS (paramId, OPTIONS) SELECT 130, OPTIONS FROM GRIB2OPTIONS WHERE discipline = 0 AND parameterCategory = 0 AND parameterNumber = 0;
+-- 0/0/0 -> paramId 167 (2t)
+INSERT INTO PARAMID2OPTIONS (paramId, OPTIONS) SELECT 167, OPTIONS FROM GRIB2OPTIONS WHERE discipline = 0 AND parameterCategory = 0 AND parameterNumber = 0;
+-- 0/3/5 -> paramId 156 (gh)
+INSERT INTO PARAMID2OPTIONS (paramId, OPTIONS) SELECT 156, OPTIONS FROM GRIB2OPTIONS WHERE discipline = 0 AND parameterCategory = 3 AND parameterNumber = 5;
+-- 0/3/5 -> paramId 228002 (orog)
+INSERT INTO PARAMID2OPTIONS (paramId, OPTIONS) SELECT 228002, OPTIONS FROM GRIB2OPTIONS WHERE discipline = 0 AND parameterCategory = 3 AND parameterNumber = 5;
+-- 0/6/1 -> paramId 228164 (tcc)
+INSERT INTO PARAMID2OPTIONS (paramId, OPTIONS) SELECT 228164, OPTIONS FROM GRIB2OPTIONS WHERE discipline = 0 AND parameterCategory = 6 AND parameterNumber = 1;
+-- 0/19/11 -> paramId 260155 (tke)
+INSERT INTO PARAMID2OPTIONS (paramId, OPTIONS) SELECT 260155, OPTIONS FROM GRIB2OPTIONS WHERE discipline = 0 AND parameterCategory = 19 AND parameterNumber = 11;
+-- 2/3/18 -> paramId 260360 (sot)
+INSERT INTO PARAMID2OPTIONS (paramId, OPTIONS) SELECT 260360, OPTIONS FROM GRIB2OPTIONS WHERE discipline = 2 AND parameterCategory = 3 AND parameterNumber = 18;
+-- 192/128/235 -> paramId 235 (ECMWF-local-table-128)
+INSERT INTO PARAMID2OPTIONS (paramId, OPTIONS) SELECT 235, OPTIONS FROM GRIB2OPTIONS WHERE discipline = 192 AND parameterCategory = 128 AND parameterNumber = 235;

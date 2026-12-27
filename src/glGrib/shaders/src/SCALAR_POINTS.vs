@@ -7,10 +7,12 @@ layout(location = 2) in float vertexHeight;
 layout(location = 3) in vec3  vertexMPIView;
 layout(location = 4) in float vertexMask;
 layout(location = 5) in float vertexBound;
+layout(location = 6) in vec3  vertexGrad;   // Gradient of the height (relief light)
 
 out float fragmentVal;
 out vec3 fragmentPos;
 out float missingFlag;
+out vec3 fragmentNormal;
 
 uniform mat4 MVP;
 
@@ -32,9 +34,11 @@ uniform float pointSiz = 1.0f;
 uniform bool lpointZoo = false;
 uniform bool factor = true;
 
-uniform float height_scale = 0.05;
+uniform float height_scale = 0.0;
+uniform float height_offset = 0.0;
 uniform int frame = 0;
 uniform bool useVertexMask = false;
+uniform bool reliefLight = false;
 
 void main ()
 {
@@ -84,7 +88,7 @@ void main ()
   pos = scalePosition (pos, normedPos, scale0);
 
   if (proj == XYZ)
-    pos = pos * (1.0f + height_scale * vertexHeight);
+    pos = pos * (1.0f + height_offset + height_scale * vertexHeight);
 
   pos = mpiviewDisplace (pos, vertexMPIView.yz);
 
@@ -92,6 +96,14 @@ void main ()
   boundFlag = vertexBound;
 
   fragmentPos = normedPos;
+
+  // Normal for the light: the sphere, or the relief (the surface
+  // (1 + height_scale * height) * pos, as for the triangles of SCALAR)
+  if (reliefLight)
+    fragmentNormal = normalize (vertexPos - height_scale * vertexGrad 
+                              / (1.0f + height_scale * vertexHeight));
+  else
+    fragmentNormal = normedPos;
   fragmentVal = vertexVal;
   missingFlag = vertexVal == 0 ? 1. : 0.;
 

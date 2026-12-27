@@ -23,15 +23,8 @@ public:
   }
   void setupVertexAttributes () const;
   void reSize (const View &) override {}
-  float getScale () const override { return 1; }
   FieldVertical (const FieldVertical &) = delete;
 private:
-  bool _visible = true;
-  const bool & getVisibleRef () const override
-  {
-    return _visible;
-  }
-
   // Source of the heights of the levels
   enum height_mode
   {
@@ -54,6 +47,7 @@ private:
     OpenGLBufferPtr<float> lonlatbuffer;
     OpenGLBufferPtr<float> valuesbuffer;
     OpenGLBufferPtr<float> heightbuffer;
+    OpenGLElements elements {{0, 1, 2, 1, 2, 3}};
     OpenGLVertexArray<vertical_vaid> VAID;
     void setupVertexAttributes () const;
   };

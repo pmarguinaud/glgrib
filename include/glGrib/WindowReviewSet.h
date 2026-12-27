@@ -14,12 +14,13 @@ public:
   virtual ~WindowReviewSet () 
   {
   }
-  const std::string getNextExt () const;
-  const std::string getPrevExt () const;
+  int getNextRank () const;
+  int getPrevRank () const;
   void updateWindows () override;
 private:
   Container * cont = nullptr;
-  std::string ext = "";
+  Render * gwindow = nullptr; // The window of the review, nullptr once closed
+  int rank = 0;
 };
 
 }

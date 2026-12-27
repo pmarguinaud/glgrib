@@ -3,8 +3,10 @@
 #include "glGrib/Palette.h"
 #include "glGrib/SQLite.h"
 #include "glGrib/Grok.h"
+#include "glGrib/Shell.h"
 
 #include <cstring>
+#include <cctype>
 #include <locale>
 #include <time.h>
 #include <cmath>
@@ -75,19 +77,47 @@ void OptionsUtil::stringToInt (const std::string & str, int * v)
 
 void OptionPaletteName::check (const std::string & name)
 {
-  // Built in : see Palette::createByName; default and none : no palette name
-  static const std::set<std::string> builtin =
-    {"default", "none", "cold_hot_temp", "cold_hot", "cloud", "cloud_auto"};
-
-  if (builtin.find (name) != builtin.end ())
+  // none : no palette (points drawn with one colour); every other name,
+  // default, cold_hot and cloud_auto included, is a row of table PALETTES
+  if (name == "none")
     return;
 
-  SQLite db (Resolve ("glGrib.db"));
-  SQLite::stmt st = db.prepare ("SELECT name FROM PALETTES WHERE name = ?;");
-  st.bindall (&name);
-  std::string n;
-  if (! st.fetchRow (&n))
-    throw std::runtime_error ("unknown palette : neither built in nor in table PALETTES of glGrib.db");
+  // The glGrib.db of the user, then the installed one (see namedColors)
+  for (const auto & path : ResolveAll ("glGrib.db"))
+    {
+      SQLite db (path);
+      SQLite::stmt st = db.prepare ("SELECT name FROM PALETTES WHERE name = ?;");
+      st.bindall (&name);
+      std::string n;
+      if (st.fetchRow (&n))
+        return;
+    }
+  throw std::runtime_error ("unknown palette " + name + " : not in table PALETTES of glGrib.db");
+}
+
+void OptionNumberFormat::check (const std::string & format)
+{
+  // %[flags][width][.precision]conversion, once; %% allowed anywhere
+  int nconv = 0;
+  for (size_t i = 0; i < format.size (); i++)
+    {
+      if (format[i] != '%')
+        continue;
+      i++;
+      if ((i < format.size ()) && (format[i] == '%'))
+        continue;
+      while ((i < format.size ()) && strchr ("-+ #0", format[i]))
+        i++;
+      while ((i < format.size ()) && isdigit (format[i]))
+        i++;
+      if ((i < format.size ()) && (format[i] == '.'))
+        for (i++; (i < format.size ()) && isdigit (format[i]); i++);
+      if ((i >= format.size ()) || (! strchr ("efgEFGaA", format[i])))
+        throw std::runtime_error ("format needs one conversion among e f g E F G a A (eg %6.4g)");
+      nconv++;
+    }
+  if (nconv != 1)
+    throw std::runtime_error ("format needs exactly one conversion (eg %6.4g)");
 }
 
 namespace
@@ -496,6 +526,8 @@ bool OptionsParser::parse (int _argc, const char * _argv[],
   int argc = _argc;
   bool do_skip = false;
 
+  error = "";
+
   std::list<std::string> argv;
   for (int i = 1; i < argc; i++)
     argv.push_back (_argv[i]);
@@ -654,6 +686,7 @@ bool OptionsParser::parse (int _argc, const char * _argv[],
   catch (const std::exception & e)
     {
       std::cerr << "Failed to parse options : " << e.what () << std::endl;
+      error = e.what ();
       return false;
     }
 
@@ -701,6 +734,9 @@ bool Options::parse (int argc, const char * argv[], const std::set<std::string> 
       bool simple = false;
       switch (Grok (argv[1]))
         {
+          case grok_t::MISSING:
+            std::cerr << "Cannot open " << argv[1] << std::endl;
+            return false;
           case grok_t::UNKNOWN:
             opts.shell.on = true;
             opts.shell.script = std::string (argv[1]);
@@ -751,6 +787,10 @@ bool Options::parse (int argc, const char * argv[], const std::set<std::string> 
 
   std::set<std::string> seen = p.getSeenOptions ();
 
+  // --landscape.color alone implies --landscape.uniform.on (compatibility)
+  if (seen.count ("--landscape.color") && (! seen.count ("--landscape.uniform.on")))
+    landscape.uniform.on = true;
+
   // Options given for each field, without the prefix --field[i]
   for (size_t i = 0; i < field.size (); i++)
     {
@@ -759,6 +799,10 @@ bool Options::parse (int argc, const char * argv[], const std::set<std::string> 
         if (s.substr (0, prefix.length ()) == prefix)
           field[i].seen.insert ("--" + s.substr (prefix.length ()));
     }
+
+  // A script is run by the shell
+  if (shell.script != "")
+    shell.on = true;
 
   return true;
 }
@@ -823,7 +867,8 @@ Features : raster, contour, vector, colorbar, mapscale, coastlines, borders. Lat
 gaussian grid. GLFW backend for interactive display, EGL backend for batch processing without
 X11 display. Backends are plugins, loaded at run time (--render.backend auto, glfw or egl);
 glgrib --backends lists those installed. glgrib-glfw and glgrib-egl are glgrib with --render.backend
-glfw and egl.
+glfw and egl. glgrib --help-keys lists the keys and mouse actions of the windows (Alt-H in a
+window).
 
 Options are given as --name value; boolean options as --name.on or --name.off. Options taking
 a list take every value up to the next option. --name-{ ... }- prefixes name. to the options
@@ -874,7 +919,11 @@ Description : %s
   pod += R"POD(
 
 =back
+)POD";
 
+  pod += Shell::getCommandsPOD ();
+
+  pod += R"POD(
 =head1 SEE ALSO
 
 glgrib page on github.com :
@@ -1097,6 +1146,11 @@ const std::string OptionsParser::getJSON
 
       if (json_opt.length () > 0)
         json += "," + json_opt;
+
+      // The group of a block of the top level, for glgrib-tk
+      const auto * block = dynamic_cast<const OptionsParserDetail::optionBlock*> (opt);
+      if ((block != nullptr) && (block->group != ""))
+        json += "," + OptionsUtil::escape (block->group);
 
       json += "]";
     }

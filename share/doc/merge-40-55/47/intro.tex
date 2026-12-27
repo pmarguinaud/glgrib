@@ -1,0 +1,17 @@
+Branch \texttt{master+40+41+45+46+47+48+49+51+52+54+55}: the eleven open fix PRs
+merged into master (18049ab8), one merge commit each (decision Q14 (b)). 
+
+Merge 5 of 11: PR~\#47 (\texttt{fields-fixes}, stored palette preferences, frame and high/low
+labels on all types, vector difference), commit 777dcd22.
+
+Conflicts: \texttt{glGrib.db} rebuilt from the dump of \#40 with the changes of \#47
+(preferences with \texttt{cold\_hot} and \texttt{cloud\_auto}); palette range of \#47 inside
+the \texttt{try} of \#40 (\texttt{Field.h}); vector loads with the request of \#46
+(\texttt{setDiff}); \texttt{userDir} without a crash when there is no passwd entry; saving a
+palette without home directory is an error.
+
+Result: 2 tests change: the reference updated by the PR, and \texttt{z500t850} (20 pixels),
+the same with PR~\#47 alone.
+ Column \emph{noise}: the same tests rendered twice before the merge; a change within
+twice the noise (or 10 pixels per frame) is counted as noise only. Particle tests vary from run
+to run until PR~\#52 (data race of the particle update).

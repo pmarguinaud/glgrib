@@ -115,10 +115,13 @@ void FieldParticle::setup (const Field::Privatizer, Loader * ld, const OptionsFi
   FieldMetadata meta_u, meta_v, meta_n, meta_d;
   BufferPtr<float> data_u, data_v, data_n, data_d;
 
-  ld->load (&data_u, opts.path, opts.geometry, opts.slot, &meta_u, 2, 0);
-  ld->load (&data_v, opts.path, opts.geometry, opts.slot, &meta_v, 2, 1);
 
-  setGeometry (Geometry::load (ld, opts.path[int (2 * opts.slot)], opts.geometry));
+  ld->load (&data_u, Loader::Request (opts.path, opts.slot).setComponent (0, 2).setDiff (opts.diff.on).setMissing (opts.missing),
+            opts.geometry, &meta_u);
+  ld->load (&data_v, Loader::Request (opts.path, opts.slot).setComponent (1, 2).setDiff (opts.diff.on).setMissing (opts.missing),
+            opts.geometry, &meta_v);
+
+  setGeometry (ld->loadVectorGeometry (opts.path, opts.geometry, opts.slot));
 
   const auto & geometry = getGeometry ();
   const int np = geometry->getNumberOfPoints ();
@@ -141,7 +144,8 @@ void FieldParticle::setup (const Field::Privatizer, Loader * ld, const OptionsFi
     geometry->applyUVangle (angle);
 
   std::vector<glm::vec3> w (np);
-  std::vector<bool> valid (np);
+  // One byte per point : threads writing bits of the same word of a std::vector<bool> race
+  std::vector<char> valid (np);
 
   float latmin = +pi, latmax = -pi, lonref = 0.0f, dlmin = +2 * pi, dlmax = -2 * pi;
 
@@ -360,6 +364,10 @@ void FieldParticle::setup (const Field::Privatizer, Loader * ld, const OptionsFi
   meta.push_back (meta_n);
   meta.push_back (meta_d);
 
+  // High and low labels of the norm
+  if (opts.hilo.on)
+    setupHilo (data_n);
+
   if (opts.no_value_pointer.on)
     {
       clear (data_n);
@@ -527,6 +535,7 @@ void FieldParticle::render (const View & view, const OptionsLight & light) const
   program->set ("head", static_cast<int> (d.frame % d.K));
   program->set ("fade", opts.particle.fade);
   program->set ("opacity", opts.particle.opacity);
+  program->set (light);
 
   d.trail->bind (GL_SHADER_STORAGE_BUFFER, particle_trail_idx);
 
@@ -548,6 +557,10 @@ void FieldParticle::render (const View & view, const OptionsLight & light) const
   glBindVertexArray (0);
 
   view.delMVP (program);
+
+  renderHilo (view);
+
+  renderFrame (view);
 }
 
 }

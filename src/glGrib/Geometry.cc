@@ -18,7 +18,8 @@ namespace glGrib
 namespace
 {
 class cache_t : public std::map <std::string,GeometryPtr> {};
-cache_t cache;
+// Never destroyed at exit, where no context is current : cleared by glStop, in the root context
+cache_t & cache = * new cache_t ();
 }
 
 void Geometry::clearCache ()
@@ -104,23 +105,6 @@ Geometry::~Geometry ()
 {
   if (subgrid)
     delete subgrid;
-}
-
-const std::string Geometry::md5string (const unsigned char md5[]) const
-{
-  const char * const lut = "0123456789ABCDEF";
-
-  std::string str;
-  str.reserve (2 * MD5_DIGEST_LENGTH);
-
-  for (size_t i = 0; i < MD5_DIGEST_LENGTH; i++)
-    {
-      const unsigned char c = md5[i];
-      str.push_back (lut[c >> 4]);
-      str.push_back (lut[c & 15]);
-    }
-
-  return str;
 }
 
 int Geometry::locateTriangle (int it, const glm::vec3 & p) const

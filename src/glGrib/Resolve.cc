@@ -14,7 +14,31 @@ namespace glGrib
 
 std::string glGribPrefix;
 
-std::string Resolve (const std::string & file)
+std::string userDir ()
+{
+  // $HOME first (tests use a temporary one), then the home directory of the passwd entry, if any
+  const char * home = std::getenv ("HOME");
+  if ((home == nullptr) || (home[0] == '\0'))
+    {
+      struct passwd * pw = getpwuid (getuid ());
+      home = pw != nullptr ? pw->pw_dir : nullptr;
+    }
+  // No home directory : no user directory
+  if (home == nullptr)
+    return "";
+  return std::string (home) + "/.glGribrc";
+}
+
+std::vector<std::string> ResolveAll (const std::string & file)
+{
+  std::vector<std::string> list = {Resolve (file)};
+  const std::string inst = Resolve (file, false);
+  if (inst != list[0])
+    list.push_back (inst);
+  return list;
+}
+
+std::string Resolve (const std::string & file, bool user_dir)
 {
   struct stat st;
 
@@ -25,13 +49,15 @@ std::string Resolve (const std::string & file)
 
   // Try user directory
 
-  struct passwd *pw = getpwuid (getuid ());
-  const char * home = pw->pw_dir;
-  std::string HOME = std::string (home);
-  std::string path = HOME + "/.glGribrc/" + file;
+  std::string path;
 
-  if (stat (path.c_str (), &st) == 0)
-    return path;
+  const std::string user = user_dir ? userDir () : "";
+  if (user != "")
+    {
+      path = user + "/" + file;
+      if (stat (path.c_str (), &st) == 0)
+        return path;
+    }
 
   const char * GLGRIB_PREFIX = std::getenv ("GLGRIB_PREFIX");
   if (GLGRIB_PREFIX != nullptr)

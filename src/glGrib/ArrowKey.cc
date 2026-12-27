@@ -9,10 +9,10 @@ namespace glGrib
 
 void ArrowKey::setup (const OptionsArrowKey & o)
 {
+  opts = o;
+
   if (! o.on)
     return;
-
-  opts = o;
 
   FontPtr font = getGlGribFontPtr (opts.font);
   aspect = font->getAspect ();

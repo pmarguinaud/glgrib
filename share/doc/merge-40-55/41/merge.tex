@@ -1,0 +1,107 @@
+\documentclass[a4paper,10pt]{article}
+\usepackage[margin=1.5cm]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage[hidelinks]{hyperref}
+\usepackage[T1]{fontenc}
+\graphicspath{{fig/}}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.5em}
+\title{Merge of PR #41 (windows-fixes)\\[0.3em]\large Differences in the rendered test cases}
+\date{\today}
+\author{}
+\begin{document}
+\maketitle
+
+Branch \texttt{master+40+41+45+46+47+48+49+51+52+54+55}: the eleven open fix PRs
+merged into master (18049ab8), one merge commit each (decision Q14 (b)). 
+
+Merge 2 of 11: PR~\#41 (\texttt{windows-fixes}, render on demand, scroll direction, light
+keys, context fixes), commit 1b7396b6. Next to \#45 because both fix the same context and
+framebuffer problems.
+
+Conflicts (full list in the commit message): the shared objects, the offscreen framebuffer and
+the element buffers were fixed by both PRs. Kept: the root context of \#45 (\texttt{glStop} makes
+it current and clears the caches), its \texttt{offscreen\_t} and \texttt{OpenGLElements};
+dropped: \texttt{glContextCreated}/\texttt{Destroyed} and \texttt{drawElements} of \#41. Caches
+never destroyed at exit (\#41). \texttt{Batch}: setup of \#45 inside the \texttt{try} of \#41;
+the review and diff loops moved to \texttt{Render::renderOffscreen} (\#41). Plugin interface:
+\texttt{makeRootCurrent} and \texttt{getKeysHelp}, \texttt{backendABI} 2.
+
+Result: one test changes, \texttt{particle\_stream}, a particle test: the same code rendered
+again gives the image before the merge. No change of PR~\#41.
+ Column \emph{noise}: the same tests rendered twice before the merge; a change within
+twice the noise (or 10 pixels per frame) is counted as noise only. Particle tests vary from run
+to run until PR~\#52 (data race of the particle update).
+
+
+Every test of \texttt{scripts/runtest.pl} is rendered with
+\texttt{glgrib-egl} (\texttt{AUTO=1}) before and after the merge, and
+every frame is compared. AE is the number of differing pixels, summed
+over the frames. Tests that differ are rendered a second time before the
+merge: when the difference after the merge is not larger than twice this
+run-to-run noise, or not larger than 10 pixels per frame, the test is
+listed as noise and not shown, unless the branch announces a change for
+it (then its noise is given in the table).
+
+For each changed test (frame with the largest difference): before,
+after, and the changed pixels in red (thickened when few pixels changed); then a zoom
+(nearest-neighbour enlargement) on the changed pixels, or on their
+densest cluster when they are spread over the image.
+
+207 tests: 1 changed, 16 noise only, 0 added, 0 removed; the others are identical.
+
+\begin{longtable}{lp{8cm}rrr}
+\toprule
+Test & Change & frames & AE & noise \\
+\midrule
+\hyperref[particle_stream]{\texttt{particle\_stream}} & Particles vary from run to run (data race of the particle update, fixed by PR \#52; the same code rendered again gives the image before the merge): not a change of PR \#41 & 19/20 & 2108657 & 0 \\
+\bottomrule
+\end{longtable}
+
+Noise only (difference after the merge not larger than twice the
+difference between two renderings before the merge, or than 10 pixels
+per frame):
+
+\begin{longtable}{lrrr}
+\toprule
+Test & frames & AE & noise \\
+\midrule
+\texttt{citylight} & 10/36 & 12 & 10 \\
+\texttt{isofill\_level} & 1/1 & 9 & 10 \\
+\texttt{joachim} & 1/1 & 4 & 3 \\
+\texttt{mpihalo} & 10/10 & 79846 & 82705 \\
+\texttt{obsall} & 1/1 & 1 & 0 \\
+\texttt{obslevel} & 1/1 & 1 & 1 \\
+\texttt{palette\_values\_grad} & 1/1 & 10 & 10 \\
+\texttt{particle\_latlon} & 1/20 & 1 & 1 \\
+\texttt{precipeurope} & 1/1 & 3 & 3 \\
+\texttt{precipfixed} & 1/1 & 3 & 2 \\
+\texttt{ptypefixed} & 1/1 & 37 & 39 \\
+\texttt{stream\_eurat01} & 1/1 & 13 & 17 \\
+\texttt{stream\_glob025} & 1/1 & 4 & 3 \\
+\texttt{stream\_lambert} & 1/1 & 19 & 16 \\
+\texttt{streammotion} & 36/36 & 7163020 & 7055050 \\
+\texttt{verticaltkelevel} & 1/1 & 1 & 0 \\
+\bottomrule
+\end{longtable}
+\clearpage
+\section*{\texttt{particle\_stream}}\label{particle_stream}
+Particles vary from run to run (data race of the particle update, fixed by PR \#52; the same code rendered again gives the image before the merge): not a change of PR \#41
+
+AE = 2108657 pixels in 19 of 20 frame(s); shown: TEST\_0019.png, 1200x800.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{particle_stream/base.png} &
+\includegraphics[width=0.31\textwidth]{particle_stream/new.png} &
+\includegraphics[width=0.31\textwidth]{particle_stream/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 320x320+490+190} \\
+\includegraphics[width=0.31\textwidth]{particle_stream/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{particle_stream/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{particle_stream/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\end{document}

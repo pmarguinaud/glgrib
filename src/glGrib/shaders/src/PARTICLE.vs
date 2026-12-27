@@ -48,6 +48,7 @@ void main ()
 
   particle_vs.alpha = alpha;
   particle_vs.norm = b.w;
+  particle_vs.normal = lineNormal (lonlat (a.xyz), lonlat (b.xyz));
 
   gl_Position = MVP * vec4 (pos, 1);
 }

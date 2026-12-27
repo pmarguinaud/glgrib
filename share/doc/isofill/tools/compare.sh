@@ -54,7 +54,7 @@ B missing "$M"
 
 # Levels not sorted
 U='--field[0].path share/glgrib/testdata/wind+temp/t1798/S105TEMPERATURE.grb --field[0].type ISOFILL
-  --field[0]-{ --palette.min 294 --palette.max 296 --user_pref.off --palette.name cold_hot_temp
+  --field[0]-{ --palette.min 294 --palette.max 296 --user_pref.off --palette.name cold_hot
   --isofill.levels 294.5 295.5 295 }- --view.lat 2.32 --view.lon 14.12 --view.fov 0.5 --render.width 600 --render.height 400'
 B unsorted "$U"
 

@@ -1,0 +1,1 @@
+particle_stream	Particles vary from run to run (data race of the particle update, fixed by PR #52; the same code rendered again gives the image before the merge): not a change of PR #41

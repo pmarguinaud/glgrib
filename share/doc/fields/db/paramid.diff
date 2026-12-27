@@ -1,0 +1,10 @@
+13158a13159,13167
+> CREATE TABLE PARAMID2OPTIONS (paramId INTEGER PRIMARY KEY, OPTIONS VARCHAR (500));
+> INSERT INTO PARAMID2OPTIONS VALUES(130,'--palette.name cold_hot_temp --palette.min 253.149993896484 --palette.max 313.149993896484');
+> INSERT INTO PARAMID2OPTIONS VALUES(156,'--palette.max "8000" --palette.min "0" --palette.name "topo" ');
+> INSERT INTO PARAMID2OPTIONS VALUES(167,'--palette.name cold_hot_temp --palette.min 253.149993896484 --palette.max 313.149993896484');
+> INSERT INTO PARAMID2OPTIONS VALUES(235,'--palette.max "313.15" --palette.min "253.15" --palette.name "cold_hot_temp" ');
+> INSERT INTO PARAMID2OPTIONS VALUES(228002,'--palette.max "8000" --palette.min "0" --palette.name "topo" ');
+> INSERT INTO PARAMID2OPTIONS VALUES(228164,'--palette.name cloud --palette.min 0.0 --palette.max 100.0');
+> INSERT INTO PARAMID2OPTIONS VALUES(260155,'--palette.name "brg" ');
+> INSERT INTO PARAMID2OPTIONS VALUES(260360,'--palette.max "313.15" --palette.min "253.15" --palette.name "cold_hot_temp" ');

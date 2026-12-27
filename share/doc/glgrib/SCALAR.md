@@ -3,7 +3,7 @@
 
 ```
     --field[0].path share/glgrib/testdata/glob01/lfpw_0_0_0_sfc_0_t.grib2 
-    --field[0].scale 1.00 --field[0].palette.name cold_hot_temp --coast.on 
+    --field[0].scale 1.00 --field[0].palette.name cold_hot --coast.on 
     --grid.on 
 ```
 ## Lambert geometry, French Guyana -- guyane
@@ -12,8 +12,8 @@
 ```
     --landscape.on --field[0].user_pref.off --field[0].path 
     share/glgrib/testdata/aro_guyane/SURFTEMPERATURE.grb 
-    --field[0].palette.name cold_hot_temp --field[0].scale 1.01 --view.lat 
-    5 --view.lon -51 --view.fov 3 --coast.on --grid.on 
+    --field[0].palette.name cold_hot --field[0].scale 1.01 --view.lat 5 
+    --view.lon -51 --view.fov 3 --coast.on --grid.on 
 ```
 ## Scalar field on octahedral grid -- gauss_octahedral
 ![](samples/gauss_octahedral/TEST_0000.png)

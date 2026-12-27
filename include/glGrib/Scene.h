@@ -2,6 +2,9 @@
 
 #include <vector>
 #include <set>
+#include <iostream>
+#include <stdexcept>
+#include <type_traits>
 
 #include "glGrib/Font.h"
 #include "glGrib/Image.h"
@@ -9,7 +12,7 @@
 #include "glGrib/View.h"
 #include "glGrib/Object.h"
 #include "glGrib/Program.h"
-#include "glGrib/LandScape.h"
+#include "glGrib/Landscape.h"
 #include "glGrib/Grid.h"
 #include "glGrib/Ticks.h"
 #include "glGrib/Field.h"
@@ -28,6 +31,8 @@
 #include "glGrib/Clear.h"
 
 #include <set>
+#include <iostream>
+#include <stdexcept>
 
 namespace glGrib
 {
@@ -43,6 +48,7 @@ public:
   void setup (const Options &);
   void render () const;
   void render (const Object3D *) const;
+  void render (const Object3D *, const OptionsLight &) const;
   void render (const Object2D *) const;
  
   void clear ();
@@ -88,7 +94,8 @@ public:
 
   void unsetLight () { d.opts.scene.light.on = false; }
   bool hasLight () const { return d.opts.scene.light.on; }
-  void update ();
+  void update (bool = false);
+  int getTimelineFrames () const;
   void updateColorbar ();
   void updateArrowKey ();
   void updateLight ();
@@ -142,6 +149,54 @@ public:
     object.reSize (d.view);
   }
 
+  // Line layers, cities and land : a read error (missing file, bad selector) is reported,
+  // the layer is switched off with the options given, and glgrib goes on
+  template <typename T, typename O>
+  void setLayerOptions (T & object, const O & o)
+  {
+    try
+      {
+        setObjectOptions (object, o);
+      }
+    catch (const std::runtime_error & e)
+      {
+        std::cerr << "Error: " << e.what () << std::endl;
+        O off = o;
+        off.on = false;
+        setObjectOptions (object, off);
+      }
+  }
+
+  // Line layers : with --*.lines.fit.on, the lines are read in the box of the fields
+  // (set after glGrib::clear, before setup); a read error as in setLayerOptions
+  // With --*.lines.resolution auto, the resolution and the box of the view are chosen from
+  // the view (chooseLinesAuto), or given (a, from updateLinesResolution)
+  template <typename T, typename O>
+  void setLinesOptions (T & object, const O & o, const LinesAuto * a = nullptr)
+  {
+    LonLatBox box;
+    if (o.on && o.lines.fit.on && (! LonLatSelection (o.lines).isOn ()))
+      box = getFieldBox ();
+    LinesAuto state;
+    if (o.on && (o.lines.resolution == "auto"))
+      state = a ? *a : chooseLinesAuto (o.lines, nullptr);
+    try
+      {
+        glGrib::clear (object);
+        object.setFieldBox (box);
+        object.setAuto (state);
+        object.setup (o);
+        object.reSize (d.view);
+      }
+    catch (const std::runtime_error & e)
+      {
+        std::cerr << "Error: " << e.what () << std::endl;
+        O off = o;
+        off.on = false;
+        setObjectOptions (object, off);
+      }
+  }
+
   void hideAllFields ()
   {
     for (auto f : fieldlist)
@@ -190,23 +245,23 @@ public:
   }
   void setLandOptions (const OptionsLand & o)
   {
-    setObjectOptions (d.land, o);
+    setLayerOptions (d.land, o);
   }
   void setCoastOptions (const OptionsCoast & o)
   {
-    setObjectOptions (d.coast, o);
+    setLinesOptions (d.coast, o);
   }
   void setBorderOptions (const OptionsBorder & o)
   {
-    setObjectOptions (d.border, o);
+    setLinesOptions (d.border, o);
   }
   void setRiversOptions (const OptionsRivers & o)
   {
-    setObjectOptions (d.rivers, o);
+    setLinesOptions (d.rivers, o);
   }
   void setDepartementsOptions (const OptionsDepartements & o)
   {
-    setObjectOptions (d.departements, o);
+    setLinesOptions (d.departements, o);
   }
   void setMapScaleOptions (const OptionsMapscale & o)
   {
@@ -223,7 +278,7 @@ public:
   }
   void setCitiesOptions (const OptionsCities & o)
   {
-    setObjectOptions (d.cities, o);
+    setLayerOptions (d.cities, o);
   }
   void setGeoPointsOptions (int, const OptionsGeoPoints &);
 
@@ -299,18 +354,50 @@ public:
     return d.cities.getOptions ();
   }
 
-  const OptionColor & getGridColorOptions () const;
-  const OptionsColorbar & getColorBarOptions () const;
-  const OptionsText & getTextOptions () const;
-  const OptionsDate & getDateOptions () const;
-  const OptionsLight & getLightOptions () const;
-  const OptionsTitle & getTitleOptions () const;
 
   std::string getCurrentFieldName () const;
 
   void centerOnCurrentField ();
+  void setInterpolationRange (OptionsField *);
+  void warnAnimations () const;
+
+  // Changes of the view (keys, mouse, shell, earth rotation, travelling) : the window sets
+  // copy the view of a window to the others when it changes (diff mode, master window)
+  unsigned long getViewVersion () const
+  {
+    return viewVersion;
+  }
+
+  // Something moves at each frame (earth or light rotation, travelling, interpolation, 
+  // particles, stream motion, progressive mask, geopoints in time) : render on demand (WP17)
+  // draws continuously
+  bool isAnimated () const;
 
 private:
+  static unsigned long & viewVersionCount () { static unsigned long count = 0; return count; }
+  void setViewChanged () { viewVersion = ++viewVersionCount (); }
+  unsigned long viewVersion = 0;
+  const LonLatBox & getFieldBox ();
+  void updateLinesDomain ();
+  // --*.lines.resolution auto : resolution and box of the view for the current view;
+  // current : the state of the layer (hysteresis, box kept while the view stays inside)
+  LinesAuto chooseLinesAuto (const OptionsLines &, const LinesAuto * current);
+  // Box of the lat/lon seen (not on if a point of the edge of the screen is off the Earth)
+  LonLatBox getViewBox () const;
+  // Read again the line layers in auto whose state changes with the view
+  void updateLinesResolution ();
+  template <typename T>
+  void updateLinesAuto (T & object)
+  {
+    if ((! object.getOptions ().on) || (! object.isAuto ()))
+      return;
+    LinesAuto a = chooseLinesAuto (object.getOptions ().lines, &object.getAuto ());
+    if (a == object.getAuto ())
+      return;
+    // A copy of the options : the setter clears the object first
+    typename std::decay<decltype (object.getOptions ())>::type o = object.getOptions ();
+    setLinesOptions (object, o, &a);
+  }
   std::vector<Field*> fieldlist;
   std::vector<GeoPoints*> geopointslist;
 
@@ -339,6 +426,16 @@ private:
       String2D<0,1> strtitle;
       std::vector<String2D<0,1>> str;
       int nupdate = 0;
+      double tstep = 0.0;          // Time of the animations, in frames
+      double dstep = 0.0;          // Time since the previous update, in frames
+      double tclock = 0.0;         // Clock at the previous update (seconds)
+      double travelling_start = 0.0;  // Time at which the travelling started
+      bool travelling_reset = true;   // Travelling set : starts at the next update
+      float travelling_fov = 0.0f;  // Field of view at the start of the travelling
+      // Box of the fields, for the line layers; computed when needed
+      LonLatBox fieldbox;
+      bool fieldboxdone = false;
+      bool setupdone = false;
       int currentFieldRank = 0;
       int currentGeoPointsRank = 0;
       glm::mat4 MVP_R, MVP_L;

@@ -35,6 +35,8 @@ void Points::setupVertexAttributes () const
       glDisableVertexAttribArray (hattr);
       glVertexAttrib1f (hattr, 0.0f);
     }
+
+  elements.bind ();
 }
 
 void Points::setup 
@@ -121,7 +123,7 @@ void Points::render (const View & view, const OptionsLight & light) const
   render (view, light, 0, d.len);
 }
 
-void Points::render (const View & view, const OptionsLight &, const int offset, const int length_) const
+void Points::render (const View & view, const OptionsLight & light, const int offset, const int length_) const
 {
   if (! isReady ())
     return;
@@ -139,9 +141,9 @@ void Points::render (const View & view, const OptionsLight &, const int offset, 
 
   program->set ("scale0", d.opts.scale);
   program->set ("length10", length10);
-  program->set ("valmin", d.min);
   program->set ("valmax", d.max);
   program->set ("ratio", view.getRatio ());
+  program->set (light);
 
   // Range of the palette : the options if given, the range of the values otherwise
   // (the options hold +/- FLT_MAX by default, which drew every point with one colour)
@@ -166,7 +168,7 @@ void Points::render (const View & view, const OptionsLight &, const int offset, 
   view.setMVP (program);
 
   VAID.bind ();
-  drawElementsInstanced (GL_TRIANGLES, {0, 1, 2, 2, 3, 0}, length, offset);
+  elements.drawInstanced (GL_TRIANGLES, length, 0, offset);
   VAID.unbind ();
 
   view.delMVP (program);

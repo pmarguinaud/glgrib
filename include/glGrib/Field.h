@@ -68,10 +68,21 @@ public:
   virtual bool useColorBar () const  = 0;
 
   virtual Field * clone () const  = 0;
+  // Inconsistent options : message, the palette is kept
   void setPaletteOptions (const OptionsPalette & o)
   {
-    palette = glGrib::Palette (o, getNormedMinValue (), getNormedMaxValue ());
+    try
+      {
+        palette = glGrib::Palette (o, getPaletteMinValue (), getPaletteMaxValue ());
+      }
+    catch (const std::runtime_error & e)
+      {
+        std::cout << "Palette not changed : " << e.what () << std::endl;
+      }
   }
+  // Range of the palette built by setup
+  virtual float getPaletteMinValue () const { return getNormedMinValue (); }
+  virtual float getPaletteMaxValue () const { return getNormedMaxValue (); }
 
   const std::vector<BufferPtr<float>> & getValues () const
   {
@@ -128,8 +139,10 @@ public:
     opts.palette = palette.getOptions ();
     return opts; 
   }
+  // Darkened by the light of the scene (getOptions would change the options)
+  bool isLit () const { return opts.light.on; }
   void addSeen (const std::set<std::string> & s) { opts.seen.insert (s.begin (), s.end ()); }
-  void setScale (float s) { opts.scale = s; hilo.setScale (s); }
+  virtual void setScale (float s) { opts.scale = s; hilo.setScale (s); }
   float getScale () const override { return opts.scale; }
   const Palette & getPalette () const
   {
@@ -167,6 +180,12 @@ public:
 
   virtual void update ();
 
+  // Offscreen rendering : animations follow the frame number, not the clock
+  void setOffscreen (bool o)
+  {
+    offscreen = o;
+  }
+
   virtual int getNearestPoint (float lat, float lon) const
   {
     return getGeometry ()->latlon2index (lat, lon);
@@ -183,9 +202,12 @@ private:
   virtual void setup (const Field::Privatizer, Loader *, const OptionsField &) = 0;
   void setupHilo (BufferPtr<float>);
   void renderHilo (const View &) const;
+  // Frame of the geometry (geometry.frame), for every type
   void renderFrame (const View & view) const 
   {
-    frame.VAID.render (view);
+    const auto & geometry = getGeometry ();
+    if (opts.geometry.frame.on && geometry && geometry->hasFrame ())
+      frame.VAID.render (view);
   }
 
   Field () : frame (this) {}
@@ -213,8 +235,10 @@ private:
     void setupVertexAttributes () const
     {
       field->getGeometry ()->bindFrame (0);
+      elements.bind ();
     }
     Field * field = nullptr;
+    OpenGLElements elements {{1, 0, 2, 3, 1, 2, 1, 3, 4, 1, 4, 5}};
     OpenGLVertexArray<frame_t> VAID;
   };
 
@@ -223,6 +247,7 @@ private:
 
 private:
   int frameNumber = 0;
+  bool offscreen = false;
   Palette palette;
   mutable OptionsField opts;
   std::vector<FieldMetadata> meta;
@@ -255,7 +280,11 @@ private:
                const float, const float, const OpenGLBufferPtr<T> &);
   void pack (const BufferPtr<float> &, const int, const float, 
              const float, const float, OpenGLBufferPtr<T> &);
-  void loadHeight (OpenGLBufferPtr<T>, Loader *);
+  void loadHeight (OpenGLBufferPtr<T>, Loader *, const FieldMetadata &);
+  void setHeightScale (const FieldMetadata &);
+  // GP11 : radius = 1 + height_offset + height_scale * packed height (0..1), from heights in metres
+  float height_offset = 0.0f;
+  float height_scale = 0.0f;
   void createMask (glGrib::Loader *);
   void bindHeight (int) const;
   void bindMask (int) const;

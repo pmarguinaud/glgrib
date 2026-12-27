@@ -46,12 +46,16 @@ void FieldIsoFill::setup (const Field::Privatizer, Loader * ld, const OptionsFie
 
   FieldMetadata meta1;
   BufferPtr<float> data;
-  ld->load (&data, opts.path, opts.geometry, opts.slot, &meta1, 1, 0, opts.diff.on, opts.missing);
+  ld->load (&data, Loader::Request (opts.path, opts.slot).setDiff (opts.diff.on).setMissing (opts.missing),
+            opts.geometry, &meta1);
   meta.push_back (meta1);
 
   palette = Palette (opts.palette, getNormedMinValue (), getNormedMaxValue ());
 
   setGeometry (Geometry::load (ld, opts.path[int (opts.slot)], opts.geometry));
+
+  if (opts.hilo.on)
+    setupHilo (data);
 
   std::vector<float> levels = opts.isofill.levels;
 
@@ -168,6 +172,10 @@ void FieldIsoFill::render (const View & view, const OptionsLight & light) const
 
   if (opts.scalar.wireframe.on)
     glPolygonMode (GL_FRONT_AND_BACK, GL_FILL);
+
+  renderHilo (view);
+
+  renderFrame (view);
 }
 
 }

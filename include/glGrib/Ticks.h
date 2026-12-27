@@ -25,6 +25,8 @@ private:
      std::vector<std::string> &, std::vector<float> &, 
      std::vector<float> &, std::vector<float> &,
      std::vector<StringTypes::align_t> &);
+  // Offset of the labels of a side : beyond the tick marks of kind 0
+  glm::vec2 labelOffset (StringTypes::align_t) const;
 
   // No need to copy these
 
@@ -53,6 +55,8 @@ private:
     void render (const glm::mat4 &) const;
     void setupVertexAttributes () const;
     Ticks * ticks;
+    // Lines, squares, triangles
+    OpenGLElements elements {{1, 2}, {0, 1, 2, 0, 2, 3}, {0, 1, 2}};
     OpenGLVertexArray<item_t> VAID;
   };
 
@@ -61,7 +65,7 @@ private:
   friend class item_t<TICKS>;
   friend class item_t<FRAME>;
   OpenGLBufferPtr<glm::vec3> vertexbuffer;
-  unsigned int numberOfTicks;
+  unsigned int numberOfTicks = 0;
   ticks_t ticks;
   frame_t frame;
 };

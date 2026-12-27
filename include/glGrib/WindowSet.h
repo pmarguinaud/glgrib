@@ -11,10 +11,17 @@ class WindowSet : public std::set<Render*>
 {
 public:
   explicit WindowSet (const Options &, bool = true);
-  virtual ~WindowSet () {}
+  WindowSet (const WindowSet &) = delete;
+  WindowSet & operator= (const WindowSet &) = delete;
+  virtual ~WindowSet ();
   virtual void run (Shell * = nullptr);
   virtual void updateWindows ();
   Render * getWindowById (int);
+  // w if it is still in the set, else nullptr
+  Render * getWindow (Render * w) 
+  {
+    return find (w) != end () ? w : nullptr;
+  }
   Render * getFirstWindow () 
     { 
       WindowSet::iterator it = begin ();
@@ -32,7 +39,8 @@ public:
   }
   void runShell (Shell **, bool = true);
 
-  void handleMasterWindow ();
+  // Copy the view of the steering window to the others, once, when it changes
+  virtual void handleMasterWindow ();
   static WindowSet * create (const glGrib::Options &);
   const Options & getOptions ()
   {
@@ -42,8 +50,14 @@ public:
   {
     return opts;
   }
+protected:
+  // Copy the view of w to the other windows of the set
+  void copyView (Render * w);
+  // The latest view version of the windows, after a copy
+  unsigned long viewVersion = 0;
 private:
   Options opts;
+  const Render * master = nullptr; // The master window at the last pass
 };
 
 

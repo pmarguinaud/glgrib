@@ -347,10 +347,10 @@ float fieldAt (const Field * field, float lon, float lat)
 
 void GeoPoints::setup (const OptionsGeoPoints & o, const std::vector<Field *> & fields)
 {
+  opts = o;
+
   if (! o.on)
     return;
-
-  opts = o;
 
   netCDF::NcFile nc (opts.path, netCDF::NcFile::read);
 
@@ -502,8 +502,8 @@ void GeoPoints::setup (const OptionsGeoPoints & o, const std::vector<Field *> & 
         throw std::runtime_error ("omb.field " + std::to_string (r) + ": no such field");
       const Field * field = fields[r];
       const auto & meta = field->getMeta ()[0];
-      // The name of the field when it has one (FA, shortName), "model" otherwise
-      ombName = meta.CLNOMA != "" ? meta.CLNOMA : (meta.shortName != "" ? meta.shortName : "model");
+      // The name of an FA field, "model" otherwise (GRIB short names are not used in the legends)
+      ombName = meta.CLNOMA != "" ? meta.CLNOMA : "model";
 
       ombModel.assign (n, NaN);
 #pragma omp parallel for
@@ -1065,9 +1065,10 @@ void GeoStations::setupVertexAttributes () const
   glEnableVertexAttribArray (attr);
   glVertexAttribPointer (attr, 3, GL_FLOAT, GL_FALSE, 0, nullptr);
   glVertexAttribDivisor (attr, 1);
+  elements.bind ();
 }
 
-void GeoStations::render (const View & view) const
+void GeoStations::render (const View & view, const OptionsLight & light) const
 {
   thin (view);
 
@@ -1082,8 +1083,9 @@ void GeoStations::render (const View & view) const
       program->set ("pixel", 2.0f / std::max (view.getHeight (), 1));
       program->set ("ratio", view.getRatio ());
       program->set ("color0", opts.station.color);
+      program->set (light);
       VAID.bind ();
-      drawElementsInstanced (GL_TRIANGLES, {0, 1, 2, 2, 3, 0}, nkept);
+      elements.drawInstanced (GL_TRIANGLES, nkept);
       VAID.unbind ();
       view.delMVP (program);
     }
@@ -1116,9 +1118,10 @@ void GeoTracks::setupVertexAttributes () const
   glEnableVertexAttribArray (a1);
   glVertexAttribPointer (a1, 4, GL_FLOAT, GL_FALSE, 8 * sizeof (float), reinterpret_cast<const void *> (4 * sizeof (float)));
   glVertexAttribDivisor (a1, 1);
+  elements.bind ();
 }
 
-void GeoTracks::render (const View & view, const Palette & palette, bool lcolor0) const
+void GeoTracks::render (const View & view, const OptionsLight & light, const Palette & palette, bool lcolor0) const
 {
   if (nseg == 0)
     return;
@@ -1134,13 +1137,14 @@ void GeoTracks::render (const View & view, const Palette & palette, bool lcolor0
   program->set ("ratio", view.getRatio ());
   program->set ("lcolor0", lcolor0);
   program->set ("color0", opts.track.color);
+  program->set (light);
   program->set ("palmin", palette.getMin ());
   program->set ("palmax", palette.getMax ());
   if (! lcolor0)
     palette.set (program);
 
   VAID.bind ();
-  drawElementsInstanced (GL_TRIANGLES, {0, 1, 2, 2, 3, 0}, nseg);
+  elements.drawInstanced (GL_TRIANGLES, nseg);
   VAID.unbind ();
 
   view.delMVP (program);
@@ -1266,6 +1270,7 @@ void GeoWinds::setupVertexAttributes () const
   glEnableVertexAttribArray (hattr);
   glVertexAttribPointer (hattr, 1, GL_FLOAT, GL_FALSE, 0, nullptr);
   glVertexAttribDivisor (hattr, 1);
+  elements.bind ();
 }
 
 void GeoWinds::render (const View & view, const OptionsLight & light) const
@@ -1340,20 +1345,20 @@ void GeoWinds::render (const View & view, const OptionsLight & light) const
       program->set ("arrow_ref", arrow.ref > 0.0f ? arrow.ref : nmax);
       program->set ("head", arrow.head_size);
       program->set ("head_min", view.pixelToDistAtNadir (arrow.head_min));
-      // Arrow shapes of FieldVector : points, and triangles when filled
-      static const std::vector<std::pair<int,std::vector<unsigned int>>> arrows =
+      // Arrow shapes of FieldVector : points, and triangles when filled (list of elements)
+      static const std::vector<std::pair<int,int>> arrows =
       {
-        {5, {}},
-        {8, {2, 1, 6, 2, 3, 4}},
-        {8, {0, 2, 1}},
+        {5, -1},
+        {8,  0},
+        {8,  1},
       };
       int kind = std::min (int (arrows.size () - 1), std::max (arrow.kind, 0));
       program->set ("arrow_kind", kind);
       numPoints = arrows[kind].first;
-      if (arrow.fill.on && (! arrows[kind].second.empty ()))
+      if (arrow.fill.on && (arrows[kind].second >= 0))
         {
           VAID.bind ();
-          drawElementsInstanced (GL_TRIANGLES, arrows[kind].second, nkept);
+          elements.drawInstanced (GL_TRIANGLES, nkept, arrows[kind].second);
           VAID.unbind ();
           view.delMVP (program);
           return;
@@ -1649,7 +1654,7 @@ void GeoPoints::render (const View & view, const OptionsLight & light) const
   if (rejectedPoints)
     rejectedPoints->render (view, light);
   if (tracks.isReady ())
-    tracks.render (view, getPalette (), (! points) || (opts.points.palette.name == "none"));
+    tracks.render (view, light, getPalette (), (! points) || (opts.points.palette.name == "none"));
   // Station plots : the stations drawn in this view, before the winds that follow them
   if (stations.isReady ())
     stations.thin (view);
@@ -1666,7 +1671,7 @@ void GeoPoints::render (const View & view, const OptionsLight & light) const
   if (winds.isReady ())
     winds.render (view, light);
   if (stations.isReady ())
-    stations.render (view);
+    stations.render (view, light);
 }
 
 void GeoPoints::update ()

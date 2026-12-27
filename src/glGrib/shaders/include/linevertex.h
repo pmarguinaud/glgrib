@@ -120,3 +120,11 @@ void getLineVertex (vec2 vertexLonLat0, vec2 vertexLonLat1, vec2 vertexLonLat2,
 }
 
 
+
+// Normal to the sphere at the vertex of a line (vertices 0 and 2 at the first end), for the light
+
+vec3 lineNormal (vec2 vertexLonLat0, vec2 vertexLonLat1)
+{
+  vec3 p = ((gl_VertexID == 0) || (gl_VertexID == 2)) ? posFromLonLat (vertexLonLat0) : posFromLonLat (vertexLonLat1);
+  return dot (p, p) > 0.0 ? p : vec3 (1.0, 0.0, 0.0);
+}

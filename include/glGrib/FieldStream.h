@@ -24,6 +24,9 @@ public:
   {
     return (int)opts.path.size () / 2;
   }
+  // The palette goes from 0 to the maximum speed
+  float getPaletteMinValue () const override { return 0.0f; }
+  float getPaletteMaxValue () const override { return meta[0].valmax; }
 private:
   class streamline_data_t
   {
@@ -110,6 +113,7 @@ private:
       GLint norm_attr[2];
       GLint dist_attr[2];
     } d;
+    OpenGLElements elements {{1, 0, 2, 3, 1, 2, 1, 3, 4, 1, 4, 5}};
     OpenGLVertexArray<streamline_t> VAID;
   };
 

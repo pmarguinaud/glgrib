@@ -26,6 +26,9 @@ public:
   {
     return (int)opts.path.size () / 2;
   }
+  // The palette goes from 0 to the maximum speed
+  float getPaletteMinValue () const override { return 0.0f; }
+  float getPaletteMaxValue () const override { return meta[0].valmax; }
 private:
   void update (const View &) const;
   bool defined (const glm::vec3 &) const;

@@ -1,0 +1,171 @@
+share/doc/tests/tools/run.sh: ligne 2: fi# : commande introuvable
+
+### Tests declared in scripts/runtest.pl
+207 tests
+CLOUD 3; CONTOUR 23; DIFF 2; GRID 3; HEIGHT 5; ISOFILL 9; LAMBERT 3; LAND 5; LANDSCAPE 3; MISC 16; MPI 11; PALETTE 3; PARTICLE 5; POINTS 5; PROJECTION 3; SATELLITE 34; SCALAR 13; SHELL 2; SPECTRAL 6; STREAM 7; STRING 12; VECTOR 16; VERTICAL 18; 
+tests given by a Perl sub (several commands): 3
+multi-frame tests (--render.offscreen.frames): 11
+HELP=1: exit status 255
+
+### T8: HELP=1 stops at the first option equal to 0
+    #34c00c #b6e904 #ffe600 #ffb500 #ff6900 #ff0f00 #b3003e #570088 
+    --values 
+
+### References (share/doc/glgrib/samples)
+355 tracked files
+     14 TEST.gif
+    341 TEST_NNNN.png
+265.3 MB in the working tree
+tests without a reference: shell_batch 
+references with a GIF and no PNG (no frame can be compared): citylight interpolation mpitrans particle_glob025 particle_lambert particle_stream particle_t1198c22 travelling 
+ignored by: .gitignore:10:*.png	share/doc/glgrib/samples/bw/TEST_0000.png
+
+### T4: weight of the references in the history
+1578 blobs, 1087 MB, 1080 MB on disk
+commits touching the references: 62
+test data at HEAD: 3294 MB
+115bbe5d: 260 images, 205.7 MB
+478a1908: 75 images, 40.8 MB
+
+### T9: generated pages differ from the tracked pages
+
+README=1: exit status 2
+differs: README.md
+differs: share/doc/glgrib/MPI.md
+differs: share/doc/glgrib/POINTS.md
+> * 3D controller: NVIDIA A100-SXM4-40GB (ECMWF Atos HPC GPU nodes, EGL backend without di
+> * 3D controller: NVIDIA Corporation GH100 [GH200 120GB / 480GB] (rev a1) (ECMWF Atos HPC
+tests missing from the pages: gauss_greenwich shell_batch 
+
+
+### T10: same options, or same image
+206 tests read
+
+### T5: a missing data file is not an error
+Cannot load field : Could not open $SRC/share/glgrib/testdata/nonexist.grb for reading
+exit status 0; image written: X_0000.png
+Cannot load field : Malformed GRIB selector shortName=nosuch
+exit status 0; image written: V_0000.png
+share/doc/tests/tools/run.sh : ligne 85 : 61544 Abandon                 $E --field[0].path $G/share/glgrib/testdata/nonexist.grb --field[0].fatal.on --render.offscreen.on --render.offscreen.format F_%N.png > /dev/null 2>&1
+with --field[0].fatal.on: exit status 134
+
+### T6: the images are never byte-identical
+AE = 0; cmp: differ
+    Author: marguina@px0137t317
+    Creator: glgrib
+    Time: 23:24:32 24/12/2026
+
+### T1: run-to-run noise between two renders of master
+(cities*, text_overlap: a code change between these two renders, PR #38)
+cities                   1   1   1       9638      9638   640000
+cities_collision         1   1   1      80007     80007   640000
+cities_proportional      1   1   1       8395      8395   640000
+cities_sdf               1   1   1      16351     16351   640000
+citylight               36  36  15         27         4   640000
+isofill_level            1   1   1          8         8   960000
+mpihalo                 10  10  10      96318     13384   640000
+obskmglobe               1   1   1          1         1   960000
+palette_values           1   1   1          1         1   960000
+palette_values_grad      1   1   1          9         9   960000
+particle_stream         20  20   8          8         1   960000
+precipeurope             1   1   1          1         1   960000
+precipfixed              1   1   1          2         2   960000
+ptypefixed               1   1   1         42        42   800000
+ssmigeopointlatlon       1   1   1          2         2   960000
+ssmigeopoints            1   1   1          1         1   960000
+ssmigeopointspolar       1   1   1         10        10   960000
+stream_eurat01           1   1   1         19        19   640000
+stream_glob025           1   1   1          8         8   640000
+stream_lambert           1   1   1         14        14   640000
+streammotion            36  36  36    7380049    206570   960000
+text_overlap             1   1   1      10043     10043   640000
+verticaltkelevel         1   1   1          1         1   960000
+
+### T10: tests that give the same image
+same image: bw debug optionsfile select_grib shell
+same image: mpitrans myproc
+
+### T1: three runs of the noisy tests
+run 1 vs 2: mpihalo                 10  10  10      91458     14914   640000
+run 1 vs 3: mpihalo                 10  10  10      93137     13060   640000
+run 1 vs 2: streammotion            36  36  36    5186864    195762   960000
+run 1 vs 3: streammotion            36  36  36    6409003    203152   960000
+run 1 vs 2: citylight               36  36  11         16         2   640000
+run 1 vs 3: citylight               36  36  12         23         4   640000
+run 1 vs 2: palette_values           1   1   1          3         3   960000
+run 1 vs 3: palette_values           1   1   1          3         3   960000
+run 1 vs 2: palette_values_grad      1   1   1          7         7   960000
+run 1 vs 3: palette_values_grad      1   1   1          7         7   960000
+run 1 vs 2: ptypefixed               1   1   1         43        43   800000
+run 1 vs 3: ptypefixed               1   1   1         43        43   800000
+run 1 vs 2: ssmigeopointlatlon       1   1   1          7         7   960000
+run 1 vs 3: ssmigeopointlatlon       1   1   1          7         7   960000
+run 1 vs 2: ssmigeopointspolar       1   1   1          9         9   960000
+run 1 vs 3: ssmigeopointspolar       1   1   1         13        13   960000
+run 1 vs 2: stream_eurat01           1   1   1         12        12   640000
+run 1 vs 3: stream_eurat01           1   1   1          9         9   640000
+run 1 vs 2: stream_lambert           1   1   1         13        13   640000
+run 1 vs 3: stream_lambert           1   1   1         17        17   640000
+run 1 vs 2: isofill_level            1   1   1         10        10   960000
+run 1 vs 3: isofill_level            1   1   1         11        11   960000
+run 1 vs 2: precipfixed              1   1   1          2         2   960000
+run 1 vs 3: precipfixed              1   1   1          3         3   960000
+run 1 vs 2: particle_stream         20  20   6          6         1   960000
+run 1 vs 3: particle_stream         20  20   7          7         1   960000
+
+### T1: OMP_NUM_THREADS=1
+run 1 vs 2: ptypefixed               1   1   1         36        36   800000
+run 1 vs 3: ptypefixed               1   1   1         43        43   800000
+run 1 vs 2: stream_lambert           1   1   1         20        20   640000
+run 1 vs 3: stream_lambert           1   1   1         22        22   640000
+run 1 vs 2: palette_values_grad      1   1   1          6         6   960000
+run 1 vs 3: palette_values_grad      1   1   1         10        10   960000
+
+### T1: --render.antialiasing.off
+run 1 vs 2: citylight               36  36   0          0         0   640000
+run 1 vs 3: citylight               36  36   0          0         0   640000
+run 1 vs 2: palette_values           1   1   0          0         0   960000
+run 1 vs 3: palette_values           1   1   0          0         0   960000
+run 1 vs 2: palette_values_grad      1   1   0          0         0   960000
+run 1 vs 3: palette_values_grad      1   1   0          0         0   960000
+run 1 vs 2: ptypefixed               1   1   0          0         0   800000
+run 1 vs 3: ptypefixed               1   1   0          0         0   800000
+run 1 vs 2: ssmigeopointlatlon       1   1   0          0         0   960000
+run 1 vs 3: ssmigeopointlatlon       1   1   0          0         0   960000
+run 1 vs 2: ssmigeopointspolar       1   1   0          0         0   960000
+run 1 vs 3: ssmigeopointspolar       1   1   0          0         0   960000
+run 1 vs 2: stream_eurat01           1   1   0          0         0   640000
+run 1 vs 3: stream_eurat01           1   1   0          0         0   640000
+run 1 vs 2: stream_lambert           1   1   0          0         0   640000
+run 1 vs 3: stream_lambert           1   1   0          0         0   640000
+run 1 vs 2: isofill_level            1   1   0          0         0   960000
+run 1 vs 3: isofill_level            1   1   0          0         0   960000
+run 1 vs 2: precipfixed              1   1   0          0         0   960000
+run 1 vs 3: precipfixed              1   1   0          0         0   960000
+run 1 vs 2: particle_stream         20  20   0          0         0   960000
+run 1 vs 3: particle_stream         20  20   0          0         0   960000
+
+### T1: mpihalo with srand (1)
+mpihalo                 10  10   0          0         0   640000
+
+### T7: software rendering (llvmpipe)
+time bw                     run 1    1.2 s
+time ptypefixed             run 1    1.2 s
+time stream_lambert         run 1    1.1 s
+time isofill                run 1    0.5 s
+time bw                     run 1    2.1 s
+time bw                     run 2    2.1 s
+run 1 vs 2: bw                       1   1   0          0         0   640000
+time ptypefixed             run 1    1.9 s
+time ptypefixed             run 2    2.0 s
+run 1 vs 2: ptypefixed               1   1   0          0         0   800000
+time stream_lambert         run 1    2.1 s
+time stream_lambert         run 2    2.0 s
+run 1 vs 2: stream_lambert           1   1   0          0         0   640000
+time isofill                run 1    0.7 s
+time isofill                run 2    0.7 s
+run 1 vs 2: isofill                  1   1   0          0         0   960000
+bw llvmpipe vs GPU: AE 205951
+ptypefixed llvmpipe vs GPU: AE 85976
+stream_lambert llvmpipe vs GPU: AE 131078
+isofill llvmpipe vs GPU: AE 9328

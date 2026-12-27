@@ -3,4 +3,4 @@
 
 export GLGRIB_PREFIX=../..
 
-perl -Mblib=../perl/glfw -Mblib bin/glgrib-tk $*
+perl -Mblib=../perl5/glfw -Mblib bin/glgrib-tk $*

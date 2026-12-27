@@ -1,0 +1,124 @@
+\documentclass[a4paper,10pt]{article}
+\usepackage[margin=1.5cm]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage[hidelinks]{hyperref}
+\usepackage[T1]{fontenc}
+\graphicspath{{fig/}}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.5em}
+\title{Merge of PR #47 (fields-fixes)\\[0.3em]\large Differences in the rendered test cases}
+\date{\today}
+\author{}
+\begin{document}
+\maketitle
+
+Branch \texttt{master+40+41+45+46+47+48+49+51+52+54+55}: the eleven open fix PRs
+merged into master (18049ab8), one merge commit each (decision Q14 (b)). 
+
+Merge 5 of 11: PR~\#47 (\texttt{fields-fixes}, stored palette preferences, frame and high/low
+labels on all types, vector difference), commit 777dcd22.
+
+Conflicts: \texttt{glGrib.db} rebuilt from the dump of \#40 with the changes of \#47
+(preferences with \texttt{cold\_hot} and \texttt{cloud\_auto}); palette range of \#47 inside
+the \texttt{try} of \#40 (\texttt{Field.h}); vector loads with the request of \#46
+(\texttt{setDiff}); \texttt{userDir} without a crash when there is no passwd entry; saving a
+palette without home directory is an error.
+
+Result: 2 tests change: the reference updated by the PR, and \texttt{z500t850} (20 pixels),
+the same with PR~\#47 alone.
+ Column \emph{noise}: the same tests rendered twice before the merge; a change within
+twice the noise (or 10 pixels per frame) is counted as noise only. Particle tests vary from run
+to run until PR~\#52 (data race of the particle update).
+
+
+Every test of \texttt{scripts/runtest.pl} is rendered with
+\texttt{glgrib-egl} (\texttt{AUTO=1}) before and after the merge, and
+every frame is compared. AE is the number of differing pixels, summed
+over the frames. Tests that differ are rendered a second time before the
+merge: when the difference after the merge is not larger than twice this
+run-to-run noise, or not larger than 10 pixels per frame, the test is
+listed as noise and not shown, unless the branch announces a change for
+it (then its noise is given in the table).
+
+For each changed test (frame with the largest difference): before,
+after, and the changed pixels in red (thickened when few pixels changed); then a zoom
+(nearest-neighbour enlargement) on the changed pixels, or on their
+densest cluster when they are spread over the image.
+
+207 tests: 2 changed, 15 noise only, 0 added, 0 removed; the others are identical.
+
+\begin{longtable}{lp{8cm}rrr}
+\toprule
+Test & Change & frames & AE & noise \\
+\midrule
+\hyperref[hilo]{\texttt{hilo}} & Reference updated by PR \#47 & 1/1 & 175 & 0 \\
+\hyperref[z500t850]{\texttt{z500t850}} & Same change with PR \#47 alone (AE 15 against master); reference not updated by the PR & 1/1 & 20 & 1 \\
+\bottomrule
+\end{longtable}
+
+Noise only (difference after the merge not larger than twice the
+difference between two renderings before the merge, or than 10 pixels
+per frame):
+
+\begin{longtable}{lrrr}
+\toprule
+Test & frames & AE & noise \\
+\midrule
+\texttt{citylight} & 36/36 & 136 & 134 \\
+\texttt{glob025verticaltke} & 1/1 & 2 & 1 \\
+\texttt{joachim} & 1/1 & 4 & 2 \\
+\texttt{mpihalo} & 10/10 & 85490 & 83420 \\
+\texttt{obsall} & 1/1 & 1 & 0 \\
+\texttt{obswindow} & 1/1 & 1 & 0 \\
+\texttt{optionsfile} & 1/1 & 1 & 1 \\
+\texttt{palette\_values} & 1/1 & 4 & 2 \\
+\texttt{palette\_values\_grad} & 1/1 & 7 & 9 \\
+\texttt{particle\_latlon} & 19/20 & 3950615 & 3950615 \\
+\texttt{precipeurope} & 1/1 & 2 & 2 \\
+\texttt{precipfixed} & 1/1 & 2 & 5 \\
+\texttt{ptypefixed} & 1/1 & 43 & 44 \\
+\texttt{streammotion} & 36/36 & 7039522 & 6099210 \\
+\texttt{travelling} & 30/72 & 57 & 47 \\
+\bottomrule
+\end{longtable}
+\clearpage
+\section*{\texttt{hilo}}\label{hilo}
+Reference updated by PR \#47
+
+AE = 175 pixels in 1 of 1 frame(s); shown: TEST\_0000.png, 800x800.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{hilo/base.png} &
+\includegraphics[width=0.31\textwidth]{hilo/new.png} &
+\includegraphics[width=0.31\textwidth]{hilo/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 120x120+297+110} \\
+\includegraphics[width=0.31\textwidth]{hilo/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{hilo/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{hilo/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\clearpage
+\section*{\texttt{z500t850}}\label{z500t850}
+Same change with PR \#47 alone (AE 15 against master); reference not updated by the PR
+
+AE = 20 pixels in 1 of 1 frame(s); shown: TEST\_0000.png, 1200x800.
+
+Run-to-run noise before the merge: 1 pixels.
+
+\begin{center}
+\begin{tabular}{ccc}
+before & after & difference \\
+\includegraphics[width=0.31\textwidth]{z500t850/base.png} &
+\includegraphics[width=0.31\textwidth]{z500t850/new.png} &
+\includegraphics[width=0.31\textwidth]{z500t850/diff.png} \\
+\multicolumn{3}{c}{\small zoom on 120x120+291+0} \\
+\includegraphics[width=0.31\textwidth]{z500t850/zoom-base.png} &
+\includegraphics[width=0.31\textwidth]{z500t850/zoom-new.png} &
+\includegraphics[width=0.31\textwidth]{z500t850/zoom-diff.png} \\
+\end{tabular}
+\end{center}
+\end{document}

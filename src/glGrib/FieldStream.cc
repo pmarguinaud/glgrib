@@ -68,7 +68,8 @@ void FieldStream::streamline_t::setupVertexAttributes () const
                              (const void *)(j * sizeof (float))); 
       glVertexAttribDivisor (attr, 1);
     }
-  
+
+  elements.bind ();
 }
 
 void FieldStream::streamline_t::setup 
@@ -100,10 +101,13 @@ void FieldStream::setup (const Field::Privatizer, Loader * ld, const OptionsFiel
   FieldMetadata meta_n, meta_d;
 
   BufferPtr<float> data_u, data_v;
-  ld->load (&data_u, opts.path, opts.geometry, opts.slot, &meta_u, 2, 0);
-  ld->load (&data_v, opts.path, opts.geometry, opts.slot, &meta_v, 2, 1);
 
-  setGeometry (Geometry::load (ld, opts.path[int (2 * opts.slot)], opts.geometry));
+  ld->load (&data_u, Loader::Request (opts.path, opts.slot).setComponent (0, 2).setDiff (opts.diff.on).setMissing (opts.missing),
+            opts.geometry, &meta_u);
+  ld->load (&data_v, Loader::Request (opts.path, opts.slot).setComponent (1, 2).setDiff (opts.diff.on).setMissing (opts.missing),
+            opts.geometry, &meta_v);
+
+  setGeometry (ld->loadVectorGeometry (opts.path, opts.geometry, opts.slot));
 
   BufferPtr<float> data_n, data_d;
 
@@ -198,6 +202,10 @@ void FieldStream::setup (const Field::Privatizer, Loader * ld, const OptionsFiel
 
   meta.push_back (meta_n);
   meta.push_back (meta_d);
+
+  // High and low labels of the norm
+  if (opts.hilo.on)
+    setupHilo (data_n);
 
   if (opts.no_value_pointer.on)
     {
@@ -764,7 +772,7 @@ void FieldStream::streamline_t::render
     {
       float width = view.pixelToDistAtNadir (Width);
       program->set ("width", width);
-      drawElementsInstanced (GL_TRIANGLES, {1, 0, 2, 3, 1, 2, 1, 3, 4, 1, 4, 5}, d.size);
+      elements.drawInstanced (GL_TRIANGLES, d.size);
     }
   else
     {
@@ -782,28 +790,33 @@ void FieldStream::render (const View & view, const OptionsLight & light) const
 
   palette.set (program);
 
-  std::vector<float> valmin = getMinValue ();
   std::vector<float> valmax = getMaxValue ();
 
-  program->set ("valmin", valmin[0]);
   program->set ("valmax", valmax[0]);
   program->set ("normmax", valmax[0]);
   program->set ("accelt", opts.stream.motion.timeaccel);
   program->set ("nwaves", opts.stream.motion.nwaves);
 
-  double timea = getTime () - d.time0;
+  // Offscreen : time from the frame number, so that the images do not depend on the speed of the machine
+  // (frameNumber is 1 for the first frame)
+  double timea = offscreen ? double (std::max (frameNumber - 1, 0)) / double (opts.stream.motion.fps) : getTime () - d.time0;
   program->set ("timea", float (timea));
 
   bool wide = opts.stream.width > 0.0f;
   float Width = 5.0f * opts.stream.width;
 
   program->set ("motion", opts.stream.motion.on);
+  program->set (light);
   program->set ("scalenorm", ! opts.stream.motion.on);
 
   for (const auto & s : d.stream)
     s.VAID.render (wide, Width, view);
 
   view.delMVP (program);
+
+  renderHilo (view);
+
+  renderFrame (view);
 
 }
 

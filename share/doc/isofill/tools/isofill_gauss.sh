@@ -70,7 +70,7 @@ fi
 
 # Common options : field, levels, palette, view, decorations
 OPTS=(--field[0].path "$FILE" --field[0].type ISOFILL --field[0].user_pref.off
-      --field[0].palette.name cold_hot_temp "${LEV[@]}"
+      --field[0].palette.name cold_hot "${LEV[@]}"
       --coast.on --coast.lines.color black --grid.on --colorbar.on
       --view.lat 30 --view.lon 10 --render.width "$WIDTH" --render.height "$HEIGHT"
       "${EXTRA[@]}")

@@ -7,7 +7,6 @@ in
 out vec4 color;
 
 uniform vec4 color0; 
-uniform int frag_resolution = 10;
 uniform int frag_nn = 100;
 uniform int frag_do_lat = 0;
 uniform float dash_length = 4;

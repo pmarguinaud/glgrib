@@ -108,10 +108,23 @@ check "shapefile GSHHS_h_L1.shp, resolution c : GSHHS_c_L1.shp" GSHHS_c_L1.shp "
 run let_own $COAST --coast.lines.path $W/mycoast.b --coast.lines.resolution c
 check "own file without a letter : read as is" mycoast.b "$(file let_own mycoast 1)"
 check "own file without a letter : warning" yes "$(grep -q 'Warning: resolution c ignored for the file' $W/let_own.log && echo yes)"
-run let_dep --departements.on --departements.lines.resolution auto
-check "departements (one file) : auto ignored with a warning" yes \
-      "$(grep -q 'Warning: resolution auto ignored for the file coastlines/departements' $W/let_dep.log && echo yes)"
-check "departements : read once" 1 "$(reads let_dep)"
+# NP14 C : simplified copies of the départements (_i, _h), the original is f
+DEP="--departements.on --departements.lines.resolution auto"
+run dep_fr $DEP --view.lon 2 --view.lat 46.5 --view.fov 9
+run dep_bzh $DEP --view.lon -3 --view.lat 48.2 --view.fov 1.5
+run dep_zoom $DEP --view.lon -4.5 --view.lat 48.4 --view.fov 0.3
+run dep_f $DEP --view.lon -4.5 --view.lat 48.4 --view.fov 0.05
+check "departements, auto, France : departements-20180101_i.shp" departements-20180101_i.shp "$(file dep_fr departements 1)"
+check "departements, auto, Brittany : departements-20180101_i.shp" departements-20180101_i.shp "$(file dep_bzh departements 1)"
+check "departements, auto, 0.2 km per pixel : departements-20180101_h.shp" departements-20180101_h.shp "$(file dep_zoom departements 1)"
+check "departements, auto, 0.03 km per pixel : the original" departements-20180101.shp "$(file dep_f departements 1)"
+check "departements, auto, France : no warning" 0 "$(grep -c 'Warning' $W/dep_fr.log)"
+check "departements, auto, France : fewer than 20 000 points" yes \
+      "$(field dep_fr departements 1 points | awk '$1 < 20000 {print "yes"}')"
+run dep_h --departements.on --departements.lines.resolution h --view.lon 2 --view.lat 46.5 --view.fov 9
+check "departements, resolution h : departements-20180101_h.shp" departements-20180101_h.shp "$(file dep_h departements 1)"
+run dep_path --departements.on --view.lon 2 --view.lat 46.5 --view.fov 9
+check "departements, default (path) : the original" departements-20180101.shp "$(file dep_path departements 1)"
 run let_miss $COAST --coast.lines.path coastlines/shp/GSHHS_h_L1.shp --coast.lines.resolution l
 check "explicit letter, missing file (GSHHS_l_L1.shp) : error, layer off, glgrib goes on" "yes 0" \
       "$(grep -q 'Error: Cannot open Shapefile data : coastlines/shp/GSHHS_l_L1.shp' $W/let_miss.log && echo yes) $(cat $W/let_miss.status)"

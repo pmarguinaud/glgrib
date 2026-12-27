@@ -19,9 +19,14 @@ std::string Lines::pathOfResolution (const std::string & path, char r)
 {
   static const std::regex re ("^(.*(gshhs|wdb_borders|wdb_rivers|GSHHS)_)[clihf](\\.b|_L[1-6]\\.shp)$");
   std::smatch m;
-  if (! std::regex_match (path, m, re))
-    return "";
-  return m[1].str () + r + m[3].str ();
+  if (std::regex_match (path, m, re))
+    return m[1].str () + r + m[3].str ();
+  // Départements (NP14 C) : the original file is the full resolution, the simplified 
+  // copies have a letter (departements-20180101_h.shp, departements-20180101_i.shp)
+  static const std::regex dep ("^(.*departements-[0-9]+)(_[clihf])?\\.shp$");
+  if (std::regex_match (path, m, dep))
+    return m[1].str () + (r == 'f' ? std::string () : std::string ("_") + r) + ".shp";
+  return "";
 }
 
 void Lines::prepare ()

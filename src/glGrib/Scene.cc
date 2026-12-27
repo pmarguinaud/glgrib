@@ -993,7 +993,8 @@ namespace
 // is not above the size of a pixel at the centre of the view (km); the threshold of each
 // resolution is the tolerance of the GSHHG simplification (25, 5, 1, 0.2 km for c l i h) : 
 // the lines are within a pixel of the full resolution. The resolution read changes only when 
-// the size of a pixel is lines_hyst times past a threshold
+// the size of a pixel is lines_hyst times past a threshold. Wide lines (NP14 F) : the thresholds
+// are multiplied by the width, a line w pixels wide shows no more detail than w pixels
 const char lines_res[] = "clihf";
 const float lines_kmpp[] = {25.0f, 5.0f, 1.0f, 0.2f};
 const float lines_hyst = 1.25f;
@@ -1058,13 +1059,15 @@ LinesAuto Scene::chooseLinesAuto (const OptionsLines & o, const LinesAuto * curr
   float kmpp = earth_km * dist / n;
   if (dist >= pi - 1e-3f)
     kmpp = earth_km * d.view.pixelToDistAtNadir (1.0f);
-  int k = linesLevel (kmpp);
+  // Size of the smallest detail a line can show : a pixel, or the width of a wide line
+  const float kmpl = kmpp * std::max (1.0f, static_cast<float> (o.width));
+  int k = linesLevel (kmpl);
 
   // Hysteresis : keep the current resolution while it is between the coarsest and the 
   // finest that a pixel lines_hyst times larger or smaller would choose
   if ((current != nullptr) && (current->resolution.length () == 1))
     {
-      const int lo = linesLevel (kmpp * lines_hyst), hi = linesLevel (kmpp / lines_hyst);
+      const int lo = linesLevel (kmpl * lines_hyst), hi = linesLevel (kmpl / lines_hyst);
       const int c = std::string (lines_res).find (current->resolution[0]);
       k = std::min (std::max (c, lo), hi);
     }
@@ -1072,10 +1075,11 @@ LinesAuto Scene::chooseLinesAuto (const OptionsLines & o, const LinesAuto * curr
   a.resolution = std::string (1, lines_res[k]);
   a.kmpp = kmpp;
 
-  // Resolutions h and f : the box of the view, widened by half its size (at least 1 degree), 
-  // unless bounds are given or the lines fit a field; kept while the view stays inside
-  const bool fitted = o.fit.on && getFieldBox ().on;
-  if ((k >= 3) && (! LonLatSelection (o).isOn ()) && (! fitted))
+  // Resolutions h and f, or views of these resolutions (wide lines read a coarser file) : 
+  // the box of the view, widened by half its size (at least 1 degree), unless bounds are 
+  // given; kept while the view stays inside. With fit, Lines::prepare reads the 
+  // intersection of this box and the box of the fields (NP14 G)
+  if (((k >= 3) || (linesLevel (kmpp) >= 3)) && (! LonLatSelection (o).isOn ()))
     {
       const LonLatBox v = getViewBox ();
       if (v.on)

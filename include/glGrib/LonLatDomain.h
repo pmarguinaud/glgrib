@@ -140,6 +140,60 @@ public:
     return norm360 (b.lonmin - lonmin) + b.width <= width;
   }
 
+  // Intersection of this box and b; a box that is not on is no restriction. When the
+  // longitude arcs meet in two pieces, or not at all, the result is this box (the reader
+  // then reads more than needed, never less)
+  LonLatBox intersect (const LonLatBox & b) const
+  {
+    if (! b.on)
+      return *this;
+    if (! on)
+      return b;
+    LonLatBox r = *this;
+    r.latmin = std::max (latmin, b.latmin);
+    r.latmax = std::min (latmax, b.latmax);
+    if (r.latmin > r.latmax)
+      return *this;
+    if (alllon && b.alllon)
+      r.alllon = true;
+    else if (alllon || b.alllon)
+      {
+        const LonLatBox & a = alllon ? b : *this;
+        r.alllon = false;
+        r.lonmin = a.lonmin;
+        r.width = a.width;
+      }
+    else
+      {
+        // Start of b in the arc of this box, start of this box in the arc of b
+        const float db = norm360 (b.lonmin - lonmin), da = norm360 (lonmin - b.lonmin);
+        const bool bin = db <= width, ain = da <= b.width;
+        if (bin && ain && (db == 0.0f))
+          {
+            r.width = std::min (width, b.width);   // Same start
+            r.check ();
+            return r;
+          }
+        if (bin && ain)
+          return *this;           // Two pieces (arcs covering opposite sides)
+        if (bin)
+          {
+            r.lonmin = b.lonmin;
+            r.width = std::min (b.width, width - db);
+          }
+        else if (ain)
+          {
+            r.lonmin = lonmin;
+            r.width = std::min (width, b.width - da);
+          }
+        else
+          return *this;           // No common longitude
+        r.alllon = false;
+      }
+    r.check ();
+    return r;
+  }
+
   // This box widened by margin (degrees)
   LonLatBox widen (float margin) const
   {

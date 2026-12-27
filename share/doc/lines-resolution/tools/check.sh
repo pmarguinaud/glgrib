@@ -199,8 +199,18 @@ echo "## auto with fit and explicit bounds"
 ARO=$D/aro2.5/SURFTEMPERATURE.grb
 run fit $COAST --coast.lines.resolution auto --coast.lines.fit.on --field[0].path $ARO --view.lon -2.85 --view.lat 47.58 --view.fov 0.15
 check "fit on + auto at f : resolution f" f "$(letter fit GSHHS 1)"
-check "fit on + auto at f : the box of the field (lon -14.39 .. 18.81)" yes \
-      "$(box fit GSHHS 1 | awk '$1 < -14.3 && $1 > -14.5 && $2 > 18.7 && $2 < 18.9 {print "yes"}')"
+# NP14 G : the intersection of the box of the field (lon -14.39 .. 18.81) and the box of the view
+check "fit on + auto at f : the field box cut by the view box (NP14 G)" yes \
+      "$(box fit GSHHS 1 | awk '$1 > -14.3 && $2 < 18.7 && $2 - $1 < 10 && $1 < -2.85 && $2 > -2.85 {print "yes"}')"
+run fitwide $COAST --coast.lines.resolution auto --coast.lines.fit.on --field[0].path $ARO --view.lon 2 --view.lat 46.7 --view.fov 10
+check "fit on + auto at l (no view box) : the box of the field" yes \
+      "$(box fitwide GSHHS 1 | awk '$1 < -14.3 && $1 > -14.5 && $2 > 18.7 && $2 < 18.9 {print "yes"}')"
+echo "## NP14 F : wide lines"
+run wide1 $COAST --coast.lines.resolution auto --view.lon 2 --view.lat 46.7 --view.fov 0.8
+run wide3 $COAST --coast.lines.resolution auto --coast.lines.width 3 --view.lon 2 --view.lat 46.7 --view.fov 0.8
+check "thin lines at 0.56 km per pixel : h" h "$(letter wide1 GSHHS 1)"
+check "lines 3 pixels wide at 0.56 km per pixel : i (thresholds times the width)" i "$(letter wide3 GSHHS 1)"
+check "lines 3 pixels wide : still read in the box of the view" yes "$(box wide3 GSHHS 1 | awk '$2 - $1 < 20 {print "yes"}')"
 run fitglob $COAST --coast.lines.resolution auto --coast.lines.fit.on --field[0].path $D/t850.grb --view.lon -2.85 --view.lat 47.58 --view.fov 0.15
 check "fit on, global field + auto at f : the box of the view" yes "$(box fitglob GSHHS 1 | awk '$2 - $1 < 10 {print "yes"}')"
 run expl $COAST --coast.lines.resolution auto --coast.lines.lonmin -5 --coast.lines.lonmax 0 --coast.lines.latmin 46 --coast.lines.latmax 49 \

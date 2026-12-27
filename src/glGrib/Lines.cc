@@ -71,10 +71,13 @@ void Lines::prepare ()
     }
 
   // Domain of the readers : explicit bounds, else the box of the fields (fit), else
-  // the box of the view (auto)
-  if (fitsFieldBox ())
+  // the box of the view (auto); with both fit and auto, their intersection (NP14 G)
+  const bool autobox = (opts.resolution == "auto") && autostate.box.on && (! LonLatSelection (opts).isOn ());
+  if (fitsFieldBox () && autobox)
+    fieldbox.widen (opts.fit.margin).intersect (autostate.box).apply (&ropts, 0.0f);
+  else if (fitsFieldBox ())
     fieldbox.apply (&ropts, opts.fit.margin);
-  else if ((opts.resolution == "auto") && autostate.box.on && (! LonLatSelection (opts).isOn ()))
+  else if (autobox)
     autostate.box.apply (&ropts, 0.0f);
 }
 

@@ -1,7 +1,8 @@
 #!/bin/bash
 # Check the fixes of share/doc/shell/FIXES.md with the glgrib of this source tree.
 # Run from the top of the source tree after the build : share/doc/shell/tools/check.sh
-# Needs : Xvfb and xdotool (GLFW cases on a private display), python3-dev, libperl-dev, ImageMagick.
+# Needs : Xvfb and xdotool (GLFW cases on a private display), ImageMagick, and the bindings
+# built in the tree (KD2, #54) : make in src/perl5/glfw and in src/python3/glfw.
 # Exit status : number of failures
 
 set -u
@@ -49,25 +50,22 @@ shell ()
   echo "status ${PIPESTATUS[1]}"
 }
 
-# Bindings, built here from the sources of the tree
-mkdir -p py/glGrib pl/glGrib pl/auto/glGrib/glfw
-g++ -shared -fPIC -std=c++11 -O1 $(python3-config --includes) -I$G/include -DGLGRIB_PREFIX="\"$G\"" \
-  $G/src/python3/glfw/glfw.cc -o py/glGrib/glfw$(python3-config --extension-suffix) \
-  -L$G/lib -lglGrib -Wl,-rpath,$G/lib
-PA=$(perl -MConfig -e 'print $Config{archlibexp}')
-PP=$(perl -MConfig -e 'print $Config{privlibexp}')
-CF=$(perl -MConfig -e 'print $Config{ccflags}')
-(cd $G/src/perl5/glfw && xsubpp -typemap $PP/ExtUtils/typemap -output $W/pl/glfw.cc glfw.xs 2> /dev/null)
-g++ -shared -fPIC -std=c++11 -O1 $CF -I$G/src/perl5/glfw -I$PA/CORE -I$G/include -DGLGRIB_PREFIX="\"$G\"" \
-  -DVERSION='"0.01"' -DXS_VERSION='"0.01"' pl/glfw.cc -o pl/auto/glGrib/glfw/glfw.so \
-  -L$G/lib -lglGrib -Wl,-rpath,$G/lib 2> /dev/null
-cp $G/src/perl5/glfw/lib/glGrib/glfw.pm pl/glGrib/
+# Bindings (glGrib::shell, glGrib.shell, KD2) : those built in the tree
+PLDIR=$G/src/perl5/glfw
+PYDIR=$(ls -d $G/src/python3/glfw/build/lib.* 2> /dev/null | head -1)
+if [ ! -f $PLDIR/blib/lib/glGrib/shell.pm ] || [ "$PYDIR" == "" ]
+then
+  echo "Build the bindings first : make in src/perl5/glfw and in src/python3/glfw"
+  exit 1
+fi
+# The Python extension has no rpath to libglGrib
+export LD_LIBRARY_PATH=$G/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
 
-py  () { env -u DISPLAY timeout ${TMO:-60} python3 -I -c "import sys, time; sys.path.insert (0, '$W/py'); import glGrib.glfw as g
+py  () { env -u DISPLAY timeout ${TMO:-60} python3 -I -c "import sys, time; sys.path.insert (0, '$PYDIR'); import glGrib.shell as g
 $1" 2>&1 | grep -v libEGL; echo "status ${PIPESTATUS[0]}"; }
-pyx () { env DISPLAY=$XD timeout ${TMO:-60} python3 -I -c "import sys, time, subprocess; sys.path.insert (0, '$W/py'); import glGrib.glfw as g
+pyx () { env DISPLAY=$XD timeout ${TMO:-60} python3 -I -c "import sys, time, subprocess; sys.path.insert (0, '$PYDIR'); import glGrib.shell as g
 $1" 2>&1 | grep -v libEGL; echo "status ${PIPESTATUS[0]}"; }
-pl  () { env -u DISPLAY timeout ${TMO:-60} perl -I$W/pl -MglGrib::glfw -e "$1" 2>&1 | grep -v libEGL; echo "status ${PIPESTATUS[0]}"; }
+pl  () { env -u DISPLAY timeout ${TMO:-60} perl -I$PLDIR/blib/lib -I$PLDIR/blib/arch -MglGrib::shell -e "$1" 2>&1 | grep -v libEGL; echo "status ${PIPESTATUS[0]}"; }
 
 Z=$D/t49/Z.grb
 START="g.start ('--render.backend', 'egl', '--render.offscreen.on')"
@@ -112,10 +110,12 @@ except RuntimeError:
 $START
 print (g.window ())
 g.stop ()" | tr '\n' ' ' | sed 's/ $//')"
-check "Perl set before start : croak" "set: not started (call start first) status 0" \
-      "$(pl "eval { 'glGrib::glfw'->set ('--grid.on') }; print \$@" | tr '\n' ' ' | sed 's/ $//')"
+check "Perl set before start : dies" "set: not started (call start first) status 0" \
+      "$(pl "eval { 'glGrib::shell'->set ('--grid.on') }; print \$@" | tr '\n' ' ' | sed 's/ $//')"
 check "Perl start, get, stop" "--grid.off status 0" \
-      "$(pl "'glGrib::glfw'->start ('--render.backend', 'egl', '--render.offscreen.on'); print 'glGrib::glfw'->get ('--grid.on'), qq(\n); 'glGrib::glfw'->stop ()" | tr '\n' ' ' | sed 's/ $//')"
+      "$(pl "'glGrib::shell'->start ('--render.backend', 'egl', '--render.offscreen.on'); print 'glGrib::shell'->get ('--grid.on'), qq(\n); 'glGrib::shell'->stop ()" | tr '\n' ' ' | sed 's/ $//')"
+check "Perl deprecated name glGrib::glfw still loads and runs" "--grid.off" \
+      "$(env -u DISPLAY timeout 60 perl -I$PLDIR/blib/lib -I$PLDIR/blib/arch -MglGrib::glfw -e "'glGrib::glfw'->start ('--render.backend', 'egl', '--render.offscreen.on'); print 'glGrib::glfw'->get ('--grid.on'), qq(\n); 'glGrib::glfw'->stop ()" 2>&1 | grep -v -e libEGL -e deprecated | tr -d '\n')"
 
 echo "## H4 : bindings with GLFW, after the window is closed"
 out=$(pyx "g.start ('--render.backend', 'glfw', '--grid.on')
@@ -249,10 +249,10 @@ check "no history when stdin is a pipe" 0 "$(ls $W/.glGribHistory 2> /dev/null |
 echo "## H16 : paths and packaging"
 (cd $G/src/glGribTk && check "tk.sh : module directory exists" 1 "$(grep -o '\-Mblib=[^ ]*' tk.sh | sed 's/-Mblib=//' | xargs -I{} test -d {} && echo 1)")
 (cd $G/src/perl5/glfw/t && check "Perl tests : GLGRIB_PREFIX is the top of the tree" 1 "$(test -d ../../../../share/glgrib && grep -c 'Bin/../../../..' offline.t)")
-check "Perl t/offline.t passes" "ok 1 - use glGrib::glfw;" "$(cd $W && env -u DISPLAY PERL5LIB=$W/pl timeout 60 perl $G/src/perl5/glfw/t/offline.t 2>&1 | grep '^ok')"
+check "Perl t/offline.t passes" "ok 1 - use glGrib::glfw;" "$(cd $W && env -u DISPLAY PERL5LIB=$PLDIR/blib/lib:$PLDIR/blib/arch timeout 60 perl $G/src/perl5/glfw/t/offline.t 2>&1 | grep '^ok')"
 check "glGribField.py : data path from the script" 1 "$(grep -c "os.path.dirname (os.path.abspath (__file__))" $G/src/python3/glfw/glGribField.py)"
 check "setup.py : absolute top" 1 "$(grep -c 'TOP = os.path.abspath' $G/src/python3/glfw/setup.py)"
-check "Makefile.PL : prerequisites" "1 0" "$(grep -c "'glGrib::glfw' => .*'DBI' =>" $G/src/glGribTk/Makefile.PL) $(grep -c 'gflw\|DBI.pm' $G/src/glGribTk/Makefile.PL)"
+check "Makefile.PL : prerequisites" "1 0" "$(grep -c "'glGrib::shell' => .*'DBI' =>" $G/src/glGribTk/Makefile.PL) $(grep -c 'gflw\|DBI.pm' $G/src/glGribTk/Makefile.PL)"
 check "README of glGribTk" 0 "$(grep -c 'blah' $G/src/glGribTk/README)"
 check "egl.pl removed" 0 "$(ls $G/src/perl5/egl.pl 2> /dev/null | wc -l)"
 
@@ -260,7 +260,7 @@ echo "## H18 : code"
 check "no unused process_* members" 0 "$(grep -c 'process_\(close\|snapshot\|sleep\|clone\|set\|clear\|goto\)' $G/include/glGrib/Shell.h)"
 check "no readline in Shell.cc" 0 "$(grep -c readline $G/src/glGrib/Shell.cc)"
 check "no busy wait in ShellInterpreter" 0 "$(grep -c 'while (! hasstarted);' $G/src/glGrib/ShellInterpreter.cc)"
-check "Perl _method_ without command : nothing" "status 0" "$(pl "glGrib::glfw::_method_ (0)")"
+check "Perl unknown command : dies" "1 status 0" "$(pl "eval { glGrib::shell::_execute_ (1, 'nosuchcommand') }; print ((\$@ ne '') ? 1 : 0)" | tr '\n' ' ' | sed 's/ $//')"
 
 echo "## HD3 : errors in scripts, exit status"
 printf 'get --grid.on\nfoo\nget --coast.on\n' > fail.in
@@ -323,8 +323,10 @@ for i in range (1, 201):
   n += g.get ('--scene.title.text') == ['--scene.title.text', str (i)]
 print ('pairs', n)
 g.clone ()
-print ('windows', g.window ())
-print ('json', '\"--grid.on\",\"BOOLEAN\"' in g.json ('--grid.on'))
+# WindowSet is a set of pointers : the order of the list is not fixed
+print ('windows', sorted (g.window ()))
+# json : decoded, one array per prefix (KD2)
+print ('json', g.json ('--grid.on')[0][0][0:2] == ['--grid.on', 'BOOLEAN'])
 try:
   g.window ('5')
 except RuntimeError as e:
@@ -334,17 +336,17 @@ print ('stopped')")
 check "Python GLFW : 200 set/get pairs, clone, json, error raised, stop" \
       "pairs 200 windows ['0', '1'] json True error: window: no window 5 stopped status 0" \
       "$(echo "$out" | tr '\n' ' ' | sed 's/ $//')"
-out=$(env DISPLAY=$XD timeout ${TMO:-60} perl -I$W/pl -MglGrib::glfw -e "'glGrib::glfw'->start ('--render.backend', 'glfw', '--field[0].path', '$Z');
+out=$(env DISPLAY=$XD timeout ${TMO:-60} perl -I$PLDIR/blib/lib -I$PLDIR/blib/arch -MglGrib::shell -e "'glGrib::shell'->start ('--render.backend', 'glfw', '--field[0].path', '$Z');
 my \$n = 0;
 for my \$i (1 .. 100)
   {
-    'glGrib::glfw'->set ('--scene.title.text', \$i);
-    my @g = 'glGrib::glfw'->get ('--scene.title.text');
+    'glGrib::shell'->set ('--scene.title.text', \$i);
+    my @g = 'glGrib::shell'->get ('--scene.title.text');
     \$n++ if (\$g[1] eq \$i);
   }
 print qq(pairs \$n\n);
-eval { 'glGrib::glfw'->window ('5') }; print 'error: ', (\$@ =~ m/^(window: no window 5)/), qq(\n);
-'glGrib::glfw'->stop ();" 2>&1 | grep -v libEGL; echo "status ${PIPESTATUS[0]}")
+eval { 'glGrib::shell'->window ('5') }; print 'error: ', (\$@ =~ m/^(window: no window 5)/), qq(\n);
+'glGrib::shell'->stop ();" 2>&1 | grep -v libEGL; echo "status ${PIPESTATUS[0]}")
 check "Perl GLFW : 100 set/get pairs, error raised, stop" "pairs 100 error: window: no window 5 status 0" "$(echo "$out" | tr '\n' ' ' | sed 's/ $//')"
 check "no wait of HP6, no shell lock in the frames" "0 0" "$(grep -c waitPasses $G/src/glGrib/*.cc $G/include/glGrib/*.h | awk -F: '{s+=$2} END {print s}') $(grep -c 'shell->lock' $G/src/glGrib/Window.cc)"
 check "GLFW : the queue wakes up the main loop (glfwPostEmptyEvent)" 1 "$(grep -c glfwPostEmptyEvent $G/src/glGrib/BackendGLFW.cc)"

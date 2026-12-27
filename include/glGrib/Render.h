@@ -151,10 +151,9 @@ public:
   // field or view change) or when the scene moves
   void setDirty () { dirty = true; }
   bool needsFrame () const { return dirty || scene.isAnimated (); }
-  // Wait for events at most timeout seconds (GLFW), the shell lock being free; wake the 
-  // thread that waits
+  // Wait for events at most timeout seconds (GLFW); the shell thread wakes the main thread
+  // with Backend::postEmptyEvent when it queues a command
   virtual void waitEvents (class Shell *, double) {}
-  virtual void wake () {}
 
 private:
 

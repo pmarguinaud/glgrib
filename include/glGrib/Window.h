@@ -47,7 +47,6 @@ public:
   void run (class Shell * = nullptr) override;
   ContextGuard getContext () override;
   void waitEvents (class Shell *, double) override;
-  void wake () override;
 
   void toggleCursorposDisplay ();
   void toggleFlat ()

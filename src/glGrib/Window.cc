@@ -860,12 +860,6 @@ void Window::waitEvents (Shell * shell, double timeout)
   glfwWaitEventsTimeout (timeout);
 }
 
-void Window::wake ()
-{
-  // Thread safe : called by the shell thread after a command
-  glfwPostEmptyEvent ();
-}
-
 void Window::setHints ()
 {
   auto cg = getContext ();

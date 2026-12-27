@@ -467,6 +467,13 @@ do
   check "animation $(echo $a | cut -d' ' -f1-3) : more frames than idle ($n > $((idle+10)))" yes "$([ "$n" != "" ] && [ $n -gt $((idle+10)) ] && echo yes)"
 done
 
+# A travelling : frames while it moves, none once at its end (Scene::isAnimated)
+glfw wp17g.log --render.width 300 --render.height 300 --render.statistics.on $Z500 \
+  --scene.travelling.on --scene.travelling.frames 10 --scene.travelling.pos2.lon 90
+w=$(win "Window #0") ; sleep 5 ; quit $w ; status wp17g.log > /dev/null
+n=$(frames wp17g.log)
+check "travelling of 10 frames, 5 s : then idle ($n frames <= $((idle+20)))" yes "$([ "$n" != "" ] && [ $n -le $((idle+20)) ] && echo yes)"
+
 fi # LEFT_ONLY
 
 # LD_PRELOAD library : OpenGL calls without a current context, objects created and deleted

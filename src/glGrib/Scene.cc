@@ -843,7 +843,11 @@ bool Scene::isAnimated () const
 {
   const auto & s = d.opts.scene;
 
-  if (s.rotate_earth.on || s.light.rotate.on || s.travelling.on || s.interpolation.on)
+  if (s.rotate_earth.on || s.light.rotate.on || s.interpolation.on)
+    return true;
+
+  // A travelling moves the view until its last frame, then stays there
+  if (s.travelling.on && (d.travelling_reset || (d.tstep - d.travelling_start <= s.travelling.frames)))
     return true;
 
   for (auto f : fieldlist)

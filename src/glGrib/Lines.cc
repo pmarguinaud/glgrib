@@ -153,8 +153,12 @@ void Lines::render (const View & view, const OptionsLight & light) const
   view.setMVP (program);
   program->set ("color0", opts.color);
   program->set ("scale", opts.scale);
-  program->set ("scale0", opts.scale);
-  program->set ("height_scale", 0.0f);
+  // Uniforms of the contour program only (MONO has none : warnings with --render.debug.on, #45)
+  if (std::string (getProgramName ()) == "CONTOUR")
+    {
+      program->set ("scale0", opts.scale);
+      program->set ("height_scale", 0.0f);
+    }
 
   // Globe : the far hemisphere is hidden as the sphere would hide it
   const bool far = ! view.isPlane ();

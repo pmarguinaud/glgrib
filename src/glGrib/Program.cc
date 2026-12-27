@@ -57,6 +57,8 @@ const std::set<std::string> genericUniforms =
   "MVP", "proj", "schmidt_apply", "schmidt_rotd", "schmidt_roti", "schmidt_stretch", 
   "apply_coordm", "COORDM", "proj_kc", "proj_lonc", "proj_ndc", "proj_ndc2map",
   "light", "lightDir", "frac", "lreverse",
+  // Palette::set : the colour bar does not use the range since the palette fixes (#40)
+  "palmin", "palmax",
 };
 
 }

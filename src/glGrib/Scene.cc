@@ -920,7 +920,10 @@ void Scene::setFieldOptions (int j, const OptionsField & o)
   fieldlist[j] = Field::create (o, &ld);
 
   if (fieldlist[j] != nullptr)
-    fieldlist[j]->reSize (d.view);
+    {
+      fieldlist[j]->reSize (d.view);
+      fieldlist[j]->setOffscreen (d.opts.render.offscreen.on);
+    }
 
   if (d.opts.scene.center.on)
     centerOnCurrentField ();

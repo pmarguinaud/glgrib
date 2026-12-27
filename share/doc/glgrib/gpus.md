@@ -1,0 +1,6 @@
+* VGA compatible controller: Intel Corporation Xeon E3-1200 v3/4th Gen Core Processor Integrated Graphics Controller (rev 06) 
+* VGA compatible controller: Intel Corporation HD Graphics 530 (rev 06) 
+* VGA compatible controller: Advanced Micro Devices, Inc. [AMD/ATI] Wani [Radeon R5/R6/R7 Graphics] (rev c8) 
+* 3D controller: NVIDIA Corporation GV100GL [Tesla V100S PCIe 32GB] (rev a1) 
+* 3D controller: NVIDIA A100-SXM4-40GB (ECMWF Atos HPC GPU nodes, EGL backend without display, NVIDIA driver 595.91.07, OpenGL 4.3)
+* 3D controller: NVIDIA Corporation GH100 [GH200 120GB / 480GB] (rev a1) (ECMWF Atos HPC aarch64 GPU nodes, EGL backend without display, NVIDIA driver 615.71.09, OpenGL 4.3)

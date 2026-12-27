@@ -24,7 +24,9 @@ done
 g++ -std=c++11 -O1 -fPIC -shared $T/gltrace.cc -o $W/gltrace.so -ldl -lOpenGL || exit 1
 g++ -std=c++11 -O1 -fPIC -shared $T/gllimit.cc -o $W/gllimit.so -ldl || exit 1
 
-GLGRIB="$G/bin/glgrib --render.backend egl --render.offscreen.on"
+# EGL runs : without DISPLAY (with it, EGL goes through X and prints DRI3 warnings on Xvfb); the GLFW
+# cases below use DISPLAY when it is set
+GLGRIB="env -u DISPLAY $G/bin/glgrib --render.backend egl --render.offscreen.on"
 
 fail=0
 count=0

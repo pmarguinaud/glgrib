@@ -3,8 +3,13 @@
 # dropping the file from the page cache), bytes read, maximum resident memory,
 # master 18049ab8 (old) and this branch (new) ; Markdown table on stdout
 # measure.sh BUILD_DIR SHP_DIR (copies of the shapefiles : the reader may write a .db)
-BUILD=${1:-/home/marguina/glgrib/tmp-study/coast-domain/build}
-SHP=${2:-/home/marguina/glgrib/tmp-study/coast-domain/shp}
+if [ $# -ne 2 ]
+then
+  echo "Usage: $0 BUILD_DIR SHP_DIR" >&2
+  exit 1
+fi
+BUILD=$1
+SHP=$2
 TOP=$(cd $(dirname $0)/../../../.. && pwd)
 G=$TOP/share/glgrib/coastlines/gshhg/GSHHS_bin
 LR=$BUILD/lineread

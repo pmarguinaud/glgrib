@@ -136,20 +136,21 @@ GLFW on private Xvfb displays):
 | decorations | 89 | 0 |
 | loading | 106 | 0 |
 | animation | 78 | 0 |
-| opengl (EGL cases) | 74 | 0 |
+| opengl (with the GLFW case, private Xvfb) | 75 | 0 |
 | landscape | 108 | 0 |
 | lines | 105 | 0 |
 | coast-domain | 122 | 0 |
 | lines-resolution | 67 | 0 |
 | tests | 67 | 0 |
-| windows | 90 | 0 |
+| windows | 91 | 0 |
 | perltk | 97 | 0 |
-| shell (bindings built by the tree, local adaptation) | 79 | 18, the same on #54 alone (see Follow-ups) |
+| shell | 98 | 0 |
 
 First run, at d3770e09: palette 2 failures, fields 45, decorations 3, loading 18, animation 2,
 tests 5; the opengl probes did not compile (API of #46) and the windows check stopped on a crash
 (closed diff window). The causes: changes of one PR seen by the check of another (commit
-81571c32) and the problems fixed above. The shell locks of WP17 removed by the merge of #54:
+81571c32) and the problems fixed above. The shell, windows and opengl lines are those after the
+follow-ups (see below). The shell locks of WP17 removed by the merge of #54:
 the windows check (WP17 cases included) and the GLFW cases of the shell check (200 set/get pairs
 from a pipe and from a script, clone, close, window lists) pass.
 
@@ -167,20 +168,29 @@ The interactive window cannot be checked on a virtual display:
   Advanced panels, Clone.
 - #52: `scripts/tests/window.sh :N` runs the GLFW window checks on any display.
 
-# Follow-ups
+# Follow-ups, done on the branch
 
-- `share/doc/shell/tools/check.sh` (#43) still builds the bindings `glGrib.glfw` and
-  `glGrib::glfw` from `glfw.cc` and `glfw.xs`, gone with KD2 (#54): it fails on #54 alone as on the
-  merged branch. With the bindings built by the tree (local adaptation, not committed), 18 cases
-  still fail on #54 alone and on the merged branch alike: they test the former behaviour of the
-  bindings (`RuntimeError`, `stop`, restart after Escape, exit status, `Makefile.PL`) that KD2
-  changed. The check is to be rewritten for `glGrib.shell` and `glGrib::shell`.
-- `Window::wake` is no longer used since the shell locks are removed.
-- `Scene::isAnimated` (WP17, render on demand) may not know the new animations of #48 (travelling,
-  timeline): to check by hand that they run without input.
-- The plugin interface keeps `backendABI` 2 with the additions of #41, #43 and #45.
-- The GLFW cases of `share/doc/opengl/tools/check.sh` (run with `DISPLAY`) were not run: on Xvfb
-  the EGL messages are mixed with DRI3 warnings.
+- **Shell check** (`share/doc/shell/tools/check.sh`, #43): it built the bindings `glGrib.glfw` and
+  `glGrib::glfw` from `glfw.cc` and `glfw.xs`, removed by KD2 (#54). It now uses the bindings built
+  in the tree (`make` in `src/perl5/glfw` and `src/python3/glfw`) and tests `glGrib::shell` and
+  `glGrib.shell`, plus one case for the deprecated name `glGrib::glfw`. The 18 failures of the
+  first adaptation were not changes of behaviour: the Python extension has no rpath and could not
+  load `libglGrib.so` (the check sets `LD_LIBRARY_PATH`), `_method_` is now `_execute_`, the
+  prerequisite of `glgrib-tk` is `glGrib::shell`, `json` returns decoded arrays (KD2), and the
+  window list of a GLFW clone comes in the order of a set of pointers (sorted). 98 ok.
+- **`Window::wake`** removed (and `Render::wake`): the shell thread wakes the main loop with
+  `Backend::postEmptyEvent` when it queues a command.
+- **`Scene::isAnimated`** knows every animation of #48 (rotations, interpolation and timeline,
+  travelling, particles, stream motion, scalar mask, geopoints time). The date light, the solar
+  hour longitude and the date only change with the interpolation, which is already continuous.
+  One fix: a travelling kept the window redrawing after its last frame; it is now animated only
+  until then. New windows check: a travelling of 10 frames in 5 s draws 13 frames (about 110
+  for a rotation). Offscreen rendering does not use `isAnimated`: no reference changes.
+- **opengl check, GLFW case:** the EGL runs inherited `DISPLAY`; on Xvfb, EGL then goes through
+  X and prints DRI3 warnings into the messages compared. The EGL runs now unset `DISPLAY`; the
+  GLFW case passes on a private Xvfb display.
+- **Plugin interface:** `backendABI` 2 is right as it is: master has 1, and no release had 2; the
+  merged version 2 holds the additions of #45, #41 and #43 together.
 
 # Status
 

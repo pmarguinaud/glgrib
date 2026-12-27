@@ -347,10 +347,10 @@ float fieldAt (const Field * field, float lon, float lat)
 
 void GeoPoints::setup (const OptionsGeoPoints & o, const std::vector<Field *> & fields)
 {
+  opts = o;
+
   if (! o.on)
     return;
-
-  opts = o;
 
   netCDF::NcFile nc (opts.path, netCDF::NcFile::read);
 

@@ -49,6 +49,8 @@ public:
   int getScreenCoordsFromXYZ (float *, float *, const glm::vec3 &) const;
   // A point of the sphere faces the camera (always true for plane projections)
   bool isOnVisibleSide (const glm::vec3 &) const;
+  // XYZ : (n, c) such that a point p of the unit sphere is hidden by the sphere if dot (p, n) < c
+  glm::vec4 getFarSidePlane () const;
   int getXYZFromScreenCoords (float, float, glm::vec3 *) const;
   float pixelToDistAtNadir (float) const;
   float fracToDistAtNadir (float) const;

@@ -201,10 +201,10 @@ void Landscape::setWrap ()
 
 void Landscape::setup (Loader * ld, const OptionsLandscape & o, const image_t & image)
 {
+  d.opts = o;
+
   if (! o.on)
     return;
-
-  d.opts = o;
 
   const auto & pos = d.opts.lonlat.position;
   if ((pos.lon1 == pos.lon2) || (pos.lat1 == pos.lat2))

@@ -20,10 +20,10 @@ Colorbar & Colorbar::operator= (const Colorbar & colorbar)
 
 void Colorbar::setup (const OptionsColorbar & o)
 {
+  d.opts = o;
+
   if (! o.on)
     return;
-
-  d.opts = o;
 
   d.nt = 2 * 256;
 

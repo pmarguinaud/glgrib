@@ -1,0 +1,90 @@
+## Option
+ok     invalid value rejected (exit status)
+ok     invalid value : accepted values listed
+ok     --coast.lines.resolution accepted
+ok     --border.lines.resolution accepted
+ok     --rivers.lines.resolution accepted
+ok     --departements.lines.resolution accepted
+## Default : the file of path (no visible change)
+ok     default : coast gshhs_h.b
+ok     default : borders wdb_borders_h.b
+ok     default : rivers wdb_rivers_h.b
+ok     default : resolution path in the log
+ok     default image = --*.lines.resolution path
+ok     path gshhs_i.b, resolution path : gshhs_i.b
+## A letter : substituted in the file name of path
+ok     resolution c : gshhs_c.b wdb_borders_c.b wdb_rivers_c.b
+ok     resolution l : gshhs_l.b wdb_borders_l.b wdb_rivers_l.b
+ok     resolution i : gshhs_i.b wdb_borders_i.b wdb_rivers_i.b
+ok     resolution h : gshhs_h.b wdb_borders_h.b wdb_rivers_h.b
+ok     resolution f : gshhs_f.b wdb_borders_f.b wdb_rivers_f.b
+ok     path gshhs_i.b, resolution c : gshhs_c.b (the letter wins)
+ok     shapefile GSHHS_h_L1.shp, resolution c : GSHHS_c_L1.shp
+ok     own file without a letter : read as is
+ok     own file without a letter : warning
+ok     departements (one file) : auto ignored with a warning
+ok     departements : read once
+ok     explicit letter, missing file (GSHHS_l_L1.shp) : error, layer off, glgrib goes on
+## auto : choice from the size of a pixel
+ok     globe fov 20 (14.2304 km/pixel) : l
+ok     globe fov 20 : read in the globe
+ok     globe fov 5 (3.4798 km/pixel) : i
+ok     globe fov 5 : read in the globe
+ok     globe fov 0.6 (0.417311 km/pixel) : h
+ok     globe fov 0.6 : read in the box
+ok     globe fov 0.1 (0.0697627 km/pixel) : f
+ok     globe fov 0.1 : read in the box
+ok     globe fov 20 : file gshhs_l.b
+ok     globe fov 0.1 : file gshhs_f.b
+ok     16 views : resolution = thresholds 25 5 1 0.2 km/pixel
+ok     LATLON fov 20 (14.0427 km/pixel) : l
+ok     LATLON fov 2.5 (1.73776 km/pixel) : i
+ok     LATLON fov 0.4 (0.277998 km/pixel) : h
+ok     MERCATOR fov 5 (3.47717 km/pixel) : i
+ok     POLAR_NORTH fov 1 (0.695011 km/pixel) : h
+ok     POLAR_SOUTH fov 40 (28.9867 km/pixel) : c
+## auto : the box of the view (h, f) holds the lines seen
+ok     XYZ fov 0.1 at -2.85 47.58 : auto f box [-4.22 -1.48 46.33 48.83] = whole f file
+ok     XYZ fov 0.6 at -4 48 : auto h box [-8.62 0.62 44.17 51.81] = whole h file
+ok     LATLON fov 0.4 at 12 43 : auto h box [10.00 14.00 41.00 45.00] = whole h file
+ok     POLAR_NORTH fov 0.3 at -20 64 : auto h box [-23.53 -16.47 61.48 66.51] = whole h file
+ok     XYZ fov 0.6 at 0 89 : auto h box [-180.00 180.00 85.63 90.00] = whole h file
+ok     XYZ fov 0.5 at 179.5 -16.5 : auto h box [176.87 182.13 -19.06 -13.93] = whole h file
+ok     view on the North Pole : all longitudes
+ok     view across 180 : box across 180
+## auto : zoom from the shell, reads and hysteresis
+ok     zoom in and out (32 views) : 8 reads
+ok     zoom : resolutions read
+ok     shell get : the option stays auto
+ok     zoom : slowest read below 150 ms
+ok     hysteresis : 5.4 <-> 4.6 km/pixel, l kept (1 read)
+ok     hysteresis : 4.6 <-> 5.4 km/pixel, i kept (1 read)
+ok     past the factor 1.25 : l, then i at 3.9 km/pixel, l at 6.5 km/pixel
+## auto : moving at f, read again only out of the box
+ok     pan : 0.05 degree steps in the box, no read; 1.5 degrees, one read
+ok     pan : the new box holds the new view
+## auto with fit and explicit bounds
+ok     fit on + auto at f : resolution f
+ok     fit on + auto at f : the box of the field (lon -14.39 .. 18.81)
+ok     fit on, global field + auto at f : the box of the view
+ok     explicit bounds + auto at f : the bounds
+ok     fit on : zoom out and in, 3 reads (f, l, f), same box of the field
+## auto : shapefiles, shell, frames
+ok     shapefile, auto l : GSHHS_l_L1.shp missing, GSHHS_i_L1.shp read
+ok     shell set auto, then path : h, l, h
+ok     travelling fov 20 -> 0.1 in 40 frames : l, i, h ... f, each resolution read once or more in order
+ok     travelling : at most 10 reads in 42 frames
+## Times (warm, total_ms of the log : read + upload)
+       fov 20 (l) GSHHS : 57769 points, median total 2.49683 ms
+       fov 20 (l) borders : 7193 points, median total 0.482302 ms
+       fov 20 (l) rivers : 78544 points, median total 4.37365 ms
+       fov 5 (i) GSHHS : 347484 points, median total 9.37707 ms
+       fov 5 (i) borders : 25256 points, median total 0.969964 ms
+       fov 5 (i) rivers : 216483 points, median total 5.77457 ms
+       fov 0.6 (h) GSHHS : 7361 points, median total 13.7808 ms
+       fov 0.6 (h) borders : 0 points, median total 0.398007 ms
+       fov 0.6 (h) rivers : 1186 points, median total 2.12994 ms
+       fov 0.1 (f) GSHHS : 15573 points, median total 60.7047 ms
+       fov 0.1 (f) borders : 0 points, median total 0.98003 ms
+       fov 0.1 (f) rivers : 0 points, median total 3.75374 ms
+0 failure(s)

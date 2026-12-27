@@ -11,8 +11,8 @@ class Departements : public Lines
 public:
   void setup (const OptionsDepartements &);
   const OptionsDepartements & getOptions () const { return opts; }
-  float getScale () const override { return opts.lines.scale; }
 private:
+  const OptionsLines & getLinesOptions () const override { return opts.lines; }
   OptionsDepartements opts;
 };
 

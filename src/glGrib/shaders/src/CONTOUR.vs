@@ -14,6 +14,8 @@ out
 
 
 uniform mat4 MVP;
+uniform bool far_hide = false;
+uniform vec4 far_plane = vec4 (0.0, 0.0, 0.0, -1.0); // Line layers, XYZ : hidden if dot (p, far_plane.xyz) < far_plane.w
 
 #include "schmidt.h"
 #include "projection.h"
@@ -33,6 +35,8 @@ void main ()
                  true, dist0, dist1, pos, contour_vs.dist, contour_vs.alpha);
 
   contour_vs.normal = lineNormal (vertexLonLat0, vertexLonLat1);
+  if (far_hide && (proj == XYZ))
+    gl_ClipDistance[0] = dot (normalize (pos), far_plane.xyz) - far_plane.w;
 
   gl_Position =  MVP * vec4 (pos, 1);
 }

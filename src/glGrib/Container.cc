@@ -364,6 +364,47 @@ glGrib::Container * glGrib::Container::create (const std::string & file, bool ke
   return cont;
 }
 
+namespace
+{
+
+// The terms of a GRIB extension (key="value",...) but the time keys and the rank
+std::string withoutTime (const std::string & ext)
+{
+  std::string e;
+  size_t i = 0;
+  while (i <= ext.length ())
+    {
+      // The next comma outside quotes
+      size_t j = i;
+      bool quote = false;
+      while ((j < ext.length ()) && (quote || (ext[j] != ',')))
+        {
+          if (ext[j] == '"')
+            quote = ! quote;
+          j++;
+        }
+      const std::string t = ext.substr (i, j - i);
+      const std::string k = t.substr (0, t.find ('='));
+      if ((k != "stepRange") && (k != "dataDate") && (k != "dataTime") && (k != "rank"))
+        e += (e == "" ? "" : ",") + t;
+      i = j + 1;
+    }
+  return e;
+}
+
+}
+
+std::string glGrib::Container::diffExt (const std::string & ext) const
+{
+  if (hasExt (ext))
+    return ext;
+  const std::string e = withoutTime (ext);
+  for (size_t rank = 0; rank < size (); rank++)
+    if (withoutTime (getExt (rank)) == e)
+      return getExt (rank);
+  return "";
+}
+
 void glGrib::Container::clear ()
 {
   for (auto & c : contCache)

@@ -85,7 +85,7 @@ WindowDiffSet::WindowDiffSet (const Options & o)
 
   setDiffOptions (opts1.field[0], opts2.field[0], 
                   getOptions ().diff.path[0] + "%" + ext, 
-                  getOptions ().diff.path[1] + "%" + ext);
+                  getOptions ().diff.path[1] + "%" + cont2->diffExt (ext));
 
   gwindow1 = createWindow (opts1);
   gwindow2 = gwindow1->clone ();
@@ -125,7 +125,7 @@ void WindowDiffSet::handleMasterWindow ()
 int WindowDiffSet::getNextRank () const
 {
   for (int r = rank + 1; r < static_cast<int> (cont1->size ()); r++)
-    if (cont2->hasExt (cont1->getExt (r)))
+    if (cont2->diffExt (cont1->getExt (r)) != "")
       return r;
   return -1;
 }
@@ -133,7 +133,7 @@ int WindowDiffSet::getNextRank () const
 int WindowDiffSet::getPrevRank () const
 {
   for (int r = std::min (rank, static_cast<int> (cont1->size ())) - 1; r >= 0; r--)
-    if (cont2->hasExt (cont1->getExt (r)))
+    if (cont2->diffExt (cont1->getExt (r)) != "")
       return r;
   return -1;
 }
@@ -153,17 +153,18 @@ void WindowDiffSet::updateWindows ()
 
   int r = -1;
 
-  // The indexes of files changed on disk are built again : the walk keeps its rank
-  if (gwindow1->getNext () || gwindow2->getNext () || gwindow1->getPrev () || gwindow2->getPrev ())
+  // The indexes of files changed on disk are built again : the walk keeps its rank;
+  // next and prev come from the windows still open (#41)
+  if (next || prev)
     {
       cont1 = Container::create (cont1->getFile (), true);
       cont2 = Container::create (cont2->getFile (), true);
     }
   
-  if (gwindow1->getNext () || gwindow2->getNext ())
+  if (next)
     r = getNextRank ();
   
-  if (gwindow1->getPrev () || gwindow2->getPrev ())
+  if (prev)
     r = getPrevRank ();
   
   if (r < 0)
@@ -176,7 +177,7 @@ void WindowDiffSet::updateWindows ()
   auto fopts1 = getOptions ().field[0];
   auto fopts2 = getOptions ().field[0];
   
-  setDiffOptions (fopts1, fopts2, cont1->getFile () + "%" + ext, cont2->getFile () + "%" + ext);
+  setDiffOptions (fopts1, fopts2, cont1->getFile () + "%" + ext, cont2->getFile () + "%" + cont2->diffExt (ext));
   
   if (gwindow1 != nullptr)
     {

@@ -324,14 +324,16 @@ void Render::renderOffscreen ()
         {
           const std::string & e = cont1->getExt (rank);
 
-          if (! cont2->hasExt (e))
+          // The same field in the second file, at its own step and date
+          const std::string e2 = cont2->diffExt (e);
+          if (e2 == "")
             continue;
 
           auto fopts = sopts.field[0];
 
           fopts.path.resize (2);
           fopts.path[0] = sopts.diff.path[0] + "%" + e;
-          fopts.path[1] = sopts.diff.path[1] + "%" + e;
+          fopts.path[1] = sopts.diff.path[1] + "%" + e2;
           fopts.diff.on = true;
           fopts.palette.name = "cold_hot";
           fopts.user_pref.on = false;

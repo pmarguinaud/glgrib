@@ -37,6 +37,11 @@ public:
   // Messages of the file, by position (after buildIndex)
   virtual size_t size () const = 0;
   virtual const std::string & getExt (size_t) const = 0;
+  // Extension of the message of this file to compare with the message ext of another file
+  // (diff) : ext itself if this file has it, else the first message equal to ext but for
+  // the time keys (stepRange, dataDate, dataTime) and the rank, so that two forecasts can
+  // be compared; "" if none (after buildIndex)
+  std::string diffExt (const std::string & ext) const;
   class _iterator 
   {
   public:

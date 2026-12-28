@@ -208,6 +208,16 @@ int main (int argc, const char * argv[])
       show ("jet reversed", {"--palette.name", "jet", "--palette.reverse.on"}, 0.0f, 1.0f, {0, 1});
     }
 
+  if (want ("p9"))
+    {
+      show ("blue_red_5 : classes", {"--palette.name", "blue_red_5"}, 0.0f, 5.0f, {0.5, 1.5, 2.5, 3.5, 4.5});
+      show ("blue_red_5 : gradient", {"--palette.name", "blue_red_5", "--palette.gradient.on"}, 0.0f, 5.0f, {1.5});
+      show ("blue_red_5 : classes, user values", {"--palette.name", "blue_red_5", "--palette.values",
+            "0", "1", "2", "4", "8", "16"}, 0.0f, 16.0f, {3, 10});
+      show ("red to transparent : premultiplied", {"--palette.colors", "#ff0000ff", "#00000000",
+            "--palette.values", "0", "1"}, 0.0f, 1.0f, {0.5});
+    }
+
   if (want ("thin"))
     show ("classes narrower than an entry: 0.0015 is green",
           {"--palette.colors", "red", "green", "blue", "--palette.values", "0", "0.001", "0.002", "1"},

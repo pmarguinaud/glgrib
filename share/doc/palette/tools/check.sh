@@ -92,6 +92,27 @@ check "options given back unchanged"                "colours #ff0000ff 3, values
 echo "## P10 : reverse"
 check "jet reversed"                                "#7f0000ff"            "$($W/probe reverse 2>&1 | sed -n '/jet reversed/,$p' | awk '$1 == 0 { print $3; exit }')"
 
+echo "## P9 : stored palettes"
+p9 () { $W/probe p9 2>&1 | sed -n "/$1/,/^\$/p" | awk -v v=$2 '$1 == v { print $3 " " $7; exit }'; }
+check "blue_red_5 classes : 0.5 first colour"          "#82cafcff #82cafcff"  "$(p9 'blue_red_5 : classes$' 0.5)"
+check "blue_red_5 classes : 1.5 second colour"         "#cce5e5ff #cce5e5ff"  "$(p9 'blue_red_5 : classes$' 1.5)"
+check "blue_red_5 classes : 2.5 transparent"           "#00000000 #00000000"  "$(p9 'blue_red_5 : classes$' 2.5)"
+check "blue_red_5 classes : 4.5 last colour"           "#ff7f0eff #ff7f0eff"  "$(p9 'blue_red_5 : classes$' 4.5)"
+check "blue_red_5 classes, user values : 10 in 8..16"  "#ff7f0eff #ff7f0eff"  "$(p9 'user values' 10)"
+check "blue_red_5 gradient.on : a mix at 1.5"          yes \
+      "$(p9 'blue_red_5 : gradient' 1.5 | awk '$1 != "#cce5e5ff" && $1 != "#82cafcff" {print "yes"}')"
+check "red to transparent : red, half transparent"     yes \
+      "$(p9 'premultiplied' 0.5 | awk '$1 ~ /^#ff0000/ {print "yes"}')"
+check "kind : 198 classes, 141 gradients"              "classes|198 gradient|141" \
+      "$(sqlite3 $G/share/glgrib/glGrib.db 'SELECT kind, COUNT(*) FROM PALETTES GROUP BY kind;' | tr '\n' ' ' | sed 's/ $//')"
+check "blue_red1_11, blue_red1_15 removed"             0 \
+      "$(sqlite3 $G/share/glgrib/glGrib.db "SELECT COUNT(*) FROM PALETTES WHERE name IN ('blue_red1_11', 'blue_red1_15');")"
+mkdir -p $W/olddb/share/glgrib
+\cp -f $G/share/glgrib/glGrib.db $W/olddb/glGrib.db
+sqlite3 $W/olddb/glGrib.db 'ALTER TABLE PALETTES DROP COLUMN kind;'
+check "glGrib.db of the user without kind : gradient"  yes \
+      "$(cd $W/olddb && GLGRIB_PREFIX=$W/olddb $W/probe p9 2>&1 | sed -n '/blue_red_5 : classes$/,/^$/p' | awk '$1 == 1.5 && $3 != "#cce5e5ff" {print "yes"; exit}')"
+
 echo "## C6, C7, C8 : images"
 VIEW="--view.projection LATLON --view.lat 46.7 --view.lon 15 --view.fov 15 --render.width 1000 --render.height 600"
 img ()

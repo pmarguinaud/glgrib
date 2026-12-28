@@ -1,0 +1,171 @@
+# 2. Fields
+
+A scene shows up to ten fields, `--field[0]` to `--field[9]` (F1 to F10 select them in a window).
+Each field has a type, a list of files (`path`), a palette (chapter 3) and options for its type.
+
+![The field types on the same data: t850 for the scalar types, wind at 20 hPa for the vector
+types, temperature on four pressure levels for the vertical section](../fig/field-types.png)
+
+## Data files and field references
+
+An entry of `--field[N].path` is a *field reference*: a file, optionally followed by `%` and a
+selector.
+
+| Reference | Field read |
+|:--|:--|
+| `t850.grb` | the first GRIB message of the file |
+| `data_uv.grib%shortName="u"` | the first message whose keys all have the given values |
+| `ghtuv.grib%discipline=0,parameterCategory=2,parameterNumber=2,level=850` | the same, with several keys |
+| `joachim_surf.grib%rank=3` | the third message of the file (counted from 1) |
+| `ICMSHFCST+0001%SURFTEMPERATURE` | the article `SURFTEMPERATURE` of an FA (LFI) file, which holds a GRIB message |
+
+Keys are ecCodes keys, compared by their native type, and the whole value must match; a value in
+double quotes is a string (in a shell command line, quote the quotes: `'%shortName="u"'`). The
+first message that matches is read; `rank=N` (alone or with other keys) picks the N-th. GRIB
+editions 1 and 2 are read, on three families of grids (algorithms, chapter 1): regular lat/lon
+(grid template 0), Lambert conformal (30, 33), and reduced Gaussian grids, stretched and rotated
+or not, octahedral included (40 to 43). Field references are relative to the current directory.
+
+A field that cannot be read (missing file, no message, grids that differ) is skipped with
+"Cannot load field : ..."; `--field[N].fatal.on` stops glgrib instead.
+
+## Types
+
+`--field[N].type` chooses how the values are drawn:
+
+| Type | `path` | Drawing | Main options |
+|:--|:--|:--|:--|
+| `SCALAR` (default) | one file per slot | colours of the palette on the grid; or points, or a wireframe | `scalar.*` |
+| `CONTOUR` | one file per slot | lines at levels, dashes, labels | `contour.*` |
+| `ISOFILL` | one file per slot | bands of colour between levels | `isofill.*` |
+| `VECTOR` | u and v files per slot | norm in colours, arrows or barbs | `vector.*` |
+| `STREAM` | u and v files per slot | stream lines, evenly spaced, optionally moving | `stream.*` |
+| `PARTICLE` | u and v files per slot | particles carried by the wind, with trails | `particle.*` |
+| `VERTICAL` | one file per level | a section between points, on the globe | `vertical.*` |
+
+### Scalar fields
+
+The default drawing interpolates the colours linearly inside the triangles of the grid.
+`scalar.smooth.on` smooths the colours further, `scalar.points.on` draws one point per grid point
+(size and scale in `scalar.points.*`), `scalar.wireframe.on` draws the triangles.
+`scalar.nearest.on` gives each pixel the value of the nearest grid point, for categorical fields
+(precipitation type, land use) where an interpolated value means nothing;
+`scalar.discrete.on` draws a field of a few integer values with one colour per value.
+`scalar.pack.bits` (8, 16 or 32; 16 by default) is the precision kept on the GPU.
+
+### Contours
+
+Levels come from `contour.levels`, or `contour.number` levels between `contour.min` and
+`contour.max` (the range of the field by default). Each level can have its own width
+(`contour.widths`), dash pattern (`contour.patterns`, one string per level: the characters equal
+to the first one are drawn, the others are gaps, for instance `XX-` or `X--X`) and dash length
+(`contour.lengths`, in pixels). `contour.labels.on` writes the value along the lines longer than
+`contour.labels.distmin` degrees, with `contour.labels.format` (`%12.2f` by default) and the font
+options of chapter 6. The colour of a line is that of its level in the palette; a single colour
+(`--field[0].palette.colors black`) draws all lines in black.
+
+### Isofill
+
+Bands between `isofill.levels` (or `isofill.number` levels between `isofill.min` and
+`isofill.max`), each band in the colour of the palette at its middle; `isofill.smooth.on`
+blends the edges over one pixel. Unlike a scalar field drawn with a palette of classes, the
+edges of the bands are computed exactly on the triangles (algorithms, chapter 3).
+
+### Vectors
+
+`path` holds the u and v components, in pairs (`u0 v0 u1 v1 ...` for several slots). The norm is
+drawn like a scalar field (`vector.norm.on`); arrows (`vector.arrow.*`) or barbs
+(`vector.barb.*`) show the direction, `vector.density` of them across the view. The arrows are
+scaled so that `vector.arrow.ref` (the largest speed by default) is as long as the distance
+between two arrows; `--arrowkey.on` draws a reference arrow (chapter 6). Barbs follow the WMO
+rules: `vector.barb.step` per full barb (5 by default, half barbs for half of it), a pennant per
+`vector.barb.pennant.step`, a circle under `vector.barb.circle.level`. Components relative to the
+grid (`uvRelativeToGrid`) are turned to north and east.
+
+### Stream lines
+
+Evenly spaced stream lines (algorithms, chapter 4): `stream.dsep` is the distance between lines in
+km (0: from `stream.density` and the size of the domain); lines stop under `stream.minspeed` or
+after `stream.maxlen` km; `stream.width` sets the width (0: thin lines, coloured by speed).
+`stream.motion.on` animates waves along the lines.
+
+### Particles
+
+Particles carried by the wind, computed on the GPU, each with a trail of `particle.trail`
+positions. `particle.number` particles fill the screen whatever the zoom; their speed is
+`particle.speed` pixels per frame for the fastest ones (or `particle.dt` seconds per frame);
+`particle.even.on` keeps their density even by moving them out of crowded cells. A particle field
+moves at every frame: in a window it keeps the display busy; off screen, write several frames
+(`--render.offscreen.frames 100`).
+
+### Vertical sections
+
+`path` lists one file per level; `vertical.lon` and `vertical.lat` list the
+points of the section (several legs are joined). The height of each level is chosen with
+`vertical.height.*`: uniform steps (default), constant values, the GRIB level (pressure through the
+standard atmosphere), geopotential or height files, or model levels from the surface pressure.
+`vertical.height.ground.path` hides the points under the ground. A vertical section is a wall on
+the globe: it is not drawn in plane projections.
+
+## Scale and order
+
+Each field is drawn on a sphere of radius `--field[N].scale` (1.001 by default; the coastlines
+are at 1.005, the landscape at 1). A larger scale puts a field above another: clouds at 1.03, 1.04,
+1.05 above a surface field. G and Ctrl-G change the scale of the selected field in a window.
+`--field[N].visible.on` (or H) hides a field; `light.on` lets the scene light darken it.
+
+## Relief
+
+`geometry.height.on` raises each grid point by the value of the field itself, or of the field of
+`geometry.height.path` (the orography, for instance), multiplied by `geometry.height.scale`.
+
+## Slots: several times
+
+With several references in `path` (or pairs for the vector types), `--field[N].slot` chooses the
+one shown, from 0. A fraction interpolates linearly between two slots, the date too.
+`--scene.interpolation.on` animates the slot over all the files, `--scene.interpolation.frames`
+frames per slot; Page Up and Page Down move the slot of the selected field in a window.
+
+## Differences
+
+`--field[N].diff.on` shows `path[slot] − path[slot+1]`: the first file minus the second, for
+every type (the components of vector types are subtracted). The colour range is made symmetric
+around 0 and the title says "NAME (difference)". `glgrib --diff FILE1 FILE2` (or
+`--diff.path FILE1 FILE2`) walks two files message by message and shows the differences, with
+the `cold_hot` palette.
+
+## Missing values
+
+Points equal to the missing value of the GRIB message are missing; `--field[N].missing.on` with
+`missing.value` and `missing.epsilon` adds another value. Missing points are not drawn (the
+background shows through), do not count in the range of the palette, and are skipped by
+contours, isofill, arrows and stream lines. A point missing in either input of a difference or
+an interpolation is missing in the result.
+
+## High and low labels
+
+`--field[N].hilo.on` writes H and L at the highs and lows: grid points that are the largest (or
+smallest) within `hilo.radius` degrees.
+
+## Review mode
+
+`glgrib FILE.fa` (or `--review.path FILE`) shows the fields of a file one at a time, with the
+preferences of `glGrib.db` (chapter 9): Page Up and Page Down move to the next and previous field.
+
+## Value under the cursor
+
+In a window, T shows the latitude, longitude, grid index and value of the selected field under the
+cursor (norm and direction for vector types, "missing" for a missing point). The shell command
+`goto min` (or `max`) centres the view on the smallest (largest) value.
+
+## See also
+
+- [Option reference: fields](../reference/options.md#field)
+- Galleries with command lines: [`SCALAR.md`](../../glgrib/SCALAR.md),
+  [`CONTOUR.md`](../../glgrib/CONTOUR.md), [`ISOFILL.md`](../../glgrib/ISOFILL.md),
+  [`VECTOR.md`](../../glgrib/VECTOR.md), [`STREAM.md`](../../glgrib/STREAM.md),
+  [`PARTICLE.md`](../../glgrib/PARTICLE.md), [`VERTICAL.md`](../../glgrib/VERTICAL.md),
+  [`DIFF.md`](../../glgrib/DIFF.md), [`HEIGHT.md`](../../glgrib/HEIGHT.md)
+- Studies: `share/doc/fields`, `share/doc/loading`, `share/doc/scalar`, `share/doc/vector`,
+  `share/doc/stream`, `share/doc/particles`, `share/doc/vertical`, `share/doc/isofill`,
+  `share/doc/contour`

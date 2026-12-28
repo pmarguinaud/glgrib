@@ -1,0 +1,73 @@
+#!/bin/bash
+# Pictures of the manual (share/doc/manual/fig), made with the glgrib of a built source tree
+#   share/doc/manual/tools/figures.sh [TOP of the built tree, default: the current directory] [NAME...]
+# Without NAME, every picture is made. Needs ImageMagick (montage) for the composite pictures.
+
+set -e
+
+TOP=$(cd ${1:-.} && pwd)
+shift || true
+FIG=$(cd $(dirname $0)/.. && pwd)/fig
+W=$(mktemp -d)
+trap "rm -rf $W" EXIT
+
+export GLGRIB_PREFIX=$TOP
+D=$TOP/share/glgrib/testdata
+G0=$D/wind+temp/glob025
+
+glgrib ()
+{
+  local out=$1; shift
+  (cd $W && env -u DISPLAY $TOP/bin/glgrib --render.offscreen.on --render.offscreen.metadata.off \
+     --render.offscreen.format $out "$@" > $W/log.txt 2>&1) || { cat $W/log.txt; exit 1; }
+}
+
+want ()
+{
+  [ ${#NAMES[@]} -eq 0 ] && return 0
+  for n in "${NAMES[@]}"; do [ "$n" == "$1" ] && return 0; done
+  return 1
+}
+
+NAMES=("$@")
+
+# Getting started
+if want start
+then
+  glgrib $FIG/start-options.png --field[0].path $D/t850.grb --field[0].palette.name cold_hot \
+    --coast.on --colorbar.on --grid.on --view.lon 10 --view.lat 45 --view.fov 25 --render.width 600 --render.height 600
+fi
+
+# The field types, same data and view
+if want field-types
+then
+  V="--view.lon 5 --view.lat 50 --view.fov 9 --render.width 360 --render.height 360 --coast.on --coast.lines.color black"
+  T=$D/t850.grb
+  UV="$G0/P020WIND.U.PHYS.grb $G0/P020WIND.V.PHYS.grb"
+  PW="--field[0].palette-{ --colors white yellow orange red --min 0 --max 40 --values 0 10 20 40 }-"
+  BG="--landscape.on --landscape.path landscape/white.bmp --landscape.scale 0.99"
+  glgrib $W/scalar.png $V --field[0].path $T --field[0].palette.name cold_hot
+  glgrib $W/contour.png $V $BG --field[0].path $T --field[0].type CONTOUR --field[0].contour.number 16 \
+    --field[0].palette.colors black --field[0].contour.labels.on --field[0].contour.labels.format %.0f \
+    --field[0].contour.labels.font.color.foreground black
+  glgrib $W/isofill.png $V --field[0].path $T --field[0].type ISOFILL --field[0].isofill.number 12 \
+    --field[0].palette.name cold_hot
+  glgrib $W/vector.png $V --field[0].path $UV --field[0].type VECTOR --field[0].vector.density 25 \
+    $PW --field[0].vector.arrow.color black
+  glgrib $W/barbs.png $V $BG --field[0].path $UV --field[0].type VECTOR --field[0].vector.norm.off \
+    --field[0].vector.arrow.off --field[0].vector.barb.on --field[0].vector.barb.color blue --field[0].vector.density 20
+  glgrib $W/stream.png $V $BG --field[0].path $UV --field[0].type STREAM --field[0].stream.width 1 \
+    $PW
+  glgrib $W/particle_%N.png $V --field[0].path $UV --field[0].type PARTICLE $PW \
+    --render.offscreen.frames 40 --field[0].particle.seed 1
+  \cp -f $W/particle_0039.png $W/particle.png
+  glgrib $W/vertical.png --render.width 360 --render.height 360 --landscape.on --grid.on --view.lon -20 --view.lat 45 \
+    --field[0].type VERTICAL --field[0].vertical.lon 0 10 90 0 --field[0].vertical.lat 10 80 0 10 \
+    --field[0].vertical.height.constant.on --field[0].vertical.height.constant.levels 0 0.05 0.10 0.20 \
+    --field[0].palette.name cold_hot \
+    --field[0].path $D/atourx01/pl_1000_t.grib2 $D/atourx01/pl_850_t.grib2 $D/atourx01/pl_500_t.grib2 $D/atourx01/pl_250_t.grib2
+  (cd $W && montage -label SCALAR scalar.png -label CONTOUR contour.png -label ISOFILL isofill.png \
+     -label 'VECTOR (arrows)' vector.png -label 'VECTOR (barbs)' barbs.png -label STREAM stream.png \
+     -label PARTICLE particle.png -label VERTICAL vertical.png \
+     -tile 4x2 -geometry +4+4 -pointsize 18 -background white $FIG/field-types.png)
+fi

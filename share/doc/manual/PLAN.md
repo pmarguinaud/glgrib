@@ -8,7 +8,7 @@ or render new ones into `fig/` with the main tree's bin/glgrib (env -u DISPLAY, 
 |:--|:--|:--|
 | reference/options.md | done (generated) | tools/options.pl |
 | user/01-getting-started | done | BUILD.md, README.md, windows, opengl |
-| user/02-fields | todo | fields, loading, scalar, vector, vertical, stream, particles, isofill, contour |
+| user/02-fields | done | fields, loading, scalar, vector, vertical, stream, particles, isofill, contour |
 | user/03-palettes | todo | palette |
 | user/04-maps | todo | lines, lines-resolution, coast-domain, landscape, earcut |
 | user/05-views | todo | projection, coordinates, animation |

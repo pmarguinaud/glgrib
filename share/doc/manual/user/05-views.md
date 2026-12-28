@@ -27,7 +27,7 @@ On plane projections, `view.lon` and `view.lat` are the centre of the map and `v
 it at `view.meridian.lon` (in polar projections, the meridian that points down from the pole).
 Lat/lon and Mercator maps stop `view.clip.dlat` degrees from the poles, polar maps at
 `view.clip.polar` degrees of latitude in the other hemisphere. Ctrl-P cycles through the
-projections in a window.
+projections in a window, Shift-P switches between perspective and orthographic.
 
 Vertical sections are walls above the globe: they are not drawn on plane projections. Ticks and
 labels around the map are in chapter 6 (`--ticks.*`).

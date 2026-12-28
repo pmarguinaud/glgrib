@@ -72,7 +72,7 @@ installs only what it needs:
 `scripts/debian/tar.pl` makes the upstream tarball from the files tracked by git;
 `packaging/debian/copyright` lists the third-party parts: CDT (MPL-2.0), GSHHG and its shapefiles
 (LGPL-3+), Natural Earth (public domain), the départements (ODbL), the weather symbols of MetPy
-(CC BY 4.0), DejaVu fonts. `scripts/singularity` builds and tests the packages in Debian unstable
+(CC BY 4.0). `scripts/singularity` builds and tests the packages in Debian unstable
 containers.
 
 ## Adding a field type

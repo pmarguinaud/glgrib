@@ -71,3 +71,20 @@ then
      -label PARTICLE particle.png -label VERTICAL vertical.png \
      -tile 4x2 -geometry +4+4 -pointsize 18 -background white $FIG/field-types.png)
 fi
+
+# Kinds of palettes, with their colour bars
+if want palettes
+then
+  V="--field[0].path $D/t850.grb --view.lon 5 --view.lat 50 --view.fov 9 --render.width 360 --render.height 360 \
+     --coast.on --coast.lines.color black --colorbar.on --colorbar.position.xmin 0.16 --colorbar.position.xmax 0.23 --colorbar.format %.0f \
+     --colorbar.font.bitmap.scale 0.03 --colorbar.font.color.foreground black --colorbar.font.halo.width 0.15 \
+     --colorbar.font.color.background white"
+  glgrib $W/p1.png $V --field[0].palette.name cold_hot
+  glgrib $W/p2.png $V --field[0].palette.name blue_red_12
+  glgrib $W/p3.png $V --field[0].palette-{ --colors blue white orange red --values 255 270 280 290 }-
+  glgrib $W/p4.png $V --field[0].palette-{ --colors blue cyan white orange red --values 250 265 270 275 280 300 }-
+  glgrib $W/p5.png $V --field[0].palette-{ --colors blue cyan white orange red --values 250 265 270 275 280 300 --linear.on }-
+  (cd $W && montage -label 'name cold_hot (gradient)' p1.png -label 'name blue_red_12 (classes)' p2.png \
+     -label 'colors + 4 values (gradient)' p3.png -label 'colors + 6 values (classes)' p4.png \
+     -label 'classes, linear.on' p5.png -tile 5x1 -geometry +4+4 -pointsize 16 -background white $FIG/palettes.png)
+fi

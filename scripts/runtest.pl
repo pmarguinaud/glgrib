@@ -80,6 +80,8 @@ $gpus
      }
 
   $fh->print ("
+Manual (user manual, algorithms, technical aspects) : [./share/doc/manual/README.md](./share/doc/manual/README.md).
+
 Running the tests : [$doc/TESTING.md]($doc/TESTING.md).
 
 ![]($doc/perltk/tk1.png)

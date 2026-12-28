@@ -83,8 +83,8 @@ instead of 26 MB as floats. Heights, vector speeds and directions are packed the
 `GeoPoints` reads netCDF files with netCDF-C++: the coordinate variables are found by their
 `standard_name` (or the names given), times are converted from CF units ("seconds since ..."),
 vertical coordinates in Pa or hPa become standard-atmosphere heights, and the selections (time,
-level, quality) are applied before anything is sent to the GPU. A k-d tree (`KdTree`) finds the
-observation nearest to a point (pick) and thins winds and station plots on the screen.
+level, quality) are applied before anything is sent to the GPU. Winds and station plots are thinned
+on the screen when the view changes: one per cell of `thin` pixels, the first in the file.
 
 ## See also
 

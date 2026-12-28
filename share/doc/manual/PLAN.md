@@ -13,7 +13,7 @@ or render new ones into `fig/` with the main tree's bin/glgrib (env -u DISPLAY, 
 | user/04-maps | done | lines, lines-resolution, coast-domain, landscape, earcut |
 | user/05-views | done | projection, coordinates, animation |
 | user/06-texts | done | string, decorations |
-| user/07-observations | todo | bufr, geopoints |
+| user/07-observations | done | bufr, geopoints |
 | user/08-interactive | todo | windows, shell, perltk |
 | user/09-configuration | todo | fields (prefs), options, palette |
 | algorithms/* | todo | the study reports |

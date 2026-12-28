@@ -151,3 +151,16 @@ then
      -label 'ticks, frame, grid labels, reference arrow' x2.png \
      -tile 2x1 -geometry +4+4 -pointsize 16 -background white $FIG/texts.png)
 fi
+
+# Observations : montage of the reference images of the obs* tests (scripts/runtest.pl)
+if want observations
+then
+  S=$TOP/share/doc/glgrib/samples
+  (cd $W && montage -resize 450x300 \
+     -label 'values (obsall)' $S/obsall/TEST_0000.png -label 'wind barbs (obswindbarbs)' $S/obswindbarbs/TEST_0000.png \
+     -label 'sonde tracks at height (obstracksonde)' $S/obstracksonde/TEST_0000.png \
+     -label 'station plots (obsstation)' $S/obsstation/TEST_0000.png \
+     -label 'observation minus model (obsomb)' $S/obsomb/TEST_0000.png \
+     -label 'radiances in km, pick (obspickchannel)' $S/obspickchannel/TEST_0000.png \
+     -tile 3x2 -geometry +4+4 -pointsize 16 -background white $FIG/observations.png)
+fi

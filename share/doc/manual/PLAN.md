@@ -11,7 +11,7 @@ or render new ones into `fig/` with the main tree's bin/glgrib (env -u DISPLAY, 
 | user/02-fields | done | fields, loading, scalar, vector, vertical, stream, particles, isofill, contour |
 | user/03-palettes | done | palette |
 | user/04-maps | done | lines, lines-resolution, coast-domain, landscape, earcut |
-| user/05-views | todo | projection, coordinates, animation |
+| user/05-views | done | projection, coordinates, animation |
 | user/06-texts | todo | string, decorations |
 | user/07-observations | todo | bufr, geopoints |
 | user/08-interactive | todo | windows, shell, perltk |

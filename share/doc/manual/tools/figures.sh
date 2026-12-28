@@ -109,3 +109,19 @@ then
      -label 'landscape (default image)' m4.png -label 'landscape, Web Mercator image' m5.png \
      -tile 5x1 -geometry +4+4 -pointsize 16 -background white $FIG/maps.png)
 fi
+
+# Projections and views
+if want projections
+then
+  V="--field[0].path $D/t850.grb --field[0].palette.name cold_hot --coast.on --coast.lines.color black --grid.on \
+     --grid.color grey --render.width 300 --render.height 300"
+  glgrib $W/v1.png $V --view.lon 10 --view.lat 40
+  glgrib $W/v2.png $V --view.lon 10 --view.lat 40 --view.transformation ORTHOGRAPHIC
+  glgrib $W/v3.png $V --view.lon 10 --view.lat 40 --view.zoom.on --view.zoom.lon 10 --view.zoom.lat 45 --view.zoom.stretch 0.3
+  glgrib $W/v4.png $V --view.projection LATLON --view.lon 10 --view.lat 20
+  glgrib $W/v5.png $V --view.projection MERCATOR --view.lon 10 --view.lat 20
+  glgrib $W/v6.png $V --view.projection POLAR_NORTH --view.lon 10 --view.lat 90
+  (cd $W && montage -label 'XYZ, perspective' v1.png -label 'XYZ, orthographic' v2.png -label 'XYZ, Schmidt zoom' v3.png \
+     -label LATLON v4.png -label MERCATOR v5.png -label POLAR_NORTH v6.png \
+     -tile 6x1 -geometry +4+4 -pointsize 16 -background white $FIG/projections.png)
+fi

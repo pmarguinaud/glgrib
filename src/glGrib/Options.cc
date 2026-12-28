@@ -82,7 +82,7 @@ void OptionPaletteName::check (const std::string & name)
   if (name == "none")
     return;
 
-  // The glGrib.db of the user, then the installed one (see namedColors)
+  // The glGrib.db of the user, then the installed one (see namedPalette in Palette.cc)
   for (const auto & path : ResolveAll ("glGrib.db"))
     {
       SQLite db (path);

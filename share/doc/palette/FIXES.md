@@ -1,7 +1,7 @@
 ---
 title: "glgrib palettes and colour bar: fixes"
-subtitle: "branch palette-fixes"
-date: 2026-12-24
+subtitle: "branch palette-fixes; decision P9 on branch palette-p9"
+date: 2026-12-28
 ---
 
 # Summary
@@ -300,3 +300,62 @@ the known noise: `mpihalo` (random partition) and `streammotion`, `citylight`, `
 pixels), `palette_values`, `palette_values_grad`, and 9 tests by 1 to 7 pixels.
 `particle_latlon` differed in frames 1 to 19 in the full render; rendered again alone, it is
 identical to the render before P4. No reference image is updated.
+
+# Decision P9
+
+The maintainer agreed (2026-12-28) to (a), (b) and (c) of P9, and to keep the stored missing
+colour as it is (d). Branch `palette-p9`, from master 22271cda.
+
+## (a) Palettes of classes
+
+Table `PALETTES` has a new column `kind`, `gradient` or `classes` (`tools/p9.sql`). The 198
+palettes whose name ends with a number (`blue_red_5`, `grey_7`, `brown_green_9`), sets of colours
+for that many intervals, are `classes`; the 141 others are `gradient`: the 133 tables of 255
+colours, and `default`, `cold_hot`, `cloud_auto` and the 5 `norway_*`. A rule on the number of
+colours would have made `cold_hot` and `cloud_auto` classes.
+
+A palette of `classes` is drawn with one class per colour, in equal intervals of the range (or
+at the user values, when there is one more value than colours), like the user palettes of N
+colours and N+1 values: the raster, `getColor`, the shaders and the colour bar all follow the
+thresholds. `--palette.gradient.on` draws it as a gradient again. A `glGrib.db` of the user
+without the column (it is searched first) reads as `gradient`, which is the drawing of before.
+
+![blue_red_12 on t850: classes (left, the new default), and with --palette.gradient.on (right). The middle class is transparent.](fig/p9/classes.png)
+
+## (b) Blending with transparency
+
+The colours of a gradient are now mixed with premultiplied alpha (`mix` in `Palette.cc`): a
+colour mixed with a transparent one stays that colour, more and more transparent, instead of
+going dark. Red mixed half-way with `#00000000` gives `#ff000080` at entry 128 (it gave `#80000080`). Mixes
+of opaque colours, and of colours that differ only by alpha (`cloud_auto`), do not change.
+
+![palette_values_grad: master (left), branch (middle), differing pixels (right): the dark rim around the transparent class is gone.](fig/p9/premultiplied.png)
+
+## (c) Broken palettes removed
+
+`blue_red1_11` (one transparent black) and `blue_red1_15` (five transparent blacks) drew nothing
+and are removed. `white_red_7` (2 colours), `yellow_navy_8` (7), `rainbow_black_tan_22` (21) and
+`brown_green_9` (10) draw fine and keep their names: with (a) they give as many classes as they
+have colours.
+
+## (d) Missing colour
+
+Unchanged: each palette keeps a first colour (`#00000000` in all of them), which nothing uses
+since C8, so that every `glGrib.db` stays valid. The comment of `namedPalette` says so.
+
+## Checks and images
+
+`tools/check.sh` has 10 new checks (60 in all, all passing): the colours of `blue_red_5` as
+classes at 0.5, 1.5, 2.5 (transparent) and 4.5 on 0..5, with user values, with
+`--palette.gradient.on`; the premultiplied mix; the counts of `kind`; the removed palettes; a copy
+of `glGrib.db` without the column.
+
+The tests whose palettes hold colours that are not opaque (16), and a few others, were rendered
+with `CHECK=1` on master and on the branch and compared exactly: all are identical except
+`tharmonic3` (an overlay from `#00ff0044` to `#00000100`, now green near zero instead of dark)
+and `palette_values_grad` (the rim of its transparent class); their references are updated. No
+test used a palette of classes: the new test `palette_classes` (blue_red_12 on t850) does.
+`citylight` (`#bbbb0000` to `#bbbb00ff`) is unchanged by (b).
+
+*Limits.* The Tk palette picker shows every stored palette as a gradient. The `kind` of a palette
+is not shown anywhere (P10 proposes `--palette.list`).

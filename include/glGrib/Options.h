@@ -1082,6 +1082,7 @@ public:
     DESC_R (generate.levels, 2, 65536, Number of values to generate);
     DESC (fixed.on,           Fixed palette);
     DESC (reverse.on,         Colours in reverse order);
+    DESC (gradient.on,        Draw a palette of glGrib.db made of classes (blue_red_5 ...) as a gradient);
   }
   OptionPaletteName name = "default";
   float min = defaultMin ();
@@ -1116,6 +1117,10 @@ public:
   {
     bool on = false;
   } reverse;
+  struct
+  {
+    bool on = false;
+  } gradient;
 };
 
 class OptionsScalar : public OptionsBase

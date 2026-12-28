@@ -89,10 +89,18 @@ const glm::vec4 toVec4 (const OptionColor & c)
   return glm::vec4 (c.r / 255.0f, c.g / 255.0f, c.b / 255.0f, c.a / 255.0f);
 }
 
-// b * w + a * (1 - w)
+// b * w + a * (1 - w), with premultiplied alpha (P9 b) : a transparent colour
+// does not darken its neighbour, the mix of a colour and a transparent one is
+// that colour, more and more transparent
 const glm::vec4 mix (const OptionColor & a, const OptionColor & b, float w)
 {
-  return toVec4 (a) * (1.0f - w) + toVec4 (b) * w;
+  const glm::vec4 ca = toVec4 (a), cb = toVec4 (b);
+  const float alpha = ca.a * (1.0f - w) + cb.a * w;
+  if (alpha <= 0.0f)
+    return glm::vec4 (ca.r * (1.0f - w) + cb.r * w, ca.g * (1.0f - w) + cb.g * w,
+                      ca.b * (1.0f - w) + cb.b * w, 0.0f);
+  const glm::vec3 rgb = (glm::vec3 (ca) * ca.a * (1.0f - w) + glm::vec3 (cb) * cb.a * w) / alpha;
+  return glm::vec4 (rgb, alpha);
 }
 
 const std::vector<float> linearRange (const float min, const float max, const int n)
@@ -107,14 +115,21 @@ const std::vector<float> linearRange (const float min, const float max, const in
 }
 
 // Colours of a palette, read once from table PALETTES of glGrib.db (the
-// first one for missing values); default, cold_hot and cloud_auto are rows
-// of that table too. none (no palette : points drawn with one colour) takes
-// the colours of default
+// first one for missing values, not used); default, cold_hot and cloud_auto
+// are rows of that table too. none (no palette : points drawn with one colour)
+// takes the colours of default. The column kind (P9 a) says whether the
+// colours are a gradient or classes; a glGrib.db without it holds gradients
 
-const std::vector<OptionColor> namedColors (const std::string & name)
+struct NamedPalette
+{
+  std::vector<OptionColor> colors;
+  bool classes = false;
+};
+
+const NamedPalette namedPalette (const std::string & name)
 {
   static std::mutex mutex;
-  static std::map<std::string,std::vector<OptionColor>> cache;
+  static std::map<std::string,NamedPalette> cache;
 
   std::lock_guard<std::mutex> lock (mutex);
 
@@ -124,19 +139,34 @@ const std::vector<OptionColor> namedColors (const std::string & name)
   if (it != cache.end ())
     return it->second;
 
-  std::vector<OptionColor> colors;
+  NamedPalette pal;
+  std::vector<OptionColor> & colors = pal.colors;
 
   // The glGrib.db of the user, then the installed one (an older glGrib.db of the user
-  // lacks the palettes that were built in glgrib, default for instance)
-  std::string hexa;
+  // lacks the palettes that were built in glgrib, default for instance, and the column kind)
+  std::string hexa, kind = "gradient";
   bool found = false;
 
   for (const auto & path : ResolveAll ("glGrib.db"))
     {
       SQLite db (path);
-      SQLite::stmt st = db.prepare ("SELECT hexa FROM PALETTES WHERE name = ?;");
+      bool haskind = true;
+      try
+        {
+          db.prepare ("SELECT kind FROM PALETTES LIMIT 1;");
+        }
+      catch (const std::exception &)
+        {
+          haskind = false;
+        }
+      SQLite::stmt st = db.prepare (haskind ? "SELECT hexa, kind FROM PALETTES WHERE name = ?;"
+                                            : "SELECT hexa FROM PALETTES WHERE name = ?;");
       st.bindall (&key);
-      if ((found = st.fetchRow (&hexa)))
+      if (haskind)
+        found = st.fetchRow (&hexa, &kind);
+      else
+        found = st.fetchRow (&hexa);
+      if (found)
         break;
     }
 
@@ -152,10 +182,13 @@ const std::vector<OptionColor> namedColors (const std::string & name)
     }
   if (colors.size () < 2)
     throw std::runtime_error ("Palette " + key + " of glGrib.db has no colour");
+  if ((kind != "gradient") && (kind != "classes"))
+    throw std::runtime_error ("Palette " + key + " of glGrib.db : kind " + kind + ", not gradient or classes");
+  pal.classes = kind == "classes";
 
-  cache.insert (std::make_pair (key, colors));
+  cache.insert (std::make_pair (key, pal));
 
-  return colors;
+  return pal;
 }
 
 const std::string str (size_t n)
@@ -179,13 +212,38 @@ Palette::Palette (const OptionsPalette & o, float min, float max) : opts (o)
     {
       // Named palette : colours evenly spread over the range; the user
       // values serve only as labels of the colour bar
-      colors = namedColors (opts.name);
+      const NamedPalette pal = namedPalette (opts.name);
+      colors = pal.colors;
       rgba_mis = colors[0];
       colors.erase (colors.begin ());
       values = opts.values;
       if (opts.reverse.on)
         std::reverse (colors.begin (), colors.end ());
       widenRange (&opts.min, &opts.max);
+
+      // Classes (P9 a) : one class per colour, equal intervals of the range, or
+      // the user values if there is one more than colours; --palette.gradient.on
+      // draws them as a gradient
+      if (pal.classes && (! opts.gradient.on) && (colors.size () >= 2) 
+       && (! isDefaultMin (opts.min)) && (! isDefaultMax (opts.max)))
+        {
+          if (values.size () != colors.size () + 1)
+            values = linearRange (opts.min, opts.max, colors.size () + 1);
+          else if (std::is_sorted (values.begin (), values.end ()))
+            {
+              opts.min = values.front ();
+              opts.max = values.back ();
+            }
+          else
+            throw std::runtime_error ("Palette : values must be in increasing order");
+          exact = true;
+          rgba.resize (1 + colors.size ());
+          rgba[0] = toVec4 (rgba_mis);
+          for (size_t i = 0; i < colors.size (); i++)
+            rgba[1+i] = toVec4 (colors[i]);
+          return;
+        }
+
       createTable (true);
       return;
     }

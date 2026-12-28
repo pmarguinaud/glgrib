@@ -18,6 +18,14 @@
     share/glgrib/testdata/t1198c2.2/Z.grb --field[0].path 
     share/glgrib/testdata/t1198c2.2/N.grb --field[0].scale 1.03 
 ```
+## Stored palette of classes (blue_red_12), transparent middle -- palette_classes
+![](samples/palette_classes/TEST_0000.png)
+
+```
+    --field[0].path share/glgrib/testdata/t850.grb --field[0].palette.name 
+    blue_red_12 --colorbar.on --coast.on --view.lon 10 --view.lat 45 
+    --view.fov 30 
+```
 ## Display field with discrete palette -- palette_values
 ![](samples/palette_values/TEST_0000.png)
 

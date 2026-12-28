@@ -162,5 +162,5 @@ then
      -label 'station plots (obsstation)' $S/obsstation/TEST_0000.png \
      -label 'observation minus model (obsomb)' $S/obsomb/TEST_0000.png \
      -label 'radiances in km, pick (obspickchannel)' $S/obspickchannel/TEST_0000.png \
-     -tile 3x2 -geometry +4+4 -pointsize 16 -background white $FIG/observations.png)
+     -tile 3x2 -geometry +4+4 -pointsize 16 -background white -quality 88 $FIG/observations.jpg)
 fi

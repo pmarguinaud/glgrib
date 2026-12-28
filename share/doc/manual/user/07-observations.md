@@ -5,7 +5,7 @@ netCDF files: `--geopoints[0]` to `--geopoints[N]`, drawn above the fields. BUFR
 converted first with `glgrib-bufr2nc`.
 
 ![Observations from the test files of `share/glgrib/testdata/geopoints` (reference images of the
-`obs*` tests)](../fig/observations.png)
+`obs*` tests)](../fig/observations.jpg)
 
 ## From BUFR to netCDF
 

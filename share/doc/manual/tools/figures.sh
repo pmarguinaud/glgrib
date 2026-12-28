@@ -125,3 +125,29 @@ then
      -label LATLON v4.png -label MERCATOR v5.png -label POLAR_NORTH v6.png \
      -tile 6x1 -geometry +4+4 -pointsize 16 -background white $FIG/projections.png)
 fi
+
+# Texts and overlays
+if want texts
+then
+  S="--render.width 500 --render.height 500"
+  glgrib $W/x1.png $S --field[0].path $D/t850.grb --field[0].palette.name cold_hot --field[0].hilo.on \
+    --field[0].hilo.radius 8 --view.lon 5 --view.lat 50 --view.fov 9 --coast.on --coast.lines.color black \
+    --scene.title.on --scene.title.text 'Temperature at 850 hPa' --scene.date.on \
+    --scene.date.font.bitmap.scale 0.035 --scene.date.font.color.foreground black \
+    --scene.title.font.halo.width 0.15 --scene.title.font.color.background black \
+    --cities-{ --on --labels.on --labels.population_min 2500000 --labels.font.halo.width 0.15 \
+    --labels.font.color.background black --labels.collision.on --points.size.value 4 }- \
+    --mapscale.on --colorbar.on --colorbar.position.xmin 0.88 --colorbar.position.xmax 0.94 --colorbar.format %.0f \
+    --scene.date.x 0.85
+  glgrib $W/x2.png $S --field[0].path $D/uv200.grib%paramId=131 $D/uv200.grib%paramId=132 --field[0].type VECTOR \
+    --field[0].vector-{ --norm.off --arrow.color black --density 25 }- --arrowkey-{ --on --units m/s }- \
+    --view.projection LATLON --view.lon 5 --view.lat 47 --view.fov 6 --landscape.on --landscape.color white \
+    --coast.on --coast.lines.color grey --render.width 500 --render.height 500 \
+    --ticks-{ --lines.on --labels.on --frame.on --lines.color black --frame.color black \
+    --labels.font.color.foreground black --labels.font.bitmap.scale 0.03 --frame.width 0.004 --N.nswe.on --S.nswe.on --W.nswe.on --E.nswe.on }- \
+    --grid.on --grid.color grey --grid.labels.on --grid.labels.lon 5 --grid.labels.lat 47 \
+    --grid.labels.font.color.foreground black --grid.labels.font.halo.width 0.2 --grid.labels.font.color.background white
+  (cd $W && montage -label 'title, date, hilo, cities, map scale, colour bar' x1.png \
+     -label 'ticks, frame, grid labels, reference arrow' x2.png \
+     -tile 2x1 -geometry +4+4 -pointsize 16 -background white $FIG/texts.png)
+fi

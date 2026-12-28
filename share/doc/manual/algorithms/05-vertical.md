@@ -30,7 +30,7 @@ other. Each crossing is computed in double precision, with its weight on the edg
 
 t is unwrapped along the walk (one large triangle on the far side of a stretched grid can span
 the jump from +π to −π); a `seen` flag per triangle and bounds on every loop make the walk safe.
-Crossings closer to the previous point than 1 % of a mesh are merged. On T1798 (4.3 M points), 32
+Crossings closer to the previous point than 1 % of the length of their edge (the arc goes through a vertex) are dropped. On T1798 (4.3 M points), 32
 sections take 0.46 s, the time of reading the field alone; the former method, which contoured the
 function n · p on the whole grid for each section, took 6.6 s.
 

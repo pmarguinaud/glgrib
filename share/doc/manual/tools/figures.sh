@@ -88,3 +88,24 @@ then
      -label 'colors + 4 values (gradient)' p3.png -label 'colors + 6 values (classes)' p4.png \
      -label 'classes, linear.on' p5.png -tile 5x1 -geometry +4+4 -pointsize 16 -background white $FIG/palettes.png)
 fi
+
+# Maps : lines, land, landscape
+if want maps
+then
+  S="--render.width 360 --render.height 360"
+  glgrib $W/m1.png $S --view.lon 10 --view.lat 47 --view.fov 6 --landscape.on --landscape.color white \
+    --coast.on --coast.lines.color black --coast.lakes.on --border.on --border.lines.color red \
+    --rivers.on --rivers.lines.color blue --coast.lines.resolution auto --border.lines.resolution auto \
+    --rivers.lines.resolution auto
+  glgrib $W/m2.png $S --view.lon 2.5 --view.lat 46.5 --view.fov 5 --landscape.on --landscape.color white \
+    --departements.on --departements.lines.color blue --departements.lines.resolution auto \
+    --coast.on --coast.lines.color black
+  glgrib $W/m3.png $S --view.lon 10 --view.lat 47 --view.fov 12 --land.on --landscape.on --landscape.color '#2a4d7a' \
+    --landscape.scale 0.999 --grid.on --grid.color white
+  glgrib $W/m4.png $S --view.lon 10 --view.lat 47 --view.fov 12 --landscape.on --coast.on --grid.on
+  glgrib $W/m5.png $S --landscape-{ --on --path landscape/WebMercator_00006_00021_00028_00037_00035.ORTHOIMAGERY.ORTHOPHOTOS.png \
+    --projection WEBMERCATOR }- --view.lon 0.7 --view.lat 44.0 --view.fov 0.7 --grid.on
+  (cd $W && montage -label 'coast, lakes, borders, rivers' m1.png -label 'départements' m2.png -label 'land.on' m3.png \
+     -label 'landscape (default image)' m4.png -label 'landscape, Web Mercator image' m5.png \
+     -tile 5x1 -geometry +4+4 -pointsize 16 -background white $FIG/maps.png)
+fi

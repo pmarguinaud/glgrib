@@ -87,7 +87,7 @@ directory with the prefix `/usr`, and to `<prefix>/lib/pythonX.Y/site-packages` 
 
 ## Tests
 
-`scripts/runtest.pl` runs the regression cases (see `share/doc/glgrib/TECHNICAL.md`). By default it runs
+`scripts/runtest.pl` runs the regression cases (see `share/doc/glgrib/TESTING.md` and `share/doc/manual/technical/06-build-tests.md`). By default it runs
 `bin/glgrib` of the source tree; `GLGRIB_BIN` selects another program:
 
 ```sh

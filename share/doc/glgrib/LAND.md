@@ -127,3 +127,13 @@
     --coast.lakes.on --view.lon -2.85 --view.lat 47.58 --view.fov 0.15 
     --render.width 1200 
 ```
+## Departements, resolution auto : simplified copy (i) -- departements_auto
+![](samples/departements_auto/TEST_0000.png)
+
+```
+    --landscape.on --landscape.scale 0.999 --landscape.color white 
+    --departements.on --departements.lines.color blue 
+    --departements.lines.resolution auto --coast.on --coast.lines.color 
+    black --coast.lines.resolution auto --view.lon -1.5 --view.lat 47.8 
+    --view.fov 3 --render.width 1200 
+```

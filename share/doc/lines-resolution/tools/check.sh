@@ -108,10 +108,23 @@ check "shapefile GSHHS_h_L1.shp, resolution c : GSHHS_c_L1.shp" GSHHS_c_L1.shp "
 run let_own $COAST --coast.lines.path $W/mycoast.b --coast.lines.resolution c
 check "own file without a letter : read as is" mycoast.b "$(file let_own mycoast 1)"
 check "own file without a letter : warning" yes "$(grep -q 'Warning: resolution c ignored for the file' $W/let_own.log && echo yes)"
-run let_dep --departements.on --departements.lines.resolution auto
-check "departements (one file) : auto ignored with a warning" yes \
-      "$(grep -q 'Warning: resolution auto ignored for the file coastlines/departements' $W/let_dep.log && echo yes)"
-check "departements : read once" 1 "$(reads let_dep)"
+# NP14 C : simplified copies of the départements (_i, _h), the original is f
+DEP="--departements.on --departements.lines.resolution auto"
+run dep_fr $DEP --view.lon 2 --view.lat 46.5 --view.fov 9
+run dep_bzh $DEP --view.lon -3 --view.lat 48.2 --view.fov 1.5
+run dep_zoom $DEP --view.lon -4.5 --view.lat 48.4 --view.fov 0.3
+run dep_f $DEP --view.lon -4.5 --view.lat 48.4 --view.fov 0.05
+check "departements, auto, France : departements-20180101_i.shp" departements-20180101_i.shp "$(file dep_fr departements 1)"
+check "departements, auto, Brittany : departements-20180101_i.shp" departements-20180101_i.shp "$(file dep_bzh departements 1)"
+check "departements, auto, 0.2 km per pixel : departements-20180101_h.shp" departements-20180101_h.shp "$(file dep_zoom departements 1)"
+check "departements, auto, 0.03 km per pixel : the original" departements-20180101.shp "$(file dep_f departements 1)"
+check "departements, auto, France : no warning" 0 "$(grep -c 'Warning' $W/dep_fr.log)"
+check "departements, auto, France : fewer than 20 000 points" yes \
+      "$(field dep_fr departements 1 points | awk '$1 < 20000 {print "yes"}')"
+run dep_h --departements.on --departements.lines.resolution h --view.lon 2 --view.lat 46.5 --view.fov 9
+check "departements, resolution h : departements-20180101_h.shp" departements-20180101_h.shp "$(file dep_h departements 1)"
+run dep_path --departements.on --view.lon 2 --view.lat 46.5 --view.fov 9
+check "departements, default (path) : the original" departements-20180101.shp "$(file dep_path departements 1)"
 run let_miss $COAST --coast.lines.path coastlines/shp/GSHHS_h_L1.shp --coast.lines.resolution l
 check "explicit letter, missing file (GSHHS_l_L1.shp) : error, layer off, glgrib goes on" "yes 0" \
       "$(grep -q 'Error: Cannot open Shapefile data : coastlines/shp/GSHHS_l_L1.shp' $W/let_miss.log && echo yes) $(cat $W/let_miss.status)"
@@ -199,8 +212,18 @@ echo "## auto with fit and explicit bounds"
 ARO=$D/aro2.5/SURFTEMPERATURE.grb
 run fit $COAST --coast.lines.resolution auto --coast.lines.fit.on --field[0].path $ARO --view.lon -2.85 --view.lat 47.58 --view.fov 0.15
 check "fit on + auto at f : resolution f" f "$(letter fit GSHHS 1)"
-check "fit on + auto at f : the box of the field (lon -14.39 .. 18.81)" yes \
-      "$(box fit GSHHS 1 | awk '$1 < -14.3 && $1 > -14.5 && $2 > 18.7 && $2 < 18.9 {print "yes"}')"
+# NP14 G : the intersection of the box of the field (lon -14.39 .. 18.81) and the box of the view
+check "fit on + auto at f : the field box cut by the view box (NP14 G)" yes \
+      "$(box fit GSHHS 1 | awk '$1 > -14.3 && $2 < 18.7 && $2 - $1 < 10 && $1 < -2.85 && $2 > -2.85 {print "yes"}')"
+run fitwide $COAST --coast.lines.resolution auto --coast.lines.fit.on --field[0].path $ARO --view.lon 2 --view.lat 46.7 --view.fov 10
+check "fit on + auto at l (no view box) : the box of the field" yes \
+      "$(box fitwide GSHHS 1 | awk '$1 < -14.3 && $1 > -14.5 && $2 > 18.7 && $2 < 18.9 {print "yes"}')"
+echo "## NP14 F : wide lines"
+run wide1 $COAST --coast.lines.resolution auto --view.lon 2 --view.lat 46.7 --view.fov 0.8
+run wide3 $COAST --coast.lines.resolution auto --coast.lines.width 3 --view.lon 2 --view.lat 46.7 --view.fov 0.8
+check "thin lines at 0.56 km per pixel : h" h "$(letter wide1 GSHHS 1)"
+check "lines 3 pixels wide at 0.56 km per pixel : i (thresholds times the width)" i "$(letter wide3 GSHHS 1)"
+check "lines 3 pixels wide : still read in the box of the view" yes "$(box wide3 GSHHS 1 | awk '$2 - $1 < 20 {print "yes"}')"
 run fitglob $COAST --coast.lines.resolution auto --coast.lines.fit.on --field[0].path $D/t850.grb --view.lon -2.85 --view.lat 47.58 --view.fov 0.15
 check "fit on, global field + auto at f : the box of the view" yes "$(box fitglob GSHHS 1 | awk '$2 - $1 < 10 {print "yes"}')"
 run expl $COAST --coast.lines.resolution auto --coast.lines.lonmin -5 --coast.lines.lonmax 0 --coast.lines.latmin 46 --coast.lines.latmax 49 \

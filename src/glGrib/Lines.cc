@@ -19,9 +19,14 @@ std::string Lines::pathOfResolution (const std::string & path, char r)
 {
   static const std::regex re ("^(.*(gshhs|wdb_borders|wdb_rivers|GSHHS)_)[clihf](\\.b|_L[1-6]\\.shp)$");
   std::smatch m;
-  if (! std::regex_match (path, m, re))
-    return "";
-  return m[1].str () + r + m[3].str ();
+  if (std::regex_match (path, m, re))
+    return m[1].str () + r + m[3].str ();
+  // Départements (NP14 C) : the original file is the full resolution, the simplified 
+  // copies have a letter (departements-20180101_h.shp, departements-20180101_i.shp)
+  static const std::regex dep ("^(.*departements-[0-9]+)(_[clihf])?\\.shp$");
+  if (std::regex_match (path, m, dep))
+    return m[1].str () + (r == 'f' ? std::string () : std::string ("_") + r) + ".shp";
+  return "";
 }
 
 void Lines::prepare ()
@@ -71,10 +76,13 @@ void Lines::prepare ()
     }
 
   // Domain of the readers : explicit bounds, else the box of the fields (fit), else
-  // the box of the view (auto)
-  if (fitsFieldBox ())
+  // the box of the view (auto); with both fit and auto, their intersection (NP14 G)
+  const bool autobox = (opts.resolution == "auto") && autostate.box.on && (! LonLatSelection (opts).isOn ());
+  if (fitsFieldBox () && autobox)
+    fieldbox.widen (opts.fit.margin).intersect (autostate.box).apply (&ropts, 0.0f);
+  else if (fitsFieldBox ())
     fieldbox.apply (&ropts, opts.fit.margin);
-  else if ((opts.resolution == "auto") && autostate.box.on && (! LonLatSelection (opts).isOn ()))
+  else if (autobox)
     autostate.box.apply (&ropts, 0.0f);
 }
 

@@ -15,6 +15,6 @@ or render new ones into `fig/` with the main tree's bin/glgrib (env -u DISPLAY, 
 | user/06-texts | done | string, decorations |
 | user/07-observations | done | bufr, geopoints |
 | user/08-interactive | done | windows, shell, perltk |
-| user/09-configuration | todo | fields (prefs), options, palette |
+| user/09-configuration | done | fields (prefs), options, palette |
 | algorithms/* | todo | the study reports |
 | technical/* | todo | old TECHNICAL.md (branch technical-doc), opengl, loading, windows, tests |

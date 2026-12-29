@@ -181,7 +181,15 @@ vec3 posInMap (vec3 vertexPos, vec3 a, vec3 b, vec3 pos, float L)
   da = da - m0;
   db = db - m0;
 
-  bool cyl = (proj == LATLON) || (proj == MERCATOR);
+  // Other maps with a cut : a and b on the same side of the cut as the point
+  if (projIsCut () && (! projIsCylindrical ()))
+    {
+      float X0 = proj_X;
+      da = mapPosNear (vertexPos + eps * a, X0) - m0;
+      db = mapPosNear (vertexPos + eps * b, X0) - m0;
+    }
+
+  bool cyl = projIsCylindrical ();
 
   if (cyl)
     {

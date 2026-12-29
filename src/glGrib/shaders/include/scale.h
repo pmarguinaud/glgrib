@@ -36,6 +36,10 @@ float scalingFactor (vec3 normedPos)
     k = polarScale (p, +1.0);
   else if (proj == MERCATOR)
     k = mercatorScale (p);
+  else if (proj == ROBINSON)
+    k = robinsonScale (latOfPos (p));
+  else if (proj == LAMBERT)
+    k = lambertConicScale (latOfPos (p), proj_par);
 
   return k / proj_kc;
 }

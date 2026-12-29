@@ -11,15 +11,29 @@ uniform mat3 COORDM;
 uniform float proj_lonc  = 0.0;     // Central meridian (radians, projection frame)
 uniform int   proj_wrap  = 0;       // 0 : X in [-pi,pi[, 1 : X in [0,2pi[
 uniform float proj_shift = 0.0;     // Shift added to X
-uniform float proj_xmin  = -1.0e+6; // Range of X drawn by the current pass
+uniform vec4  proj_par   = vec4 (0.0); // Parameters of the projection (formulas.h)
+uniform float proj_xmin  = -1.0e+6; // Range of X drawn by the current pass (longitude from the central meridian)
 uniform float proj_xmax  = +1.0e+6;
 uniform float proj_cut   = 1.4137;  // Primitives within this distance of the cut are dropped
-uniform float proj_ymax  = 3.1313;  // Cylindrical : max |Y|
+uniform float proj_ymax  = 3.1313;  // Cylindrical : max |Y|; other maps with a cut : max latitude
 uniform float proj_dmin  = 0.1340;  // Polar : min 1 +/- z (excludes the opposite pole)
 uniform float proj_ndc   = 1.0;     // Normalized device units per Earth radius at the centre of the view
 uniform vec2  proj_ndc2map = vec2 (1.0, 0.0); // X offset on the map = dot (proj_ndc2map, offset in normalized device units)
 
-float proj_X = 0.0; // Cylindrical : X of the last point given to compMapPos, before proj_shift
+float proj_X = 0.0; // Maps with a cut : longitude from the central meridian of the last point given 
+                    // to compMapPos, before proj_shift (this is X on cylindrical maps)
+
+// Maps where X is the longitude
+bool projIsCylindrical ()
+{
+  return (proj == LATLON) || (proj == MERCATOR);
+}
+
+// Maps cut along the meridian opposite to the central one, drawn in several passes
+bool projIsCut ()
+{
+  return (proj >= MERCATOR) && (proj <= LAMBERT);
+}
 
 vec3 posFromLonLat (vec2 vertexLonLat)
 {
@@ -53,13 +67,44 @@ void noClip ()
   gl_ClipDistance[2] = 1.0; gl_ClipDistance[3] = 1.0;
 }
 
+// Maps with a cut : position on the map; dlon : longitude from the central meridian
+vec2 cutMap (float dlon, float lat)
+{
+  if (proj == LATLON)
+    return vec2 (dlon, lat);
+  if (proj == MERCATOR)
+    return vec2 (dlon, mercatorY (clamp (lat, -mercatorLatMax, +mercatorLatMax)));
+  if (proj == MOLLWEIDE)
+    return vec2 (dlon * mollweideFactor (lat), mollweideY (lat));
+  if (proj == ROBINSON)
+    return vec2 (dlon * robinsonFactor (lat), robinsonY (lat));
+  if (proj == COLLIGNON)
+    return vec2 (dlon * collignonFactor (lat), collignonY (lat));
+  if (proj == BONNE)
+    return bonneMap (dlon, lat, proj_par);
+  return lambertConicMap (dlon, lat, proj_par);
+}
+
+// Position on the map of a point close to the last one given to compMapPos, whose proj_X was X0 : 
+// on the same side of the cut. The clip distances do not change
+vec2 mapPosNear (vec3 vertexPos, float X0)
+{
+  vec3 p = frameFromNormedPos (applySchmidt (compNormedPos (vertexPos)));
+  if (proj == LAMBERT_AZIMUTHAL)
+    return lambertAzimuthalMap (p, proj_lonc, proj_par);
+  if (! projIsCut ())
+    return polarMap (p, proj_lonc, (proj == POLAR_NORTH) ? +1.0 : -1.0);
+  float X = X0 + mod (lonOfPos (p) - proj_lonc - X0 + pi, 2.0 * pi) - pi;
+  return cutMap (X + proj_shift, latOfPos (p));
+}
+
 // Plane projections : returns (0, X, Y) and sets the clip distances
 vec3 compMapPos (vec3 p)
 {
   float X, Y;
   float c0 = 1.0, c1 = 1.0, c2 = 1.0, c3 = 1.0;
 
-  if ((proj == LATLON) || (proj == MERCATOR))
+  if (projIsCut ())
     {
       float lat = latOfPos (p);
       float dlon = lonOfPos (p) - proj_lonc;
@@ -80,15 +125,21 @@ vec3 compMapPos (vec3 p)
       proj_X = X;
       X = X + proj_shift;
 
-      if (proj == LATLON)
-        {
-          Y = lat;
-        }
+      vec2 XY = cutMap (X, lat);
+      X = XY.x;
+      Y = XY.y;
+
+      if (proj == LAMBERT)
+        c3 = (1.0 + proj_par.w * p.z) - proj_dmin;
       else
-        {
-          Y = mercatorY (clamp (lat, -mercatorLatMax, +mercatorLatMax));
-        }
-      c3 = proj_ymax - abs (Y);
+        c3 = proj_ymax - abs (projIsCylindrical () ? Y : lat);
+    }
+  else if (proj == LAMBERT_AZIMUTHAL)
+    {
+      c0 = (1.0 + lambertAzimuthalCos (p, proj_lonc, proj_par)) - proj_dmin;
+      vec2 XY = lambertAzimuthalMap (p, proj_lonc, proj_par);
+      X = XY.x;
+      Y = XY.y;
     }
   else
     {
@@ -112,7 +163,8 @@ vec3 compMapPos (vec3 p)
 // objects stay whole and are clipped by their anchor, as before
 void clipAtX (float X, bool keepWhole)
 {
-  if ((proj != LATLON) && (proj != MERCATOR))
+  // Other maps : objects are drawn whole, by the pass which draws their anchor
+  if (! projIsCylindrical ())
     return;
   if (proj_wrap == 0)
     gl_ClipDistance[0] = (pi - abs (X)) - proj_cut;

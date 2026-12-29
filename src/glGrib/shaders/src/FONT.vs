@@ -92,6 +92,20 @@ void main ()
                 A = A + pi;
             }
 
+          else if (! projIsCylindrical ())
+            {
+              // The angle is given from the East, which turns on the map
+              vec3 east = vec3 (-normedPos.y, normedPos.x, 0.0f);
+              if (length (east) > 1.0e-5)
+                {
+                  float X0 = proj_X;
+                  vec2 d = mapPosNear (normedPos + 1.0e-3 * normalize (east), X0) - mapPosNear (normedPos, X0);
+                  A = A + atan (d.y, d.x);
+                  if (cos (A) < 0.0f)
+                    A = A + pi;
+                }
+            }
+
           float cosA = cos (A), sinA = sin (A);
 
           // Same size in pixels as on the globe; labels are drawn in front of the map

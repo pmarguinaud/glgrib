@@ -68,7 +68,7 @@ coasts at 1.005, fields at 1.001, clouds at 1.03 ...). `Scene::render`:
    transparent layers blend over what is below;
 4. draws the 2D overlays: image, colour bar, map scale, arrow key, date, title, ticks, texts.
 
-On `LATLON` and `MERCATOR` maps, step 3 runs up to three passes (algorithms, chapter 8).
+On the maps cut along a meridian (`LATLON`, `MERCATOR`, `MOLLWEIDE`, ...), step 3 runs up to three passes (algorithms, chapter 8).
 
 ## Each frame
 

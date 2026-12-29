@@ -21,12 +21,40 @@ centres the view on the point clicked) and the scroll wheel (zoom); Space resets
 | `LATLON` | plate carrée: longitude and latitude as x and y |
 | `MERCATOR` | Mercator |
 | `POLAR_NORTH`, `POLAR_SOUTH` | polar stereographic, centred on a pole |
+| `MOLLWEIDE` | the whole globe in an ellipse, equal area |
+| `ROBINSON` | the whole globe, neither equal area nor conformal |
+| `COLLIGNON` | the whole globe in a triangle, equal area |
+| `BONNE` | the whole globe in a heart, equal area |
+| `LAMBERT` | Lambert conformal conic (regional maps) |
+| `LAMBERT_AZIMUTHAL` | Lambert azimuthal equal area (regional maps, or a hemisphere) |
+
+![The maps of the whole globe and the Lambert projections](../fig/maps-globe.png)
 
 On plane projections, `view.lon` and `view.lat` are the centre of the map and `view.fov` (or
 `view.distance`) its scale. The central meridian follows the view, unless `view.meridian.on` fixes
 it at `view.meridian.lon` (in polar projections, the meridian that points down from the pole).
-Lat/lon and Mercator maps stop `view.clip.dlat` degrees from the poles, polar maps at
-`view.clip.polar` degrees of latitude in the other hemisphere. Ctrl-P cycles through the
+In `BONNE`, `LAMBERT` and `LAMBERT_AZIMUTHAL`, as in polar projections, it is the longitude of the
+view when the projection is chosen: the map does not turn when the view moves.
+
+These three projections also have standard parallels (where lengths are kept):
+
+```sh
+# The Lambert map of 43N and 62N, central meridian 10E
+glgrib --view.projection LAMBERT --view.parallels.on --view.parallels.lat1 43 --view.parallels.lat2 62 \
+  --view.meridian.on --view.meridian.lon 10 --view.lon 10 --view.lat 50 --view.fov 15 --landscape.on
+# The European grid EPSG:3035 (on a spherical Earth)
+glgrib --view.projection LAMBERT_AZIMUTHAL --view.parallels.on --view.parallels.lat1 52 \
+  --view.meridian.on --view.meridian.lon 10 --view.lon 10 --view.lat 52 --view.fov 9 --landscape.on
+```
+
+`LAMBERT` uses both `lat1` and `lat2` (equal: a tangent cone), on the same side of the equator and at
+least 5 degrees from it; `BONNE` uses `lat1`; for `LAMBERT_AZIMUTHAL`, `lat1` is the latitude of the
+centre of the map. Without `view.parallels.on`, it is the latitude of the view when the projection is
+chosen (at least 5 degrees from the equator for the first two).
+
+Lat/lon and Mercator maps stop `view.clip.dlat` degrees from the poles, polar and Lambert conformal
+maps at `view.clip.polar` degrees of latitude in the other hemisphere, `LAMBERT_AZIMUTHAL` at the same
+distance from its centre (90 + `view.clip.polar` degrees). Ctrl-P cycles through the
 projections in a window, Shift-P switches between perspective and orthographic.
 
 Vertical sections are walls above the globe: they are not drawn on plane projections. Ticks and

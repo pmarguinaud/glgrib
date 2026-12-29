@@ -86,9 +86,9 @@ public:
   void move (OptionsView *, int, int) const;
 
   // Plane projections : several passes are needed to draw objects across the
-  // date line of cylindrical projections
+  // cut of the map
   int getNumberOfPasses () const;
-  // Cylindrical projections : pass p draws a band of X (see View::setMVP); it is
+  // Maps with a cut : pass p draws a band of longitudes (see View::setMVP); it is
   // skipped when this band is not in the window
   bool isPassNeeded (int p) const;
   void setPass (int p) const { pass = p; }
@@ -117,7 +117,7 @@ private:
   float kc = 1.0f;                   // Scale factor at the centre of the view
   float halfHeight = 1.0f;           // Half height of the window, map units
   glm::vec2 centre = glm::vec2 (0.0f);
-  float xminWindow = -1.0e+6f, xmaxWindow = +1.0e+6f; // Range of X shown by the window
+  float dlonminWindow = -1.0e+6f, dlonmaxWindow = +1.0e+6f; // Longitudes from the central meridian shown by the window
   glm::vec2 ndc2map = glm::vec2 (1.0f, 0.0f);         // Offset in normalized device units -> X offset
   float anchorLon = 0.0f, anchorLat = 0.0f; // Sets the meridian of polar projections
   mutable int pass = 0;

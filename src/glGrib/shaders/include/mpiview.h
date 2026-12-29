@@ -21,13 +21,17 @@ vec3 mpiviewDisplace (vec3 pos, vec2 taskLonLat)
   // compProjedPos sets the clip distances: keep those of the vertex
   float c0 = gl_ClipDistance[0], c1 = gl_ClipDistance[1];
   float c2 = gl_ClipDistance[2], c3 = gl_ClipDistance[3];
+  float X0 = proj_X;
   vec3 cp = compProjedPos (c, c);
   gl_ClipDistance[0] = c0; gl_ClipDistance[1] = c1;
   gl_ClipDistance[2] = c2; gl_ClipDistance[3] = c3;
 
   // Cylindrical projections: the centre on the same side of the cut as the point;
   // a polar cap (centre at the pole, which projects to a line) shrinks only along Y
-  if ((proj == LATLON) || (proj == MERCATOR))
+  if (projIsCut () && (! projIsCylindrical ()))
+    cp.yz = mapPosNear (c, X0);
+
+  if (projIsCylindrical ())
     {
       if (length (c.xy) < 0.01)
         cp.y = pos.y;

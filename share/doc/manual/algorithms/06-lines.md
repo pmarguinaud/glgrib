@@ -48,6 +48,21 @@ edge leaves the Earth), widened by half its size, and kept while the view stays 
 `Scene::updateLinesResolution` compares, at each frame, what the view asks for with what each layer
 holds, and reads a layer again only when they differ.
 
+**The index of pieces.** A GSHHG file has no table of contents, and a record is kept or skipped
+as a whole: at `f`, the outline of Eurasia and Africa is one record of 1.18 million points, so any
+box in Europe or Asia would read all of it (1.24 million points read to keep 28 000 around
+Brittany, 41–43 ms for each new box). `GSHHG` therefore keeps in memory, for each file read
+(checked against its size and modification time), the headers of all the records with the
+offsets of their points, and cuts each record read into pieces of at most 256 points, with the
+bounds of the points of each piece and of the segment that joins it to the previous one
+(longitudes unwrapped the short way, as the strips are drawn). The first read is one pass over
+the file, as without index (about 6 ms slower, the pieces being cut); the next ones read only the
+pieces that meet the box, in runs of consecutive pieces (one seek and one read per run). A run
+after a skipped piece starts with the last point of that piece, so the segment that enters the
+box is kept: the points and the strips are the same as when reading whole records. A new box over
+Brittany at `f` then takes 3–5 ms. The index of `gshhs_f.b` takes about 24 MB, kept until the end
+of the process; nothing is written to disk, and shapefiles are not indexed.
+
 The départements have one file only; `share/glgrib/coastlines/departements` holds simplified copies
 for `i` and `h` (`src/departementsSimplify/simplify.py`): shared boundaries are simplified once
 (Douglas–Peucker, as TopoJSON does), so neighbours still fit.
@@ -97,4 +112,4 @@ at `h`.
 
 - User manual, [chapter 4](../user/04-maps.md)
 - Studies: `share/doc/lines` (`LINES.pdf`, `FIXES.pdf`), `share/doc/coast-domain`,
-  `share/doc/lines-resolution`, `share/doc/earcut` (`triangulation-comparison.pdf`)
+  `share/doc/lines-resolution`, `share/doc/lines-index` (`INDEX.md`), `share/doc/earcut` (`triangulation-comparison.pdf`)

@@ -23,8 +23,9 @@ Keys are ecCodes keys, compared by their native type, and the whole value must m
 double quotes is a string (in a shell command line, quote the quotes: `'%shortName="u"'`). The
 first message that matches is read; `rank=N` (alone or with other keys) picks the N-th. GRIB
 editions 1 and 2 are read, on three families of grids (algorithms, chapter 1): regular lat/lon
-(grid template 0), Lambert conformal (30, 33), and reduced Gaussian grids, stretched and rotated
-or not, octahedral included (40 to 43). Field references are relative to the current directory.
+(grid template 0), Lambert conformal (30, 33), and Gaussian grids, regular (global) or reduced,
+stretched and rotated or not, octahedral included (40 to 43). The values of lat/lon and Gaussian
+grids may have any scanning mode. Field references are relative to the current directory.
 
 A field that cannot be read (missing file, no message, grids that differ) is skipped with
 "Cannot load field : ..."; `--field[N].fatal.on` stops glgrib instead.

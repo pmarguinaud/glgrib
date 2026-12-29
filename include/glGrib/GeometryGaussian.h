@@ -6,6 +6,7 @@
 #include "glGrib/Handle.h"
 #include "glGrib/OpenGL.h"
 #include "glGrib/Buffer.h"
+#include "glGrib/Scanning.h"
 
 #include <glm/glm.hpp>
 #include <vector>
@@ -56,6 +57,7 @@ public:
 
 private:
   void setup (HandlePtr, const OptionsGeometry &) override;
+  void setupRegular (codes_handle *, const Scanning &);
   const std::string md5 () const override;
 
   class jlonlat_t

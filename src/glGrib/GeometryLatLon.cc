@@ -1,12 +1,14 @@
 #include "glGrib/GeometryLatLon.h"
 #include "glGrib/Trigonometry.h"
 #include "glGrib/MD5.h"
+#include "glGrib/Scanning.h"
 #include "Formulas.h"
 
 #include <cmath>
 
 #include <iostream>
 #include <stdexcept>
+#include <utility>
 
 namespace glGrib
 {
@@ -64,7 +66,13 @@ GeometryLatLon::GeometryLatLon (HandlePtr ghp)
                     &misc_latlon.latitudeOfLastGridPointInDegrees   );
   codes_get_double (h, "longitudeOfLastGridPointInDegrees"   , 
                     &misc_latlon.longitudeOfLastGridPointInDegrees  );
-  
+
+  // The loader gives the values from north to south, and from west to east
+  const Scanning scanning (h);
+  if (scanning.northward ())
+    std::swap (misc_latlon.latitudeOfFirstGridPointInDegrees, misc_latlon.latitudeOfLastGridPointInDegrees);
+  if (scanning.westward ())
+    std::swap (misc_latlon.longitudeOfFirstGridPointInDegrees, misc_latlon.longitudeOfLastGridPointInDegrees);
 }
 
 void GeometryLatLon::setupCoordinates ()

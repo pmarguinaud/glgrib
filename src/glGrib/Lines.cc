@@ -4,6 +4,7 @@
 #include "glGrib/ShapeLib.h"
 
 #include "glGrib/Resolve.h"
+#include "glGrib/Backend.h"
 
 #include <iostream>
 #include <fstream>
@@ -96,34 +97,74 @@ bool Lines::isShapefile () const
   return opts.format == "shapeline";
 }
 
+Lines::read_t Lines::read (const request_t & r)
+{
+  read_t out;
+
+  auto t0 = std::chrono::steady_clock::now ();
+
+  if (r.shapefile)
+    {
+      ShapeLib::read (r.ropts, &out.lonlat, &out.ind, r.selector, true);
+      for (const auto & path : r.extra)
+        {
+          OptionsLines o = r.ropts;
+          o.path = path;
+          ShapeLib::read (o, &out.lonlat, &out.ind, "", true);
+        }
+    }
+  else
+    {
+      if (r.selector != "")
+        std::cerr << "Warning: selector ignored for the GSHHG file " << r.path << std::endl;
+      GSHHG::read (r.ropts, &out.lonlat, &out.ind, r.mask, r.code);
+    }
+
+  out.read_ms = std::chrono::duration<double, std::milli> (std::chrono::steady_clock::now () - t0).count ();
+
+  return out;
+}
+
 void Lines::setup (const std::vector<unsigned int> & mask, 
                    const std::vector<unsigned int> & code,
                    const std::vector<std::string> & extra)
 {
   const OptionsLines & opts = getLinesOptions ();
 
-  std::vector <float> lonlat;
-  std::vector <unsigned int> ind;
-
-  auto t0 = std::chrono::steady_clock::now ();
-
   // Options of the readers : see prepare
-  if (isShapefile ())
+  request_t r;
+  r.ropts = ropts;
+  r.path = opts.path;
+  r.selector = opts.selector;
+  r.shapefile = isShapefile ();
+  r.mask = mask;
+  r.code = code;
+  r.extra = extra;
+
+  if (async)
     {
-      ShapeLib::read (ropts, &lonlat, &ind, opts.selector, true);
-      for (const auto & path : extra)
-        {
-          OptionsLines o = ropts;
-          o.path = path;
-          ShapeLib::read (o, &lonlat, &ind, "", true);
-        }
+      // The read runs on another thread; it wakes the main loop when it ends, 
+      // which then draws a frame (Render::needsFrame) and collects it
+      auto job = [r] ()
+      {
+        read_t out = read (r);
+        if (Backend * b = getBackend ())
+          b->postEmptyEvent ();
+        return out;
+      };
+      pending.list.emplace_back (++generation, std::async (std::launch::async, job));
+      return;
     }
-  else
-    {
-      if (opts.selector != "")
-        std::cerr << "Warning: selector ignored for the GSHHG file " << opts.path << std::endl;
-      GSHHG::read (ropts, &lonlat, &ind, mask, code);
-    }
+
+  // A read in the frame drops the reads running
+  ++generation;
+
+  upload (read (r), false);
+}
+
+void Lines::upload (const read_t & r, bool background)
+{
+  const OptionsLines & opts = getLinesOptions ();
 
   auto t1 = std::chrono::steady_clock::now ();
 
@@ -132,24 +173,71 @@ void Lines::setup (const std::vector<unsigned int> & mask,
   style.pattern = opts.dash.patterns;
   style.length = opts.dash.length;
 
-  LineStrips::setup (lonlat, ind, style);
+  LineStrips::setup (r.lonlat, r.ind, style);
+  drawnstate = autostate;
 
-  // GLGRIB_LINES_LOG : one line per read of a line layer
+  // GLGRIB_LINES_LOG : one line per read of a line layer; total_ms : what the frame waited
+  // (the read and the upload, or the upload only for a read in the background)
   if (std::getenv ("GLGRIB_LINES_LOG") != nullptr)
     {
       auto t2 = std::chrono::steady_clock::now ();
+      const double upload_ms = std::chrono::duration<double, std::milli> (t2 - t1).count ();
       char box[128] = "globe";
       if (LonLatSelection (ropts).isOn ())
         snprintf (box, sizeof (box), "%.2f %.2f %.2f %.2f", ropts.lonmin, ropts.lonmax, ropts.latmin, ropts.latmax);
       std::cerr << "Lines: resolution " << opts.resolution;
       if (opts.resolution == "auto")
         std::cerr << " " << autostate.resolution << " (" << autostate.kmpp << " km/pixel)";
-      std::cerr << " file " << ropts.path << " box " << box << " points " << lonlat.size () / 2
-                << " read_ms " << std::chrono::duration<double, std::milli> (t1 - t0).count ()
-                << " total_ms " << std::chrono::duration<double, std::milli> (t2 - t0).count () << std::endl;
+      std::cerr << " file " << ropts.path << " box " << box << " points " << r.lonlat.size () / 2
+                << " read_ms " << r.read_ms
+                << " total_ms " << (background ? upload_ms : r.read_ms + upload_ms)
+                << (background ? " background" : "") << std::endl;
     }
 
   setReady ();
+}
+
+bool Lines::collect (bool wait)
+{
+  bool done = false;
+  for (auto it = pending.list.begin (); it != pending.list.end (); )
+    {
+      auto & [gen, fut] = *it;
+      if (wait)
+        fut.wait ();
+      else if (fut.wait_for (std::chrono::seconds (0)) != std::future_status::ready)
+        {
+          ++it;
+          continue;
+        }
+      try
+        {
+          read_t r = fut.get ();
+          // An older read : the view has moved on
+          if (gen == generation)
+            {
+              upload (r, true);
+              done = true;
+            }
+        }
+      catch (const std::exception & e)
+        {
+          // The layer keeps the lines it has, and does not read again for this state
+          std::cerr << "Error: " << e.what () << std::endl;
+          if (gen == generation)
+            drawnstate = autostate;
+        }
+      it = pending.list.erase (it);
+    }
+  return done;
+}
+
+bool Lines::hasReadDone () const
+{
+  for (const auto & p : pending.list)
+    if (p.second.wait_for (std::chrono::seconds (0)) == std::future_status::ready)
+      return true;
+  return false;
 }
 
 void Lines::render (const View & view, const OptionsLight & light) const

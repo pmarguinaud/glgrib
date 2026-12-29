@@ -11,6 +11,10 @@ namespace glGrib
 void LineStrips::setup (const std::vector <float> & lonlat, const std::vector <unsigned int> & ind,
                         const style_t & style)
 {
+  // New lines in a layer already drawn (NP14 E) : the vertex array keeps the bindings of
+  // the former buffers, it is made again at the next render
+  VAID.clear ();
+
   wide = (width = style.width) > 0.0f;
   dash = (style.pattern != "") && ((length = style.length) > 0.0f);
 

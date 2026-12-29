@@ -267,6 +267,9 @@ void Render::framebuffer (const std::string & format, int frame)
 {
   const auto & opts = getOptions ();
 
+  // An image written has the lines of its view : the reads running are waited for
+  getScene ().collectLines (true);
+
   createOffscreen ();
 
   const auto & o = offscreen;

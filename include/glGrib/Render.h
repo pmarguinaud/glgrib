@@ -150,7 +150,8 @@ public:
   // Render on demand (WP17) : a frame is drawn when something changed (input, shell, resize, 
   // field or view change) or when the scene moves
   void setDirty () { dirty = true; }
-  bool needsFrame () const { return dirty || scene.isAnimated (); }
+  // or when lines read in the background have arrived (NP14 E)
+  bool needsFrame () const { return dirty || scene.isAnimated () || scene.hasLinesDone (); }
   // Wait for events at most timeout seconds (GLFW); the shell thread wakes the main thread
   // with Backend::postEmptyEvent when it queues a command
   virtual void waitEvents (class Shell *, double) {}

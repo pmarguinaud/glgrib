@@ -610,6 +610,10 @@ void Scene::update (bool realtime)
   updateFields ();
   updateColorbar ();
   updateArrowKey ();
+  // In a window, after the first frame, the line layers are read in the background;
+  // elsewhere (offscreen, synchronous shell) in the frame, so that the images do not depend on timing
+  d.linesasync = realtime && (d.nupdate > 0);
+  collectLines ();
   updateLinesResolution ();
 
   d.nupdate++;
@@ -1106,6 +1110,20 @@ void Scene::updateLinesResolution ()
   updateLinesAuto (d.border);
   updateLinesAuto (d.rivers);
   updateLinesAuto (d.departements);
+}
+
+void Scene::collectLines (bool wait)
+{
+  for (Lines * l : std::initializer_list<Lines *> {&d.coast, &d.border, &d.rivers, &d.departements})
+    l->collect (wait);
+}
+
+bool Scene::hasLinesDone () const
+{
+  for (const Lines * l : std::initializer_list<const Lines *> {&d.coast, &d.border, &d.rivers, &d.departements})
+    if (l->hasReadDone ())
+      return true;
+  return false;
 }
 
 void Scene::setColorBarOptions (const OptionsColorbar & o)

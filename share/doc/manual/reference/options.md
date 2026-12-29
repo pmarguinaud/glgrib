@@ -182,7 +182,7 @@ Groups: [`--field`](#field), [`--view`](#view), [`--render`](#render), [`--scene
 
 | Option | Type | Default | Description |
 |:--|:--|:--|:--|
-| `--view.projection` | PROJECTION | `XYZ` | Projection. Values: XYZ LATLON MERCATOR POLAR_NORTH POLAR_SOUTH |
+| `--view.projection` | PROJECTION | `XYZ` | Projection. Values: XYZ LATLON MERCATOR POLAR_NORTH POLAR_SOUTH MOLLWEIDE ROBINSON COLLIGNON BONNE LAMBERT LAMBERT_AZIMUTHAL |
 | `--view.transformation` | TRANSFORMATION | `PERSPECTIVE` | Perspective or orthographic. Values: PERSPECTIVE ORTHOGRAPHIC |
 | `--view.lon` | LONGITUDE | `0` | Longitude of the centre of the view |
 | `--view.lat` | LATITUDE | `0` | Latitude of the centre of the view |
@@ -194,9 +194,12 @@ Groups: [`--field`](#field), [`--view`](#view), [`--render`](#render), [`--scene
 | `--view.center.on` | BOOLEAN | `TRUE` | Center view |
 | `--view.meridian.on` | BOOLEAN | `FALSE` | Plane projections : use a fixed central meridian |
 | `--view.meridian.lon` | LONGITUDE | `0` | Plane projections : central meridian; it points downwards from the pole in polar projections |
+| `--view.parallels.on` | BOOLEAN | `FALSE` | LAMBERT BONNE LAMBERT_AZIMUTHAL : use fixed standard parallels (otherwise the latitude of the view when the projection is chosen) |
+| `--view.parallels.lat1` | LATITUDE | `45` | First standard parallel; latitude of the centre for LAMBERT_AZIMUTHAL |
+| `--view.parallels.lat2` | LATITUDE | `45` | LAMBERT : second standard parallel (the same as the first one : tangent cone) |
 | `--view.clip.on` | BOOLEAN | `TRUE` | Clip the view to the viewport rectangle |
 | `--view.clip.dlat` | FLOAT | `5` | Lat/lon and Mercator : distance in latitude from the poles where the map stops |
-| `--view.clip.polar` | FLOAT | `60` | Polar projections : latitude in the other hemisphere where the map stops |
+| `--view.clip.polar` | FLOAT | `60` | Polar projections and LAMBERT : latitude in the other hemisphere where the map stops; LAMBERT_AZIMUTHAL : the same distance from the centre |
 | `--view.clip.xmin` | FLOAT | `0` | Min viewport x coordinate (fraction of the window width) |
 | `--view.clip.xmax` | FLOAT | `1` | Max viewport x coordinate (fraction of the window width) |
 | `--view.clip.ymin` | FLOAT | `0` | Min viewport y coordinate (fraction of the window height) |

@@ -126,6 +126,24 @@ then
      -tile 6x1 -geometry +4+4 -pointsize 16 -background white $FIG/projections.png)
 fi
 
+# Maps of the globe, Lambert projections
+if want maps-globe
+then
+  V="--field[0].path $D/t850.grb --field[0].palette.name cold_hot --coast.on --coast.lines.color black --grid.on \
+     --grid.color grey --render.width 500 --render.height 300 --view.lon 0 --view.lat 0 --view.fov 50"
+  glgrib $W/n1.png $V --view.projection MOLLWEIDE
+  glgrib $W/n2.png $V --view.projection ROBINSON
+  glgrib $W/n3.png $V --view.projection COLLIGNON --view.fov 62
+  glgrib $W/n4.png $V --view.projection BONNE --view.parallels.on --view.parallels.lat1 45 --view.lat 10 --view.fov 62
+  glgrib $W/n5.png $V --view.projection LAMBERT --view.parallels.on --view.parallels.lat1 43 --view.parallels.lat2 62 \
+     --view.lon 10 --view.lat 50 --view.fov 20
+  glgrib $W/n6.png $V --view.projection LAMBERT_AZIMUTHAL --view.parallels.on --view.parallels.lat1 52 \
+     --view.lon 10 --view.lat 52 --view.fov 20
+  (cd $W && montage -label MOLLWEIDE n1.png -label ROBINSON n2.png -label COLLIGNON n3.png -label BONNE n4.png \
+     -label LAMBERT n5.png -label LAMBERT_AZIMUTHAL n6.png \
+     -tile 3x2 -geometry +4+4 -pointsize 16 -background white $FIG/maps-globe.png)
+fi
+
 # Texts and overlays
 if want texts
 then

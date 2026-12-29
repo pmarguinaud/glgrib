@@ -80,6 +80,125 @@ FORMULA float polarScale (vec3 p, float s)
   return 2.0f / max (1.0f + s * p.z, 1.0e-6f);
 }
 
+// Maps cut along the meridian opposite to the central one. dlon : longitude from the central
+// meridian (it may go past +/-pi, for the objects which cross the cut), lat : latitude.
+// par : parameters of the projection, computed by the C++ classes (Projection.cc)
+
+// Pseudocylindrical projections : X = dlon * factor (lat), Y (lat)
+
+// Mollweide (equal area). The auxiliary angle t verifies 2 t + sin (2 t) = pi sin (lat);
+// d = pi - 2 |t| verifies d - sin (d) = pi (1 - |sin (lat)|), solved by Newton iterations from the
+// first term of the series, or given by the next one near the poles
+FORMULA float mollweideD (float lat)
+{
+  float h = sin (0.5f * (pi / 2.0f - abs (lat)));
+  float c = 2.0f * pi * h * h;
+  float d = pow (6.0f * c, 1.0f / 3.0f);
+  if (d < 0.3f)
+    return d * (1.0f + d * d / 60.0f);
+  for (int i = 0; i < 4; i++)
+    d = d - (d - sin (d) - c) / (1.0f - cos (d));
+  return d;
+}
+
+FORMULA float mollweideFactor (float lat)
+{
+  return 0.90031632f * sin (0.5f * mollweideD (lat)); // 2 sqrt (2) / pi
+}
+
+FORMULA float mollweideY (float lat)
+{
+  float Y = 1.41421356f * cos (0.5f * mollweideD (lat));
+  return lat < 0.0f ? -Y : Y;
+}
+
+// Robinson : polynomials fitted to the table of the projection (as interpolated by PROJ), within
+// 0.0015 Earth radius
+FORMULA float robinsonFactor (float lat)
+{
+  float x = lat * lat;
+  return 0.84765926f + x * (-0.09107263f + x * (-0.13742323f + x * (0.11889818f 
+       + x * (-0.05135455f + x * 0.00855686f))));
+}
+
+FORMULA float robinsonY (float lat)
+{
+  float x = lat * lat;
+  return lat * (0.95763332f + x * (0.02614108f + x * (-0.04995019f + x * (0.02248556f - x * 0.00525551f))));
+}
+
+// Derivative of robinsonY
+FORMULA float robinsonDY (float lat)
+{
+  float x = lat * lat;
+  return 0.95763332f + x * (3.0f * 0.02614108f + x * (-5.0f * 0.04995019f 
+       + x * (7.0f * 0.02248556f - x * 9.0f * 0.00525551f)));
+}
+
+// Square root of the ratio of the areas
+FORMULA float robinsonScale (float lat)
+{
+  return sqrt (robinsonFactor (lat) * robinsonDY (lat) / max (cos (lat), 1.0e-2f));
+}
+
+// Collignon (equal area) : a triangle, whose top is the North Pole
+FORMULA float collignonFactor (float lat)
+{
+  return 1.12837917f * 1.41421356f * abs (sin (0.5f * (pi / 2.0f - lat))); // 2 / sqrt (pi) * sqrt (1 - sin (lat))
+}
+
+FORMULA float collignonY (float lat)
+{
+  return 1.77245385f * (1.0f - 1.41421356f * abs (sin (0.5f * (pi / 2.0f - lat))));
+}
+
+// Bonne (equal area); par = (standard parallel, its cotangent, -, -); Y = 0 on the standard parallel
+FORMULA vec2 bonneMap (float dlon, float lat, vec4 par)
+{
+  float rho = par.y + par.x - lat;
+  if (abs (rho) < 1.0e-6f)
+    return vec2 (0.0f, par.y);
+  float t = dlon * cos (lat) / rho;
+  return vec2 (rho * sin (t), par.y - rho * cos (t));
+}
+
+// Lambert conformal conic; par = (m, F, rho0, s), s = +1 : cone on the North Pole, -1 : South Pole,
+// m : constant of the cone (> 0), rho0 : distance from the pole to Y = 0
+FORMULA float lambertConicRho (float lat, vec4 par)
+{
+  float t = max (cos (lat), 0.0f) / max (1.0f + par.w * sin (lat), 1.0e-6f);
+  return par.y * pow (t, par.x);
+}
+
+FORMULA vec2 lambertConicMap (float dlon, float lat, vec4 par)
+{
+  float rho = lambertConicRho (lat, par), t = par.x * dlon;
+  return vec2 (rho * sin (t), par.w * (par.z - rho * cos (t)));
+}
+
+FORMULA float lambertConicScale (float lat, vec4 par)
+{
+  float l = clamp (lat, -1.5698f, +1.5698f);
+  return par.x * lambertConicRho (l, par) / cos (l);
+}
+
+// Lambert azimuthal equal area; par = (sine, cosine of the latitude of the centre, -, -)
+
+// Cosine of the angular distance to the centre
+FORMULA float lambertAzimuthalCos (vec3 p, float lonc, vec4 par)
+{
+  return par.x * p.z + par.y * (p.x * cos (lonc) + p.y * sin (lonc));
+}
+
+FORMULA vec2 lambertAzimuthalMap (vec3 p, float lonc, vec4 par)
+{
+  float cosc = cos (lonc), sinc = sin (lonc);
+  float pm = + p.x * cosc + p.y * sinc;
+  float pe = - p.x * sinc + p.y * cosc;
+  float k = sqrt (2.0f / max (1.0f + par.x * p.z + par.y * pm, 1.0e-6f));
+  return vec2 (k * pe, k * (par.y * p.z - par.x * pm));
+}
+
 // Schmidt transform (stretching of a grid or of the view), c being the stretching
 // factor : tan (pi / 4 - lat / 2) is divided by c; the inverse transform is
 // obtained with 1 / c. This is the same as

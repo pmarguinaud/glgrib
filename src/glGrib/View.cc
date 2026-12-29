@@ -104,20 +104,20 @@ void View::delMVP (Program * program) const
 
 int View::getNumberOfPasses () const
 {
-  return ps.current ()->isCylindrical () ? 3 : 1;
+  return ps.current ()->isCut () ? 3 : 1;
 }
 
 bool View::isPassNeeded (int p) const
 {
-  if (! ps.current ()->isCylindrical ())
+  if (! ps.current ()->isCut ())
     return true;
   // Margin : a band that only touches the window adds nothing
   const float eps = 1.0e-4f;
   switch (p)
     {
-      case 0: return (xminWindow < +halfpi - eps) && (xmaxWindow > -halfpi + eps);
-      case 1: return xmaxWindow > +halfpi + eps;
-      case 2: return xminWindow < -halfpi - eps;
+      case 0: return (dlonminWindow < +halfpi - eps) && (dlonmaxWindow > -halfpi + eps);
+      case 1: return dlonmaxWindow > +halfpi + eps;
+      case 2: return dlonminWindow < -halfpi - eps;
     }
   return true;
 }
@@ -161,14 +161,16 @@ void View::setMVP (Program * program) const
     {
       program->set ("proj_lonc", lonc);
       program->set ("proj_kc", kc);
+      program->set ("proj_par", ps.current ()->getParameters ());
       program->set ("proj_ndc", kc / halfHeight);
       program->set ("proj_ndc2map", ndc2map);
 
       int wrap = 0;
       float shift = 0.0f, xmin = -1.0e+6f, xmax = +1.0e+6f;
 
-      if (ps.current ()->isCylindrical ())
+      if (ps.current ()->isCut ())
         {
+          // X is the longitude from the central meridian
           // Pass 0 : X in [-pi,pi[, draw [-pi/2,pi/2], drop primitives near X = +/-pi
           // Pass 1 : X in [0,2pi[, draw [pi/2,pi], drop primitives near X = 0
           // Pass 2 : same as pass 1, draw [pi,3pi/2] shifted by -2pi
@@ -187,8 +189,13 @@ void View::setMVP (Program * program) const
       program->set ("proj_xmin", xmin);
       program->set ("proj_xmax", xmax);
       program->set ("proj_cut", cutBand);
-      float ymax = ps.current ()->getType () == Projection::LATLON ? latmax 
-                 : formulas::mercatorY (latmax);
+      float ymax = 0.0f;
+      switch (ps.current ()->getType ())
+        {
+          case Projection::LATLON:   ymax = latmax; break;
+          case Projection::MERCATOR: ymax = formulas::mercatorY (latmax); break;
+          default:                   ymax = pi; // These maps have a finite size
+        }
       program->set ("proj_ymax", ymax);
       // Polar projections : points beyond latitude view.clip.polar in the other
       // hemisphere are not drawn (1 +/- z < dmin)
@@ -220,23 +227,30 @@ float View::getHalfHeight0 () const
 
 void View::calcMVPPlane ()
 {
-  const Projection * p = ps.current ();
+  Projection * p = ps.current ();
 
   glm::vec3 pc = toFrame (lonlat2xyz (glm::radians (float (opts.lon)), glm::radians (float (opts.lat))));
+
+  const glm::vec3 pa = toFrame (lonlat2xyz (glm::radians (anchorLon), glm::radians (anchorLat)));
 
   if (opts.meridian.on)
     {
       lonc = glm::radians (float (opts.meridian.lon));
     }
-  else if (p->isCylindrical ())
+  else if (p->followsView ())
     {
       lonc = lonOf (pc, glm::radians (float (opts.lon)));
     }
   else
     {
-      glm::vec3 pa = toFrame (lonlat2xyz (glm::radians (anchorLon), glm::radians (anchorLat)));
       lonc = lonOf (pa, glm::radians (anchorLon));
     }
+
+  // Without view.parallels.on, the latitude of the view when the projection was chosen
+  if (opts.parallels.on)
+    p->setParallels (glm::radians (float (opts.parallels.lat1)), glm::radians (float (opts.parallels.lat2)), false);
+  else
+    p->setParallels (formulas::latOfPos (pa), formulas::latOfPos (pa), true);
 
   centre = p->map (pc, lonc);
   kc = p->scale (pc);
@@ -264,19 +278,22 @@ void View::calcMVPPlane ()
   model      = glm::mat4 (1.0f);
   MVP = projection * view * model;
 
-  // Range of X shown by the window : the window is [-1,1] in normalized device
+  // Range of longitudes shown by the window : the window is [-1,1] in normalized device
   // coordinates, shifted by trans; invert the affine transform at its corners
   const float tx = trans[3][0];
   ndc2map = glm::vec2 (cr / ax, sr / ay);
-  xminWindow = +1.0e+6f; xmaxWindow = -1.0e+6f;
+  glm::vec2 corner[4];
+  int ic = 0;
+  // Objects are clipped by their anchor, which may be outside of the window : margin
+  // (cylindrical maps : they are clipped exactly)
+  const float margin = p->isCylindrical () ? 1.0f : 1.2f;
   for (float xn : {-1.0f, +1.0f})
   for (float yn : {-1.0f, +1.0f})
     {
       float u = (xn - tx) / ax, v = yn / ay;
-      float x = centre.x + cr * u + sr * v;
-      xminWindow = std::min (xminWindow, x);
-      xmaxWindow = std::max (xmaxWindow, x);
+      corner[ic++] = centre + margin * glm::vec2 (cr * u + sr * v, cr * v - sr * u);
     }
+  p->getLonRange (corner, &dlonminWindow, &dlonmaxWindow);
 }
 
 void View::calcMVP ()

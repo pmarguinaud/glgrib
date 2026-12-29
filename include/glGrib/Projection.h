@@ -20,14 +20,37 @@ public:
     POLAR_NORTH=1,
     POLAR_SOUTH=2,
     MERCATOR=3,
-    LATLON=4
+    LATLON=4,
+    MOLLWEIDE=5,
+    ROBINSON=6,
+    COLLIGNON=7,
+    BONNE=8,
+    LAMBERT=9,
+    LAMBERT_AZIMUTHAL=10
   };
   virtual ~Projection () {}
   virtual int getType () const = 0;
   virtual bool isPlane () const { return true; }
-  // Cylindrical projections : the central meridian is the longitude of the
-  // centre of the view, and the map is bounded in X by [-pi,pi]
+  // Maps where X is the longitude from the central meridian
   virtual bool isCylindrical () const { return false; }
+  // Maps cut along the meridian opposite to the central one : they are drawn in
+  // several passes (see View::setMVP)
+  virtual bool isCut () const { return false; }
+  // The central meridian is the longitude of the centre of the view (otherwise
+  // that of the view when the projection was chosen)
+  virtual bool followsView () const { return false; }
+  // Maps with a cut : longitudes from the central meridian shown by a window
+  // given by its corners; the range may be larger, but not smaller
+  virtual void getLonRange (const glm::vec2 [4], float * dlonmin, float * dlonmax) const
+  {
+    *dlonmin = -1.0e+6f; *dlonmax = +1.0e+6f;
+  }
+  // Latitudes (radians) of the standard parallels, or of the centre; throws when they
+  // do not give a map. adjust : use the closest valid latitudes instead
+  virtual void setParallels (float, float, bool) {}
+  // Parameters for the shaders
+  const glm::vec4 & getParameters () const { return par; }
+  void setParameters (const glm::vec4 & p) { par = p; }
   // Map coordinates of p; lonc is the central meridian (radians)
   virtual const glm::vec2 map (const glm::vec3 & p, float lonc) const = 0;
   // Inverse; returns false if (X, Y) is outside the map
@@ -35,6 +58,8 @@ public:
   // Scale factor (map units per radian along the meridian) at p
   virtual float scale (const glm::vec3 & p) const = 0;
   static type typeFromString (std::string str);
+protected:
+  glm::vec4 par = glm::vec4 (0.0f);
 };
 
 class ProjectionXYZ : public Projection
@@ -52,6 +77,9 @@ public:
 class ProjectionLatLon : public Projection
 {
 public:
+  bool isCut () const override { return true; }
+  bool followsView () const override { return true; }
+  void getLonRange (const glm::vec2 [4], float *, float *) const override;
   int getType () const override { return Projection::LATLON; }
   bool isCylindrical () const override { return true; }
   const glm::vec2 map (const glm::vec3 &, float) const override;
@@ -62,6 +90,9 @@ public:
 class ProjectionMercator : public Projection
 {
 public:
+  bool isCut () const override { return true; }
+  bool followsView () const override { return true; }
+  void getLonRange (const glm::vec2 [4], float *, float *) const override;
   int getType () const override { return Projection::MERCATOR; }
   bool isCylindrical () const override { return true; }
   const glm::vec2 map (const glm::vec3 &, float) const override;
@@ -96,6 +127,105 @@ private:
   float sign () const override { return -1.0f; }
 };
 
+// Other maps with a cut, given by functions of the longitude from the central
+// meridian and of the latitude
+
+class ProjectionCut : public Projection
+{
+public:
+  bool isCut () const override { return true; }
+  const glm::vec2 map (const glm::vec3 &, float) const override;
+  bool unmap (const glm::vec2 &, float, glm::vec3 *) const override;
+  // Equal area
+  float scale (const glm::vec3 &) const override { return 1.0f; }
+protected:
+  virtual const glm::vec2 forward (float dlon, float lat) const = 0;
+  virtual bool inverse (const glm::vec2 &, float * dlon, float * lat) const = 0;
+};
+
+// X = dlon * factor (lat), Y (lat)
+class ProjectionPseudoCylindrical : public ProjectionCut
+{
+public:
+  bool followsView () const override { return true; }
+  void getLonRange (const glm::vec2 [4], float *, float *) const override;
+protected:
+  const glm::vec2 forward (float dlon, float lat) const override 
+  { 
+    return glm::vec2 (dlon * factor (lat), ordinate (lat)); 
+  }
+  bool inverse (const glm::vec2 &, float *, float *) const override;
+  virtual float factor (float lat) const = 0;
+  virtual float ordinate (float lat) const = 0;
+  // Latitude of an ordinate in the range of the map
+  virtual float latitude (float) const = 0;
+};
+
+class ProjectionMollweide : public ProjectionPseudoCylindrical
+{
+public:
+  int getType () const override { return Projection::MOLLWEIDE; }
+private:
+  float factor (float) const override;
+  float ordinate (float) const override;
+  float latitude (float) const override;
+};
+
+class ProjectionRobinson : public ProjectionPseudoCylindrical
+{
+public:
+  int getType () const override { return Projection::ROBINSON; }
+  float scale (const glm::vec3 &) const override;
+private:
+  float factor (float) const override;
+  float ordinate (float) const override;
+  float latitude (float) const override;
+};
+
+class ProjectionCollignon : public ProjectionPseudoCylindrical
+{
+public:
+  int getType () const override { return Projection::COLLIGNON; }
+private:
+  float factor (float) const override;
+  float ordinate (float) const override;
+  float latitude (float) const override;
+};
+
+class ProjectionBonne : public ProjectionCut
+{
+public:
+  int getType () const override { return Projection::BONNE; }
+  void setParallels (float, float, bool) override;
+private:
+  const glm::vec2 forward (float, float) const override;
+  bool inverse (const glm::vec2 &, float *, float *) const override;
+};
+
+// Conformal conic
+class ProjectionLambert : public ProjectionCut
+{
+public:
+  int getType () const override { return Projection::LAMBERT; }
+  void setParallels (float, float, bool) override;
+  float scale (const glm::vec3 &) const override;
+  void getLonRange (const glm::vec2 [4], float *, float *) const override;
+private:
+  const glm::vec2 forward (float, float) const override;
+  bool inverse (const glm::vec2 &, float *, float *) const override;
+};
+
+// Azimuthal equal area
+class ProjectionLambertAzimuthal : public Projection
+{
+public:
+  int getType () const override { return Projection::LAMBERT_AZIMUTHAL; }
+  void setParallels (float, float, bool) override;
+  const glm::vec2 map (const glm::vec3 &, float) const override;
+  bool unmap (const glm::vec2 &, float, glm::vec3 *) const override;
+  float scale (const glm::vec3 &) const override { return 1.0f; }
+};
+
 class ProjectionSet
 {
 public:
@@ -106,14 +236,14 @@ public:
   ProjectionSet (const ProjectionSet & ps)
   {
     setup ();
-    current_ = ps.current_;
+    copy (ps);
   }
   ProjectionSet & operator= (const ProjectionSet & ps)
   {
     if (this != &ps)
       {
        setup ();
-       current_ = ps.current_;
+       copy (ps);
       }
     return *this;
   }
@@ -139,13 +269,25 @@ public:
          if_type (POLAR_SOUTH);
          if_type (MERCATOR);
          if_type (LATLON);
+         if_type (MOLLWEIDE);
+         if_type (ROBINSON);
+         if_type (COLLIGNON);
+         if_type (BONNE);
+         if_type (LAMBERT);
+         if_type (LAMBERT_AZIMUTHAL);
        }
 #undef if_type
      return "";
   }
 private:
-  static const int nproj = 5;
+  static const int nproj = 11;
   int current_ = Projection::XYZ;
+  void copy (const ProjectionSet & ps)
+  {
+    current_ = ps.current_;
+    for (int i = 0; i < nproj; i++)
+      proj[i]->setParameters (ps.proj[i]->getParameters ());
+  }
   void setup ()
   {
      proj[Projection::XYZ        ] = &proj_xyz;
@@ -153,6 +295,12 @@ private:
      proj[Projection::POLAR_SOUTH] = &proj_polar_south;
      proj[Projection::MERCATOR   ] = &proj_mercator;
      proj[Projection::LATLON     ] = &proj_latlon;
+     proj[Projection::MOLLWEIDE  ] = &proj_mollweide;
+     proj[Projection::ROBINSON   ] = &proj_robinson;
+     proj[Projection::COLLIGNON  ] = &proj_collignon;
+     proj[Projection::BONNE      ] = &proj_bonne;
+     proj[Projection::LAMBERT    ] = &proj_lambert;
+     proj[Projection::LAMBERT_AZIMUTHAL] = &proj_lambert_azimuthal;
   }
   Projection * proj[nproj];
   ProjectionXYZ         proj_xyz;
@@ -160,6 +308,12 @@ private:
   ProjectionPolarSouth  proj_polar_south;
   ProjectionMercator    proj_mercator;
   ProjectionLatLon      proj_latlon;
+  ProjectionMollweide   proj_mollweide;
+  ProjectionRobinson    proj_robinson;
+  ProjectionCollignon   proj_collignon;
+  ProjectionBonne       proj_bonne;
+  ProjectionLambert     proj_lambert;
+  ProjectionLambertAzimuthal proj_lambert_azimuthal;
 };
 
 

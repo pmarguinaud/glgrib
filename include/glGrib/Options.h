@@ -2088,7 +2088,7 @@ public:
     DESC (on,            Clip the view to the viewport rectangle);
     DESC_H (dlon,        Obsolete and ignored);
     DESC (dlat,          Lat/lon and Mercator : distance in latitude from the poles where the map stops);
-    DESC (polar,         Polar projections : latitude in the other hemisphere where the map stops);
+    DESC (polar,         Polar projections and LAMBERT : latitude in the other hemisphere where the map stops; LAMBERT_AZIMUTHAL : the same distance from the centre);
     DESC (xmin,          Min viewport x coordinate (fraction of the window width));
     DESC (xmax,          Max viewport x coordinate (fraction of the window width));
     DESC (ymin,          Min viewport y coordinate (fraction of the window height));
@@ -2106,7 +2106,7 @@ class OptionsView : public OptionsBase
 public:
   DEFINE
   {
-    DESC_C (projection, "XYZ LATLON MERCATOR POLAR_NORTH POLAR_SOUTH", Projection);
+    DESC_C (projection, "XYZ LATLON MERCATOR POLAR_NORTH POLAR_SOUTH MOLLWEIDE ROBINSON COLLIGNON BONNE LAMBERT LAMBERT_AZIMUTHAL", Projection);
     DESC_C (transformation, "PERSPECTIVE ORTHOGRAPHIC", Perspective or orthographic);
     DESC (lon,                Longitude of the centre of the view);
     DESC (lat,                Latitude of the centre of the view);
@@ -2118,6 +2118,10 @@ public:
     DESC (center.on,          Center view);
     DESC (meridian.on,        Plane projections : use a fixed central meridian);
     DESC (meridian.lon,       Plane projections : central meridian; it points downwards from the pole in polar projections);
+
+    DESC (parallels.on,       LAMBERT BONNE LAMBERT_AZIMUTHAL : use fixed standard parallels (otherwise the latitude of the view when the projection is chosen));
+    DESC (parallels.lat1,     First standard parallel; latitude of the centre for LAMBERT_AZIMUTHAL);
+    DESC (parallels.lat2,     LAMBERT : second standard parallel (the same as the first one : tangent cone));
 
     INCLUDE_N (clip,          Clipping options);
 
@@ -2148,6 +2152,12 @@ public:
     bool on = false;
     OptionLongitude lon = 0.0f;
   } meridian;
+  struct
+  {
+    bool on = false;
+    OptionLatitude lat1 = 45.0f;
+    OptionLatitude lat2 = 45.0f;
+  } parallels;
   struct
   {
     bool on = false;

@@ -2,6 +2,7 @@
 #include "glGrib/Trigonometry.h"
 #include "glGrib/FitPolynomial.h"
 #include "glGrib/MD5.h"
+#include "glGrib/Scanning.h"
 #include "Formulas.h"
 
 #include <glm/gtc/matrix_transform.hpp>
@@ -756,6 +757,33 @@ GeometryGaussian::GeometryGaussian (int _Nj)
 
 }
 
+// Regular grid : the message has no array pl, all the rows have Ni points. The rows are closed
+// circles starting at longitude 0, and the latitudes are those of the whole globe
+void GeometryGaussian::setupRegular (codes_handle * h, const Scanning & scanning)
+{
+  long int Ni = 0, N = 0;
+  double lon1 = 0.0, lon2 = 0.0;
+
+  if ((codes_get_long (h, "Ni", &Ni) != 0) || (codes_get_long (h, "N", &N) != 0)
+   || (codes_get_double (h, "longitudeOfFirstGridPointInDegrees", &lon1) != 0)
+   || (codes_get_double (h, "longitudeOfLastGridPointInDegrees",  &lon2) != 0)
+   || (Ni < 2) || (grid_gaussian.Nj < 2))
+    throw std::runtime_error ("Cannot read the description of the regular Gaussian grid");
+
+  if (scanning.westward ())
+    std::swap (lon1, lon2);
+
+  // Distance from longitude 0, and from the end of the circle for the last point; the
+  // longitudes of GRIB1 are rounded to 0.001 degree
+  const double step = 360.0 / Ni, tol = std::max (0.01 * step, 2.0e-3);
+  auto differ = [tol] (double a, double b) { return std::abs (std::remainder (a - b, 360.0)) > tol; };
+
+  if ((grid_gaussian.Nj != 2 * N) || differ (lon1, 0.0) || differ (lon2, - step))
+    throw std::runtime_error ("Regular Gaussian grids are read only when they cover the globe, from longitude 0");
+
+  grid_gaussian.pl.assign (grid_gaussian.Nj, Ni);
+}
+
 GeometryGaussian::GeometryGaussian (HandlePtr ghp)
 {
   codes_handle * h = ghp == nullptr ? nullptr : ghp->getCodesHandle ();
@@ -813,11 +841,22 @@ GeometryGaussian::GeometryGaussian (HandlePtr ghp)
 
   misc_gaussian.rot = glm::mat3 (rot4);
 
-  size_t pl_len;
+  const Scanning scanning (h);
+
+  size_t pl_len = 0;
   codes_get_long (h, "Nj", &grid_gaussian.Nj);
-  codes_get_size (h, "pl", &pl_len);
-  grid_gaussian.pl.resize (pl_len);
-  codes_get_long_array (h, "pl", grid_gaussian.pl.data (), &pl_len);
+  if ((codes_get_size (h, "pl", &pl_len) == 0) && (pl_len > 0))
+    {
+      grid_gaussian.pl.resize (pl_len);
+      codes_get_long_array (h, "pl", grid_gaussian.pl.data (), &pl_len);
+      // The loader gives the values from north to south
+      if (scanning.northward ())
+        std::reverse (grid_gaussian.pl.begin (), grid_gaussian.pl.end ());
+    }
+  else
+    {
+      setupRegular (h, scanning);
+    }
 
   grid.numberOfPoints  = 0;
   for (int i = 0; i < grid_gaussian.Nj; i++)

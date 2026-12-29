@@ -4,6 +4,7 @@
 #include "glGrib/Palette.h"
 #include "glGrib/Container.h"
 #include "glGrib/Grok.h"
+#include "glGrib/Scanning.h"
 
 #include <eccodes.h>
 #include <iostream>
@@ -275,6 +276,10 @@ void Loader::load (BufferPtr<float> * ptr, const OptionFieldRef & file,
           for (size_t i = 0; i < v_len; i++)
             val[i] = v[i];
         }
+
+      // Order of the points of the geometry : rows from north to south, from west to east
+      val = Scanning (h).reorder (val);
+
       const float fmis = static_cast<float> (vmis);
 
       // Range of the values that are not missing

@@ -40,6 +40,8 @@ of the file, and drops what the caches hold for a file changed on disk (containe
 
 - the range, computed while converting, and the missing value: the one of the message, or of
   `--field[N].missing.*`; a value is then chosen above the range for the GPU;
+- the order: north to south and west to east, whatever the scanning mode of the message
+  (`Scanning`, algorithms chapter 1);
 - the name: `CLNOMA` for FA, else `shortName`; the GRIB 2 parameter and the `paramId` (for the
   preferences);
 - the dates: `dataDate`/`dataTime`, and `validityDate`/`validityTime`;

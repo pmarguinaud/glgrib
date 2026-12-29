@@ -30,6 +30,13 @@ file that is both GLSL and C++ (with `glm`); the shaders and the C++ code includ
 and `share/doc/projection/tools/gridcheck` checks that both give the same positions on every
 point of six grids.
 
+**Order of the values.** On lat/lon and Gaussian grids, the points are always numbered row by row,
+from north to south, each row from west to east. When a message has another scanning mode
+(`iScansNegatively`, `jScansPositively`, `jPointsAreConsecutive`, `alternativeRowScanning`), the
+class `Scanning` gives the values in this order when the field is loaded, and the geometry
+exchanges the first and last latitudes or longitudes: two fields with different scanning modes on
+the same grid share one geometry. The flags are not read on Lambert grids (rows from south to north).
+
 ## Regular lat/lon
 
 Points are numbered `j × Ni + i`, rows going south from the first latitude. Each cell gives two
@@ -60,7 +67,8 @@ port of the IFS routine: Fourier coefficients of the normalised polynomial, a fi
 
 **Points per latitude.** `pl[j]` comes from the GRIB message (reduced grids; octahedral grids have
 20 + 4j points on row j from the pole). A synthetic grid with pl = 2Nj cos φ is built when only
-Nj is given (the mesh of the landscape).
+Nj is given (the mesh of the landscape). A regular grid has no `pl` in its message: every row has Ni
+points. It must cover the globe, with its first point at longitude 0; others are refused with a message.
 
 **Triangles between two rows.** Rows j and j + 1, with n₁ and n₂ points, are stitched by a walk
 like a merge:

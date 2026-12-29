@@ -17,7 +17,7 @@ BACKENDS ?= glfw egl
 
 O=obj
 
-OBJECTS=$(O)/Grok.o $(O)/DBase.o $(O)/ShellInterpreter.o $(O)/ShellRegular.o $(O)/Container.o $(O)/WindowDiffSet.o \
+OBJECTS=$(O)/Grok.o $(O)/DBase.o $(O)/ShellInterpreter.o $(O)/Scanning.o $(O)/ShellRegular.o $(O)/Container.o $(O)/WindowDiffSet.o \
 	$(O)/WindowSet.o $(O)/Ticks.o $(O)/FitPolynomial.o $(O)/FieldIsoFill.o $(O)/Subdivide.o $(O)/ConstrainedDelaunay.o $(O)/Land.o \
 	$(O)/SQLite.o $(O)/Test.o $(O)/Cities.o $(O)/Points.o $(O)/ShapeLib.o $(O)/Departements.o $(O)/Mapscale.o $(O)/ArrowKey.o \
 	$(O)/Rivers.o $(O)/Border.o $(O)/Lines.o $(O)/GSHHG.o $(O)/Image.o $(O)/Resolve.o $(O)/FieldContour.o \

@@ -63,6 +63,15 @@ box is kept: the points and the strips are the same as when reading whole record
 Brittany at `f` then takes 3–5 ms. The index of `gshhs_f.b` takes about 24 MB, kept until the end
 of the process; nothing is written to disk, and shapefiles are not indexed.
 
+**Reads in the background.** In a window, once a layer has lines, a new read (another resolution
+or box) runs on another thread (`std::async`), and the layer keeps drawing its current lines until
+the result arrives. Between two frames the scene collects the reads that have finished and
+uploads the latest one; the results of older requests are dropped (the view has moved on), and the
+thread wakes the window when it ends. A frame then waits at most a few ms, instead of the 30–60 ms
+of a first read at `f` or of the départements. Off screen, in the synchronous shell, at the first
+frame and when options change, the lines are read in the frame, and an image written
+(offscreen frame, `snapshot`) waits for the reads running: images do not depend on timing.
+
 The départements have one file only; `share/glgrib/coastlines/departements` holds simplified copies
 for `i` and `h` (`src/departementsSimplify/simplify.py`): shared boundaries are simplified once
 (Douglas–Peucker, as TopoJSON does), so neighbours still fit.
@@ -112,4 +121,5 @@ at `h`.
 
 - User manual, [chapter 4](../user/04-maps.md)
 - Studies: `share/doc/lines` (`LINES.pdf`, `FIXES.pdf`), `share/doc/coast-domain`,
-  `share/doc/lines-resolution`, `share/doc/lines-index` (`INDEX.md`), `share/doc/earcut` (`triangulation-comparison.pdf`)
+  `share/doc/lines-resolution`, `share/doc/lines-index` (`INDEX.md`), `share/doc/lines-async`
+  (`ASYNC.md`), `share/doc/earcut` (`triangulation-comparison.pdf`)

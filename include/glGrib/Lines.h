@@ -4,7 +4,9 @@
 #include "glGrib/Options.h"
 #include "glGrib/LonLatDomain.h"
 #include "glGrib/LonLatSelection.h"
+#include <future>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace glGrib
@@ -54,6 +56,20 @@ public:
   static std::string pathOfResolution (const std::string & path, char r);
   // Options given to the readers (path of the resolution, box) : set by prepare
   const OptionsLines & getReadOptions () const { return ropts; }
+  // Reads in the background (NP14 E) : with setAsync (true), setup starts the read on another
+  // thread and returns at once; the current lines are drawn until collect swaps the new ones in
+  void setAsync (bool a) { async = a; }
+  // Main thread (OpenGL context current) : upload the lines of the latest read if it has 
+  // finished (wait : wait for the reads running first); the results of older reads are dropped.
+  // Returns true if new lines were uploaded
+  bool collect (bool wait = false);
+  // A read has finished and waits for collect
+  bool hasReadDone () const;
+  // No read running, and the lines drawn are not those of the state of auto (a copy of
+  // the layer made while a read was running : the copy does not get its result)
+  bool isStale () const { return pending.list.empty () && (drawnstate != autostate); }
+  // A read for the state of auto could not start : do not try again for this state
+  void dropState () { drawnstate = autostate; }
 protected:
   // Compute the options of the readers from getLinesOptions (), the box of the fields
   // and the state of auto; the subclasses call it first in setup
@@ -72,7 +88,42 @@ private:
   }
   LonLatBox fieldbox;
   LinesAuto autostate;
+  LinesAuto drawnstate;  // State of auto of the lines drawn (or of the last read that failed)
   OptionsLines ropts;
+
+  // What a reader needs, copied : the thread does not touch the layer
+  class request_t
+  {
+  public:
+    OptionsLines ropts;
+    std::string path, selector;
+    bool shapefile = false;
+    std::vector<unsigned int> mask, code;
+    std::vector<std::string> extra;
+  };
+  class read_t
+  {
+  public:
+    std::vector<float> lonlat;
+    std::vector<unsigned int> ind;
+    double read_ms = 0.0;
+  };
+  static read_t read (const request_t &);
+  void upload (const read_t &, bool background);
+
+  // Reads running, with their number; a copy of the layer starts without any (a std::future 
+  // is not copyable, and the destruction of a future of std::async waits for its thread)
+  class pending_t
+  {
+  public:
+    pending_t () = default;
+    pending_t (const pending_t &) {}
+    pending_t & operator= (const pending_t &) { list.clear (); return *this; }
+    std::vector<std::pair<int,std::future<read_t>>> list;
+  };
+  pending_t pending;
+  int generation = 0;  // Number of the latest read started
+  bool async = false;
 };
 
 

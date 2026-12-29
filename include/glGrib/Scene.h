@@ -372,6 +372,10 @@ public:
   // particles, stream motion, progressive mask, geopoints in time) : render on demand (WP17)
   // draws continuously
   bool isAnimated () const;
+  // Lines read in the background : upload those that have arrived (wait : wait for them all)
+  void collectLines (bool wait = false);
+  // A line layer has new lines to upload : a frame is needed
+  bool hasLinesDone () const;
 
 private:
   static unsigned long & viewVersionCount () { static unsigned long count = 0; return count; }
@@ -392,8 +396,27 @@ private:
     if ((! object.getOptions ().on) || (! object.isAuto ()))
       return;
     LinesAuto a = chooseLinesAuto (object.getOptions ().lines, &object.getAuto ());
-    if (a == object.getAuto ())
+    if ((a == object.getAuto ()) && (! object.isStale ()))
       return;
+    // In a window, once the layer has lines : read in the background (NP14 E), the current
+    // lines are drawn until the new ones arrive (collectLines)
+    if (d.linesasync && object.isReady ())
+      {
+        typename std::decay<decltype (object.getOptions ())>::type o = object.getOptions ();
+        object.setAuto (a);
+        object.setAsync (true);
+        try
+          {
+            object.setup (o);
+          }
+        catch (const std::runtime_error & e)
+          {
+            std::cerr << "Error: " << e.what () << std::endl;
+            object.dropState ();
+          }
+        object.setAsync (false);
+        return;
+      }
     // A copy of the options : the setter clears the object first
     typename std::decay<decltype (object.getOptions ())>::type o = object.getOptions ();
     setLinesOptions (object, o, &a);
@@ -436,6 +459,7 @@ private:
       LonLatBox fieldbox;
       bool fieldboxdone = false;
       bool setupdone = false;
+      bool linesasync = false;    // Line layers read in the background (window, after the first frame)
       int currentFieldRank = 0;
       int currentGeoPointsRank = 0;
       glm::mat4 MVP_R, MVP_L;

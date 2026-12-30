@@ -123,7 +123,7 @@ int main (int argc, char * argv[])
   if (spread > 0)
     {
       FT_Int s = spread;
-      if (FT_Property_Set (lib, "sdf", "spread", &s))
+      if (FT_Property_Set (lib, "sdf", "spread", &s) || FT_Property_Set (lib, "bsdf", "spread", &s))
         die ("cannot set the spread");
     }
   if (FT_New_Face (lib, ttf.c_str (), 0, &face))
@@ -150,8 +150,14 @@ int main (int argc, char * argv[])
       FT_UInt index = FT_Get_Char_Index (face, cp);
       if (index == 0)
         continue;
-      if (FT_Load_Glyph (face, index, FT_LOAD_DEFAULT) || FT_Render_Glyph (face->glyph, spread > 0 ? FT_RENDER_MODE_SDF : FT_RENDER_MODE_NORMAL))
+      if (FT_Load_Glyph (face, index, FT_LOAD_DEFAULT))
+        die ("cannot load a glyph");
+      // Symbol fonts have contours which overlap, and the distances computed from the outline
+      // are wrong there (parts missing or filled) : they are computed from the bitmap instead
+      if (((spread == 0) || all) && FT_Render_Glyph (face->glyph, FT_RENDER_MODE_NORMAL))
         die ("cannot render a glyph");
+      if ((spread > 0) && ((! all) || (face->glyph->bitmap.width > 0)) && FT_Render_Glyph (face->glyph, FT_RENDER_MODE_SDF))
+        die ("cannot render the distance field of a glyph");
       const FT_GlyphSlot slot = face->glyph;
       const FT_Bitmap & bm = slot->bitmap;
       glyph_t g;

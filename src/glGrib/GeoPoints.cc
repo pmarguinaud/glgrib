@@ -312,6 +312,13 @@ std::vector<double> readTimes (const netCDF::NcFile & nc, const std::string & na
 // grid containing the point ; NaN outside the grid or next to a missing value
 std::string stationText (int, float, const std::string &, const OptionsGeoPoints &);
 
+namespace
+{
+std::string symbolTable (const std::string &, int *);
+std::string symbolText (const std::string &, int);
+std::string formatText (const OptionsGeoPoints &, float);
+}
+
 float fieldAt (const Field * field, float lon, float lat)
 {
   const auto & geometry = field->getGeometry ();
@@ -354,7 +361,8 @@ void GeoPoints::setup (const OptionsGeoPoints & o, const std::vector<Field *> & 
 
   netCDF::NcFile nc (opts.path, netCDF::NcFile::read);
 
-  if ((opts.val == "") && (! opts.wind.on) && (! opts.track.on) && (! opts.station.on))
+  if ((opts.val == "") && (! opts.wind.on) && (! opts.track.on) && (! opts.station.on)
+   && (! opts.symbol.on) && (! opts.text.on))
     throw std::runtime_error (std::string ("Missing field value"));
   points = opts.val != "";
 
@@ -410,7 +418,7 @@ void GeoPoints::setup (const OptionsGeoPoints & o, const std::vector<Field *> & 
   std::vector<bool> present (n);
   for (size_t i = 0; i < n; i++)
     present[i] = (val[i] == val[i]) || (opts.wind.on && (wdir[i] == wdir[i]) && (wspeed[i] == wspeed[i]))
-              || opts.station.on;
+              || opts.station.on || ((! points) && (opts.symbol.on || opts.text.on));
 
   // Selected observations
   std::vector<bool> keep (n, true);
@@ -699,6 +707,92 @@ void GeoPoints::setup (const OptionsGeoPoints & o, const std::vector<Field *> & 
         title = "tracks (" + opts.track.by + ")";
     }
 
+  // Symbols and texts at the observations drawn
+  if (opts.symbol.on || opts.text.on)
+    {
+      std::vector<std::string> sym (n), txt (n);
+
+      if (opts.symbol.on)
+        {
+          int code = -1;
+          const std::string table = symbolTable (opts.symbol.name, &code);
+          std::vector<float> x;
+          if (opts.symbol.var != "")
+            {
+              if (code >= 0)
+                throw std::runtime_error ("symbol.var needs a table in symbol.name (" + table + "), not a symbol");
+              x = readNC (nc, opts.symbol.var);
+              if (x.size () != n)
+                throw std::runtime_error ("Size mismatch: " + opts.symbol.var);
+            }
+          else if (code < 0)
+            throw std::runtime_error ("symbol.name " + opts.symbol.name + " needs a code (" + table + "_N) or symbol.var");
+          else if (symbolText (table, code) == "")
+            throw std::runtime_error ("No symbol " + opts.symbol.name);
+          for (size_t i = 0; i < n; i++)
+            if (x.empty ())
+              sym[i] = symbolText (table, code);
+            else if (std::isfinite (x[i]))
+              sym[i] = symbolText (table, static_cast<int> (std::round (x[i])));
+        }
+
+      if (opts.text.on)
+        {
+          if (opts.text.var != "")
+            {
+              const auto type = getVariable (nc, opts.text.var).getType ();
+              if ((type == netCDF::ncString) || (type == netCDF::ncChar))
+                txt = readStrings (nc, opts.text.var);
+              else
+                {
+                  auto x = readNC (nc, opts.text.var);
+                  txt.resize (x.size ());
+                  for (size_t i = 0; i < x.size (); i++)
+                    txt[i] = formatText (opts, x[i]);
+                }
+              if (txt.size () != n)
+                throw std::runtime_error ("Size mismatch: " + opts.text.var);
+            }
+          else if (! opts.text.list.empty ())
+            {
+              if ((opts.text.list.size () != 1) && (opts.text.list.size () != n))
+                throw std::runtime_error ("text.list has " + std::to_string (opts.text.list.size ()) + " texts for "
+                                          + std::to_string (n) + " observations");
+              for (size_t i = 0; i < n; i++)
+                txt[i] = opts.text.list[opts.text.list.size () == 1 ? 0 : i];
+            }
+          else if (points)
+            {
+              for (size_t i = 0; i < n; i++)
+                txt[i] = formatText (opts, val[i]);
+            }
+          else
+            throw std::runtime_error ("text.on needs text.var, text.list or val");
+        }
+
+      std::vector<float> llon, llat, lhgt;
+      std::vector<std::string> lsym, ltxt;
+      for (size_t i = 0; i < n; i++)
+        {
+          if ((! keep[i]) || rejected[i] || (! std::isfinite (lon[i])) || (! std::isfinite (lat[i])))
+            continue;
+          if ((points && (! std::isfinite (val[i]))) || ((! hgt.empty ()) && (! std::isfinite (hgt[i]))))
+            continue;
+          if ((sym[i] == "") && (txt[i] == ""))
+            continue;
+          llon.push_back (lon[i]);
+          llat.push_back (lat[i]);
+          if (! hgt.empty ())
+            lhgt.push_back (hgt[i]);
+          lsym.push_back (sym[i]);
+          ltxt.push_back (txt[i]);
+        }
+      labels.setup (opts, llon, llat, lhgt, lsym, ltxt);
+
+      if (title == "")
+        title = opts.symbol.on ? "symbols (" + opts.symbol.name + ")" : "texts";
+    }
+
   // Station plots : the values written around each station, the cloud cover
   if (opts.station.on)
     {
@@ -875,6 +969,258 @@ std::string weatherCode (int ww)
   return it == automatic.end () ? "" : it->second;
 }
 
+}
+
+namespace
+{
+
+// Tables of the symbols of points (symbol.name) : their names, as in Magics
+const char * const symbolTables[] = {"ww", "CL", "CM", "CH", "N", "a"};
+
+// Table of a symbol, and its code (-1 for a table alone)
+std::string symbolTable (const std::string & name, int * code)
+{
+  const size_t i = name.find ('_');
+  const std::string table = name.substr (0, i);
+  *code = -1;
+  bool ok = false;
+  for (const auto t : symbolTables)
+    ok = ok || (table == t);
+  if (ok && (i != std::string::npos))
+    {
+      const std::string digits = name.substr (i + 1);
+      ok = (digits != "") && (digits.size () <= 3) && (digits.find_first_not_of ("0123456789") == std::string::npos);
+      if (ok)
+        *code = std::stoi (digits);
+    }
+  if (! ok)
+    throw std::runtime_error ("Unknown symbol " + name + " (ww_61, CL_1, CM_1, CH_1, N_4, a_2 ; or a table : ww, CL, CM, CH, N, a)");
+  return table;
+}
+
+// The character of a symbol ; empty when the table has no symbol for this code
+std::string symbolText (const std::string & table, int code)
+{
+  if (table == "ww")
+    return weatherSymbol (code);
+  if (table == "a")
+    return tendencySymbol (code);
+  char32_t cp = 0;
+  if (table == "N")
+    {
+      // Octas ; 9 : sky obscured
+      if ((code >= 0) && (code <= 9))
+        cp = 0xE90A + code;
+    }
+  else if ((code >= 1) && (code <= 9))
+    {
+      if (table == "CL")
+        cp = 0xE933 + (code - 1) + (code >= 8 ? 1 : 0);   // 7 has two variants
+      else if (table == "CM")
+        cp = 0xE93D + (code - 1);
+      else if (table == "CH")
+        cp = 0xE946 + (code - 1);
+    }
+  return cp ? utf8::encode (std::u32string (1, cp)) : std::string ();
+}
+
+// A number written at an observation ; empty when missing
+std::string formatText (const OptionsGeoPoints & opts, float x)
+{
+  if (! std::isfinite (x))
+    return "";
+  x = x * opts.text.scale + opts.text.offset;
+  // The format has one floating point conversion (OptionNumberFormat)
+  const int len = snprintf (nullptr, 0, opts.text.format->c_str (), x);
+  std::vector<char> tmp (len + 1);
+  snprintf (tmp.data (), tmp.size (), opts.text.format->c_str (), x);
+  std::string str = tmp.data ();
+  // Negative value rounded to zero : no sign
+  if ((str.size () > 1) && (str[0] == '-') && (str.find_first_of ("123456789") == std::string::npos))
+    str = str.substr (1);
+  return str;
+}
+
+// More labels than this in the window cannot be read
+const size_t maxLabels = 20000;
+
+}
+
+void GeoLabels::setup (const OptionsGeoPoints & o, const std::vector<float> & lon, const std::vector<float> & lat,
+                       const std::vector<float> & hgt_, const std::vector<std::string> & symbol_,
+                       const std::vector<std::string> & text_)
+{
+  opts = o;
+  hgt = hgt_;
+  symbol = symbol_;
+  text = text_;
+  xyz.resize (lon.size ());
+  for (size_t i = 0; i < lon.size (); i++)
+    xyz[i] = lonlat2xyz (deg2rad * lon[i], deg2rad * lat[i]);
+  chosen.done = false;
+  warned = false;
+  labels.clear ();
+  ready = true;
+}
+
+float GeoLabels::getRadius (const View & view) const
+{
+  if (opts.symbol.on)
+    return 0.5f * opts.symbol.font.bitmap.scale * view.getHeight ();
+  if (opts.val == "")
+    return 0.0f;
+  if (opts.points.size.km > 0.0f)
+    return 0.5f * opts.points.size.km / (6371.229f * view.pixelToDistAtNadir (1));
+  return 5.0f * opts.points.size.value;
+}
+
+void GeoLabels::choose (const View & view) const
+{
+  if (chosen.done && (view.getMVP () == chosen.MVP) && (view.getWidth () == chosen.width) && (view.getHeight () == chosen.height))
+    return;
+
+  const float width = view.getWidth (), height = std::max (view.getHeight (), 1);
+  const float radius = getRadius (view);
+  const bool plane = view.isPlane ();
+
+  // A label may be seen when its observation is just outside of the window
+  const float margin = 4.0f * std::max (opts.symbol.font.bitmap.scale, opts.text.font.bitmap.scale) * height;
+  std::vector<int> index;
+  for (size_t i = 0; i < xyz.size (); i++)
+    {
+      if (! view.isOnVisibleSide (xyz[i]))
+        continue;
+      float x, y;
+      view.getScreenCoordsFromXYZ (&x, &y, xyz[i]);
+      if ((x > -margin) && (y > -margin) && (x < width + margin) && (y < height + margin))
+        index.push_back (i);
+    }
+
+  if (index.size () > maxLabels)
+    {
+      if (! warned)
+        std::cerr << "Warning: " << index.size () << " symbols or texts in the window; the first "
+                  << maxLabels << " are drawn" << std::endl;
+      warned = true;
+      index.resize (maxLabels);
+    }
+
+  const bool same = chosen.done && (index == chosen.index) && (radius == chosen.radius)
+                 && (view.getHeight () == chosen.height) && (plane == chosen.plane);
+
+  chosen.done = true;
+  chosen.MVP = view.getMVP ();
+  chosen.width = view.getWidth ();
+  chosen.height = view.getHeight ();
+  chosen.radius = radius;
+  chosen.plane = plane;
+  chosen.index = index;
+
+  if (same)
+    return;
+
+  labels.clear ();
+
+  auto position = [&] (int i)
+  {
+    return xyz[i] * (((! plane) && (! hgt.empty ())) ? 1.0f + hgt[i] : 1.0f);
+  };
+
+  // Symbols : one string object for each kind, its ink centred on the observation
+  if (opts.symbol.on)
+    {
+      const OptionsFont & f = opts.symbol.font;
+      const float s = f.bitmap.scale;
+      FontPtr font = getGlGribFontPtr (f);
+      std::map<std::string,std::vector<int>> kind;
+      for (int i : index)
+        if (symbol[i] != "")
+          kind[symbol[i]].push_back (i);
+      for (const auto & k : kind)
+        {
+          std::vector<float> X, Y, Z, A (k.second.size (), 0.0f);
+          for (int i : k.second)
+            {
+              const glm::vec3 p = position (i);
+              X.push_back (p.x); Y.push_back (p.y); Z.push_back (p.z);
+            }
+          const Font::glyph_t & g = font->getGlyph (utf8::decode (k.first)[0]);
+          const float cx = s * (0.5f * g.advance - g.bx - 0.5f * g.w);
+          const float cy = s * (0.5f * (1.0f - font->getPosAbove () + font->getPosBelow ()) - g.by - 0.5f * g.h);
+          auto l = std::make_shared<String3D<0,0>> ();
+          l->setup (font, std::vector<std::string> (k.second.size (), k.first), X, Y, Z, A, s, StringTypes::C, cx, cy);
+          l->setForegroundColor (f.color.foreground);
+          l->setBackgroundColor (f.color.background);
+          l->setHalo (f.halo.width);
+          l->setScale (opts.points.scale);
+          labels.push_back (l);
+        }
+    }
+
+  if (opts.text.on)
+    {
+      const OptionsFont & f = opts.text.font;
+      std::vector<std::string> T;
+      std::vector<float> X, Y, Z;
+      for (int i : index)
+        if (text[i] != "")
+          {
+            const glm::vec3 p = position (i);
+            X.push_back (p.x); Y.push_back (p.y); Z.push_back (p.z);
+            T.push_back (text[i]);
+          }
+      if (! T.empty ())
+        {
+          // Beside the point or the symbol, 2 pixels away
+          const float d = (radius + 2.0f) / height;
+          float dx = 0.0f, dy = 0.0f;
+          StringTypes::align_t align = StringTypes::C;
+          if (opts.text.position == "right")
+            { dx = +d; align = StringTypes::W; }
+          else if (opts.text.position == "left")
+            { dx = -d; align = StringTypes::E; }
+          else if (opts.text.position == "top")
+            { dy = +d; align = StringTypes::S; }
+          else if (opts.text.position == "bottom")
+            { dy = -d; align = StringTypes::N; }
+          auto l = std::make_shared<String3D<0,0>> ();
+          l->setup (getGlGribFontPtr (f), T, X, Y, Z, std::vector<float> (T.size (), 0.0f), f.bitmap.scale, align, dx, dy);
+          l->setForegroundColor (f.color.foreground);
+          l->setBackgroundColor (f.color.background);
+          l->setHalo (f.halo.width);
+          l->setCollision (opts.text.collision.on);
+          l->setScale (opts.points.scale);
+          labels.push_back (l);
+        }
+    }
+}
+
+void GeoLabels::render (const View & view) const
+{
+  choose (view);
+
+  // As the grid values (GridValues::render) : always in front on the globe, the far side being
+  // already left out ; on the maps, a label drawn by two passes is kept once, and the labels
+  // are closer than the points, which the shaders put at the same depth
+  GLint func;
+  GLdouble range[2];
+  glGetIntegerv (GL_DEPTH_FUNC, &func);
+  glGetDoublev (GL_DEPTH_RANGE, range);
+  if (view.isPlane ())
+    {
+      glDepthFunc (GL_LESS);
+      glDepthRange (range[0], 0.5 * (range[0] + range[1]));
+    }
+  else
+    {
+      glDepthFunc (GL_ALWAYS);
+    }
+
+  for (const auto & l : labels)
+    l->render (view, OptionsLight ());
+
+  glDepthFunc (func);
+  glDepthRange (range[0], range[1]);
 }
 
 // The text of an element of a station plot
@@ -1658,7 +2004,7 @@ void GeoPoints::render (const View & view, const OptionsLight & light) const
   // Station plots : the stations drawn in this view, before the winds that follow them
   if (stations.isReady ())
     stations.thin (view);
-  if ((! points) || opts.station.on || (opts.track.on && (! opts.track.points.on)))
+  if ((! points) || opts.station.on || opts.symbol.on || (opts.track.on && (! opts.track.points.on)))
     ;
   else if (opts.time.on)
     {
@@ -1672,6 +2018,8 @@ void GeoPoints::render (const View & view, const OptionsLight & light) const
     winds.render (view, light);
   if (stations.isReady ())
     stations.render (view, light);
+  if (labels.isReady ())
+    labels.render (view);
 }
 
 void GeoPoints::update ()

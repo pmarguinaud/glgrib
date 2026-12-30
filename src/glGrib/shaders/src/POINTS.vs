@@ -19,12 +19,14 @@ uniform bool lpointZoo = false;
 uniform float ratio = 1.0f;
 
 out float pointVal;
-out vec3 centerVec;
-flat out float pointRad;
+out vec2 pointXY;       // Position in the point : -1 to +1
 out vec3 lightNormal;   // Normal to the sphere at the point, for the light
 
 void main()
 {
+
+  vec3 centerVec;
+  float pointRad;
 
   pointVal = aPos.z;
 
@@ -38,6 +40,8 @@ void main()
     pos2 = vec2 (+1.0f, +1.0f);
   else if (gl_VertexID == 3)
     pos2 = vec2 (-1.0f, +1.0f);
+
+  pointXY = pos2;
   
   float lon = aPos.x;
   float lat = aPos.y;

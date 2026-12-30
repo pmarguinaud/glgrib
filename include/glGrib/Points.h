@@ -51,6 +51,7 @@ private:
     float min, max;
     OptionsPoints opts;
     int len;
+    int shape = 0;                        // Rank in the list of shapes
     OpenGLBufferPtr<float> llsbuffer;
     OpenGLBufferPtr<float> hgtbuffer;     // Heights, or nothing
     glGrib::Palette p;

@@ -3,6 +3,8 @@
 #include "glGrib/Bitmap.h"
 
 #include <iostream>
+#include <stdexcept>
+#include <string>
 #include <algorithm>
 #include <limits>
 #include <cmath>
@@ -45,6 +47,14 @@ void Points::setup
    const std::vector<float> & hgt)
 {
   d.opts = o;
+
+  // Shapes, in the order of the shader POINTS.fs
+  static const std::vector<std::string> shapes =
+    {"square", "circle", "triangle", "triangle_down", "diamond", "star", "hexagram", "plus", "cross", "asterisk"};
+  const auto it = std::find (shapes.begin (), shapes.end (), d.opts.shape.name);
+  if (it == shapes.end ())
+    throw std::runtime_error ("Unknown point shape " + d.opts.shape.name);
+  d.shape = it - shapes.begin ();
 
   // Keep only the points whose coordinates and value are valid (missing values are NaN)
   std::vector<int> keep;
@@ -153,6 +163,12 @@ void Points::render (const View & view, const OptionsLight & light, const int of
   program->set ("pointKm", d.opts.size.km);
 
   program->set ("lpointSiz", d.opts.size.variable.on ? 1 : 0);
+
+  program->set ("shape", d.shape);
+  program->set ("fill", d.opts.shape.fill.on);
+  program->set ("outline", d.opts.shape.outline.on);
+  program->set ("outlineWidth", d.opts.shape.outline.width);
+  program->set ("outlineColor", d.opts.shape.outline.color);
 
   if (d.opts.palette.name != "none")
     {

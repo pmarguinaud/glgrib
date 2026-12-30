@@ -1,4 +1,5 @@
 #include "glGrib/Scene.h"
+#include "glGrib/Units.h"
 #include "glGrib/Trigonometry.h"
 #include "glGrib/OpenGL.h"
 #include "glGrib/Clear.h"
@@ -725,6 +726,7 @@ void Scene::setInterpolationRange (OptionsField * o)
           FieldMetadata meta;
           BufferPtr<float> data;
           ld.load (&data, path, o->geometry, &meta, o->missing);
+          UnitConversion (o->units, meta, o->diff.on).apply (&meta);
           min = std::min (min, meta.valmin);
           max = std::max (max, meta.valmax);
         }

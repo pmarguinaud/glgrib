@@ -215,6 +215,23 @@
     --view.fov 10.3 --view.projection POLAR_NORTH --grid.on --grid.color 
     black --grid.resolution 18 
 ```
+## Wind speed in knots, colours and barbs, lat/lon -- windunits
+![](samples/windunits/TEST_0000.png)
+
+```
+    --field[0]-{ --type VECTOR --path 
+    share/glgrib/testdata/wind+temp/glob025/S032WIND.U.PHYS.grb 
+    share/glgrib/testdata/wind+temp/glob025/S032WIND.V.PHYS.grb 
+    --user_pref.off --units.name kt --palette.name BuPu --palette.min 0 
+    --palette.max 120 --vector-{ --arrow.off --barb.on --barb.color black 
+    --barb.step 10 --barb.pennant.step 50 --barb.circle.level 2.5 
+    --density 25 --scale 0.8 }- }- --view.projection LATLON --view.fov 6 
+    --landscape.on --landscape.path  --landscape.color white 
+    --landscape.scale 0.99 --coast.on --coast.lines.color gray 
+    --colorbar.on --colorbar.format %g --colorbar.font.color.foreground 
+    black --view.lon 10 --view.lat 50 --render.width 1200 --render.height 
+    800 
+```
 ## Wind barbs, shafts dashed up to the barbs, circles at the origin -- windbarbdash
 ![](samples/windbarbdash/TEST_0000.png)
 

@@ -242,7 +242,8 @@ void FieldContour::setup (const Field::Privatizer, Loader * ld, const OptionsFie
 
   FieldMetadata meta1;
   BufferPtr<float> data;
-  ld->load (&data, Loader::Request (opts.path, opts.slot).setDiff (opts.diff.on).setMissing (opts.missing),
+  ld->load (&data, Loader::Request (opts.path, opts.slot).setDiff (opts.diff.on).setMissing (opts.missing)
+            .setUnits (opts.units),
             opts.geometry, &meta1);
   meta.push_back (meta1);
 

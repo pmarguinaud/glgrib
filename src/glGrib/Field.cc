@@ -2,6 +2,7 @@
 #include "glGrib/Trigonometry.h"
 #include "glGrib/Program.h"
 #include "glGrib/Palette.h"
+#include "glGrib/Units.h"
 #include "glGrib/Shell.h"
 
 #include "glGrib/FieldScalar.h"
@@ -195,6 +196,8 @@ void glGrib::Field::getUserPref (glGrib::OptionsField * opts, glGrib::Loader * l
 
   ld->load (nullptr, glGrib::Loader::Request (opts_sql.path, slot).setComponent (0, mult), opts->geometry, &meta);
 
+  const glGrib::UnitConversion units (opts->units, meta, opts->diff.on);
+
   glGrib::SQLite db (glGrib::Resolve ("glGrib.db"));
   
   std::string options;
@@ -225,12 +228,35 @@ void glGrib::Field::getUserPref (glGrib::OptionsField * opts, glGrib::Loader * l
       if (st.fetchRow (&options))
         goto found;
     }
-  
+
   return;
 
 found:
   // Only the palette is applied (decision X1) : the other options of old entries are ignored
   opts_sql.parseUnseen (options.c_str ());
+
+  // The values of the preferences are in the units of the file
+  if (! units.identity ())
+    {
+      auto & p = opts_sql.palette;
+      auto read = [&] (const std::string & name)
+      {
+        return (options.find (name + " ") != std::string::npos) && (opts->seen.count (name) == 0);
+      };
+      if (read ("--palette.min") && (! glGrib::Palette::isDefaultMin (p.min)))
+        p.min = units.apply (p.min);
+      if (read ("--palette.max") && (! glGrib::Palette::isDefaultMax (p.max)))
+        p.max = units.apply (p.max);
+      if (read ("--palette.values"))
+        for (auto & v : p.values)
+          v = units.apply (v);
+      // Figures of the colour bar : in the units asked
+      if (read ("--palette.scale"))
+        p.scale = 1.0f;
+      if (read ("--palette.offset"))
+        p.offset = 0.0f;
+    }
+
   opts->palette = opts_sql.palette;
 }
 
@@ -245,16 +271,21 @@ glGrib::Field * glGrib::Field::create (const glGrib::OptionsField & opts, glGrib
     {
 
       glGrib::OptionsField opts1 = opts;
+
+      std::string type = opts1.type;
+
+      std::transform (type.begin (), type.end (), type.begin (), ::toupper);
+
+      // The particles move with the speeds of the file
+      const bool units = ((opts.units.name != "") && (opts.units.name != "file")) || (opts.units.scale != 1.0f) || (opts.units.offset != 0.0f);
+      if (type == "PARTICLE")
+        opts1.units = glGrib::OptionsUnits ();
      
       // No preferences for a difference : they are those of the parameter, not of a difference
       if (opts.user_pref.on && (! opts.diff.on))
         getUserPref (&opts1, ld, opts.slot);
      
      
-      std::string type = opts1.type;
-     
-      std::transform (type.begin (), type.end (), type.begin (), ::toupper);
-
       // Shared options that some types do not support (decision FP10) : a warning, not an
       // error, so that one set of options can be applied to several types
       struct unsupported_t
@@ -270,6 +301,7 @@ glGrib::Field * glGrib::Field::create (const glGrib::OptionsField & opts, glGrib
         {"hilo.on",            opts1.hilo.on,            {"VERTICAL"}},
         {"values.on",          opts1.values.on,          {"VERTICAL"}},
         {"diff.on",            opts1.diff.on,            {"VERTICAL"}},
+        {"units",              units,                         {"PARTICLE"}},
       };
 
       for (const auto & u : unsupported)
@@ -333,6 +365,24 @@ void glGrib::Field::saveOptions () const
   // The palette only (decision X1), into the database of the user
   glGrib::OptionsField opts1, opts2;
   opts1.palette = opts.palette;
+
+  // Values in the units of the file ; the figures of the colour bar do not change
+  if ((! meta.empty ()) && ((meta[0].unitsScale != 1.0) || (meta[0].unitsOffset != 0.0)))
+    {
+      glGrib::UnitConversion units;
+      units.scale = meta[0].unitsScale;
+      units.offset = meta[0].unitsOffset;
+      auto & p = opts1.palette;
+      if (! glGrib::Palette::isDefaultMin (p.min))
+        p.min = units.revert (p.min);
+      if (! glGrib::Palette::isDefaultMax (p.max))
+        p.max = units.revert (p.max);
+      for (auto & v : p.values)
+        v = units.revert (v);
+      p.offset = p.offset + p.scale * units.offset;
+      p.scale = p.scale * units.scale;
+    }
+
   const std::string options = opts1.asOption (opts2);
 
   const std::string dir = glGrib::userDir ();

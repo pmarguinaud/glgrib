@@ -61,7 +61,7 @@ Levels come from `contour.levels`, or `contour.number` levels between `contour.m
 (`contour.widths`), dash pattern (`contour.patterns`, one string per level: the characters equal
 to the first one are drawn, the others are gaps, for instance `XX-` or `X--X`) and dash length
 (`contour.lengths`, in pixels). `contour.labels.on` writes the value along the lines longer than
-`contour.labels.distmin` degrees, with `contour.labels.format` (`%12.2f` by default) and the font
+`contour.labels.distmin` degrees, with `contour.labels.format` (`%12.2f` by default), in the units of the field (see [Units](#units)), and the font
 options of chapter 6. The colour of a line is that of its level in the palette; a single colour
 (`--field[0].palette.colors black`) draws all lines in black.
 
@@ -204,6 +204,40 @@ Points equal to the missing value of the GRIB message are missing; `--field[N].m
 background shows through), do not count in the range of the palette, and are skipped by
 contours, isofill, arrows and stream lines. A point missing in either input of a difference or
 an interpolation is missing in the result.
+
+## Units
+
+By default, values are in the units of the file (`m**2 s**-2` for the geopotential, `K` for the
+temperature). `--field[N].units.name` converts them when the field is read: everything then uses the
+new units, both what glgrib writes (contour labels, colour bar, highs and lows, grid values, value
+under the cursor) and what is given (`contour.levels`, `isofill.levels`, `palette.min`,
+`palette.max`, `palette.values`, steps of the wind barbs).
+
+```bash
+glgrib --field[0].path z500.grb --field[0].type CONTOUR --field[0].units.name dam \
+  --field[0].contour.levels 540 548 556 564 --field[0].contour.labels.on \
+  --field[0].contour.labels.format %.0f
+```
+
+| Option | Meaning |
+|---|---|
+| `units.name` | `K` `degC` `degF`; `Pa` `hPa` `kPa`; `m` `dam` `km` `cm` `mm` `ft` `m2/s2`; `m/s` `km/h` `kt` `mph`; `mm/s` `mm/h` `mm/day`; `kg/kg` `g/kg`; `1` `%`; `1/s` `1e-5/s`; `K m2/kg/s` `PVU`; `auto`; `file` |
+| `units.scale`, `units.offset` | other conversions: value = scale × value of the file + offset; `units.name` is then only a name |
+
+- `auto` takes the usual units of the parameter: °C for temperatures, hPa for pressures, dam for the
+  geopotential and its height, mm for precipitation and snow, g/kg, 10⁻⁵ s⁻¹ and PVU. Other fields
+  are left in the units of the file (winds too).
+- A geopotential (`m**2 s**-2`) is divided by 9.80665 to give a height. Other quantities in
+  `m**2 s**-2` (CAPE) are converted in the same way if a length is asked: do not ask for it.
+- A conversion which has no meaning (a geopotential in °C) is an error.
+- The palettes of the preferences by parameter are converted, and the palette saved by Ctrl-S is
+  written in the units of the file.
+- A difference of two fields has no offset: 1 K is 1 °C.
+- `missing.value` stays in the units of the file, and the relief does not depend on the units.
+- For wind types the components are converted, without offset; `vector.color.units` gives the units of
+  the field which colours the arrows. Particles ignore the option.
+- `palette.scale`, `palette.offset`, `values.scale` and `values.offset` still apply, to the figures of
+  the colour bar and to the grid values only, after this conversion.
 
 ## High and low labels
 

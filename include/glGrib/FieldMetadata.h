@@ -20,7 +20,9 @@ public:
   long int uvRelativeToGrid = 1; // Wind components relative to the grid (1) or to the Earth (0)
   std::string typeOfLevel = ""; // GRIB key typeOfLevel (isobaricInhPa, heightAboveGround, ...)
   double level = 0;              // GRIB key level, in the unit of typeOfLevel
-  std::string units = "";        // GRIB key units
+  std::string units = "";        // GRIB key units, or units of the options (units.name)
+  std::string fileUnits = "";    // GRIB key units
+  double unitsScale = 1.0, unitsOffset = 0.0; // Conversion of the values : file * scale + offset
   std::vector<double> pv;        // GRIB key pv : coefficients A (Pa), then B of the half levels (hybrid levels)
   // Computed at each call : a cached name would be carried along by copies
   const std::string getName () const 
@@ -36,25 +38,31 @@ public:
 };
 
 
-// Factor converting a height field to metres : geopotential / g, metres otherwise (GP11)
+// Geopotential in the file
+inline bool isGeopotential (const FieldMetadata & meta)
+{
+  return (meta.fileUnits == "m**2 s**-2") || (meta.CLNOMA.find ("GEOPOTENTIEL") != std::string::npos);
+}
+
+// Factor converting a height field to metres : geopotential / g, metres otherwise (GP11) ; the
+// conversion of the units of the field (units.name) is undone
 inline float heightToMetre (const FieldMetadata & meta)
 {
-  if ((meta.units == "m**2 s**-2") || (meta.CLNOMA.find ("GEOPOTENTIEL") != std::string::npos))
-    return 1.0f / 9.80665f;
-  return 1.0f;
+  const float f = isGeopotential (meta) ? 1.0f / 9.80665f : 1.0f;
+  return meta.unitsScale == 1.0 ? f : static_cast<float> (f / meta.unitsScale);
 }
 
 // A height above sea level : metres (m, gpm) or geopotential
 inline bool isHeightAboveSeaLevel (const FieldMetadata & meta)
 {
-  return (meta.units == "m") || (meta.units == "gpm") || (heightToMetre (meta) != 1.0f);
+  return (meta.fileUnits == "m") || (meta.fileUnits == "gpm") || isGeopotential (meta);
 }
 
 // Q9 : value of a height field drawn at radius 1 : sea level (0) for a height in metres
 // or geopotential, the minimum of the field otherwise (heights scaled from their minimum)
 inline float heightBase (const FieldMetadata & meta)
 {
-  return isHeightAboveSeaLevel (meta) ? 0.0f : meta.valmin;
+  return isHeightAboveSeaLevel (meta) ? static_cast<float> (meta.unitsOffset) : meta.valmin;
 }
 
 // Q10 : a height field neither in metres nor geopotential is taken as metres above its

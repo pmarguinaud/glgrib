@@ -1,4 +1,5 @@
 #include "glGrib/Loader.h"
+#include "glGrib/Units.h"
 #include "glGrib/Trigonometry.h"
 #include "glGrib/Geometry.h"
 #include "glGrib/Palette.h"
@@ -99,6 +100,34 @@ float missingAbove (float valmin, float valmax)
 
 void Loader::load (BufferPtr<float> * ptr, const Request & req, const OptionsGeometry & opts_geom,
                    FieldMetadata * meta)
+{
+  loadFile (ptr, req, opts_geom, meta);
+
+  const UnitConversion u (req.units, *meta, req.diff);
+
+  if ((req.ncomp == 2) && (u.offset != 0.0))
+    throw std::runtime_error ("The units of a wind cannot have an offset");
+
+  u.apply (meta);
+
+  if (u.identity () || (ptr == nullptr))
+    return;
+
+  // The values are those of this request only : they are converted in place. The missing value
+  // is chosen again, outside of the new range
+  BufferPtr<float> & val = *ptr;
+  const float valmis1 = meta->valmis, valmis2 = missingAbove (meta->valmin, meta->valmax);
+  const size_t size = val->size ();
+
+#pragma omp parallel for
+  for (size_t i = 0; i < size; i++)
+    val[i] = val[i] == valmis1 ? valmis2 : u.apply (val[i]);
+
+  meta->valmis = valmis2;
+}
+
+void Loader::loadFile (BufferPtr<float> * ptr, const Request & req, const OptionsGeometry & opts_geom,
+                       FieldMetadata * meta)
 {
   const std::vector<OptionFieldRef> & file = req.path;
   const float fslot = req.slot;
@@ -357,6 +386,8 @@ void Loader::load (BufferPtr<float> * ptr, const OptionFieldRef & file,
   if (codes_is_defined (h, "level"))
     codes_get_double (h, "level", &meta->level);
   meta->units = "";
+  meta->unitsScale = 1.0;
+  meta->unitsOffset = 0.0;
   if (codes_is_defined (h, "units"))
     {
       char units[128];
@@ -391,6 +422,8 @@ void Loader::load (BufferPtr<float> * ptr, const OptionFieldRef & file,
   CODES_GET (parameterCategory);
   CODES_GET (parameterNumber);
 #undef CODES_GET
+
+  meta->fileUnits = meta->units;
 
   meta->paramId = 0;
   if (codes_is_defined (h, "paramId"))

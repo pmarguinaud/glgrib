@@ -162,6 +162,8 @@ public:
   bool useColorBar () const { return usePointsPalette () || (winds.isReady () && winds.usePalette ()); }
   // Palette of the colour bar : that of the points, or that of the winds drawn without points
   const Palette & getColorBarPalette () const { return usePointsPalette () ? getPalette () : winds.getPalette (); }
+  // Values with the colours of this palette, or nothing for the winds
+  BufferPtr<float> getColorBarValues () const { return usePointsPalette () ? getPointValues () : BufferPtr<float> (); }
   // Name, units, channel and level of the values
   const std::string & getTitle () const { return title; }
   // Picking : the observation drawn nearest to a position on the screen (pixels), within

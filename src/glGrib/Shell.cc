@@ -369,6 +369,10 @@ void Shell::do_set (const std::vector<std::string> & args, Render * gwindow)
   add ("--scene.center"         , [&opts,&scene] () { scene.setSceneOptions          (opts.scene              ); });
   add ("--shell.prompt.on"      , [&opts,this  ] () { this->opts.prompt.on = opts.shell.prompt.on;           });
 
+  for (size_t j = 0; j < opts.legend.size (); j++)
+    add ("--legend[" + std::to_string (j) + "]", 
+         [&opts,&scene,j] () { scene.setLegendOptions (j, opts.legend[j]); });
+
   for (size_t j = 0; j < opts.lines.size (); j++)
     add ("--lines[" + std::to_string (j) + "]", 
          [&opts,&scene,j] () { scene.setUserLinesOptions (j, opts.lines[j]); });

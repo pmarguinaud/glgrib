@@ -119,23 +119,9 @@ public:
     d.currentFieldRank = -1;
   }
 
-  const glGrib::Field * getFieldColorbar () const
-  {
-    const glGrib::Field * fld = getCurrentField ();
-    if ((fld != nullptr) && (d.colorbar.isReady ()))
-      if (fld->useColorBar ())
-        return fld;
-    return nullptr;
-  }
-
-  const glGrib::GeoPoints * getGeoPointsColorbar () const
-  {
-    const glGrib::GeoPoints * points = getCurrentGeoPoints ();
-    if ((points != nullptr) && (d.colorbar.isReady ()))
-      if (points->useColorBar ())
-        return points;
-    return nullptr;
-  }
+  // Field or observations of a colour bar : those of its options, or the selected ones ; false if
+  // there is nothing to show
+  bool getColorbarSource (const OptionsColorbar &, Colorbar::source_t *) const;
 
   void setViewport (int, int);
 
@@ -295,6 +281,7 @@ public:
   void setGridColorOptions (const OptionColor &);
   void setGridScaleOptions (float);
   void setColorBarOptions (const OptionsColorbar &);
+  void setLegendOptions (int, const OptionsColorbar &);
   void setTextOptions (const OptionsText &);
   void setDateOptions (const OptionsDate &);
   void setLightOptions (const OptionsLight &);
@@ -451,6 +438,7 @@ private:
     private:
       Image image;
       Colorbar colorbar;
+      std::array<Colorbar,10> legend;
       Mapscale mapscale;
       ArrowKey arrowkey;
       String2D<0,1> strmess;

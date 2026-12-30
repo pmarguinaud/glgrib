@@ -182,10 +182,15 @@ void Scene::render () const
 
   render (&d.image);
 
-  if (getFieldColorbar ())
-    render (&d.colorbar);
-  else if (getGeoPointsColorbar ()) 
-    render (&d.colorbar);
+  auto renderColorbar = [this] (const Colorbar & c)
+  {
+    Colorbar::source_t source;
+    if (c.isReady () && getColorbarSource (c.getOptions (), &source))
+      render (&c);
+  };
+  renderColorbar (d.colorbar);
+  for (const auto & c : d.legend)
+    renderColorbar (c);
 
   render (&d.mapscale);
 
@@ -512,14 +517,68 @@ void Scene::updateTitle ()
     }
 }
 
+bool Scene::getColorbarSource (const OptionsColorbar & o, Colorbar::source_t * source) const
+{
+  const bool selected = (o.field_rank < 0) && (o.geopoints_rank < 0);
+  const Field * fld = nullptr;
+  const GeoPoints * points = nullptr;
+
+  if (selected)
+    {
+      fld = getCurrentField ();
+      points = getCurrentGeoPoints ();
+    }
+  else if (o.geopoints_rank >= 0)
+    {
+      if (o.geopoints_rank < static_cast<int> (geopointslist.size ()))
+        points = geopointslist[o.geopoints_rank];
+    }
+  else if (o.field_rank < static_cast<int> (fieldlist.size ()))
+    {
+      fld = fieldlist[o.field_rank];
+    }
+
+  source->ratio = static_cast<float> (d.view.getWidth ()) / static_cast<float> (d.view.getHeight ());
+
+  if ((fld != nullptr) && fld->useColorBar () && (selected || (fld->isReady () && fld->visible ())))
+    {
+      source->palette = &fld->getPalette ();
+      source->classes = fld->getFillClasses ();
+      if (o.histogram.on && (fld->getValues ().size () > 0))
+        source->values = fld->getValues ()[0];
+      if (fld->getMeta ().size () > 0)
+        {
+          const FieldMetadata & meta = fld->getMeta ()[0];
+          source->valmis = meta.valmis;
+          source->title = meta.getName ();
+          source->units = meta.units;
+        }
+      return true;
+    }
+
+  if ((points != nullptr) && points->useColorBar () && (selected || (points->isReady () && points->visible ())))
+    {
+      source->palette = &points->getColorBarPalette ();
+      if (o.histogram.on)
+        source->values = points->getColorBarValues ();
+      source->title = points->getTitle ();
+      return true;
+    }
+
+  return false;
+}
+
 void Scene::updateColorbar ()
 {
-  const Field * fld = getFieldColorbar ();
-  const GeoPoints * points = getGeoPointsColorbar ();
-  if (fld)
-    d.colorbar.update (fld->getPalette (), fld->getFillClasses ());
-  else if (points)
-    d.colorbar.update (points->getColorBarPalette ());
+  auto update = [this] (Colorbar & c)
+  {
+    Colorbar::source_t source;
+    if (c.isReady () && getColorbarSource (c.getOptions (), &source))
+      c.update (source);
+  };
+  update (d.colorbar);
+  for (auto & c : d.legend)
+    update (c);
 }
 
 void Scene::updateArrowKey ()
@@ -690,6 +749,8 @@ void Scene::setup (const Options & o)
   setMapScaleOptions (d.opts.mapscale);
   setArrowKeyOptions (d.opts.arrowkey);
   setColorBarOptions (d.opts.colorbar);
+  for (size_t i = 0; i < d.legend.size (); i++)
+    setLegendOptions (i, d.opts.legend[i]);
 
   d.currentFieldRank = d.opts.scene.select.field_rank;
 
@@ -1146,6 +1207,17 @@ bool Scene::hasLinesDone () const
     if (l->hasReadDone ())
       return true;
   return false;
+}
+
+void Scene::setLegendOptions (int j, const OptionsColorbar & o)
+{
+  d.opts.legend[j] = o;
+  glGrib::clear (d.legend[j]);
+  if (o.on)
+    {
+      d.legend[j].setup (o);
+      updateColorbar ();
+    }
 }
 
 void Scene::setColorBarOptions (const OptionsColorbar & o)

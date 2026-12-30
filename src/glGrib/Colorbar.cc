@@ -131,16 +131,36 @@ void Colorbar::updateLinear (const float min, const float max,
     }
 }
 
-void Colorbar::update (const Palette & p) 
+void Colorbar::updateClasses (std::vector<float> & x, std::vector <float> & y,
+                              std::vector<std::string> & str)
+{
+  // Boxes of equal heights; each level is written at the limit of two boxes
+  const std::vector<float> & levels = d.classes.levels;
+  const size_t n = levels.size ();
+
+  createLabels (x, y, str, levels, false);
+
+  for (size_t i = 0; i < n; i++)
+    y[i] = d.opts.position.ymin + (d.opts.position.ymax - d.opts.position.ymin) 
+         * static_cast<float> (i + 1) / (n + 1);
+
+  d.colorbuffer = OpenGLBufferPtr<glm::vec4> (d.classes.colors.size (), d.classes.colors.data ());
+  d.patternbuffer = OpenGLBufferPtr<glm::vec4> (d.classes.patterns.size (), d.classes.patterns.data ());
+}
+
+void Colorbar::update (const Palette & p, const FillClasses * c) 
 {
 
   if (! isReady ())
     return;
 
-  if (p == d.palette)
+  const FillClasses classes = c ? *c : FillClasses ();
+
+  if ((p == d.palette) && (classes == d.classes))
     return;
 
   d.palette = p;
+  d.classes = classes;
 
   d.rank2rgba.resize (256);
 
@@ -153,7 +173,9 @@ void Colorbar::update (const Palette & p)
   std::vector<std::string> str;
   std::vector<float> x, y;
   
-  if (! d.palette.isLinear ())
+  if (! d.classes.empty ())
+    updateClasses (x, y, str);
+  else if (! d.palette.isLinear ())
     updateNonLinear (min, max, x, y, str);
   else
     updateLinear (min, max, x, y, str);
@@ -182,6 +204,15 @@ void Colorbar::render (const glm::mat4 & MVP) const
 
   program->set ("MVP", MVP);
   program->set ("rank2rgba", d.rank2rgba);
+  program->set ("nclass", static_cast<int> (d.classes.patterns.size ()));
+  if (! d.classes.empty ())
+    {
+#include "shaders/include/isofill/buffer_index.h"
+      program->set ("patternBackground", d.classes.background);
+      program->set ("background", d.opts.background);
+      d.colorbuffer->bind (GL_SHADER_STORAGE_BUFFER, isofill_colors_idx);
+      d.patternbuffer->bind (GL_SHADER_STORAGE_BUFFER, isofill_patterns_idx);
+    }
   program->set ("xmin", d.opts.position.xmin);
   program->set ("xmax", d.opts.position.xmax);
   program->set ("ymin", d.opts.position.ymin);

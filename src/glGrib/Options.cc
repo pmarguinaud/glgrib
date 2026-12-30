@@ -847,6 +847,8 @@ const std::string OptionsParser::getPOD
   std::string pod;
 
   pod = R"POD(
+=encoding UTF-8
+
 =head1 NAME
 
 glgrib - Display GRIB edition fields using OpenGL

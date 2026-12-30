@@ -132,6 +132,12 @@ Groups: [`--field`](#field), [`--view`](#view), [`--render`](#render), [`--scene
 | `--field[0].isofill.min` | FLOAT | `unset` | Min level |
 | `--field[0].isofill.max` | FLOAT | `unset` | Max level |
 | `--field[0].isofill.smooth.on` | BOOLEAN | `TRUE` | Blend the edges of the bands over one pixel |
+| `--field[0].isofill.pattern.on` | BOOLEAN | `FALSE` | Fill the classes with patterns (hatches or dots) instead of plain colours |
+| `--field[0].isofill.pattern.names` | STRING-LIST |  | Pattern of each class from the lowest values ; repeated when there are more classes (default : the six hatches). Values: none solid horizontal vertical grid diagonal_up diagonal_down cross dots |
+| `--field[0].isofill.pattern.spacing` | FLOAT-LIST | `10` | Distance between the lines or dots (pixels) ; one per class or repeated |
+| `--field[0].isofill.pattern.width` | FLOAT-LIST | `1` | Width of the lines (pixels) ; one per class or repeated |
+| `--field[0].isofill.pattern.size` | FLOAT-LIST | `3` | Diameter of the dots (pixels) ; one per class or repeated |
+| `--field[0].isofill.pattern.background` | COLOR | `#00000000` | Colour between the lines or dots |
 | `--field[0].stream.width` | FLOAT | `0` | Stream lines width |
 | `--field[0].stream.density` | FLOAT | `1` | Stream lines density |
 | `--field[0].stream.motion.on` | BOOLEAN | `FALSE` | Enable stream lines motion |
@@ -352,6 +358,7 @@ Groups: [`--field`](#field), [`--view`](#view), [`--render`](#render), [`--scene
 | `--colorbar.frame.on` | BOOLEAN | `FALSE` | Draw a frame around the colorbar |
 | `--colorbar.frame.color` | COLOR | `#ffffffff` | Colorbar frame color |
 | `--colorbar.frame.width` | FLOAT | `0.002` | Colorbar frame width (fraction of the window height) |
+| `--colorbar.background` | COLOR | `#ffffffff` | Colour under the patterns of an ISOFILL field (isofill.pattern.on) |
 | `--colorbar.position.xmin` | FLOAT | `0.08` | Colorbar xmin |
 | `--colorbar.position.xmax` | FLOAT | `0.18` | Colorbar xmax |
 | `--colorbar.position.ymin` | FLOAT | `0.05` | Colorbar ymin |

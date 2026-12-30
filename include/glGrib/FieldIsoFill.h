@@ -1,6 +1,7 @@
 #pragma once
 
 #include "glGrib/Field.h"
+#include "glGrib/FillClasses.h"
 
 namespace glGrib
 {
@@ -18,6 +19,7 @@ public:
   void render (const View &, const OptionsLight &) const override;
   void setupVertexAttributes () const;
   bool useColorBar () const override { return true; }
+  const FillClasses * getFillClasses () const override { return d.classes.empty () ? nullptr : &d.classes; }
   int getSlotMax () const override
   {
     return (int)opts.path.size ();
@@ -38,6 +40,9 @@ private:
     OpenGLBufferPtr<float> valuebuffer;
     OpenGLBufferPtr<float> levelbuffer;
     OpenGLBufferPtr<glm::vec4> bandcolorbuffer;
+    // Patterns of the bands (isofill.pattern.on, otherwise empty)
+    FillClasses classes;
+    OpenGLBufferPtr<glm::vec4> bandpatternbuffer;
     int nlevels = 0;
     float valmis = 0.0f;
   };

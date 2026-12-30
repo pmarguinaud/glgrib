@@ -67,7 +67,8 @@ default). The labels show `value × palette.scale + palette.offset`: `--field[0]
 For classes, the bar shows one band per class, with heights that follow the values; with
 `palette.linear.on`, all classes get the same height, which is easier to read when the classes
 are uneven (last two panels above). `colorbar.position.*` places the bar (fractions of the window),
-`colorbar.frame.on` draws a frame under it, and `colorbar.font.*` sets the font of the labels
+`colorbar.frame.on` draws a frame under it (for an isofill field with patterns, the bar shows the
+bands: chapter 2), and `colorbar.font.*` sets the font of the labels
 (chapter 6).
 
 ## See also

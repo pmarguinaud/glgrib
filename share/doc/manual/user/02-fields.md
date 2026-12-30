@@ -72,6 +72,30 @@ Bands between `isofill.levels` (or `isofill.number` levels between `isofill.min`
 blends the edges over one pixel. Unlike a scalar field drawn with a palette of classes, the
 edges of the bands are computed exactly on the triangles (algorithms, chapter 3).
 
+`isofill.pattern.on` fills the bands with hatches or dots, in the colour of the band, instead
+of plain colours: to show a second field above a coloured one, or for black and white prints.
+
+```sh
+glgrib --field[0].path t.grb --field[0].palette.name cold_hot \
+       --field[1].path rh.grb --field[1].type ISOFILL --field[1].scale 1.002 \
+       --field[1].isofill.levels 80 95 --field[1].palette.colors black \
+       --field[1].isofill.pattern-{ --on --names none diagonal_up dots --spacing 10 10 6 }-
+```
+
+- `isofill.pattern.names`: one pattern per band, from the lowest values (*n* levels make
+  *n* + 1 bands), among `none`, `solid`, `horizontal`, `vertical`, `grid`, `diagonal_up`,
+  `diagonal_down`, `cross` and `dots`. Without names, the bands take the six hatches in turn.
+- `isofill.pattern.spacing` (between lines or dots), `.width` (of the lines) and `.size`
+  (diameter of the dots) are in pixels, one per band. For all these lists, a list shorter than
+  the number of bands is repeated.
+- `isofill.pattern.background`: colour between the lines or dots, transparent by default.
+
+The patterns are fixed to the window: their spacing does not depend on the projection or on the
+zoom, and they stay in place when the globe turns. Sizes in pixels do not follow
+`--render.width`: a larger picture needs larger values. The colour bar shows one box per band,
+with its pattern, over `colorbar.background` (white); each level is written at the limit of two
+boxes.
+
 ### Vectors
 
 `path` holds the u and v components, in pairs (`u0 v0 u1 v1 ...` for several slots). The norm is

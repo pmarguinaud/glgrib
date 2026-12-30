@@ -125,6 +125,14 @@ void FieldIsoFill::setupFragment (const BufferPtr<float> & data, const FieldMeta
       colors[i] = glm::vec4 (c.r / 255.0f, c.g / 255.0f, c.b / 255.0f, c.a / 255.0f);
     }
 
+  if (opts.isofill.pattern.on)
+    {
+      d.classes.levels = levels;
+      d.classes.colors = colors;
+      d.classes.setPatterns (opts.isofill.pattern, colors.size ());
+      d.bandpatternbuffer = OpenGLBufferPtr<glm::vec4> (d.classes.patterns.size (), d.classes.patterns.data ());
+    }
+
   // Buffers must not be empty
   if (n == 0)
     levels.push_back (0.0f);
@@ -150,7 +158,14 @@ void FieldIsoFill::renderFragment (const View & view, const OptionsLight & light
   program->set ("valmis", d.valmis);
   program->set ("nlevels", d.nlevels);
   program->set ("smoothed", opts.isofill.smooth.on);
+  program->set ("patterned", ! d.classes.empty ());
   program->set (light);
+
+  if (! d.classes.empty ())
+    {
+      program->set ("patternBackground", d.classes.background);
+      d.bandpatternbuffer->bind (GL_SHADER_STORAGE_BUFFER, isofill_patterns_idx);
+    }
 
   d.levelbuffer->bind (GL_SHADER_STORAGE_BUFFER, isofill_levels_idx);
   d.bandcolorbuffer->bind (GL_SHADER_STORAGE_BUFFER, isofill_colors_idx);

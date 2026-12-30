@@ -137,7 +137,7 @@ void glCheckVersion (const OptionsRender & opts)
                             + ((profile & GL_CONTEXT_CORE_PROFILE_BIT) ? "" : " (not a core profile)"));
 
   // Limits needed by the shaders : binding points of shader_storage_buffer blocks 
-  // (highest : isofill_colors_idx), storage blocks per stage (SCALAR.vs, PARTICLE_UPDATE.cs, ...)
+  // (highest : isofill_patterns_idx), storage blocks per stage (SCALAR.vs, COLORBAR.fs, PARTICLE_UPDATE.cs, ...)
   struct
   {
     GLenum pname;
@@ -145,9 +145,9 @@ void glCheckVersion (const OptionsRender & opts)
     GLint need;
   } limits[] = 
   {
-    {GL_MAX_SHADER_STORAGE_BUFFER_BINDINGS,  "GL_MAX_SHADER_STORAGE_BUFFER_BINDINGS",  14},
+    {GL_MAX_SHADER_STORAGE_BUFFER_BINDINGS,  "GL_MAX_SHADER_STORAGE_BUFFER_BINDINGS",  15},
     {GL_MAX_VERTEX_SHADER_STORAGE_BLOCKS,    "GL_MAX_VERTEX_SHADER_STORAGE_BLOCKS",     3},
-    {GL_MAX_FRAGMENT_SHADER_STORAGE_BLOCKS,  "GL_MAX_FRAGMENT_SHADER_STORAGE_BLOCKS",   2},
+    {GL_MAX_FRAGMENT_SHADER_STORAGE_BLOCKS,  "GL_MAX_FRAGMENT_SHADER_STORAGE_BLOCKS",   4},
     {GL_MAX_COMPUTE_SHADER_STORAGE_BLOCKS,   "GL_MAX_COMPUTE_SHADER_STORAGE_BLOCKS",    4},
     {GL_MAX_COMBINED_SHADER_STORAGE_BLOCKS,  "GL_MAX_COMBINED_SHADER_STORAGE_BLOCKS",   5},
   };

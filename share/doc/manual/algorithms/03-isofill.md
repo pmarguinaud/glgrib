@@ -32,6 +32,14 @@ differ, all on the edges](../fig/isofill-edges.png)
 below the first level, the colour of `level[0] − (level[1] − level[0]) / 2`, and symmetrically
 above, so that the colours step regularly from band to band.
 
+**Patterns.** With `isofill.pattern.on`, each band has a kind of pattern, a spacing, a line width
+and a dot size, in a third storage buffer. The fragment shader computes from `gl_FragCoord`, the
+position of the pixel in the window, which part of the pixel the nearest line or dot covers
+(`shaders/include/isofill/pattern.h`): the opacity of the colour is multiplied by it, so lines
+are antialiased without multisampling. At the edge of a band, the colours of the two patterns
+are blended as above, multiplied by their opacity. Pixels without colour are discarded. The
+colour bar uses the same functions.
+
 ## Cost
 
 The field is a buffer of 4 bytes per grid point, as for a scalar field, and the cost does not

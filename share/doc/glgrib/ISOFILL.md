@@ -90,3 +90,43 @@
     --colorbar.on --render.width 1200 --coast.on --coast.lines.color black 
     --scene.light.on --scene.light.lon 20 --scene.light.lat 20 
 ```
+## Isofill, classes filled with hatches, colours of the palette -- isofill_hatch
+![](samples/isofill_hatch/TEST_0000.png)
+
+```
+    --field[0].path share/glgrib/testdata/t850.grb --field[0].type ISOFILL 
+    --field[0].palette.name rainbow --field[0].isofill.levels 250 255 260 
+    265 270 275 280 285 290 --field[0].isofill.pattern.on 
+    --field[0].user_pref.off --landscape.on --landscape.path  
+    --landscape.color white --landscape.scale 0.99 --coast.on 
+    --coast.lines.color gray --colorbar.on --view.lon 10 --view.lat 47 
+    --view.fov 15 --render.width 1200 --render.height 800 
+```
+## Isofill, every pattern, in black -- isofill_patterns
+![](samples/isofill_patterns/TEST_0000.png)
+
+```
+    --field[0].path share/glgrib/testdata/t850.grb --field[0].type ISOFILL 
+    --field[0].palette.colors black --field[0].isofill.levels 250 255 260 
+    265 270 275 280 285 290 --field[0].isofill.pattern-{ --on --names none 
+    solid horizontal vertical grid diagonal_up diagonal_down cross dots 
+    dots --spacing 8 8 8 8 8 8 8 8 12 6 --width 1 1 1 2 1 1.5 1 }- 
+    --field[0].user_pref.off --landscape.on --landscape.path  
+    --landscape.color white --landscape.scale 0.99 --coast.on 
+    --coast.lines.color gray --colorbar.on --view.lon 10 --view.lat 47 
+    --view.fov 15 --render.width 1200 --render.height 800 
+```
+## Hatches and dots above a coloured field, Mollweide -- isofill_overlay
+![](samples/isofill_overlay/TEST_0000.png)
+
+```
+    --field[0].path share/glgrib/testdata/t850.grb --field[0].palette.name 
+    cold_hot --field[1].path share/glgrib/testdata/t850.grb 
+    --field[1].type ISOFILL --field[1].user_pref.off --field[1].scale 
+    1.002 --field[1].palette.colors black --field[1].isofill.levels 265 
+    290 --field[1].isofill.pattern-{ --on --names diagonal_up none dots 
+    --spacing 10 10 8 }- --colorbar.on --scene.select.field_rank 1 
+    --coast.on --coast.lines.color black --view.projection MOLLWEIDE 
+    --view.lat 0 --view.lon 0 --view.fov 45 --render.width 1200 
+    --render.height 600 
+```

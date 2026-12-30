@@ -1,6 +1,7 @@
 #pragma once
 
 #include "glGrib/Palette.h"
+#include "glGrib/FillClasses.h"
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 #include "glGrib/OpenGL.h"
@@ -21,7 +22,8 @@ public:
   Colorbar & operator= (const Colorbar &);
   void render (const glm::mat4 &) const;
   const OptionsColorbar & getOptions () const { return d.opts; }
-  void update (const Palette &);
+  // Classes : one box per class, with its pattern, instead of the palette
+  void update (const Palette &, const FillClasses * = nullptr);
   void reSize (const View &) override {}
   Object2D::side_t getSide () const override { return Object2D::LEFT; }
 private:
@@ -31,6 +33,7 @@ private:
                      std::vector <float> &, std::vector<std::string> &);
   void updateNonLinear (const float, const float, std::vector<float> &, 
                         std::vector <float> &, std::vector<std::string> &);
+  void updateClasses (std::vector<float> &, std::vector <float> &, std::vector<std::string> &);
   struct
   {
     OptionsColorbar opts;
@@ -39,6 +42,8 @@ private:
     std::vector<int> rank2rgba;
     String2D<0,1> label;
     Palette palette;
+    FillClasses classes;
+    OpenGLBufferPtr<glm::vec4> colorbuffer, patternbuffer;
   } d;
   OpenGLVertexArray<Colorbar> VAID;
 };

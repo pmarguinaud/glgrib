@@ -3,6 +3,7 @@
 #include "glGrib/World.h"
 #include "glGrib/Options.h"
 #include "glGrib/Geometry.h"
+#include "glGrib/FillClasses.h"
 #include "glGrib/Palette.h"
 #include "glGrib/FieldMetadata.h"
 #include "glGrib/Buffer.h"
@@ -67,6 +68,8 @@ public:
 
   virtual kind getKind () const = 0;
   virtual bool useColorBar () const  = 0;
+  // Classes drawn with patterns, for the colour bar
+  virtual const FillClasses * getFillClasses () const { return nullptr; }
 
   virtual Field * clone () const  = 0;
   // Inconsistent options : message, the palette is kept

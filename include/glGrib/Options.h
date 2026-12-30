@@ -890,6 +890,26 @@ public:
   } labels;
 };
 
+class OptionsIsofillPattern : public OptionsBase
+{
+public:
+  DEFINE
+  {
+    DESC (on,         Fill the classes with patterns (hatches or dots) instead of plain colours);
+    DESC_C (names, "none solid horizontal vertical grid diagonal_up diagonal_down cross dots", Pattern of each class from the lowest values ; repeated when there are more classes (default : the six hatches));
+    DESC (spacing,    Distance between the lines or dots (pixels) ; one per class or repeated);
+    DESC (width,      Width of the lines (pixels) ; one per class or repeated);
+    DESC (size,       Diameter of the dots (pixels) ; one per class or repeated);
+    DESC (background, Colour between the lines or dots);
+  }
+  bool on = false;
+  std::vector<std::string> names;
+  std::vector<float> spacing = {10.0f};
+  std::vector<float> width = {1.0f};
+  std::vector<float> size = {3.0f};
+  OptionColor background = OptionColor (0, 0, 0, 0);
+};
+
 class OptionsIsofill : public OptionsBase
 {
 public:
@@ -902,6 +922,7 @@ public:
     DESC (min,           Min level);
     DESC (max,           Max level);
     DESC (smooth.on,     Blend the edges of the bands over one pixel);
+    INCLUDE_N (pattern,  Classes filled with patterns);
   }
   int number = 10;
   std::vector<float> levels;
@@ -911,6 +932,7 @@ public:
   {
     bool on = true;
   } smooth;
+  OptionsIsofillPattern pattern;
 };
 
 class OptionsStream : public OptionsBase
@@ -2243,6 +2265,7 @@ public:
     DESC (frame.on,      Draw a frame around the colorbar);
     DESC (frame.color,   Colorbar frame color);
     DESC (frame.width,   Colorbar frame width (fraction of the window height));
+    DESC (background,    Colour under the patterns of an ISOFILL field (isofill.pattern.on));
    
     BLOC (position,      Colorbar position);
     DESC (position.xmin, Colorbar xmin);
@@ -2259,6 +2282,7 @@ public:
     OptionColor color = OptionColor (255, 255, 255);
     float width = 0.002f;
   } frame;
+  OptionColor background = OptionColor (255, 255, 255);
   struct
   {
     int number = 11;

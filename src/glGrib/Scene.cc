@@ -514,7 +514,7 @@ void Scene::updateColorbar ()
   const Field * fld = getFieldColorbar ();
   const GeoPoints * points = getGeoPointsColorbar ();
   if (fld)
-    d.colorbar.update (fld->getPalette ());
+    d.colorbar.update (fld->getPalette (), fld->getFillClasses ());
   else if (points)
     d.colorbar.update (points->getPalette ());
 }

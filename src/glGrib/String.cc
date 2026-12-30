@@ -462,7 +462,7 @@ void String3D<SHARED,CHANGE>::collide (const View & view) const
 
   const size_t n = str.d.text.size ();
   const float H = view.getHeight ();
-  const float margin = 1.0f;  // Pixels between labels
+  const float margin = collision.margin;  // Pixels around labels
   const float cs = 64.0f;     // Size of the cells of the screen grid
   const int nx = view.getWidth () / cs + 1, ny = view.getHeight () / cs + 1;
 

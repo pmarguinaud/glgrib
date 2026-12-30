@@ -143,3 +143,14 @@
     share/glgrib/testdata/t1198c2.2/SURFNEBUL.BASSE.grb --field[1].scale 
     1.03 --field[1].palette.name cloud_auto --scene.light.rotate.rate 10 
 ```
+## Values at grid points, even density on the globe -- gridvalues_globe
+![](samples/gridvalues_globe/TEST_0000.png)
+
+```
+    --field[0].path 
+    share/glgrib/testdata/wind+temp/t0224/S105TEMPERATURE.grb 
+    --field[0].palette.name cold_hot --field[0].values-{ --on --offset 
+    -273.15 --font.color.foreground black }- --coast.on 
+    --coast.lines.color gray --render.width 1200 --view.lon 10 --view.lat 
+    45 
+```

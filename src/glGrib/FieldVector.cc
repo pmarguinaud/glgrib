@@ -178,9 +178,8 @@ void FieldVector::setup
   meta.push_back (meta_n);
   meta.push_back (meta_d);
 
-  // High and low labels of the norm
-  if (opts.hilo.on)
-    setupHilo (data_n);
+  // Labels (highs and lows, values) of the norm
+  setupLabels (data_n);
 
   if (opts.no_value_pointer.on)
     {
@@ -406,7 +405,7 @@ const
   if (opts.vector.norm.on)
     scalar.VAID.render (view, light);
 
-  renderHilo (view);
+  renderLabels (view);
 
   renderFrame (view);
 }

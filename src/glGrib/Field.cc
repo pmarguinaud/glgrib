@@ -85,6 +85,19 @@ int hiloCount (glGrib::const_GeometryPtr geometry, glGrib::BufferPtr<float> data
 
 }
 
+void glGrib::Field::setupLabels (glGrib::BufferPtr<float> data)
+{
+  if (opts.hilo.on)
+    setupHilo (data);
+
+  if (opts.values.on)
+    {
+      const float valmis = meta.size () > 0 ? meta[0].valmis : std::numeric_limits<float>::quiet_NaN ();
+      gridValues.setup (opts.values, getGeometry (), data, valmis);
+      gridValues.setScale (opts.scale);
+    }
+}
+
 void glGrib::Field::setupHilo (glGrib::BufferPtr<float> data)
 {
   class hilo_t
@@ -255,6 +268,7 @@ glGrib::Field * glGrib::Field::create (const glGrib::OptionsField & opts, glGrib
         {"geometry.height.on", opts1.geometry.height.on, {"ISOFILL", "STREAM", "PARTICLE"}},
         {"mpiview.on",         opts1.mpiview.on,         {"VECTOR", "STREAM", "PARTICLE", "CONTOUR", "ISOFILL", "VERTICAL"}},
         {"hilo.on",            opts1.hilo.on,            {"VERTICAL"}},
+        {"values.on",          opts1.values.on,          {"VERTICAL"}},
         {"diff.on",            opts1.diff.on,            {"VERTICAL"}},
       };
 
@@ -564,8 +578,10 @@ void glGrib::FieldPacked<N>::bindHeight (int attr) const
     }
 }
 
-void glGrib::Field::renderHilo (const glGrib::View & view) const
+void glGrib::Field::renderLabels (const glGrib::View & view) const
 {
+  if (opts.values.on)
+    gridValues.render (view);
   if (opts.hilo.on)
     hilo.render (view, glGrib::OptionsLight ());
 }

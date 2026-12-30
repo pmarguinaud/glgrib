@@ -252,8 +252,7 @@ void FieldContour::setup (const Field::Privatizer, Loader * ld, const OptionsFie
 
   const auto & geometry = getGeometry ();
 
-  if (opts.hilo.on)
-    setupHilo (data);
+  setupLabels (data);
 
   BufferPtr<float> height = data;
   FieldMetadata meta_height = meta1;
@@ -396,7 +395,7 @@ void FieldContour::render (const View & view, const OptionsLight & light) const
 
   view.delMVP (program);
 
-  renderHilo (view);
+  renderLabels (view);
 
   if (opts.contour.labels.on)
     for (const auto & is : iso)

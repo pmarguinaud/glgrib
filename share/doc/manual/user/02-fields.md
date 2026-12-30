@@ -148,6 +148,31 @@ an interpolation is missing in the result.
 `--field[N].hilo.on` writes H and L at the highs and lows: grid points that are the largest (or
 smallest) within `hilo.radius` degrees.
 
+## Values at grid points
+
+`--field[N].values.on` writes the value of the field at grid points, for every type except
+`VERTICAL` (for vector types, the speed). The number is that of the grid point, not interpolated.
+
+| Option | Meaning |
+|:--|:--|
+| `values.density` | about this number of values over the height of the window (15): more points appear when the view zooms in, down to every grid point |
+| `values.step` | instead of the density, one row in `step` and one point in `step` along the rows (0: density). `--field[N].values.step 1` writes every point; above 20 000 points in the window the step is doubled until they fit, with a warning |
+| `values.format` | format of the number (`%.1f`) |
+| `values.scale`, `values.offset` | value written = scale × value + offset (`--field[N].values.offset -273.15` for °C); independent of `palette.scale` and `palette.offset` |
+| `values.min`, `values.max` | only the values of this range are written, after scale and offset |
+| `values.font.*` | size, colours and halo of the figures (chapter 6) |
+| `values.collision.on` | hide a value that would overlap one written before (on by default) |
+| `values.marker.on` | a marker at each point, the value above it; `marker.symbol` (a character of the font), `marker.size`, `marker.color` |
+| `values.text.off` | markers only |
+
+```sh
+glgrib --field[0].path t850.grb --field[0].type CONTOUR \
+       --field[0].values-{ --on --step 6 --offset -273.15 --marker.on --marker.color red }-
+```
+
+Missing points have neither value nor marker. A value hidden by a collision keeps its marker.
+With `geometry.height.on`, the figures stay at the height of the sphere, drawn in front of the relief.
+
 ## Review mode
 
 `glgrib FILE.fa` (or `--review.path FILE`) shows the fields of a file one at a time, with the

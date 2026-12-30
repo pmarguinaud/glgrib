@@ -327,3 +327,15 @@
     --land.layers[0].color #404040 --view.clip.xmin 0.15 --grid.color grey 
     --grid.resolution 18 --grid.on 
 ```
+## Values at one grid point in 6, with markers -- gridvalues
+![](samples/gridvalues/TEST_0000.png)
+
+```
+    --field[0].path share/glgrib/testdata/t850.grb --field[0].type CONTOUR 
+    --field[0].palette.colors gray --field[0].values-{ --on --step 6 
+    --offset -273.15 --font.color.foreground black --marker.on 
+    --marker.color red }- --landscape.on --landscape.path  
+    --landscape.color white --landscape.scale 0.99 --coast.on 
+    --coast.lines.color gray --render.width 1200 --view.projection LATLON 
+    --view.lon 15 --view.lat 45 --view.fov 8 
+```

@@ -292,10 +292,12 @@ public:
   }
 
   // Collision handling : labels which would overlap a label of higher
-  // priority (larger value; by default, the first ones) are hidden
-  void setCollision (bool on, const float_v & priority = float_v{})
+  // priority (larger value; by default, the first ones) are hidden; margin : pixels
+  // kept free around each label
+  void setCollision (bool on, const float_v & priority = float_v{}, float margin = 1.0f)
   {
     collision.on = on;
+    collision.margin = margin;
     collision.priority = priority;
   }
 
@@ -357,6 +359,7 @@ private:
   {
     bool on = false;
     float_v priority;
+    float margin = 1.0f;
     float_v X, Y, Z, A;          // Anchors
     std::vector<bool> visible;   // Result for the last view
     glm::mat4 MVP = glm::mat4 (0.0f);

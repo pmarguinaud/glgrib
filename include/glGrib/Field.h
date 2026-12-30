@@ -8,6 +8,7 @@
 #include "glGrib/Buffer.h"
 #include "glGrib/Loader.h"
 #include "glGrib/String.h"
+#include "glGrib/GridValues.h"
 
 #include <string>
 #include <algorithm>
@@ -142,7 +143,7 @@ public:
   // Darkened by the light of the scene (getOptions would change the options)
   bool isLit () const { return opts.light.on; }
   void addSeen (const std::set<std::string> & s) { opts.seen.insert (s.begin (), s.end ()); }
-  virtual void setScale (float s) { opts.scale = s; hilo.setScale (s); }
+  virtual void setScale (float s) { opts.scale = s; hilo.setScale (s); gridValues.setScale (s); }
   float getScale () const override { return opts.scale; }
   const Palette & getPalette () const
   {
@@ -200,8 +201,10 @@ private:
   static void getUserPref (OptionsField *, Loader *, int);
 
   virtual void setup (const Field::Privatizer, Loader *, const OptionsField &) = 0;
+  // Labels of the field : highs and lows, values at grid points
+  void setupLabels (BufferPtr<float>);
   void setupHilo (BufferPtr<float>);
-  void renderHilo (const View &) const;
+  void renderLabels (const View &) const;
   // Frame of the geometry (geometry.frame), for every type
   void renderFrame (const View & view) const 
   {
@@ -243,6 +246,7 @@ private:
   };
 
   String3D<0,1> hilo;
+  GridValues gridValues;
   frame_t frame;
 
 private:

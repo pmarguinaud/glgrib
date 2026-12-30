@@ -5,6 +5,7 @@ layout(location = 1) in float vertexVal_n;
 layout(location = 2) in float vertexVal_d;
 layout(location = 3) in float vertexHeight;
 layout(location = 4) in uint vertexIndex;   // Grid point of this arrow (instance)
+layout(location = 5) in float vertexVal_c;  // Value of the colour, packed, with color_val
 
 out 
 #include "VECTOR_VS.h"
@@ -22,12 +23,15 @@ uniform mat4 MVP;
 
 const float deg2rad = pi / 180.0;
 
+uniform bool  color_val = false;  // Colour from vertexVal_c instead of the speed
 uniform float vscale = 0.01;
+uniform float origin_radius = 0.0; // Marker of the origin, distance on the sphere
 uniform bool  arrow_fixed = false;
 uniform float head = 0.1;      // Head size, fraction of the arrow length
 uniform float head_min = 0.;   // Minimum head size, distance on the sphere
 
 float headf = 0.1;             // Head size of this arrow, fraction of its length
+float start = 0.0;             // Start of its shaft, fraction of its length
 
 uniform float height_scale = 0.0;
 uniform float height_offset = 0.0;
@@ -38,7 +42,7 @@ uniform float arrow_ref = 1.;  // Speed drawn with the length vscale
 vec3 getPos0 ()
 {
   vec3 pos;
-       if (gl_VertexID == 0) pos = vec3 (+0.0     ,  +0.0, +0.0);
+       if (gl_VertexID == 0) pos = vec3 (+start   ,  +0.0, +0.0);
   else if (gl_VertexID == 1) pos = vec3 (+1.0     ,  +0.0, +0.0);
   else if (gl_VertexID == 2) pos = vec3 (+1.0-headf, +headf, +0.0);
   else if (gl_VertexID == 3) pos = vec3 (+1.0-headf, -headf, +0.0);
@@ -84,6 +88,8 @@ uniform float barb_step;       // Speed of a full barb
 uniform float barb_pstep;      // Speed of a pennant
 uniform int barb_npmax;        // Maximum number of pennants
 uniform int barb_nbmax;        // Maximum number of barbs
+uniform int barb_dash = 0;     // Dashed shaft : 1 : the whole of it, 2 : up to the barbs
+const float ndash = 5.0;       // Number of dashes in the length of a shaft
 
 vec3 getPos3 (float N, vec2 vertexLonLat)
 {
@@ -123,6 +129,15 @@ vec3 getPos3 (float N, vec2 vertexLonLat)
     {
       // Shaft
       pos = vec3 (-S * float (iend), 0.0, 0.0);
+      if ((iend == 0) && (start > 0.0))
+        pos.x = -start;
+      // Dashes : apart from the shaft, whose rounding (and pixels) must not depend on them
+      if (barb_dash != 0)
+        {
+          const float len = max (1.0, used + barbdleng);
+          vector_vs.dash = iend == 0 ? ndash * start : ndash * len;
+          vector_vs.dash_end = ndash * (barb_dash == 1 ? len : max (1.0 - used, barbdleng));
+        }
     }
   else if (nseg <= 3 * barb_npmax)
     {
@@ -157,6 +172,15 @@ vec3 getPos3 (float N, vec2 vertexLonLat)
   pos.y = pos.y * (vertexLonLat.y > 0.0 ? +1.0 : -1.0);
 
   return pos;
+}
+
+// Marker of the origin : centre, then circle of radius 1
+vec3 getPos4 ()
+{
+  if (gl_VertexID == 0)
+    return vec3 (0.0, 0.0, 0.0);
+  const float ang = 2.0 * pi * float (gl_VertexID - 1) / 16.0;
+  return vec3 (cos (ang), sin (ang), 0.0);
 }
 
 // Plane projections : position in the map (Earth radii) of a point of the sphere
@@ -229,8 +253,10 @@ void main ()
   vec3 u = normalize (vec3 (-vertexPos.y, +vertexPos.x, 0.));
   vec3 v = cross (vertexPos, u);
 
-  vector_vs.fragmentVal = vertexVal_n;
+  vector_vs.fragmentVal = color_val ? vertexVal_c : vertexVal_n;
   vector_vs.fragmentPos = vertexPos;
+  vector_vs.dash = 0.0;
+  vector_vs.dash_end = 0.0;
 
   float N = unpack (vertexVal_n, valmin_n, valmax_n);
   float D = unpack (vertexVal_d, valmin_d, valmax_d);
@@ -247,6 +273,8 @@ void main ()
     if (len > 0.)
       headf = max (headf, head_min / len);
     headf = min (headf, max (head, 0.5));
+    if (len > 0.)
+      start = min (origin_radius / len, 1.0);
   }
 
   if (! defined)
@@ -259,6 +287,8 @@ void main ()
     pos = getPos2 ();
   else if (arrow_kind == 3)
     pos = getPos3 (N, vertexLonLat_);
+  else if (arrow_kind == 4)
+    pos = getPos4 ();
   else 
     pos = getPos0 ();
     

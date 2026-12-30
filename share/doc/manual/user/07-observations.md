@@ -70,6 +70,13 @@ when zooming). A variable with a second dimension (channels of a radiance) needs
 - `wind.on` draws the wind at each observation, from `wind.direction` and `wind.speed`, as arrows
   or barbs (`wind.vector.barb.on`; `wind.knots.on` converts m/s to knots), `wind.length` pixels
   long; `wind.thin` keeps winds at least that many pixels apart.
+- The colour `#00000000` for `wind.vector.arrow.color` or `wind.vector.barb.color` gives each
+  wind the colour of its speed in the palette `wind.vector.color.palette`; `wind.color.var` takes
+  the colours from another variable of the file. The colour bar shows this palette when the
+  observations have no coloured points (`val`).
+- `wind.vector.barb.dash` and `wind.vector.origin.marker` give dashed barbs and a circle or a dot
+  at the observation, as for the wind fields (chapter 2). To compare two times or two levels,
+  draw two sets of observations, the second one dashed.
 - `height.on` draws the observations at their height: the vertical coordinate (a pressure
   becomes a height of the standard atmosphere), or `height.var`, exaggerated `height.scale` times.
 - `track.on` joins the observations of each `track.by` (a station, a flight) in the order of

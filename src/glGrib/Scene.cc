@@ -516,7 +516,7 @@ void Scene::updateColorbar ()
   if (fld)
     d.colorbar.update (fld->getPalette (), fld->getFillClasses ());
   else if (points)
-    d.colorbar.update (points->getPalette ());
+    d.colorbar.update (points->getColorBarPalette ());
 }
 
 void Scene::updateArrowKey ()

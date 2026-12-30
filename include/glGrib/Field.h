@@ -148,7 +148,8 @@ public:
   void addSeen (const std::set<std::string> & s) { opts.seen.insert (s.begin (), s.end ()); }
   virtual void setScale (float s) { opts.scale = s; hilo.setScale (s); gridValues.setScale (s); }
   float getScale () const override { return opts.scale; }
-  const Palette & getPalette () const
+  // Palette of the colour bar
+  virtual const Palette & getPalette () const
   {
     return palette;
   }

@@ -29,7 +29,11 @@ the map (so that arrows are not stretched east-west on LATLON maps). The arrow o
 heads are `head_size` of the length, at least `head_min` pixels. Barbs follow the WMO rules for
 any speed: pennants per `barb.pennant.step`, full barbs per `barb.step`, a half barb for the rest
 rounded to half a step, a circle below `barb.circle.level`; the shaft is shorter than the distance
-between barbs, so that barbs do not touch.
+between barbs, so that barbs do not touch. Dashes (`barb.dash`) are cut in the fragment shader from
+the position along the shaft. The markers of the origin are drawn by a second instanced call with
+the same buffers. The values of the colours (`vector.color.path`) are one more attribute of each
+arrow; arrows without a value are left out. `VectorStyle` holds what the wind fields and the
+observed winds (`GeoWinds`) share.
 
 ## Stream lines (`FieldStream`)
 

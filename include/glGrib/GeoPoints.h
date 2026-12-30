@@ -22,10 +22,14 @@ class GeoWinds
 public:
   GeoWinds () : VAID (this) { }
   void setup (const OptionsGeoPoints &, const std::vector<float> &, const std::vector<float> &,
-              const std::vector<float> &, const std::vector<float> &, const std::vector<float> &);
+              const std::vector<float> &, const std::vector<float> &, const std::vector<float> &,
+              const std::vector<float> &);
   void render (const View &, const OptionsLight &) const;
   void setupVertexAttributes () const;
   bool isReady () const { return ready; }
+  // Winds coloured by their speed, or by the variable wind.color.var
+  bool usePalette () const;
+  const Palette & getPalette () const { return palette; }
   float getMaxSpeed () const { return nmax; }
   // Station plots : the winds drawn are those of the stations drawn (mask : one flag per
   // observation, set again when the view changes), instead of the thinning of the winds
@@ -35,6 +39,9 @@ private:
   bool ready = false;
   // Every wind : position (degrees), speed, direction (where the wind goes, degrees from east)
   std::vector<float> lon, lat, n, d, h;
+  std::vector<float> c;                    // Value of the colour (wind.color.var), or nothing
+  float cmin = 0.0f, cmax = 0.0f;
+  Palette palette;
   std::vector<int> idx;                    // Observation of each wind
   const std::vector<char> * mask = nullptr;
   float nmax = 0.0f;
@@ -44,7 +51,7 @@ private:
   mutable glm::mat4 thinMVP = glm::mat4 (0.0f);
   mutable int thinWidth = -1, thinHeight = -1;
   mutable int nkept = 0;
-  mutable OpenGLBufferPtr<float> buffer_ll, buffer_n, buffer_d, buffer_h;
+  mutable OpenGLBufferPtr<float> buffer_ll, buffer_n, buffer_d, buffer_h, buffer_c;
   // Filled arrow heads of FieldVector, kinds 1 and 2
   OpenGLElements elements {{2, 1, 6, 2, 3, 4}, {0, 2, 1}};
   mutable OpenGLVertexArray<GeoWinds> VAID;
@@ -152,7 +159,9 @@ public:
   void update ();
   const OptionsGeoPoints & getOptions () const { return opts; }
   float getScale () const override { return opts.points.scale; }
-  bool useColorBar () const { return points && (! opts.symbol.on); }
+  bool useColorBar () const { return usePointsPalette () || (winds.isReady () && winds.usePalette ()); }
+  // Palette of the colour bar : that of the points, or that of the winds drawn without points
+  const Palette & getColorBarPalette () const { return usePointsPalette () ? getPalette () : winds.getPalette (); }
   // Name, units, channel and level of the values
   const std::string & getTitle () const { return title; }
   // Picking : the observation drawn nearest to a position on the screen (pixels), within
@@ -171,6 +180,7 @@ public:
     return geopoint;
   }
 private:
+  bool usePointsPalette () const { return points && (! opts.symbol.on); }
   OptionsGeoPoints opts;
   int time = 0;
   std::string title;

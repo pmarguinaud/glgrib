@@ -1027,81 +1027,6 @@ public:
   int seed = 0;
 };
 
-class OptionsVector : public OptionsBase
-{
-public:
-  DEFINE
-  {
-    DESC (norm.on,         Show norm field);            
-    DESC (density,         Vector density);
-    DESC (scale,           Vector scale);
-
-    BLOC (arrow,           Arrow parameters);
-    DESC (arrow.on,        Show arrows);                
-    DESC (arrow.color,     Color for arrows);
-    DESC (arrow.head_size, Vector head size (fraction of the arrow length));
-    DESC (arrow.head_min,  Minimum head size in pixels);
-    DESC (arrow.ref,       Speed drawn as long as the distance between arrows (0 : maximum of the field));
-    DESC_C (arrow.kind, "0 1 2 3", Arrow kind);
-    DESC (arrow.fill.on,   Fill arrow);
-    DESC (arrow.fixed.on,  Fixed sized arrow);
-    DESC (arrow.min,       Vector min value);
-
-    BLOC (barb,            Barb parameters);
-    DESC (barb.on,         Enable barbs);
-    DESC (barb.color,      Barbs color);
-    DESC (barb.angle,      Barbs angle);
-    DESC (barb.shaft,      Shaft length (fraction of the distance between barbs));
-    DESC (barb.length,     Barbs length (fraction of the shaft));
-    DESC (barb.dleng,      Distance between barbs along the shaft (fraction of the shaft));
-    DESC (barb.step,       Speed of a full barb (half barbs for half this speed));
-    DESC (barb.circle.level,   Value under which we draw a circle);
-    DESC (barb.pennant.step,   Speed of a pennant);
-  }
-  struct
-  {
-    bool on = true;
-    float head_size = 0.2f;
-    float head_min = 4.0f;
-    float ref = 0.0f;
-    int kind = 0;
-    struct
-    {
-      bool on = false;
-    } fill;
-    OptionColor color;
-    struct
-    {
-      bool on = false;
-    } fixed;
-    float min = 0.0f;
-  } arrow;
-  struct
-  {
-    bool on = false;
-    OptionColor color;
-    float angle  = 60.0;
-    float shaft  = 0.75;
-    float length = 0.35;
-    float dleng  = 0.13;
-    float step   = 5.0;
-    struct
-    {
-      float level = 1.0f;
-    } circle;
-    struct
-    {
-      float step = 25.0;
-    } pennant;
-  } barb;
-  struct
-  {
-    bool on = true;
-  } norm;
-  float density = 50.0f;
-  float scale = 1.0f;
-};
-
 class OptionsPalette : public OptionsBase
 {
 public:
@@ -1165,6 +1090,101 @@ public:
   {
     bool on = false;
   } gradient;
+};
+
+class OptionsVector : public OptionsBase
+{
+public:
+  DEFINE
+  {
+    DESC (norm.on,         Show norm field);            
+    DESC (density,         Vector density);
+    DESC (scale,           Vector scale);
+
+    BLOC (arrow,           Arrow parameters);
+    DESC (arrow.on,        Show arrows);                
+    DESC (arrow.color,     Color for arrows);
+    DESC (arrow.head_size, Vector head size (fraction of the arrow length));
+    DESC (arrow.head_min,  Minimum head size in pixels);
+    DESC (arrow.ref,       Speed drawn as long as the distance between arrows (0 : maximum of the field));
+    DESC_C (arrow.kind, "0 1 2 3", Arrow kind);
+    DESC (arrow.fill.on,   Fill arrow);
+    DESC (arrow.fixed.on,  Fixed sized arrow);
+    DESC (arrow.min,       Vector min value);
+
+    BLOC (barb,            Barb parameters);
+    DESC (barb.on,         Enable barbs);
+    DESC (barb.color,      Barbs color);
+    DESC (barb.angle,      Barbs angle);
+    DESC (barb.shaft,      Shaft length (fraction of the distance between barbs));
+    DESC (barb.length,     Barbs length (fraction of the shaft));
+    DESC (barb.dleng,      Distance between barbs along the shaft (fraction of the shaft));
+    DESC (barb.step,       Speed of a full barb (half barbs for half this speed));
+    DESC (barb.circle.level,   Value under which we draw a circle);
+    DESC (barb.pennant.step,   Speed of a pennant);
+    DESC_C (barb.dash, "none off_level off_time", Dashed shaft : none ; off_level : the whole shaft ; off_time : the shaft up to the barbs);
+
+    BLOC (origin,              Marker at the origin of the arrows and barbs);
+    DESC_C (origin.marker, "none circle dot", Marker at the origin of the arrows and barbs);
+    DESC (origin.size,         Radius of the marker (pixels));
+
+    BLOC (color,               Colours of the arrows and barbs from other values than the speed);
+    DESC (color.path,          Field whose values give the colours (one per time step ; same grid as the wind));
+    INCLUDE_N (color.palette,  Palette of these colours (and of observed winds with the colour #00000000));
+  }
+  struct
+  {
+    bool on = true;
+    float head_size = 0.2f;
+    float head_min = 4.0f;
+    float ref = 0.0f;
+    int kind = 0;
+    struct
+    {
+      bool on = false;
+    } fill;
+    OptionColor color;
+    struct
+    {
+      bool on = false;
+    } fixed;
+    float min = 0.0f;
+  } arrow;
+  struct
+  {
+    bool on = false;
+    OptionColor color;
+    float angle  = 60.0;
+    float shaft  = 0.75;
+    float length = 0.35;
+    float dleng  = 0.13;
+    float step   = 5.0;
+    struct
+    {
+      float level = 1.0f;
+    } circle;
+    struct
+    {
+      float step = 25.0;
+    } pennant;
+    std::string dash = "none";
+  } barb;
+  struct
+  {
+    std::string marker = "none";
+    float size = 3.0f;
+  } origin;
+  struct
+  {
+    std::vector<OptionFieldRef> path;
+    OptionsPalette palette;
+  } color;
+  struct
+  {
+    bool on = true;
+  } norm;
+  float density = 50.0f;
+  float scale = 1.0f;
 };
 
 class OptionsScalar : public OptionsBase
@@ -2517,6 +2537,7 @@ public:
     DESC (wind.knots.on,         Speeds in knots (the speed variable in m/s times 1.943844));
     DESC (wind.length,           Length of the arrows of the reference speed and of the barbs (pixels));
     DESC (wind.thin,             Smallest distance between two winds drawn (pixels ; 0 : every wind));
+    DESC (wind.color.var,        Variable whose values give the colours of the winds with the palette wind.vector.color.palette (the speed : colour #00000000));
     INCLUDE_N (wind.vector,      Arrows and barbs (arrow.* and barb.* ; barb.on for barbs));
 
     BLOC (height,                Observations at their height (globe only));
@@ -2641,6 +2662,10 @@ public:
     bool on = false;
     std::string direction = "windDirection";
     std::string speed = "windSpeed";
+    struct
+    {
+      std::string var;
+    } color;
     struct
     {
       bool on = false;

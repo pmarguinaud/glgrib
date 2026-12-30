@@ -4,6 +4,7 @@
 #include "glGrib/SQLite.h"
 #include "glGrib/Utf8.h"
 #include "glGrib/Symbols.h"
+#include "glGrib/VectorStyle.h"
 #include "glGrib/Palette.h"
 
 #include <iostream>
@@ -385,7 +386,7 @@ void GeoPoints::setup (const OptionsGeoPoints & o, const std::vector<Field *> & 
     throw std::runtime_error (std::string ("Size mismatch"));
 
   // Wind : direction and speed
-  std::vector<float> wdir, wspeed;
+  std::vector<float> wdir, wspeed, wcolor;
   if (opts.wind.on)
     {
       wdir = readNC (nc, opts.wind.direction);
@@ -395,6 +396,12 @@ void GeoPoints::setup (const OptionsGeoPoints & o, const std::vector<Field *> & 
       if (opts.wind.knots.on)
         for (auto & x : wspeed)
           x = x * 1.943844f;
+      if (opts.wind.color.var != "")
+        {
+          wcolor = readNC (nc, opts.wind.color.var);
+          if (wcolor.size () != n)
+            throw std::runtime_error ("Size mismatch: " + opts.wind.color.var);
+        }
     }
 
   // Heights (Earth radii, exaggerated)
@@ -859,18 +866,23 @@ void GeoPoints::setup (const OptionsGeoPoints & o, const std::vector<Field *> & 
           // Station plots : the barbs above the ground, as the circles and the values
           OptionsGeoPoints ow = opts;
           ow.points.scale = opts.points.scale * 1.002f;
-          winds.setup (ow, lon, lat, wdir, wspeed, hgt);
+          winds.setup (ow, lon, lat, wdir, wspeed, hgt, wcolor);
           winds.setMask (&stations.getKept ());
         }
       else
         {
-          winds.setup (opts, lon, lat, wdir, wspeed, hgt);
+          winds.setup (opts, lon, lat, wdir, wspeed, hgt, wcolor);
         }
       if ((! points) && (! opts.station.on))
         {
           char tmp[64];
           snprintf (tmp, sizeof (tmp), " (%s)", opts.wind.knots.on ? "kt" : "m/s");
           title = "wind" + std::string (tmp);
+          if (opts.wind.color.var != "")
+            {
+              const std::string units = textAttribute (getVariable (nc, opts.wind.color.var), "units");
+              title += ", colours : " + opts.wind.color.var + (((units != "") && (units != "1")) ? " (" + units + ")" : "");
+            }
           if (opts.select.level.on)
             {
               snprintf (tmp, sizeof (tmp), ", z = %g", opts.select.level.value);
@@ -1406,13 +1418,14 @@ void GeoTracks::render (const View & view, const OptionsLight & light, const Pal
 
 void GeoWinds::setup (const OptionsGeoPoints & o, const std::vector<float> & lon_, const std::vector<float> & lat_,
                       const std::vector<float> & dir, const std::vector<float> & speed,
-                      const std::vector<float> & hgt)
+                      const std::vector<float> & hgt, const std::vector<float> & color)
 {
   opts = o;
-  lon.clear (); lat.clear (); n.clear (); d.clear (); h.clear (); idx.clear ();
+  lon.clear (); lat.clear (); n.clear (); d.clear (); h.clear (); idx.clear (); c.clear ();
   nmax = 0.0f;
   for (size_t i = 0; i < lon_.size (); i++)
-    if (std::isfinite (lon_[i]) && std::isfinite (lat_[i]) && std::isfinite (dir[i]) && std::isfinite (speed[i]))
+    if (std::isfinite (lon_[i]) && std::isfinite (lat_[i]) && std::isfinite (dir[i]) && std::isfinite (speed[i])
+     && (color.empty () || std::isfinite (color[i])))
       {
         idx.push_back (i);
         lon.push_back (lon_[i]);
@@ -1425,10 +1438,26 @@ void GeoWinds::setup (const OptionsGeoPoints & o, const std::vector<float> & lon
         a = a - 360.0f * std::floor (a / 360.0f);
         d.push_back (a);
         nmax = std::max (nmax, speed[i]);
+        if (! color.empty ())
+          c.push_back (color[i]);
       }
+
+  // Colours : from the variable, or from the speed
+  const std::vector<float> p = packColors (c.empty () ? n.data () : c.data (), n.size (), NaN, &cmin, &cmax);
+  if (! c.empty ())
+    c = p;
+  if (usePalette ())
+    palette = Palette (opts.wind.vector.color.palette, cmin, cmax);
+
   nkept = 0;
   thinWidth = -1;
   ready = true;
+}
+
+bool GeoWinds::usePalette () const
+{
+  const auto & vec = opts.wind.vector;
+  return (opts.wind.color.var != "") || isPaletteColor (vec.barb.on ? vec.barb.color : vec.arrow.color);
 }
 
 // Thinning : one wind per cell of thin x thin pixels, the first in the file
@@ -1436,7 +1465,7 @@ void GeoWinds::thin (const View & view) const
 {
   const float thin = opts.wind.thin;
   const int width = view.getWidth (), height = view.getHeight ();
-  std::vector<float> ll, pn, pd, ph;
+  std::vector<float> ll, pn, pd, ph, pc;
   std::set<std::pair<int,int>> used;
 
   // Packed as FieldVector packs (see unpack.h) : 1 + 254 (x - min) / (max - min), over 255
@@ -1472,6 +1501,7 @@ void GeoWinds::thin (const View & view) const
       pn.push_back (pack (n[i], nmax_));
       pd.push_back (pack (d[i], 360.0f));
       ph.push_back (h[i]);
+      pc.push_back (c.empty () ? 0.0f : c[i]);
     }
 
   nkept = pn.size ();
@@ -1481,11 +1511,13 @@ void GeoWinds::thin (const View & view) const
       pn.assign (1, 0.0f);
       pd.assign (1, 0.0f);
       ph.assign (1, 0.0f);
+      pc.assign (1, 0.0f);
     }
   buffer_ll = OpenGLBufferPtr<float> (ll);
   buffer_n = OpenGLBufferPtr<float> (pn);
   buffer_d = OpenGLBufferPtr<float> (pd);
   buffer_h = OpenGLBufferPtr<float> (ph);
+  buffer_c = OpenGLBufferPtr<float> (pc);
   VAID.clear ();
 }
 
@@ -1522,6 +1554,13 @@ void GeoWinds::setupVertexAttributes () const
   glEnableVertexAttribArray (hattr);
   glVertexAttribPointer (hattr, 1, GL_FLOAT, GL_FALSE, 0, nullptr);
   glVertexAttribDivisor (hattr, 1);
+
+  // Value of the colour
+  buffer_c->bind (GL_ARRAY_BUFFER);
+  auto cattr = program->getAttributeLocation ("vertexVal_c");
+  glEnableVertexAttribArray (cattr);
+  glVertexAttribPointer (cattr, 1, GL_FLOAT, GL_FALSE, 0, nullptr);
+  glVertexAttribDivisor (cattr, 1);
   elements.bind ();
 }
 
@@ -1557,6 +1596,20 @@ void GeoWinds::render (const View & view, const OptionsLight & light) const
   program->set ("valmin_d", 0.0f);
   program->set ("valmax_d", 360.0f);
   program->set ("height_scale", 1.0f);
+  program->set ("height_offset", 0.0f);
+
+  // Colours from the palette
+  const bool lpalette = usePalette ();
+  program->set ("color_val", ! c.empty ());
+  program->set ("valmin", c.empty () ? 0.0f : cmin);
+  program->set ("valmax", c.empty () ? std::max (nmax, 1.0e-6f) : cmax);
+  if (lpalette)
+    {
+      program->set ("palmin", palette.getMin ());
+      program->set ("palmax", palette.getMax ());
+      palette.set (program);
+    }
+  setOrigin (program, vec, view);
 
   // Length on the sphere of wind.length pixels at the centre of the view
   const float vscale = view.pixelToDistAtNadir (opts.wind.length);
@@ -1566,31 +1619,14 @@ void GeoWinds::render (const View & view, const OptionsLight & light) const
 
   if (vec.barb.on)
     {
-      const auto & barb = vec.barb;
-      program->set ("arrow_fixed", true);
-      program->set ("arrow_min", 0.0f);
-      program->set ("color0", barb.color);
-      program->set ("vscale", vscale);
-      program->set ("barbxleng", barb.length * std::cos (barb.angle * deg2rad));
-      program->set ("barbyleng", barb.length * std::sin (barb.angle * deg2rad));
-      program->set ("barbdleng", barb.dleng);
-      program->set ("circthres", barb.circle.level);
-      float step = std::max (barb.step, 1.0e-3f);
-      float pstep = std::max (barb.pennant.step, step);
-      int npmax = std::min (20, 1 + static_cast<int> (nmax / pstep));
-      int nbmax = std::min (20, 1 + static_cast<int> (pstep / step));
-      program->set ("barb_step", step);
-      program->set ("barb_pstep", pstep);
-      program->set ("barb_npmax", npmax);
-      program->set ("barb_nbmax", nbmax);
-      program->set ("arrow_kind", 3);
-      numPoints = 2 * std::max (16, 1 + 3 * npmax + nbmax);
+      program->set ("color0", lpalette ? OptionColor (0, 0, 0, 0) : vec.barb.color);
+      numPoints = setBarbs (program, vec, vscale, nmax);
       mode = GL_LINES;
     }
   else
     {
       const auto & arrow = vec.arrow;
-      program->set ("color0", arrow.color);
+      program->set ("color0", lpalette ? OptionColor (0, 0, 0, 0) : arrow.color);
       program->set ("vscale", vscale);
       program->set ("arrow_fixed", arrow.fixed.on);
       program->set ("arrow_min", arrow.min);
@@ -1611,6 +1647,7 @@ void GeoWinds::render (const View & view, const OptionsLight & light) const
         {
           VAID.bind ();
           elements.drawInstanced (GL_TRIANGLES, nkept, arrows[kind].second);
+          renderOrigin (program, vec, view, nkept);
           VAID.unbind ();
           view.delMVP (program);
           return;
@@ -1619,6 +1656,7 @@ void GeoWinds::render (const View & view, const OptionsLight & light) const
 
   VAID.bind ();
   glDrawArraysInstanced (mode, 0, numPoints, nkept);
+  renderOrigin (program, vec, view, nkept);
   VAID.unbind ();
 
   view.delMVP (program);

@@ -1,6 +1,6 @@
 # fontatlas : offline generation of the font atlases of share/glgrib/fonts (DejaVu).
 # Not part of the default build ; run "make" in this directory, then "make fonts"
-# (and "make wx WXFONT=path/to/wx_symbols.ttf" for the weather symbols).
+# (and "make wx WXFONT=path/to/wx_symbols.ttf" for the weather symbols, "make shapes" for the shapes).
 # Needs FreeType and libpng.
 
 TOP=../..
@@ -23,6 +23,12 @@ fonts: fontatlas
 wx: fontatlas
 	./fontatlas --all $(WXFONT) $(TOP)/share/glgrib/fonts/wx-symbols
 	./fontatlas --sdf 8 --all $(WXFONT) $(TOP)/share/glgrib/fonts/wx-symbols.sdf
+
+# Shapes : the code points of src/glGrib/Symbols.cc
+SHAPES=25A0,25CF,25B2,25BC,25C6,2605,2736,2B,D7,2731,25A1,25CB,25B3,25BD,25C7,2606,2295,2297,2299,229E,22A0
+
+shapes: fontatlas
+	./fontatlas --sdf 8 --chars $(SHAPES) $(FONTS)/DejaVuSans.ttf $(TOP)/share/glgrib/fonts/shapes.sdf
 
 clean:
 	rm -f fontatlas

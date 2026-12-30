@@ -1,6 +1,7 @@
 #include "glGrib/Colorbar.h"
 #include "glGrib/Shader.h"
 #include "glGrib/Clear.h"
+#include "glGrib/Symbols.h"
 
 namespace glGrib
 {
@@ -146,6 +147,27 @@ void Colorbar::updateClasses (std::vector<float> & x, std::vector <float> & y,
 
   d.colorbuffer = OpenGLBufferPtr<glm::vec4> (d.classes.colors.size (), d.classes.colors.data ());
   d.patternbuffer = OpenGLBufferPtr<glm::vec4> (d.classes.patterns.size (), d.classes.patterns.data ());
+
+  // Symbols in the middle of the boxes, with their size on the map if the boxes are large enough
+  const float h = (d.opts.position.ymax - d.opts.position.ymin) / (n + 1);
+  const float w = d.opts.position.xmax - d.opts.position.xmin;
+
+  for (size_t i = 0; i < d.classes.symbols.size (); i++)
+    {
+      const auto & s = d.classes.symbols[i];
+      if (s.text == "")
+        continue;
+      const float size = std::min (s.size, 0.9f * std::min (h, w));
+      FontPtr font = getGlGribFontPtr (OptionsFont (s.font, size));
+      float cx, cy;
+      centreInk (font, s.text, size, &cx, &cy);
+      String2D<0,0> str;
+      str.setup (font, std::vector<std::string>{s.text}, 0.5f * (d.opts.position.xmin + d.opts.position.xmax) + cx, 
+                 d.opts.position.ymin + (i + 0.5f) * h + cy, size, StringTypes::C);
+      str.setForegroundColor (s.color);
+      str.setBackgroundColor (OptionColor (0, 0, 0, 0));
+      d.symbols.push_back (str);
+    }
 }
 
 void Colorbar::update (const Palette & p, const FillClasses * c) 
@@ -165,6 +187,7 @@ void Colorbar::update (const Palette & p, const FillClasses * c)
   d.rank2rgba.resize (256);
 
   clear (d.label);
+  d.symbols.clear ();
   
   const float min = d.palette.getMin (), max = d.palette.getMax ();
   
@@ -218,6 +241,12 @@ void Colorbar::render (const glm::mat4 & MVP) const
   program->set ("ymin", d.opts.position.ymin);
   program->set ("ymax", d.opts.position.ymax);
 
+  // Boxes of classes : over the symbols of the map, which are in front, and under their own
+  GLint func;
+  glGetIntegerv (GL_DEPTH_FUNC, &func);
+  if (! d.classes.empty ())
+    glDepthFunc (GL_ALWAYS);
+
   VAID.bind ();
 
   if (d.opts.frame.on)
@@ -233,6 +262,10 @@ void Colorbar::render (const glm::mat4 & MVP) const
   glDrawElements (GL_TRIANGLES, 3 * d.nt, GL_UNSIGNED_INT, nullptr);
   VAID.unbind ();
 
+  for (const auto & s : d.symbols)
+    s.render (MVP);
+
+  glDepthFunc (func);
 
 }
 

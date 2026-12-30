@@ -130,3 +130,46 @@
     --view.lat 0 --view.lon 0 --view.fov 45 --render.width 1200 
     --render.height 600 
 ```
+## Isofill, a shape for each class, drawn at grid points -- isofill_shapes
+![](samples/isofill_shapes/TEST_0000.png)
+
+```
+    --field[0].path share/glgrib/testdata/t850.grb --field[0].type ISOFILL 
+    --field[0].user_pref.off --field[0].palette.name rainbow 
+    --field[0].isofill.levels 250 255 260 265 270 275 280 285 290 
+    --field[0].isofill.symbol-{ --on --names square circle triangle 
+    diamond star circle_open triangle_open circle_cross plus cross }- 
+    --view.lon 10 --view.lat 47 --view.fov 15 --landscape.on 
+    --landscape.path  --landscape.color white --landscape.scale 0.99 
+    --coast.on --coast.lines.color gray --colorbar.on --render.width 1200 
+    --render.height 800 
+```
+## Weather symbols by class above a coloured field, lat/lon -- isofill_weather
+![](samples/isofill_weather/TEST_0000.png)
+
+```
+    --field[0].path share/glgrib/testdata/t850.grb --field[0].palette.name 
+    cold_hot --field[1].path share/glgrib/testdata/t850.grb 
+    --field[1].type ISOFILL --field[1].user_pref.off --field[1].scale 
+    1.002 --field[1].isofill.levels 265 270 275 
+    --field[1].isofill.symbol-{ --on --names ww_75 ww_71 none ww_61 
+    --colors navy blue black darkgreen --size 0.04 }- 
+    --scene.select.field_rank 1 --view.projection LATLON --view.lon 10 
+    --view.lat 48 --view.fov 8 --coast.on --coast.lines.color black 
+    --colorbar.on --colorbar.font.color.foreground black --render.width 
+    1200 --render.height 800 
+```
+## Isofill, symbols and hatches, Mollweide, one point in 40 -- isofill_symbolhatch
+![](samples/isofill_symbolhatch/TEST_0000.png)
+
+```
+    --field[0].path share/glgrib/testdata/t850.grb --field[0].type ISOFILL 
+    --field[0].user_pref.off --field[0].palette.colors gray 
+    --field[0].isofill.levels 265 290 --field[0].isofill.pattern-{ --on 
+    --names diagonal_up none none }- --field[0].isofill.symbol-{ --on 
+    --names ww_75 none circle --colors blue black red --step 40 }- 
+    --view.projection MOLLWEIDE --view.lat 0 --view.lon 0 --view.fov 45 
+    --landscape.on --landscape.path  --landscape.color white 
+    --landscape.scale 0.99 --coast.on --coast.lines.color gray 
+    --colorbar.on --render.width 1200 --render.height 800 
+```

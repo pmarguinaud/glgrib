@@ -1,4 +1,5 @@
 #include "glGrib/FillClasses.h"
+#include "glGrib/Symbols.h"
 
 #include <algorithm>
 #include <iostream>
@@ -7,6 +8,58 @@
 
 namespace glGrib
 {
+
+namespace
+{
+
+void checkNames (const std::vector<std::string> & names, size_t n, const std::string & option)
+{
+  if (names.size () > n)
+    std::cerr << "Warning: isofill." << option << " has " << names.size () << " names for "
+              << n << " classes; the last ones are not used" << std::endl;
+}
+
+void checkSizes (const std::vector<float> & v, const std::string & option)
+{
+  if (v.empty ())
+    throw std::runtime_error ("isofill." + option + " is empty");
+  for (float x : v)
+    if (! (x > 0.0f))
+      throw std::runtime_error ("isofill." + option + " must be greater than 0");
+}
+
+}
+
+int FillClasses::getClass (float v) const
+{
+  return std::upper_bound (levels.begin (), levels.end (), v) - levels.begin ();
+}
+
+void FillClasses::setSymbols (const OptionsIsofillSymbol & o, const std::vector<OptionColor> & c)
+{
+  const size_t n = c.size ();
+
+  if (o.names.empty ())
+    throw std::runtime_error ("isofill.symbol.names is empty");
+  checkNames (o.names, n, "symbol.names");
+  checkSizes (o.size, "symbol.size");
+
+  symbols.resize (n);
+
+  // Lists shorter than the number of classes are repeated
+  for (size_t i = 0; i < n; i++)
+    {
+      const Symbol s = findSymbol (o.names[i % o.names.size ()]);
+      symbols[i].font = s.font;
+      symbols[i].text = s.text;
+      symbols[i].size = o.size[i % o.size.size ()];
+      symbols[i].color = o.colors.empty () ? c[i] : o.colors[i % o.colors.size ()];
+    }
+
+  // Without patterns, the classes are not filled
+  if (patterns.empty ())
+    patterns.assign (n, glm::vec4 (0.0f, 1.0f, 1.0f, 1.0f));
+}
 
 void FillClasses::setPatterns (const OptionsIsofillPattern & o, size_t n)
 {
@@ -19,22 +72,10 @@ void FillClasses::setPatterns (const OptionsIsofillPattern & o, size_t n)
 
   const std::vector<std::string> & names = o.names.empty () ? hatches : o.names;
 
-  if (o.names.size () > n)
-    std::cerr << "Warning: isofill.pattern.names has " << o.names.size () << " names for "
-              << n << " classes; the last ones are not used" << std::endl;
-
-  auto check = [] (const std::vector<float> & v, const std::string & name)
-  {
-    if (v.empty ())
-      throw std::runtime_error ("isofill.pattern." + name + " is empty");
-    for (float x : v)
-      if (! (x > 0.0f))
-        throw std::runtime_error ("isofill.pattern." + name + " must be greater than 0");
-  };
-
-  check (o.spacing, "spacing");
-  check (o.width, "width");
-  check (o.size, "size");
+  checkNames (o.names, n, "pattern.names");
+  checkSizes (o.spacing, "pattern.spacing");
+  checkSizes (o.width, "pattern.width");
+  checkSizes (o.size, "pattern.size");
 
   patterns.clear ();
 

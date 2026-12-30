@@ -5,11 +5,11 @@ set (GLGRIB_SOURCES
   ConstrainedDelaunay.cc Container.cc DBase.cc Departements.cc Field.cc
   FieldContour.cc FieldIsoFill.cc FieldParticle.cc FieldScalar.cc FieldStream.cc
   FieldVector.cc
-  FieldVertical.cc FillClasses.cc FitPolynomial.cc Font.cc GSHHG.cc GeoPoints.cc Geometry.cc GridValues.cc
+  FieldVertical.cc FillClasses.cc FitPolynomial.cc Font.cc GSHHG.cc GeoPoints.cc Geometry.cc GridPoints.cc GridSymbols.cc GridValues.cc
   GeometryGaussian.cc GeometryLambert.cc GeometryLatLon.cc Grid.cc Grok.cc
   Image.cc KdTree.cc Land.cc Landscape.cc LineStrips.cc Lines.cc Loader.cc MD5.cc Mapscale.cc
   Jpeg.cc OpenGL.cc Options.cc Palette.cc Png.cc Points.cc Program.cc
-  Projection.cc Render.cc Resolve.cc Rivers.cc SQLite.cc Scanning.cc Scene.cc Shader.cc
+  Projection.cc Render.cc Resolve.cc Rivers.cc SQLite.cc Scanning.cc Scene.cc Shader.cc Symbols.cc
   ShapeLib.cc Shell.cc ShellInterpreter.cc ShellRegular.cc String.cc
   Subdivide.cc Test.cc Ticks.cc View.cc WindowDiffSet.cc
   WindowReviewSet.cc WindowSet.cc

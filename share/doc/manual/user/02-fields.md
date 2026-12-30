@@ -96,6 +96,29 @@ zoom, and they stay in place when the globe turns. Sizes in pixels do not follow
 with its pattern, over `colorbar.background` (white); each level is written at the limit of two
 boxes.
 
+`isofill.symbol.on` draws a symbol at grid points instead of filling the bands: precipitation
+types with their weather symbols, or a risk with one shape per class. With `isofill.pattern.on`
+as well, the bands have both (`solid` for plain colours under the symbols).
+
+```sh
+glgrib --field[0].path ptype.grib --field[0].type ISOFILL --colorbar.on --coast.on \
+       --field[0].isofill.levels 0.5 1.5 3.5 5.5 \
+       --field[0].isofill.symbol-{ --on --names none ww_61 ww_67 ww_71 none \
+                                   --colors black green red blue }-
+```
+
+- `isofill.symbol.names`: one symbol per band, from the lowest values: `none`, a shape (`square`,
+  `circle`, `triangle`, `triangle_down`, `diamond`, `star`, `hexagram`, `plus`, `cross`,
+  `asterisk`; `square_open`, `circle_open`, `triangle_open`, `triangle_down_open`,
+  `diamond_open`, `star_open`; `circle_plus`, `circle_cross`, `circle_dot`, `square_plus`,
+  `square_cross`), or a weather symbol by its name (`ww_61`, `CL_1`, `CM_1`, `CH_1`, `N_4`,
+  `a_2`: chapter 7).
+- `isofill.symbol.size`: font size (fraction of the window height); `.colors`: the colours of the
+  bands by default. For all these lists, a list shorter than the number of bands is repeated.
+- `isofill.symbol.density`: number of symbols over the height of the window, whatever the zoom;
+  or `.step`: one row and one point in *n*, 1 for every grid point. The symbol is that of the
+  value of the grid point.
+
 ### Vectors
 
 `path` holds the u and v components, in pairs (`u0 v0 u1 v1 ...` for several slots). The norm is

@@ -8,12 +8,13 @@
 // renderer): 128 on the outline, brighter inside, 128 / SPREAD per pixel of
 // the atlas, 0 beyond SPREAD pixels outside.
 //
-// usage : fontatlas [--sdf SPREAD] [--all] FONT.ttf NAME [EM]
+// usage : fontatlas [--sdf SPREAD] [--all | --chars LIST] FONT.ttf NAME [EM]
 //   EM : size of the em in the atlas, in pixels (default 48)
 //
 // The character set is set S2 of PLAN.md (5.1). Characters missing from the
 // font are skipped (glgrib draws them as a box). With --all, every character
-// of the font is taken instead (symbol fonts, such as the weather symbols).
+// of the font is taken instead (symbol fonts, such as the weather symbols); with
+// --chars, the characters of LIST (hexadecimal code points, separated by commas).
 
 #include <ft2build.h>
 #include FT_FREETYPE_H
@@ -109,8 +110,22 @@ int main (int argc, char * argv[])
       argc -= 1; argv += 1;
     }
 
+  std::vector<char32_t> chars;  // Given characters
+  if ((argc > 2) && (std::string (argv[1]) == "--chars"))
+    {
+      for (const char * p = argv[2]; *p; )
+        {
+          char * q;
+          chars.push_back (strtoul (p, &q, 16));
+          if ((q == p) || ((*q != ',') && (*q != 0)))
+            die (std::string ("wrong list of characters ") + argv[2]);
+          p = *q ? q + 1 : q;
+        }
+      argc -= 2; argv += 2;
+    }
+
   if ((argc < 3) || (argc > 4))
-    die ("usage : fontatlas [--sdf SPREAD] [--all] FONT.ttf NAME [EM]");
+    die ("usage : fontatlas [--sdf SPREAD] [--all | --chars LIST] FONT.ttf NAME [EM]");
 
   const std::string ttf = argv[1], name = argv[2];
   const int em = argc > 3 ? atoi (argv[3]) : 48;
@@ -141,8 +156,12 @@ int main (int argc, char * argv[])
       for (FT_ULong c = FT_Get_First_Char (face, &index); index != 0; c = FT_Get_Next_Char (face, c, &index))
         cps.push_back (static_cast<char32_t> (c));
     }
+  else if (! chars.empty ())
+    cps = chars;
   else
     cps = characterSet ();
+
+  const bool symbols = all || (! chars.empty ());
 
   std::vector<glyph_t> glyphs;
   for (char32_t cp : cps)
@@ -154,9 +173,9 @@ int main (int argc, char * argv[])
         die ("cannot load a glyph");
       // Symbol fonts have contours which overlap, and the distances computed from the outline
       // are wrong there (parts missing or filled) : they are computed from the bitmap instead
-      if (((spread == 0) || all) && FT_Render_Glyph (face->glyph, FT_RENDER_MODE_NORMAL))
+      if (((spread == 0) || symbols) && FT_Render_Glyph (face->glyph, FT_RENDER_MODE_NORMAL))
         die ("cannot render a glyph");
-      if ((spread > 0) && ((! all) || (face->glyph->bitmap.width > 0)) && FT_Render_Glyph (face->glyph, FT_RENDER_MODE_SDF))
+      if ((spread > 0) && ((! symbols) || (face->glyph->bitmap.width > 0)) && FT_Render_Glyph (face->glyph, FT_RENDER_MODE_SDF))
         die ("cannot render the distance field of a glyph");
       const FT_GlyphSlot slot = face->glyph;
       const FT_Bitmap & bm = slot->bitmap;

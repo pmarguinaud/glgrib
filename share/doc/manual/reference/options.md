@@ -138,6 +138,12 @@ Groups: [`--field`](#field), [`--view`](#view), [`--render`](#render), [`--scene
 | `--field[0].isofill.pattern.width` | FLOAT-LIST | `1` | Width of the lines (pixels) ; one per class or repeated |
 | `--field[0].isofill.pattern.size` | FLOAT-LIST | `3` | Diameter of the dots (pixels) ; one per class or repeated |
 | `--field[0].isofill.pattern.background` | COLOR | `#00000000` | Colour between the lines or dots |
+| `--field[0].isofill.symbol.on` | BOOLEAN | `FALSE` | Draw a symbol at grid points for each class instead of filling the classes (isofill.pattern.on : both) |
+| `--field[0].isofill.symbol.names` | STRING-LIST | `circle` | Symbol of each class from the lowest values ; repeated when there are more classes : none or a shape (square circle triangle ...) or a weather symbol (ww_61 CL_1 CM_1 CH_1 N_4 a_2) |
+| `--field[0].isofill.symbol.size` | FLOAT-LIST | `0.03` | Font size of the symbols (fraction of the window height) ; one per class or repeated |
+| `--field[0].isofill.symbol.colors` | COLOR-LIST |  | Colours of the symbols ; one per class or repeated (default : the colours of the classes) |
+| `--field[0].isofill.symbol.density` | FLOAT | `20` | Number of symbols over the height of the window (whatever the zoom). Values: 1 to 1000 |
+| `--field[0].isofill.symbol.step` | INTEGER | `0` | One row in step and one point in step along the rows (0 : from density). Values: 0 to 1e+06 |
 | `--field[0].stream.width` | FLOAT | `0` | Stream lines width |
 | `--field[0].stream.density` | FLOAT | `1` | Stream lines density |
 | `--field[0].stream.motion.on` | BOOLEAN | `FALSE` | Enable stream lines motion |
@@ -358,7 +364,7 @@ Groups: [`--field`](#field), [`--view`](#view), [`--render`](#render), [`--scene
 | `--colorbar.frame.on` | BOOLEAN | `FALSE` | Draw a frame around the colorbar |
 | `--colorbar.frame.color` | COLOR | `#ffffffff` | Colorbar frame color |
 | `--colorbar.frame.width` | FLOAT | `0.002` | Colorbar frame width (fraction of the window height) |
-| `--colorbar.background` | COLOR | `#ffffffff` | Colour under the patterns of an ISOFILL field (isofill.pattern.on) |
+| `--colorbar.background` | COLOR | `#ffffffff` | Colour under the patterns and symbols of an ISOFILL field (isofill.pattern.on or isofill.symbol.on) |
 | `--colorbar.position.xmin` | FLOAT | `0.08` | Colorbar xmin |
 | `--colorbar.position.xmax` | FLOAT | `0.18` | Colorbar xmax |
 | `--colorbar.position.ymin` | FLOAT | `0.05` | Colorbar ymin |

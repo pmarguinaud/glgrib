@@ -910,6 +910,26 @@ public:
   OptionColor background = OptionColor (0, 0, 0, 0);
 };
 
+class OptionsIsofillSymbol : public OptionsBase
+{
+public:
+  DEFINE
+  {
+    DESC (on,         Draw a symbol at grid points for each class instead of filling the classes (isofill.pattern.on : both));
+    DESC (names,      Symbol of each class from the lowest values ; repeated when there are more classes : none or a shape (square circle triangle ...) or a weather symbol (ww_61 CL_1 CM_1 CH_1 N_4 a_2));
+    DESC (size,       Font size of the symbols (fraction of the window height) ; one per class or repeated);
+    DESC (colors,     Colours of the symbols ; one per class or repeated (default : the colours of the classes));
+    DESC_R (density, 1, 1000, Number of symbols over the height of the window (whatever the zoom));
+    DESC_R (step, 0, 1000000, One row in step and one point in step along the rows (0 : from density));
+  }
+  bool on = false;
+  std::vector<std::string> names = {"circle"};
+  std::vector<float> size = {0.03f};
+  std::vector<OptionColor> colors;
+  float density = 20.0f;
+  int step = 0;
+};
+
 class OptionsIsofill : public OptionsBase
 {
 public:
@@ -923,6 +943,7 @@ public:
     DESC (max,           Max level);
     DESC (smooth.on,     Blend the edges of the bands over one pixel);
     INCLUDE_N (pattern,  Classes filled with patterns);
+    INCLUDE_N (symbol,   Symbols of the classes);
   }
   int number = 10;
   std::vector<float> levels;
@@ -933,6 +954,7 @@ public:
     bool on = true;
   } smooth;
   OptionsIsofillPattern pattern;
+  OptionsIsofillSymbol symbol;
 };
 
 class OptionsStream : public OptionsBase
@@ -2265,7 +2287,7 @@ public:
     DESC (frame.on,      Draw a frame around the colorbar);
     DESC (frame.color,   Colorbar frame color);
     DESC (frame.width,   Colorbar frame width (fraction of the window height));
-    DESC (background,    Colour under the patterns of an ISOFILL field (isofill.pattern.on));
+    DESC (background,    Colour under the patterns and symbols of an ISOFILL field (isofill.pattern.on or isofill.symbol.on));
    
     BLOC (position,      Colorbar position);
     DESC (position.xmin, Colorbar xmin);

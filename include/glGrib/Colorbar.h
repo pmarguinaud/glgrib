@@ -44,6 +44,7 @@ private:
     Palette palette;
     FillClasses classes;
     OpenGLBufferPtr<glm::vec4> colorbuffer, patternbuffer;
+    std::vector<String2D<0,0>> symbols;
   } d;
   OpenGLVertexArray<Colorbar> VAID;
 };

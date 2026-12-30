@@ -2,6 +2,7 @@
 
 #include "glGrib/Field.h"
 #include "glGrib/FillClasses.h"
+#include "glGrib/GridSymbols.h"
 
 namespace glGrib
 {
@@ -16,6 +17,7 @@ public:
     return Field::ISOFILL;
   }
   FieldIsoFill * clone () const;
+  void setScale (float s) override { Field::setScale (s); d.symbols.setScale (s); }
   void render (const View &, const OptionsLight &) const override;
   void setupVertexAttributes () const;
   bool useColorBar () const override { return true; }
@@ -40,9 +42,10 @@ private:
     OpenGLBufferPtr<float> valuebuffer;
     OpenGLBufferPtr<float> levelbuffer;
     OpenGLBufferPtr<glm::vec4> bandcolorbuffer;
-    // Patterns of the bands (isofill.pattern.on, otherwise empty)
+    // Patterns and symbols of the bands (isofill.pattern.on, isofill.symbol.on, otherwise empty)
     FillClasses classes;
     OpenGLBufferPtr<glm::vec4> bandpatternbuffer;
+    GridSymbols symbols;
     int nlevels = 0;
     float valmis = 0.0f;
   };

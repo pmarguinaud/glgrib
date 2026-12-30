@@ -40,6 +40,11 @@ are antialiased without multisampling. At the edge of a band, the colours of the
 are blended as above, multiplied by their opacity. Pixels without colour are discarded. The
 colour bar uses the same functions.
 
+**Symbols.** `isofill.symbol.on` draws characters of two fonts (`fonts/shapes`,
+`fonts/wx-symbols`) at grid points, one string object per band (`GridSymbols`). The points are
+chosen by `GridPoints`, as for the values written at grid points (`values.on`), again when the
+view changes.
+
 ## Cost
 
 The field is a buffer of 4 bytes per grid point, as for a scalar field, and the cost does not

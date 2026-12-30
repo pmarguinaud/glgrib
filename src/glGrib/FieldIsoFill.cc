@@ -90,6 +90,7 @@ void FieldIsoFill::setupFragment (const BufferPtr<float> & data, const FieldMeta
   // Color of each band : palette color of the middle of the band; the outer
   // bands are given the width of their neighbour (or reach the min/max of the field)
   std::vector<glm::vec4> colors (n + 1);
+  std::vector<OptionColor> bandcolors (n + 1);
 
   for (int i = 0; i <= n; i++)
     {
@@ -122,14 +123,22 @@ void FieldIsoFill::setupFragment (const BufferPtr<float> & data, const FieldMeta
         }
 
       OptionColor c = palette.getColor (v);
+      bandcolors[i] = c;
       colors[i] = glm::vec4 (c.r / 255.0f, c.g / 255.0f, c.b / 255.0f, c.a / 255.0f);
     }
 
-  if (opts.isofill.pattern.on)
+  if (opts.isofill.pattern.on || opts.isofill.symbol.on)
     {
       d.classes.levels = levels;
       d.classes.colors = colors;
-      d.classes.setPatterns (opts.isofill.pattern, colors.size ());
+      if (opts.isofill.pattern.on)
+        d.classes.setPatterns (opts.isofill.pattern, colors.size ());
+      if (opts.isofill.symbol.on)
+        {
+          d.classes.setSymbols (opts.isofill.symbol, bandcolors);
+          d.symbols.setup (opts.isofill.symbol, d.classes, getGeometry (), data, meta1.valmis);
+          d.symbols.setScale (opts.scale);
+        }
       d.bandpatternbuffer = OpenGLBufferPtr<glm::vec4> (d.classes.patterns.size (), d.classes.patterns.data ());
     }
 
@@ -182,10 +191,14 @@ void FieldIsoFill::render (const View & view, const OptionsLight & light) const
   if (opts.scalar.wireframe.on)
     glPolygonMode (GL_FRONT_AND_BACK, GL_LINE);
 
-  renderFragment (view, light);
+  // Symbols alone : the bands are not filled
+  if (opts.isofill.pattern.on || (! opts.isofill.symbol.on))
+    renderFragment (view, light);
 
   if (opts.scalar.wireframe.on)
     glPolygonMode (GL_FRONT_AND_BACK, GL_FILL);
+
+  d.symbols.render (view);
 
   renderLabels (view);
 

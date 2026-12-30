@@ -74,13 +74,18 @@ to right; with `labels.collision.on`, labels that would overlap one already draw
 
 ## Highs and lows
 
-For `hilo.on` (`Field::setupHilo`, for all the types that have values), a point is a high (a low)
+For `hilo.on` (class `HiLo`, for all the types that have values), a point is a high (a low)
 when no point within `hilo.radius` degrees has a larger (smaller) value: rings of neighbours are
 grown from the point (`getPointNeighbours`), as many as `hilo.radius` divided by the local mesh
 size, and the search stops at the first larger value. It works on every grid. On a plateau, an
 equal value at a point of smaller index counts as larger, so that only one point of the plateau is
 labelled; missing points are crossed but not compared. Points are tested in parallel, and the
 labels are then stored in the order of the grid, so that collisions always hide the same ones.
+
+The thresholds (`hi.min`, `lo.max`...) are tested first, on the value of the point only: a high under
+`hi.min` is not written, but it still prevents a smaller value nearby from being a high. A letter and its
+value are two strings; the class `LabelCollision` receives the box which holds both, so that they are
+hidden together, and highs and lows do not overlap.
 
 ## Values at grid points
 

@@ -4,6 +4,7 @@
 #include "glGrib/Object.h"
 #include "glGrib/Font.h"
 #include "glGrib/View.h"
+#include "glGrib/LabelCollision.h"
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 #include "glGrib/OpenGL.h"
@@ -274,7 +275,7 @@ public:
     this->str.setup (ff, str, _x, _y, s, align_v{_align}, _X, _Y, _Z, _A);
     // Anchors, kept for collision handling
     collision.X = _X; collision.Y = _Y; collision.Z = _Z; collision.A = _A;
-    collision.visible.clear ();
+    collision.last.reset ();
     setReady ();
   }
 
@@ -287,7 +288,7 @@ public:
     float_v _x (str.size (), dx), _y (str.size (), dy);
     this->str.setup (ff, str, _x, _y, s, align_v{_align}, _X, _Y, _Z, _A);
     collision.X = _X; collision.Y = _Y; collision.Z = _Z; collision.A = _A;
-    collision.visible.clear ();
+    collision.last.reset ();
     setReady ();
   }
 
@@ -299,6 +300,15 @@ public:
     collision.on = on;
     collision.margin = margin;
     collision.priority = priority;
+  }
+
+  // Collisions handled by the owner of several strings : add the boxes and the anchors to
+  // labels (rank : rank of each string there, by default its own; boxes of the same rank are
+  // joined), then show or hide each string
+  void addLabels (LabelCollision::labels_t *, const std::vector<int> & rank = std::vector<int> ()) const;
+  void setVisibility (const std::vector<bool> & visible) const
+  {
+    str.setVisibility (visible);
   }
 
   void setForegroundColor (const OptionColor & color)
@@ -361,9 +371,7 @@ private:
     float_v priority;
     float margin = 1.0f;
     float_v X, Y, Z, A;          // Anchors
-    std::vector<bool> visible;   // Result for the last view
-    glm::mat4 MVP = glm::mat4 (0.0f);
-    int width = 0, height = 0;   // Last view
+    LabelCollision last;         // Result for the last view
   } collision;
 };
 

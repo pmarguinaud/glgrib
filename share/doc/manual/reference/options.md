@@ -24,6 +24,19 @@ Groups: [`--field`](#field), [`--view`](#view), [`--render`](#render), [`--scene
 | `--field[0].light.on` | BOOLEAN | `TRUE` | Field darkened by the scene light |
 | `--field[0].hilo.on` | BOOLEAN | `FALSE` | Display low & high |
 | `--field[0].hilo.radius` | FLOAT | `10` | High/low radius in degrees |
+| `--field[0].hilo.type` | STRING | `letter` | What is written : letter ; value ; both (the value under the letter). Values: letter value both |
+| `--field[0].hilo.format` | FORMAT | `%.1f` | Format to print values |
+| `--field[0].hilo.value.size` | FLOAT | `0.7` | Size of the value under a letter (fraction of the size of the letter). Values: 0.1 to 10 |
+| `--field[0].hilo.hi.on` | BOOLEAN | `TRUE` | Display them |
+| `--field[0].hilo.hi.text` | STRING | `H` | Letter |
+| `--field[0].hilo.hi.color` | COLOR | `#00000000` | Color of the letter and of the value (#00000000 : that of the font) |
+| `--field[0].hilo.hi.min` | FLOAT | `unset` | Not displayed when the value is below this one |
+| `--field[0].hilo.hi.max` | FLOAT | `unset` | Not displayed when the value is above this one |
+| `--field[0].hilo.lo.on` | BOOLEAN | `TRUE` | Display them |
+| `--field[0].hilo.lo.text` | STRING | `L` | Letter |
+| `--field[0].hilo.lo.color` | COLOR | `#00000000` | Color of the letter and of the value (#00000000 : that of the font) |
+| `--field[0].hilo.lo.min` | FLOAT | `unset` | Not displayed when the value is below this one |
+| `--field[0].hilo.lo.max` | FLOAT | `unset` | Not displayed when the value is above this one |
 | `--field[0].hilo.font.bitmap.path` | PATH | `fonts/dejavu-sans.sdf.txt` | Bitmap path |
 | `--field[0].hilo.font.bitmap.scale` | FLOAT | `0.03125` | Bitmap scale |
 | `--field[0].hilo.font.color.foreground` | COLOR | `#ffffffff` | Foreground color |

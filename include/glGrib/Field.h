@@ -10,6 +10,7 @@
 #include "glGrib/Loader.h"
 #include "glGrib/String.h"
 #include "glGrib/GridValues.h"
+#include "glGrib/HiLo.h"
 
 #include <string>
 #include <algorithm>
@@ -207,7 +208,6 @@ private:
   virtual void setup (const Field::Privatizer, Loader *, const OptionsField &) = 0;
   // Labels of the field : highs and lows, values at grid points
   void setupLabels (BufferPtr<float>);
-  void setupHilo (BufferPtr<float>);
   void renderLabels (const View &) const;
   // Frame of the geometry (geometry.frame), for every type
   void renderFrame (const View & view) const 
@@ -249,7 +249,7 @@ private:
     OpenGLVertexArray<frame_t> VAID;
   };
 
-  String3D<0,1> hilo;
+  HiLo hilo;
   GridValues gridValues;
   frame_t frame;
 

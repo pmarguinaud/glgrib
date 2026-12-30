@@ -53,7 +53,7 @@ all the options of this chapter apply to them.
 | Geopoints of Metview and Magics (`#GEO`) | `latitude`, `longitude`, `level`, `time` (from the date and the time) and `value`, drawn when `val` is not given; for the wind formats (`XY_VECTOR`, `POLAR_VECTOR`), `windSpeed` and `windDirection`, which `wind.on` takes by default; for `NCOLS`, the names of `#COLUMNS` (`stnid` becomes `station`) |
 | Table (CSV) | one for each column, separated by commas, semicolons, tabs or blanks; the first line gives the names, otherwise they are `c1`, `c2` ... |
 | GeoJSON | the points; one variable for each property, and `track`, the rank of the collection of the point when collections are nested (the members of an ensemble) |
-| JSON | a list of objects, with one variable for each member; those of a nested object are named `a.b` |
+| JSON | a list of objects, alone or in an object (`{"obs": [...]}`), with one variable for each member; those of a nested object are named `a.b` |
 
 Longitudes and latitudes are found by name (`longitude`, `lon`, `lng`, `x`; `latitude`, `lat`,
 `y`), or given by `--geopoints[N].lon` and `.lat`. Columns of dates such as

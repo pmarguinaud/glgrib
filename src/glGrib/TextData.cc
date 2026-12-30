@@ -732,8 +732,27 @@ table_t readGeopoints (const std::string & text, const std::string & path)
 // Points of a GeoJSON file, or list of objects with a longitude and a latitude
 table_t readJSON (const std::string & text, const std::string & path)
 {
-  const json_t j = json_parser (text, path).parse ();
+  json_t j = json_parser (text, path).parse ();
   table_t t;
+
+  // The list may be the only list of an object : {"obs": [...]} ; or an object is a single observation
+  if ((j.type == json_t::OBJECT) && (geoType (j) == ""))
+    {
+      auto isList = [] (const json_t & l) 
+      { 
+        return (l.type == json_t::ARRAY) && (! l.list.empty ()) && (l.list[0].type == json_t::OBJECT); 
+      };
+      json_t l;
+      l.type = json_t::ARRAY;
+      const auto n = std::count_if (j.list.begin (), j.list.end (), isList);
+      if (n == 1)
+        l = *std::find_if (j.list.begin (), j.list.end (), isList);
+      else if (n == 0)
+        l.list.push_back (j);
+      else
+        throw std::runtime_error (path + ": several lists of objects");
+      j = l;
+    }
 
   if ((j.type == json_t::ARRAY) && ((j.list.empty ()) || (geoType (j.list[0]) == "")))
     {

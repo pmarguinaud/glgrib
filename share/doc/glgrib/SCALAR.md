@@ -132,7 +132,7 @@
     --field[0].scalar.nearest.on 
 ```
 ## Display field in offscreen mode city lights -- citylight
-![](samples/citylight/TEST.gif)
+![](samples/citylight/TEST.png)
 
 ```
     --landscape.on --render.offscreen.on --render.offscreen.frames 36 

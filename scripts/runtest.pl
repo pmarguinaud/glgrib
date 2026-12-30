@@ -28,7 +28,7 @@ Usage: NAME=<test>|all [AUTO=1] [COMP=1] [CHECK=1 [BASE=<dir>]] [SAVE=<dir>] per
              <dir>/<test>/TEST_*.png, a baseline rendered with CHECK=1; exit status 1
              if a frame differs
   SAVE=<dir> copy the frames to <dir>/<test>/ (CHECK=1 SAVE=<dir> makes a baseline)
-  GLGRIB_BIN glgrib to run (default bin/glgrib); NOMOVIE=1 no TEST.gif; GDB=1 under gdb
+  GLGRIB_BIN glgrib to run (default bin/glgrib); NOMOVIE=1 no TEST.png (animated PNG); GDB=1 under gdb
   HELP=1     this list; README=1 regenerate README.md and share/doc/glgrib/*.md
 See share/doc/glgrib/TESTING.md. The tests :
 
@@ -115,10 +115,10 @@ Running the tests : [TESTING.md](TESTING.md).
       my ($png) = map { &basename ($_) } glob ("$doc/samples/$name/TEST_0000*.png");
       $png //= 'TEST_0000.png';
 
-      if (-f "$doc/samples/$name/TEST.gif")
+      if (-f "$doc/samples/$name/TEST.png")
         {
-          $link1 = "![]($doc/samples/$name/TEST.gif)\n";
-          $link2 = "![](samples/$name/TEST.gif)\n";
+          $link1 = "![]($doc/samples/$name/TEST.png)\n";
+          $link2 = "![](samples/$name/TEST.png)\n";
         }
       else
         {
@@ -745,8 +745,12 @@ sub runTest
 
   if ((scalar (@img) > 1) && (! $ENV{NOMOVIE}))
     {
-      (system ('convert', -delay => 20, -loop => 0, (map { "$dir/$_" } @img), "$dir/TEST.gif") == 0)
-        or die ("Test $name: convert failed\n");
+      # Animated PNG, 5 frames per second, endless loop; ffmpeg, because ImageMagick 6 cannot write this format.
+      # One palette of 256 colors for all the frames, no dithering : 2.5 times smaller than full colors
+      my $filter = 'split[a][b];[a]palettegen=reserve_transparent=0[p];[b][p]paletteuse=dither=none';
+      my @cmd = ('ffmpeg', '-nostdin', '-v', 'error', '-y', '-framerate', 5, '-pattern_type', 'glob', '-i', "$dir/TEST_*.png",
+                 '-lavfi', $filter, '-plays', 0, '-pred', 'none', '-f', 'apng', "$dir/TEST.png");
+      (system (@cmd) == 0) or die ("Test $name: ffmpeg failed\n");
     }
 
   if ($ENV{SAVE})

@@ -1,5 +1,5 @@
 ## Wind particles on a lat/lon grid -- particle_latlon
-![](samples/particle_latlon/TEST.gif)
+![](samples/particle_latlon/TEST.png)
 
 ```
     --field[0].path share/glgrib/testdata/advection_850.grib%shortName="u" 
@@ -12,7 +12,7 @@
     20 
 ```
 ## Wind particles on a stretched rotated Gaussian grid (t1198c2.2) -- particle_t1198c22
-![](samples/particle_t1198c22/TEST.gif)
+![](samples/particle_t1198c22/TEST.png)
 
 ```
     --field[0].path 
@@ -27,7 +27,7 @@
     --render.offscreen.frames 20 
 ```
 ## Wind particles on the globe, even density (glob025) -- particle_glob025
-![](samples/particle_glob025/TEST.gif)
+![](samples/particle_glob025/TEST.png)
 
 ```
     --field[0].path 
@@ -41,7 +41,7 @@
     --render.offscreen.frames 20 
 ```
 ## Wind particles on a Lambert grid (AROME 2.5 km) -- particle_lambert
-![](samples/particle_lambert/TEST.gif)
+![](samples/particle_lambert/TEST.png)
 
 ```
     --field[0].path share/glgrib/testdata/aro2.5/S090WIND.U.PHYS.grb 
@@ -53,7 +53,7 @@
     --render.offscreen.on --render.offscreen.frames 20 
 ```
 ## Wind particles over streamlines, fading trails -- particle_stream
-![](samples/particle_stream/TEST.gif)
+![](samples/particle_stream/TEST.png)
 
 ```
     --field[0].path share/glgrib/testdata/advection_850.grib%shortName="u" 

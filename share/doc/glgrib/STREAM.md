@@ -86,7 +86,7 @@
     --view.projection LATLON --render.width 1200 
 ```
 ## Stream motion -- streammotion
-![](samples/streammotion/TEST.gif)
+![](samples/streammotion/TEST.png)
 
 ```
     --field[0].stream.motion.on --field[0].path 

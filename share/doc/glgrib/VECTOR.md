@@ -91,7 +91,7 @@
     --view.lat 35 --view.lon -35 --view.fov 15 --coast.on 
 ```
 ## Vector norm after a scalar field with a mask -- vector_norm_mask
-![](samples/vector_norm_mask/TEST.gif)
+![](samples/vector_norm_mask/TEST.png)
 
 ```
     --field[0].path 

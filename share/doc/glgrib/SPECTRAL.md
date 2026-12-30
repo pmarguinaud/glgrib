@@ -51,7 +51,7 @@
     25 --scene.light.on --grid.on 
 ```
 ## Spherical harmonic (T1198) -- tharmonic4
-![](samples/tharmonic4/TEST.gif)
+![](samples/tharmonic4/TEST.png)
 
 ```
     --field[0].path 

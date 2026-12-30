@@ -2367,14 +2367,70 @@ public:
     DESC (frame.color,   Colorbar frame color);
     DESC (frame.width,   Colorbar frame width (fraction of the window height));
     DESC (background,    Colour under the patterns and symbols of an ISOFILL field (isofill.pattern.on or isofill.symbol.on));
+
+    DESC (field_rank,     Rank of the field shown (-1 : the selected field or observations));
+    DESC (geopoints_rank, Rank of the observations shown (-1 : field_rank is used));
+    DESC_C (type,        "bar boxes", bar = a bar with numbers ; boxes = a box and a text for each class);
+    DESC_C (direction,   "vertical horizontal", Direction of the bar or of the row of boxes);
+    DESC_C (side,        "left right", Edge of the window from which xmin and xmax are counted);
+
+    BLOC (labels,        Texts of the classes);
+    DESC (labels.list,   Texts of the classes from the lowest one (empty : numbers));
+
+    BLOC (boxes,         Boxes (type boxes));
+    DESC (boxes.columns, Number of columns (0 : one if vertical ; one for each class if horizontal));
+
+    BLOC (title,         Title of the colorbar);
+    DESC (title.on,      Write a title);
+    DESC (title.text,    Text of the title (empty : name and units));
+    DESC (title.scale,   Size of the title relative to the numbers);
+
+    BLOC (histogram,     Number of values in each class);
+    DESC (histogram.on,  Draw a histogram along the bar : number of grid points or of observations in each class);
+    DESC (histogram.size, Size of the highest column (fraction of the window height));
+
+    BLOC (panel,         Panel under the colorbar and its texts);
+    DESC (panel.on,      Draw the panel);
+    DESC (panel.color,   Colour of the panel);
    
-    BLOC (position,      Colorbar position);
+    BLOC (position,      Colorbar position (fractions of the window height) ; if not given it depends on type and direction);
     DESC (position.xmin, Colorbar xmin);
     DESC (position.xmax, Colorbar xmax); 
     DESC (position.ymin, Colorbar ymin); 
     DESC (position.ymax, Colorbar ymax);
   }
+  OptionsColorbar () = default;
+  OptionsColorbar (int _field_rank, const std::string & _side) : field_rank (_field_rank), side (_side) {}
   bool on = false;
+  int field_rank = -1;
+  int geopoints_rank = -1;
+  std::string type = "bar";
+  std::string direction = "vertical";
+  std::string side = "left";
+  struct
+  {
+    std::vector<std::string> list;
+  } labels;
+  struct
+  {
+    int columns = 0;
+  } boxes;
+  struct
+  {
+    bool on = false;
+    std::string text = "";
+    float scale = 1.0f;
+  } title;
+  struct
+  {
+    bool on = false;
+    float size = 0.08f;
+  } histogram;
+  struct
+  {
+    bool on = false;
+    OptionColor color = OptionColor (0, 0, 0, 160);
+  } panel;
   OptionsFont font = OptionsFont ("fonts/dejavu-sans.sdf.txt", 0.02f);
   OptionNumberFormat format = "%6.4g";
   struct
@@ -3009,6 +3065,16 @@ public:
     INCLUDE_G (ticks,        Map layers,  Ticks and labels of longitude and latitude);
 
     INCLUDE_G (colorbar,     Decorations, Colour bar);
+    INCLUDE_G  (legend[0],   Decorations, Colour bars of other fields);
+    INCLUDE_GH (legend[1],   Decorations, Colour bars of other fields);
+    INCLUDE_GH (legend[2],   Decorations, Colour bars of other fields);
+    INCLUDE_GH (legend[3],   Decorations, Colour bars of other fields);
+    INCLUDE_GH (legend[4],   Decorations, Colour bars of other fields);
+    INCLUDE_GH (legend[5],   Decorations, Colour bars of other fields);
+    INCLUDE_GH (legend[6],   Decorations, Colour bars of other fields);
+    INCLUDE_GH (legend[7],   Decorations, Colour bars of other fields);
+    INCLUDE_GH (legend[8],   Decorations, Colour bars of other fields);
+    INCLUDE_GH (legend[9],   Decorations, Colour bars of other fields);
     INCLUDE_G (mapscale,     Decorations, Map scale);
     INCLUDE_G (arrowkey,     Decorations, Arrow key of vector fields);
 
@@ -3020,6 +3086,14 @@ public:
     BLOC_G    (diff,         Advanced,    Difference mode: two files compared);
     DESC (diff.on, Enable difference mode : first file of diff.path minus second);
     DESC (diff.path, Files to show in diff mode);
+  }
+  // By default legend[N] shows field[N+1] on the right
+  static std::vector<OptionsColorbar> otherLegends ()
+  {
+    std::vector<OptionsColorbar> v;
+    for (int i = 0; i < 10; i++)
+      v.push_back (OptionsColorbar (i + 1, "right"));
+    return v;
   }
   struct
   {
@@ -3041,6 +3115,7 @@ public:
   OptionsBorder border;
   OptionsRivers rivers;
   OptionsColorbar colorbar;
+  std::vector<OptionsColorbar> legend = otherLegends ();
   OptionsMapscale mapscale;
   OptionsArrowKey arrowkey;
   OptionsDepartements departements;

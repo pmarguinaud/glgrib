@@ -72,6 +72,43 @@ are uneven (last two panels above). `colorbar.position.*` places the bar (fracti
 bands: chapter 2), and `colorbar.font.*` sets the font of the labels
 (chapter 6).
 
+### Horizontal bars, boxes, titles and histograms
+
+```sh
+glgrib --field[0].path t850.grb --field[0].units.name degC --coast.on \
+       --colorbar-{ --on --direction horizontal --title.on --histogram.on --panel.on }-
+glgrib --field[0].path t850.grb --coast.on \
+       --field[0].palette-{ --colors blue cyan yellow red --values 230 260 273.15 290 320 }- \
+       --colorbar-{ --on --type boxes --labels.list "very cold" cold mild hot }-
+```
+
+| Options | Effect |
+|:--|:--|
+| `direction horizontal` | a bar along the bottom of the window, with the numbers under it; numbers which would overlap are left out |
+| `side right` | the bar on the right; `position.xmin` and `xmax` are then counted from the right edge |
+| `type boxes` | a box and a text for each class (or for each interval between labels, for a gradient), in a column, in a row (`direction horizontal`), or in `boxes.columns` columns |
+| `labels.list` | the texts of the classes, from the lowest one, in place of the numbers; also with a bar |
+| `title.on` | the name of the field and its units, or `title.text`; `title.scale` is its size relative to the numbers |
+| `histogram.on` | a column for each class along the bar: the number of grid points (not their area), or of observations, of the whole field. The highest column has the size `histogram.size`. Not drawn with `type boxes`, nor for observed winds |
+| `panel.on` | a panel of colour `panel.color` under all this, so that the texts can be read over the map |
+
+When `position` is not given, the place depends on the type and the direction.
+
+![Horizontal bar with a histogram](../../glgrib/samples/legend_histogram/TEST_0000.png)
+
+### Several colour bars
+
+`--colorbar` shows the selected field, or the field `colorbar.field_rank`, or the observations
+`colorbar.geopoints_rank`. `--legend[0]` to `--legend[9]` are other colour bars with the same options; by default
+`--legend[N]` is on the right and shows `field[N+1]`:
+
+```sh
+glgrib --field[0].path t850.grb --field[1].path z500.grb --field[1].type CONTOUR \
+       --colorbar.on --colorbar.title.on --legend[0].on --legend[0].title.on --coast.on
+```
+
+Two legends on the same side need their own `position`.
+
 ## See also
 
 - [Option reference: fields (palette)](../reference/options.md#field),

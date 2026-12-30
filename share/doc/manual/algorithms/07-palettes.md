@@ -63,6 +63,10 @@ are `classes`. A database without the `kind` column (made by an older glgrib, in
 its labels; with `palette.linear.on`, each class gets the same height. Labels are printed with
 `snprintf` and the checked `colorbar.format`, and show `value × scale + offset`.
 
+The other parts (boxes, columns of the histogram, panel) are rectangles drawn by the same program,
+one call for each. The columns count the values in the class which gives their colour on the map, so that they agree
+with the picture; a gradient is cut in 40 intervals. The count is done again only when the values or the palette change.
+
 ## See also
 
 - User manual, [chapter 3](../user/03-palettes.md)

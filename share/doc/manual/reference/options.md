@@ -6,7 +6,7 @@ value on the command line (`--coast.on`); `FLOAT`, `INTEGER`, `STRING`, `PATH`, 
 (`red`, `#ff0000`, `#ff000080`) take one; `*-LIST` types take several values, up to the next
 option. Options can be grouped with braces: `--field[0].palette-{ --name cold_hot --min 250 }-`.
 
-Groups: [`--field`](#field), [`--view`](#view), [`--render`](#render), [`--scene`](#scene), [`--colorbar`](#colorbar), [`--coast`](#coast), [`--border`](#border), [`--rivers`](#rivers), [`--departements`](#departements), [`--lines`](#lines), [`--land`](#land), [`--landscape`](#landscape), [`--grid`](#grid), [`--ticks`](#ticks), [`--mapscale`](#mapscale), [`--arrowkey`](#arrowkey), [`--cities`](#cities), [`--geopoints`](#geopoints), [`--shell`](#shell), [`--review`](#review), [`--diff`](#diff).
+Groups: [`--field`](#field), [`--view`](#view), [`--render`](#render), [`--scene`](#scene), [`--colorbar`](#colorbar), [`--legend`](#legend), [`--coast`](#coast), [`--border`](#border), [`--rivers`](#rivers), [`--departements`](#departements), [`--lines`](#lines), [`--land`](#land), [`--landscape`](#landscape), [`--grid`](#grid), [`--ticks`](#ticks), [`--mapscale`](#mapscale), [`--arrowkey`](#arrowkey), [`--cities`](#cities), [`--geopoints`](#geopoints), [`--shell`](#shell), [`--review`](#review), [`--diff`](#diff).
 
 <a id="field"></a>
 
@@ -404,10 +404,62 @@ Groups: [`--field`](#field), [`--view`](#view), [`--render`](#render), [`--scene
 | `--colorbar.frame.color` | COLOR | `#ffffffff` | Colorbar frame color |
 | `--colorbar.frame.width` | FLOAT | `0.002` | Colorbar frame width (fraction of the window height) |
 | `--colorbar.background` | COLOR | `#ffffffff` | Colour under the patterns and symbols of an ISOFILL field (isofill.pattern.on or isofill.symbol.on) |
+| `--colorbar.field_rank` | INTEGER | `-1` | Rank of the field shown (-1 : the selected field or observations) |
+| `--colorbar.geopoints_rank` | INTEGER | `-1` | Rank of the observations shown (-1 : field_rank is used) |
+| `--colorbar.type` | STRING | `bar` | bar = a bar with numbers ; boxes = a box and a text for each class. Values: bar boxes |
+| `--colorbar.direction` | STRING | `vertical` | Direction of the bar or of the row of boxes. Values: vertical horizontal |
+| `--colorbar.side` | STRING | `left` | Edge of the window from which xmin and xmax are counted. Values: left right |
+| `--colorbar.labels.list` | STRING-LIST |  | Texts of the classes from the lowest one (empty : numbers) |
+| `--colorbar.boxes.columns` | INTEGER | `0` | Number of columns (0 : one if vertical ; one for each class if horizontal) |
+| `--colorbar.title.on` | BOOLEAN | `FALSE` | Write a title |
+| `--colorbar.title.text` | STRING |  | Text of the title (empty : name and units) |
+| `--colorbar.title.scale` | FLOAT | `1` | Size of the title relative to the numbers |
+| `--colorbar.histogram.on` | BOOLEAN | `FALSE` | Draw a histogram along the bar : number of grid points or of observations in each class |
+| `--colorbar.histogram.size` | FLOAT | `0.08` | Size of the highest column (fraction of the window height) |
+| `--colorbar.panel.on` | BOOLEAN | `FALSE` | Draw the panel |
+| `--colorbar.panel.color` | COLOR | `#000000a0` | Colour of the panel |
 | `--colorbar.position.xmin` | FLOAT | `0.08` | Colorbar xmin |
 | `--colorbar.position.xmax` | FLOAT | `0.18` | Colorbar xmax |
 | `--colorbar.position.ymin` | FLOAT | `0.05` | Colorbar ymin |
 | `--colorbar.position.ymax` | FLOAT | `0.95` | Colorbar ymax |
+
+<a id="legend"></a>
+
+## Colour bars of other fields (`--legend[0]` to `--legend[9]`)
+
+| Option | Type | Default | Description |
+|:--|:--|:--|:--|
+| `--legend[0].on` | BOOLEAN | `FALSE` | Activate colorbar |
+| `--legend[0].font.bitmap.path` | PATH | `fonts/dejavu-sans.sdf.txt` | Bitmap path |
+| `--legend[0].font.bitmap.scale` | FLOAT | `0.02` | Bitmap scale |
+| `--legend[0].font.color.foreground` | COLOR | `#ffffffff` | Foreground color |
+| `--legend[0].font.color.background` | COLOR | `#00000000` | Background color |
+| `--legend[0].font.halo.width` | FLOAT | `0` | Halo of the background color around letters instead of a box (SDF fonts; fraction of the font size) |
+| `--legend[0].levels.number` | INTEGER | `11` | Colorbar number of levels |
+| `--legend[0].levels.values` | FLOAT-LIST |  | Colorbar level values |
+| `--legend[0].format` | FORMAT | `%6.4g` | Format (printf) of the numbers : one conversion e f g E F G a A |
+| `--legend[0].frame.on` | BOOLEAN | `FALSE` | Draw a frame around the colorbar |
+| `--legend[0].frame.color` | COLOR | `#ffffffff` | Colorbar frame color |
+| `--legend[0].frame.width` | FLOAT | `0.002` | Colorbar frame width (fraction of the window height) |
+| `--legend[0].background` | COLOR | `#ffffffff` | Colour under the patterns and symbols of an ISOFILL field (isofill.pattern.on or isofill.symbol.on) |
+| `--legend[0].field_rank` | INTEGER | `1` | Rank of the field shown (-1 : the selected field or observations) |
+| `--legend[0].geopoints_rank` | INTEGER | `-1` | Rank of the observations shown (-1 : field_rank is used) |
+| `--legend[0].type` | STRING | `bar` | bar = a bar with numbers ; boxes = a box and a text for each class. Values: bar boxes |
+| `--legend[0].direction` | STRING | `vertical` | Direction of the bar or of the row of boxes. Values: vertical horizontal |
+| `--legend[0].side` | STRING | `right` | Edge of the window from which xmin and xmax are counted. Values: left right |
+| `--legend[0].labels.list` | STRING-LIST |  | Texts of the classes from the lowest one (empty : numbers) |
+| `--legend[0].boxes.columns` | INTEGER | `0` | Number of columns (0 : one if vertical ; one for each class if horizontal) |
+| `--legend[0].title.on` | BOOLEAN | `FALSE` | Write a title |
+| `--legend[0].title.text` | STRING |  | Text of the title (empty : name and units) |
+| `--legend[0].title.scale` | FLOAT | `1` | Size of the title relative to the numbers |
+| `--legend[0].histogram.on` | BOOLEAN | `FALSE` | Draw a histogram along the bar : number of grid points or of observations in each class |
+| `--legend[0].histogram.size` | FLOAT | `0.08` | Size of the highest column (fraction of the window height) |
+| `--legend[0].panel.on` | BOOLEAN | `FALSE` | Draw the panel |
+| `--legend[0].panel.color` | COLOR | `#000000a0` | Colour of the panel |
+| `--legend[0].position.xmin` | FLOAT | `0.08` | Colorbar xmin |
+| `--legend[0].position.xmax` | FLOAT | `0.18` | Colorbar xmax |
+| `--legend[0].position.ymin` | FLOAT | `0.05` | Colorbar ymin |
+| `--legend[0].position.ymax` | FLOAT | `0.95` | Colorbar ymax |
 
 <a id="coast"></a>
 

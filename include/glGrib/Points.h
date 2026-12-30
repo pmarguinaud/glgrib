@@ -38,6 +38,9 @@ public:
     return d.p;
   }
 
+  // Values of the points, for the histogram of the colour bar
+  const BufferPtr<float> & getPointValues () const { return d.values; }
+
   int getNearestPoint (float, float) const;
   virtual const std::vector<float> getValue (int) const;
 

@@ -1,0 +1,4025 @@
+{
+"type": "FeatureCollection",
+"features": [
+{
+"type": "FeatureCollection",
+"features": [
+{
+"type": "Feature",
+"properties": {
+"step": "0",
+"wind": "32.8",
+"pressure": "980.5"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-45.0,
+14.0
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "6",
+"wind": "35.2",
+"pressure": "978.3"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-46.6,
+14.26
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "12",
+"wind": "45.6",
+"pressure": "968.9"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-48.17,
+14.67
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "18",
+"wind": "49.4",
+"pressure": "965.5"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-49.7,
+15.23
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "24",
+"wind": "55.3",
+"pressure": "960.2"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-51.19,
+15.92
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "30",
+"wind": "64.9",
+"pressure": "951.6"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-52.6,
+16.75
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "36",
+"wind": "66.0",
+"pressure": "950.6"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-53.92,
+17.71
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "42",
+"wind": "69.4",
+"pressure": "947.6"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-55.14,
+18.79
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "48",
+"wind": "73.8",
+"pressure": "943.6"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-56.25,
+19.97
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "54",
+"wind": "76.5",
+"pressure": "941.1"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-57.24,
+21.26
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "60",
+"wind": "75.1",
+"pressure": "942.4"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-58.09,
+22.63
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "66",
+"wind": "76.3",
+"pressure": "941.3"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-58.79,
+24.07
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "72",
+"wind": "72.1",
+"pressure": "945.1"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-59.35,
+25.57
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "78",
+"wind": "71.2",
+"pressure": "945.9"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-59.74,
+27.12
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "84",
+"wind": "68.0",
+"pressure": "948.8"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-59.97,
+28.69
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "90",
+"wind": "62.3",
+"pressure": "953.9"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-60.04,
+30.28
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "96",
+"wind": "57.2",
+"pressure": "958.5"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-59.94,
+31.87
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "102",
+"wind": "51.6",
+"pressure": "963.5"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-59.67,
+33.44
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "108",
+"wind": "48.5",
+"pressure": "966.4"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-59.25,
+34.98
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "114",
+"wind": "46.5",
+"pressure": "968.1"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-58.66,
+36.47
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "120",
+"wind": "46.2",
+"pressure": "968.4"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-57.93,
+37.9
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "126",
+"wind": "47.0",
+"pressure": "967.7"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-57.05,
+39.25
+]
+}
+}
+]
+},
+{
+"type": "FeatureCollection",
+"features": [
+{
+"type": "Feature",
+"properties": {
+"step": "0",
+"wind": "25.8",
+"pressure": "986.7"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-45.0,
+14.0
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "6",
+"wind": "33.2",
+"pressure": "980.1"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-46.56,
+14.47
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "12",
+"wind": "40.9",
+"pressure": "973.2"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-48.06,
+15.11
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "18",
+"wind": "44.0",
+"pressure": "970.4"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-49.49,
+15.91
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "24",
+"wind": "50.7",
+"pressure": "964.4"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-50.83,
+16.85
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "30",
+"wind": "52.8",
+"pressure": "962.5"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-52.05,
+17.93
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "36",
+"wind": "60.4",
+"pressure": "955.7"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-53.14,
+19.13
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "42",
+"wind": "60.8",
+"pressure": "955.3"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-54.09,
+20.45
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "48",
+"wind": "65.2",
+"pressure": "951.3"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-54.87,
+21.85
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "54",
+"wind": "72.2",
+"pressure": "945.0"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-55.49,
+23.33
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "60",
+"wind": "66.5",
+"pressure": "950.1"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-55.92,
+24.87
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "66",
+"wind": "72.4",
+"pressure": "944.8"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-56.17,
+26.44
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "72",
+"wind": "70.4",
+"pressure": "946.7"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-56.23,
+28.03
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "78",
+"wind": "67.0",
+"pressure": "949.7"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-56.1,
+29.61
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "84",
+"wind": "65.5",
+"pressure": "951.0"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-55.79,
+31.17
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "90",
+"wind": "61.7",
+"pressure": "954.5"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-55.28,
+32.69
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "96",
+"wind": "58.1",
+"pressure": "957.8"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-54.61,
+34.15
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "102",
+"wind": "50.1",
+"pressure": "964.9"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-53.76,
+35.52
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "108",
+"wind": "43.5",
+"pressure": "970.9"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-52.76,
+36.8
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "114",
+"wind": "41.3",
+"pressure": "972.8"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-51.62,
+37.96
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "120",
+"wind": "40.6",
+"pressure": "973.5"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-50.36,
+38.99
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "126",
+"wind": "42.5",
+"pressure": "971.8"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-48.99,
+39.88
+]
+}
+}
+]
+},
+{
+"type": "FeatureCollection",
+"features": [
+{
+"type": "Feature",
+"properties": {
+"step": "0",
+"wind": "29.8",
+"pressure": "983.2"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-45.0,
+14.0
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "6",
+"wind": "30.7",
+"pressure": "982.4"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-46.58,
+14.39
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "12",
+"wind": "38.8",
+"pressure": "975.1"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-48.11,
+14.94
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "18",
+"wind": "45.4",
+"pressure": "969.1"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-49.59,
+15.65
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "24",
+"wind": "49.0",
+"pressure": "965.9"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-50.99,
+16.5
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "30",
+"wind": "62.3",
+"pressure": "954.0"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-52.29,
+17.49
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "36",
+"wind": "58.2",
+"pressure": "957.6"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-53.48,
+18.6
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "42",
+"wind": "66.2",
+"pressure": "950.4"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-54.54,
+19.83
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "48",
+"wind": "68.6",
+"pressure": "948.2"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-55.45,
+21.16
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "54",
+"wind": "74.9",
+"pressure": "942.6"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-56.22,
+22.58
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "60",
+"wind": "68.6",
+"pressure": "948.3"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-56.82,
+24.06
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "66",
+"wind": "74.6",
+"pressure": "942.8"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-57.25,
+25.6
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "72",
+"wind": "69.9",
+"pressure": "947.1"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-57.5,
+27.17
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "78",
+"wind": "69.0",
+"pressure": "947.9"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-57.57,
+28.76
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "84",
+"wind": "64.9",
+"pressure": "951.6"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-57.47,
+30.35
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "90",
+"wind": "63.6",
+"pressure": "952.8"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-57.18,
+31.91
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "96",
+"wind": "55.3",
+"pressure": "960.2"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-56.72,
+33.44
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "102",
+"wind": "52.1",
+"pressure": "963.1"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-56.09,
+34.91
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "108",
+"wind": "47.0",
+"pressure": "967.7"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-55.29,
+36.32
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "114",
+"wind": "47.9",
+"pressure": "966.9"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-54.35,
+37.63
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "120",
+"wind": "39.4",
+"pressure": "974.5"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-53.26,
+38.84
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "126",
+"wind": "47.3",
+"pressure": "967.5"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-52.05,
+39.93
+]
+}
+}
+]
+},
+{
+"type": "FeatureCollection",
+"features": [
+{
+"type": "Feature",
+"properties": {
+"step": "0",
+"wind": "31.9",
+"pressure": "981.3"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-45.0,
+14.0
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "6",
+"wind": "40.2",
+"pressure": "973.8"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-46.6,
+14.13
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "12",
+"wind": "45.3",
+"pressure": "969.2"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-48.19,
+14.4
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "18",
+"wind": "55.8",
+"pressure": "959.8"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-49.77,
+14.81
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "24",
+"wind": "58.8",
+"pressure": "957.1"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-51.31,
+15.34
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "30",
+"wind": "63.2",
+"pressure": "953.1"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-52.8,
+16.01
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "36",
+"wind": "67.8",
+"pressure": "949.0"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-54.24,
+16.8
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "42",
+"wind": "71.6",
+"pressure": "945.6"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-55.59,
+17.71
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "48",
+"wind": "74.5",
+"pressure": "942.9"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-56.87,
+18.74
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "54",
+"wind": "75.1",
+"pressure": "942.4"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-58.04,
+19.86
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "60",
+"wind": "81.9",
+"pressure": "936.3"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-59.11,
+21.09
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "66",
+"wind": "73.8",
+"pressure": "943.5"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-60.06,
+22.4
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "72",
+"wind": "69.4",
+"pressure": "947.6"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-60.88,
+23.78
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "78",
+"wind": "74.2",
+"pressure": "943.2"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-61.57,
+25.23
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "84",
+"wind": "71.1",
+"pressure": "946.0"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-62.12,
+26.73
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "90",
+"wind": "68.3",
+"pressure": "948.6"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-62.52,
+28.28
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "96",
+"wind": "62.4",
+"pressure": "953.8"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-62.78,
+29.85
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "102",
+"wind": "57.1",
+"pressure": "958.6"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-62.89,
+31.44
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "108",
+"wind": "52.2",
+"pressure": "963.1"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-62.84,
+33.02
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "114",
+"wind": "51.3",
+"pressure": "963.8"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-62.64,
+34.6
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "120",
+"wind": "48.5",
+"pressure": "966.3"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-62.3,
+36.16
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "126",
+"wind": "48.7",
+"pressure": "966.2"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-61.8,
+37.68
+]
+}
+}
+]
+},
+{
+"type": "FeatureCollection",
+"features": [
+{
+"type": "Feature",
+"properties": {
+"step": "0",
+"wind": "36.9",
+"pressure": "976.8"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-45.0,
+14.0
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "6",
+"wind": "40.6",
+"pressure": "973.5"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-46.59,
+13.98
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "12",
+"wind": "53.8",
+"pressure": "961.5"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-48.19,
+14.09
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "18",
+"wind": "57.0",
+"pressure": "958.7"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-49.79,
+14.31
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "24",
+"wind": "60.2",
+"pressure": "955.8"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-51.37,
+14.66
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "30",
+"wind": "64.3",
+"pressure": "952.2"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-52.93,
+15.13
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "36",
+"wind": "71.8",
+"pressure": "945.4"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-54.46,
+15.71
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "42",
+"wind": "73.3",
+"pressure": "944.0"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-55.94,
+16.41
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "48",
+"wind": "75.8",
+"pressure": "941.8"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-57.36,
+17.22
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "54",
+"wind": "77.2",
+"pressure": "940.5"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-58.72,
+18.13
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "60",
+"wind": "79.7",
+"pressure": "938.3"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-60.0,
+19.15
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "66",
+"wind": "82.9",
+"pressure": "935.4"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-61.19,
+20.25
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "72",
+"wind": "78.7",
+"pressure": "939.2"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-62.29,
+21.45
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "78",
+"wind": "74.6",
+"pressure": "942.9"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-63.29,
+22.72
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "84",
+"wind": "75.7",
+"pressure": "941.8"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-64.18,
+24.07
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "90",
+"wind": "70.6",
+"pressure": "946.4"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-64.95,
+25.48
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "96",
+"wind": "67.5",
+"pressure": "949.3"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-65.61,
+26.95
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "102",
+"wind": "62.8",
+"pressure": "953.5"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-66.14,
+28.46
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "108",
+"wind": "54.1",
+"pressure": "961.3"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-66.53,
+30.0
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "114",
+"wind": "52.1",
+"pressure": "963.1"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-66.8,
+31.57
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "120",
+"wind": "52.3",
+"pressure": "962.9"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-66.93,
+33.15
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "126",
+"wind": "50.1",
+"pressure": "964.9"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-66.93,
+34.74
+]
+}
+}
+]
+},
+{
+"type": "FeatureCollection",
+"features": [
+{
+"type": "Feature",
+"properties": {
+"step": "0",
+"wind": "34.8",
+"pressure": "978.7"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-45.0,
+14.0
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "6",
+"wind": "39.1",
+"pressure": "974.8"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-46.6,
+14.17
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "12",
+"wind": "44.9",
+"pressure": "969.6"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-48.19,
+14.49
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "18",
+"wind": "51.2",
+"pressure": "964.0"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-49.75,
+14.94
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "24",
+"wind": "56.0",
+"pressure": "959.6"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-51.28,
+15.53
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "30",
+"wind": "61.2",
+"pressure": "954.9"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-52.75,
+16.26
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "36",
+"wind": "66.6",
+"pressure": "950.1"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-54.15,
+17.1
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "42",
+"wind": "69.5",
+"pressure": "947.5"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-55.46,
+18.07
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "48",
+"wind": "73.2",
+"pressure": "944.1"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-56.68,
+19.15
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "54",
+"wind": "72.8",
+"pressure": "944.5"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-57.8,
+20.33
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "60",
+"wind": "77.6",
+"pressure": "940.1"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-58.8,
+21.61
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "66",
+"wind": "76.9",
+"pressure": "940.8"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-59.67,
+22.96
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "72",
+"wind": "73.4",
+"pressure": "943.9"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-60.41,
+24.39
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "78",
+"wind": "69.0",
+"pressure": "947.9"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-61.0,
+25.88
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "84",
+"wind": "70.6",
+"pressure": "946.5"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-61.45,
+27.41
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "90",
+"wind": "68.9",
+"pressure": "948.0"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-61.75,
+28.98
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "96",
+"wind": "60.5",
+"pressure": "955.5"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-61.89,
+30.56
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "102",
+"wind": "55.6",
+"pressure": "959.9"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-61.87,
+32.15
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "108",
+"wind": "49.5",
+"pressure": "965.4"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-61.7,
+33.73
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "114",
+"wind": "49.9",
+"pressure": "965.1"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-61.37,
+35.29
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "120",
+"wind": "46.7",
+"pressure": "967.9"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-60.9,
+36.82
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "126",
+"wind": "50.5",
+"pressure": "964.5"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-60.27,
+38.29
+]
+}
+}
+]
+},
+{
+"type": "FeatureCollection",
+"features": [
+{
+"type": "Feature",
+"properties": {
+"step": "0",
+"wind": "30.9",
+"pressure": "982.2"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-45.0,
+14.0
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "6",
+"wind": "35.9",
+"pressure": "977.7"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-46.59,
+14.32
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "12",
+"wind": "42.0",
+"pressure": "972.2"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-48.15,
+14.79
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "18",
+"wind": "45.8",
+"pressure": "968.8"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-49.66,
+15.42
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "24",
+"wind": "53.2",
+"pressure": "962.1"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-51.1,
+16.18
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "30",
+"wind": "59.4",
+"pressure": "956.6"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-52.47,
+17.09
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "36",
+"wind": "65.8",
+"pressure": "950.8"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-53.73,
+18.12
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "42",
+"wind": "68.7",
+"pressure": "948.1"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-54.89,
+19.27
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "48",
+"wind": "69.7",
+"pressure": "947.2"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-55.91,
+20.52
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "54",
+"wind": "73.9",
+"pressure": "943.5"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-56.8,
+21.87
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "60",
+"wind": "76.0",
+"pressure": "941.6"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-57.54,
+23.3
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "66",
+"wind": "73.6",
+"pressure": "943.7"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-58.12,
+24.79
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "72",
+"wind": "71.9",
+"pressure": "945.3"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-58.54,
+26.33
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "78",
+"wind": "69.9",
+"pressure": "947.1"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-58.79,
+27.9
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "84",
+"wind": "69.3",
+"pressure": "947.6"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-58.87,
+29.49
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "90",
+"wind": "64.8",
+"pressure": "951.6"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-58.78,
+31.08
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "96",
+"wind": "57.2",
+"pressure": "958.5"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-58.51,
+32.65
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "102",
+"wind": "54.4",
+"pressure": "961.0"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-58.08,
+34.18
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "108",
+"wind": "46.8",
+"pressure": "967.9"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-57.48,
+35.67
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "114",
+"wind": "44.2",
+"pressure": "970.3"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-56.73,
+37.09
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "120",
+"wind": "48.1",
+"pressure": "966.7"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-55.83,
+38.43
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "126",
+"wind": "47.3",
+"pressure": "967.4"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-54.79,
+39.67
+]
+}
+}
+]
+},
+{
+"type": "FeatureCollection",
+"features": [
+{
+"type": "Feature",
+"properties": {
+"step": "0",
+"wind": "28.0",
+"pressure": "984.8"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-45.0,
+14.0
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "6",
+"wind": "35.6",
+"pressure": "978.0"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-46.58,
+14.38
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "12",
+"wind": "39.9",
+"pressure": "974.1"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-48.12,
+14.93
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "18",
+"wind": "47.3",
+"pressure": "967.5"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-49.6,
+15.62
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "24",
+"wind": "54.7",
+"pressure": "960.8"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-51.0,
+16.46
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "30",
+"wind": "55.1",
+"pressure": "960.5"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-52.31,
+17.44
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "36",
+"wind": "63.9",
+"pressure": "952.5"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-53.51,
+18.54
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "42",
+"wind": "68.5",
+"pressure": "948.4"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-54.58,
+19.76
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "48",
+"wind": "70.9",
+"pressure": "946.2"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-55.51,
+21.08
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "54",
+"wind": "69.1",
+"pressure": "947.8"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-56.29,
+22.49
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "60",
+"wind": "73.4",
+"pressure": "944.0"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-56.91,
+23.97
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "66",
+"wind": "70.9",
+"pressure": "946.2"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-57.36,
+25.5
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "72",
+"wind": "72.7",
+"pressure": "944.6"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-57.64,
+27.07
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "78",
+"wind": "70.7",
+"pressure": "946.4"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-57.73,
+28.66
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "84",
+"wind": "66.8",
+"pressure": "949.8"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-57.65,
+30.24
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "90",
+"wind": "61.0",
+"pressure": "955.1"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-57.38,
+31.82
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "96",
+"wind": "56.6",
+"pressure": "959.0"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-56.95,
+33.35
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "102",
+"wind": "54.1",
+"pressure": "961.3"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-56.34,
+34.83
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "108",
+"wind": "44.7",
+"pressure": "969.8"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-55.57,
+36.25
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "114",
+"wind": "45.4",
+"pressure": "969.2"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-54.65,
+37.57
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "120",
+"wind": "45.4",
+"pressure": "969.1"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-53.59,
+38.8
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "126",
+"wind": "43.8",
+"pressure": "970.5"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-52.4,
+39.91
+]
+}
+}
+]
+},
+{
+"type": "FeatureCollection",
+"features": [
+{
+"type": "Feature",
+"properties": {
+"step": "0",
+"wind": "37.3",
+"pressure": "976.4"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-45.0,
+14.0
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "6",
+"wind": "48.2",
+"pressure": "966.6"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-46.58,
+13.92
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "12",
+"wind": "46.5",
+"pressure": "968.1"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-48.17,
+13.95
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "18",
+"wind": "52.4",
+"pressure": "962.9"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-49.77,
+14.09
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "24",
+"wind": "64.7",
+"pressure": "951.8"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-51.37,
+14.35
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "30",
+"wind": "69.3",
+"pressure": "947.7"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-52.95,
+14.72
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "36",
+"wind": "71.9",
+"pressure": "945.3"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-54.51,
+15.2
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "42",
+"wind": "76.2",
+"pressure": "941.4"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-56.03,
+15.8
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "48",
+"wind": "75.4",
+"pressure": "942.1"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-57.5,
+16.5
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "54",
+"wind": "79.9",
+"pressure": "938.1"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-58.93,
+17.31
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "60",
+"wind": "80.0",
+"pressure": "938.0"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-60.29,
+18.22
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "66",
+"wind": "81.6",
+"pressure": "936.6"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-61.58,
+19.22
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "72",
+"wind": "82.7",
+"pressure": "935.6"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-62.79,
+20.31
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "78",
+"wind": "78.9",
+"pressure": "939.0"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-63.91,
+21.48
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "84",
+"wind": "76.5",
+"pressure": "941.1"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-64.94,
+22.74
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "90",
+"wind": "70.5",
+"pressure": "946.6"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-65.87,
+24.06
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "96",
+"wind": "66.3",
+"pressure": "950.3"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-66.69,
+25.45
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "102",
+"wind": "62.0",
+"pressure": "954.2"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-67.4,
+26.89
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "108",
+"wind": "55.3",
+"pressure": "960.3"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-68.0,
+28.37
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "114",
+"wind": "56.3",
+"pressure": "959.3"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-68.47,
+29.9
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "120",
+"wind": "52.0",
+"pressure": "963.2"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-68.82,
+31.45
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "126",
+"wind": "57.5",
+"pressure": "958.2"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-69.05,
+33.03
+]
+}
+}
+]
+},
+{
+"type": "FeatureCollection",
+"features": [
+{
+"type": "Feature",
+"properties": {
+"step": "0",
+"wind": "29.2",
+"pressure": "983.7"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-45.0,
+14.0
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "6",
+"wind": "32.3",
+"pressure": "981.0"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-46.57,
+14.42
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "12",
+"wind": "43.7",
+"pressure": "970.7"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-48.1,
+15.0
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "18",
+"wind": "47.0",
+"pressure": "967.7"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-49.56,
+15.74
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "24",
+"wind": "53.4",
+"pressure": "962.0"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-50.93,
+16.63
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "30",
+"wind": "59.4",
+"pressure": "956.6"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-52.21,
+17.65
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "36",
+"wind": "61.2",
+"pressure": "954.9"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-53.36,
+18.79
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "42",
+"wind": "64.1",
+"pressure": "952.3"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-54.38,
+20.05
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "48",
+"wind": "65.0",
+"pressure": "951.5"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-55.25,
+21.41
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "54",
+"wind": "73.5",
+"pressure": "943.9"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-55.97,
+22.85
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "60",
+"wind": "70.6",
+"pressure": "946.5"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-56.51,
+24.36
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "66",
+"wind": "70.7",
+"pressure": "946.4"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-56.87,
+25.91
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "72",
+"wind": "70.7",
+"pressure": "946.4"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-57.06,
+27.49
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "78",
+"wind": "72.7",
+"pressure": "944.6"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-57.06,
+29.08
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "84",
+"wind": "62.2",
+"pressure": "954.0"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-56.88,
+30.66
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "90",
+"wind": "62.2",
+"pressure": "954.0"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-56.52,
+32.21
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "96",
+"wind": "56.2",
+"pressure": "959.4"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-55.98,
+33.72
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "102",
+"wind": "52.7",
+"pressure": "962.6"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-55.27,
+35.16
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "108",
+"wind": "42.1",
+"pressure": "972.1"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-54.4,
+36.52
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "114",
+"wind": "42.8",
+"pressure": "971.5"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-53.38,
+37.78
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "120",
+"wind": "45.3",
+"pressure": "969.2"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-52.23,
+38.93
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "126",
+"wind": "46.7",
+"pressure": "967.9"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-50.96,
+39.95
+]
+}
+}
+]
+},
+{
+"type": "FeatureCollection",
+"features": [
+{
+"type": "Feature",
+"properties": {
+"step": "0",
+"wind": "33.1",
+"pressure": "980.2"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-45.0,
+14.0
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "6",
+"wind": "41.7",
+"pressure": "972.5"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-46.59,
+14.04
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "12",
+"wind": "47.9",
+"pressure": "966.9"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-48.19,
+14.2
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "18",
+"wind": "51.7",
+"pressure": "963.5"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-49.79,
+14.48
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "24",
+"wind": "57.4",
+"pressure": "958.3"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-51.36,
+14.9
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "30",
+"wind": "67.1",
+"pressure": "949.6"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-52.9,
+15.44
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "36",
+"wind": "70.7",
+"pressure": "946.4"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-54.4,
+16.09
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "42",
+"wind": "73.7",
+"pressure": "943.7"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-55.84,
+16.87
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "48",
+"wind": "79.3",
+"pressure": "938.7"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-57.22,
+17.75
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "54",
+"wind": "76.8",
+"pressure": "940.9"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-58.52,
+18.74
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "60",
+"wind": "80.8",
+"pressure": "937.3"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-59.73,
+19.83
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "66",
+"wind": "79.6",
+"pressure": "938.3"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-60.84,
+21.02
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "72",
+"wind": "78.4",
+"pressure": "939.4"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-61.85,
+22.28
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "78",
+"wind": "77.4",
+"pressure": "940.3"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-62.75,
+23.63
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "84",
+"wind": "73.7",
+"pressure": "943.6"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-63.52,
+25.04
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "90",
+"wind": "70.0",
+"pressure": "947.0"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-64.17,
+26.5
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "96",
+"wind": "65.3",
+"pressure": "951.2"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-64.69,
+28.01
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "102",
+"wind": "63.3",
+"pressure": "953.1"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-65.08,
+29.56
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "108",
+"wind": "52.8",
+"pressure": "962.5"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-65.32,
+31.13
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "114",
+"wind": "53.4",
+"pressure": "962.0"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-65.43,
+32.72
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "120",
+"wind": "52.6",
+"pressure": "962.7"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-65.4,
+34.31
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "126",
+"wind": "50.7",
+"pressure": "964.4"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-65.22,
+35.89
+]
+}
+}
+]
+},
+{
+"type": "FeatureCollection",
+"features": [
+{
+"type": "Feature",
+"properties": {
+"step": "0",
+"wind": "30.7",
+"pressure": "982.4"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-45.0,
+14.0
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "6",
+"wind": "41.5",
+"pressure": "972.7"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-46.6,
+14.16
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "12",
+"wind": "44.1",
+"pressure": "970.3"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-48.19,
+14.45
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "18",
+"wind": "51.1",
+"pressure": "964.0"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-49.76,
+14.88
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "24",
+"wind": "58.6",
+"pressure": "957.3"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-51.29,
+15.45
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "30",
+"wind": "64.9",
+"pressure": "951.6"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-52.77,
+16.14
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "36",
+"wind": "69.6",
+"pressure": "947.4"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-54.19,
+16.97
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "42",
+"wind": "73.3",
+"pressure": "944.0"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-55.52,
+17.91
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "48",
+"wind": "74.0",
+"pressure": "943.4"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-56.77,
+18.96
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "54",
+"wind": "74.5",
+"pressure": "943.0"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-57.91,
+20.12
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "60",
+"wind": "78.4",
+"pressure": "939.4"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-58.94,
+21.37
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "66",
+"wind": "77.8",
+"pressure": "940.0"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-59.85,
+22.71
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "72",
+"wind": "74.2",
+"pressure": "943.2"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-60.63,
+24.12
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "78",
+"wind": "76.0",
+"pressure": "941.6"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-61.26,
+25.59
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "84",
+"wind": "71.4",
+"pressure": "945.8"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-61.76,
+27.11
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "90",
+"wind": "65.1",
+"pressure": "951.4"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-62.1,
+28.66
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "96",
+"wind": "63.2",
+"pressure": "953.1"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-62.3,
+30.24
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "102",
+"wind": "54.3",
+"pressure": "961.1"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-62.34,
+31.83
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "108",
+"wind": "49.3",
+"pressure": "965.6"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-62.22,
+33.42
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "114",
+"wind": "49.8",
+"pressure": "965.2"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-61.95,
+34.99
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "120",
+"wind": "45.8",
+"pressure": "968.7"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-61.54,
+36.53
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"step": "126",
+"wind": "49.0",
+"pressure": "965.9"
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-60.97,
+38.03
+]
+}
+}
+]
+}
+]
+}

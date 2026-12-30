@@ -1,3 +1,26 @@
+## Ensemble of cyclone tracks from a GeoJSON file, wind speed -- tracks_geojson
+![](samples/tracks_geojson/TEST_0000.png)
+
+```
+    --geopoints[0]-{ --on --path share/glgrib/testdata/text/tracks.json 
+    --val wind --track-{ --on --by track --order step }- --points-{ 
+    --scale 1.002 --palette.name cold_hot }- }- --colorbar.on 
+    --colorbar.font.color.foreground black --landscape.on --landscape.path 
+     --landscape.color #f4f4f0 --landscape.scale 0.99 --coast.on 
+    --coast.lines.color gray --render.width 1200 --render.height 800 
+    --view.lon -50 --view.lat 28 --view.fov 8 
+```
+## Winds from a file of geopoints, barbs -- geopoints_text
+![](samples/geopoints_text/TEST_0000.png)
+
+```
+    --geopoints[0]-{ --on --path share/glgrib/testdata/text/wind.geo 
+    --points.scale 1.002 --wind-{ --on --length 45 --vector-{ --barb.on 
+    --barb.color navy --arrow.color navy }- }- }- --landscape.on 
+    --landscape.path  --landscape.color #f4f4f0 --landscape.scale 0.99 
+    --coast.on --coast.lines.color gray --render.width 1200 
+    --render.height 800 --view.lon 5 --view.lat 50 --view.fov 6 
+```
 ## SSMI satellite data -- ssmigeopoints
 ![](samples/ssmigeopoints/TEST_0000.png)
 

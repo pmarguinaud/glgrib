@@ -19,6 +19,8 @@
 #include "glGrib/Coast.h"
 #include "glGrib/Border.h"
 #include "glGrib/Rivers.h"
+#include "glGrib/UserLines.h"
+#include <array>
 #include "glGrib/Departements.h"
 #include "glGrib/Colorbar.h"
 #include "glGrib/Mapscale.h"
@@ -263,6 +265,10 @@ public:
   {
     setLinesOptions (d.departements, o);
   }
+  void setUserLinesOptions (int j, const OptionsUserLines & o)
+  {
+    setLinesOptions (d.lines[j], o);
+  }
   void setMapScaleOptions (const OptionsMapscale & o)
   {
     setObjectOptions (d.mapscale, o);
@@ -383,6 +389,8 @@ private:
   unsigned long viewVersion = 0;
   const LonLatBox & getFieldBox ();
   void updateLinesDomain ();
+  // All the line layers
+  std::vector<Lines *> getLineLayers ();
   // --*.lines.resolution auto : resolution and box of the view for the current view;
   // current : the state of the layer (hysteresis, box kept while the view stays inside)
   LinesAuto chooseLinesAuto (const OptionsLines &, const LinesAuto * current);
@@ -436,6 +444,7 @@ private:
       Grid grid;
       Ticks ticks;
       Departements departements;
+      std::array<UserLines,10> lines;
       Cities cities;
       Test test;
       Land land;

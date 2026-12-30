@@ -2,6 +2,7 @@
 #include "glGrib/Program.h"
 #include "glGrib/GSHHG.h"
 #include "glGrib/ShapeLib.h"
+#include "glGrib/TextData.h"
 
 #include "glGrib/Resolve.h"
 #include "glGrib/Backend.h"
@@ -87,14 +88,27 @@ void Lines::prepare ()
     autostate.box.apply (&ropts, 0.0f);
 }
 
-bool Lines::isShapefile () const
+std::string Lines::getFormat () const
 {
   const OptionsLines & opts = getLinesOptions ();
   const std::string & p = opts.path;
-  // A .shp file is a shapefile whatever the format
-  if ((p.length () > 4) && (p.substr (p.length () - 4) == ".shp"))
-    return true;
-  return opts.format == "shapeline";
+  auto ends = [&p] (const std::string & e) 
+  { 
+    return (p.length () > e.length ()) && (p.compare (p.length () - e.length (), e.length (), e) == 0);
+  };
+  // These extensions are enough, whatever the format
+  if (ends (".shp"))
+    return "shapeline";
+  if (ends (".geojson") || ends (".json"))
+    return "geojson";
+  if (opts.format == "auto")
+    return ends (".b") ? "gshhg" : "text";
+  return opts.format;
+}
+
+bool Lines::isShapefile () const
+{
+  return getFormat () == "shapeline";
 }
 
 Lines::read_t Lines::read (const request_t & r)
@@ -103,7 +117,7 @@ Lines::read_t Lines::read (const request_t & r)
 
   auto t0 = std::chrono::steady_clock::now ();
 
-  if (r.shapefile)
+  if (r.format == "shapeline")
     {
       ShapeLib::read (r.ropts, &out.lonlat, &out.ind, r.selector, true);
       for (const auto & path : r.extra)
@@ -113,11 +127,18 @@ Lines::read_t Lines::read (const request_t & r)
           ShapeLib::read (o, &out.lonlat, &out.ind, "", true);
         }
     }
+  else if (r.format == "geojson")
+    {
+      TextData::readLines (r.ropts, &out.lonlat, &out.ind, r.selector, true);
+    }
   else
     {
       if (r.selector != "")
-        std::cerr << "Warning: selector ignored for the GSHHG file " << r.path << std::endl;
-      GSHHG::read (r.ropts, &out.lonlat, &out.ind, r.mask, r.code);
+        std::cerr << "Warning: selector ignored for the " << (r.format == "text" ? "text" : "GSHHG") << " file " << r.path << std::endl;
+      if (r.format == "text")
+        TextData::readLines (r.ropts, &out.lonlat, &out.ind, "", false);
+      else
+        GSHHG::read (r.ropts, &out.lonlat, &out.ind, r.mask, r.code);
     }
 
   out.read_ms = std::chrono::duration<double, std::milli> (std::chrono::steady_clock::now () - t0).count ();
@@ -136,7 +157,7 @@ void Lines::setup (const std::vector<unsigned int> & mask,
   r.ropts = ropts;
   r.path = opts.path;
   r.selector = opts.selector;
-  r.shapefile = isShapefile ();
+  r.format = getFormat ();
   r.mask = mask;
   r.code = code;
   r.extra = extra;

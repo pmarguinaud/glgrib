@@ -1,4 +1,5 @@
 #include "glGrib/GeoPoints.h"
+#include "glGrib/TextData.h"
 #include "glGrib/Trigonometry.h"
 #include "glGrib/Resolve.h"
 #include "glGrib/SQLite.h"
@@ -57,7 +58,7 @@ std::string textAttribute (const netCDF::NcVar & var, const std::string & name)
   return value;
 }
 
-netCDF::NcVar getVariable (const netCDF::NcFile & nc, const std::string & name)
+netCDF::NcVar getVariable (const netCDF::NcGroup & nc, const std::string & name)
 {
   netCDF::NcVar var = nc.getVar (name);
   if (var.isNull ())
@@ -66,7 +67,7 @@ netCDF::NcVar getVariable (const netCDF::NcFile & nc, const std::string & name)
 }
 
 // The variable of a coordinate : standard_name, or axis, or units ("" if none)
-std::string findCoordinate (const netCDF::NcFile & nc, const std::string & standardName,
+std::string findCoordinate (const netCDF::NcGroup & nc, const std::string & standardName,
                             const std::string & axis, const std::string & units)
 {
   const auto vars = nc.getVars ();
@@ -129,7 +130,7 @@ void applyAttributes (const netCDF::NcVar & var, std::vector<float> & v)
 }
 
 // A variable of one dimension
-std::vector<float> readNC (const netCDF::NcFile & nc, const std::string & name)
+std::vector<float> readNC (const netCDF::NcGroup & nc, const std::string & name)
 {
   netCDF::NcVar var = getVariable (nc, name);
 
@@ -151,7 +152,7 @@ std::vector<float> readNC (const netCDF::NcFile & nc, const std::string & name)
 
 // A variable of one dimension, or of two dimensions : the column of channel (a value of
 // the coordinate variable of the second dimension, or its index if there is none)
-std::vector<float> readNC (const netCDF::NcFile & nc, const std::string & name, int channel, std::string * which)
+std::vector<float> readNC (const netCDF::NcGroup & nc, const std::string & name, int channel, std::string * which)
 {
   netCDF::NcVar var = getVariable (nc, name);
   auto dims = var.getDims ();
@@ -195,7 +196,7 @@ std::vector<float> readNC (const netCDF::NcFile & nc, const std::string & name, 
 }
 
 // Strings of a variable of one dimension (NC_STRING or NC_CHAR (obs, length))
-std::vector<std::string> readStrings (const netCDF::NcFile & nc, const std::string & name)
+std::vector<std::string> readStrings (const netCDF::NcGroup & nc, const std::string & name)
 {
   netCDF::NcVar var = getVariable (nc, name);
   auto dims = var.getDims ();
@@ -233,7 +234,7 @@ std::vector<std::string> readStrings (const netCDF::NcFile & nc, const std::stri
 // Times in seconds since 1970-01-01 00:00:00 UTC, from CF units ("seconds since 1970-01-01 00:00:00")
 // Heights in metres : a height or an altitude (m, km), a depth (positive down : negative
 // heights), or a pressure (Pa, hPa : height of the standard atmosphere)
-std::vector<float> readHeights (const netCDF::NcFile & nc, const std::string & name)
+std::vector<float> readHeights (const netCDF::NcGroup & nc, const std::string & name)
 {
   netCDF::NcVar var = getVariable (nc, name);
   std::string units = textAttribute (var, "units");
@@ -262,7 +263,7 @@ std::vector<float> readHeights (const netCDF::NcFile & nc, const std::string & n
   return z;
 }
 
-std::vector<double> readTimes (const netCDF::NcFile & nc, const std::string & name)
+std::vector<double> readTimes (const netCDF::NcGroup & nc, const std::string & name)
 {
   netCDF::NcVar var = getVariable (nc, name);
   if (var.getDimCount () != 1)
@@ -359,11 +360,22 @@ void GeoPoints::setup (const OptionsGeoPoints & o, const std::vector<Field *> & 
   if (! o.on)
     return;
 
-  netCDF::NcFile nc (opts.path, netCDF::NcFile::read);
+  const TextData::Observations data (opts.path);
+  const netCDF::NcGroup & nc = data.get ();
+
+  // The value of the geopoints
+  if ((opts.val == "") && data.isText () && (! opts.wind.on) && (! opts.track.on) && (! opts.station.on)
+   && (! opts.symbol.on) && (! opts.text.on) && (! nc.getVar ("value").isNull ()))
+    opts.val = "value";
 
   if ((opts.val == "") && (! opts.wind.on) && (! opts.track.on) && (! opts.station.on)
    && (! opts.symbol.on) && (! opts.text.on))
-    throw std::runtime_error (std::string ("Missing field value"));
+    {
+      std::string list;
+      for (const auto & v : nc.getVars ())
+        list += " " + v.first;
+      throw std::runtime_error (std::string ("Missing field value (give val, among") + list + ")");
+    }
   points = opts.val != "";
 
   // Coordinates : given, or found from their CF attributes
@@ -1733,7 +1745,8 @@ std::vector<std::string> GeoPoints::report (int k) const
 
   if (columns.empty ())
     {
-      netCDF::NcFile nc (opts.path, netCDF::NcFile::read);
+      const TextData::Observations data (opts.path);
+      const netCDF::NcGroup & nc = data.get ();
       netCDF::NcVar lonVar = getVariable (nc, lonName);
       const std::string obsDim = lonVar.getDim (0).getName ();
       const size_t n = lonVar.getDim (0).getSize ();

@@ -1,7 +1,7 @@
 # 7. Observations (geo-points)
 
 glgrib draws scattered data (observations, satellite footprints, any list of points) from
-netCDF files: `--geopoints[0]` to `--geopoints[N]`, drawn above the fields. BUFR files are
+netCDF or text files: `--geopoints[0]` to `--geopoints[N]`, drawn above the fields. BUFR files are
 converted first with `glgrib-bufr2nc`.
 
 ![Observations from the test files of `share/glgrib/testdata/geopoints` (reference images of the
@@ -42,6 +42,33 @@ tables (`B`, `C`, `D` files) into ecCodes definitions for that.
 Any netCDF file with latitude and longitude variables can be drawn: glgrib finds them by their
 `standard_name` (`latitude`, `longitude`), or takes the variables named in `--geopoints[N].lat`
 and `.lon`.
+
+## Text files
+
+Text files are read directly (`--geopoints[N].path`); glgrib recognises them by their content, and
+all the options of this chapter apply to them.
+
+| File | Variables |
+|:--|:--|
+| Geopoints of Metview and Magics (`#GEO`) | `latitude`, `longitude`, `level`, `time` (from the date and the time) and `value`, drawn when `val` is not given; for the wind formats (`XY_VECTOR`, `POLAR_VECTOR`), `windSpeed` and `windDirection`, which `wind.on` takes by default; for `NCOLS`, the names of `#COLUMNS` (`stnid` becomes `station`) |
+| Table (CSV) | one for each column, separated by commas, semicolons, tabs or blanks; the first line gives the names, otherwise they are `c1`, `c2` ... |
+| GeoJSON | the points; one variable for each property, and `track`, the rank of the collection of the point when collections are nested (the members of an ensemble) |
+| JSON | a list of objects, with one variable for each member; those of a nested object are named `a.b` |
+
+Longitudes and latitudes are found by name (`longitude`, `lon`, `lng`, `x`; `latitude`, `lat`,
+`y`), or given by `--geopoints[N].lon` and `.lat`. Columns of dates such as
+`2026-12-30T06:00:00Z` become times (UTC without a time zone). Empty values, `NA`, `null` and `NaN` are missing.
+Numbers of five digits or more starting with 0 (`07149`) remain strings. Geopoints with `#PROJECTION`
+are refused.
+
+```sh
+glgrib --geopoints[0]-{ --on --path stations.csv --val temperature --text.on --text.var station }- --coast.on
+glgrib --geopoints[0]-{ --on --path table.csv --lat c1 --lon c2 --val c3 }- --coast.on
+glgrib --geopoints[0]-{ --on --path tracks.json --val wind --track.on --track.by track \
+       --track.order step --points.scale 1.002 }- --coast.on --colorbar.on
+```
+
+![Tracks of an ensemble, read from a GeoJSON file](../../glgrib/samples/tracks_geojson/TEST_0000.png)
 
 ## Values
 

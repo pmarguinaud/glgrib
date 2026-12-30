@@ -244,6 +244,23 @@ glgrib --field[0].path z500.grb --field[0].type CONTOUR --field[0].units.name da
 `--field[N].hilo.on` writes H and L at the highs and lows: grid points that are the largest (or
 smallest) within `hilo.radius` degrees.
 
+| Option | Meaning |
+|:--|:--|
+| `hilo.type` | `letter` (default), `value` or `both`: the value under the letter |
+| `hilo.format` | format of the value (`%.1f`), in the units of the field (see [Units](#units)) |
+| `hilo.value.size` | size of the value under a letter, as a fraction of the size of the letter (0.7) |
+| `hilo.hi.off`, `hilo.lo.off` | lows only, highs only |
+| `hilo.hi.min`, `hilo.hi.max`, `hilo.lo.min`, `hilo.lo.max` | highs and lows are written only when their value is in this range |
+| `hilo.hi.color`, `hilo.lo.color` | colours of the highs and of the lows (by default, that of the font) |
+| `hilo.hi.text`, `hilo.lo.text` | letters (`H` and `L`) |
+| `hilo.font.*` | size, colours and halo (chapter 6) |
+| `hilo.collision.on` | hide a label that would overlap one written before; a letter and its value are hidden together |
+
+```sh
+glgrib --field[0].path msl.grb --field[0].type CONTOUR --field[0].units.name hPa \
+       --field[0].hilo-{ --on --type both --format %.0f --hi.color blue --lo.color red --lo.max 1005 }-
+```
+
 ## Values at grid points
 
 `--field[N].values.on` writes the value of the field at grid points, for every type except

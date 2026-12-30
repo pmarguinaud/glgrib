@@ -202,6 +202,8 @@ public:
   using OptionStringLike::OptionStringLike;
   static const char * typeName () { return "FORMAT"; }
   static void check (const std::string &);
+  // The number, without leading and trailing blanks, which would shift a centred label
+  std::string print (float) const;
 };
 
 class OptionColor
@@ -1421,6 +1423,58 @@ public:
   } rough;
 };
 
+class OptionsHiLoSide : public OptionsBase
+{
+public:
+  static float defaultMin () { return -std::numeric_limits<float>::max (); }
+  static float defaultMax () { return +std::numeric_limits<float>::max (); }
+  OptionsHiLoSide (const std::string & t) : text (t) {}
+  DEFINE
+  {
+    DESC (on,    Display them);
+    DESC (text,  Letter);
+    DESC (color, Color of the letter and of the value (#00000000 : that of the font));
+    DESC (min,   Not displayed when the value is below this one);
+    DESC (max,   Not displayed when the value is above this one);
+  }
+  bool on = true;
+  std::string text;
+  OptionColor color = OptionColor (0, 0, 0, 0);
+  float min = defaultMin ();
+  float max = defaultMax ();
+};
+
+class OptionsFieldHiLo : public OptionsBase
+{
+public:
+  DEFINE
+  {
+    DESC (on,             Display low & high);
+    DESC (radius,         High/low radius in degrees);
+    DESC_C (type, "letter value both", What is written : letter ; value ; both (the value under the letter));
+    DESC (format,         Format to print values);
+    DESC_R (value.size, 0.1, 10, Size of the value under a letter (fraction of the size of the letter));
+    INCLUDE_N (hi,        Highs);
+    INCLUDE_N (lo,        Lows);
+    INCLUDE (font);
+    DESC (collision.on,   Hide labels which overlap a label drawn before);
+  }
+  bool on = false;
+  std::string type = "letter";
+  OptionNumberFormat format = std::string ("%.1f");
+  struct
+  {
+    float size = 0.7f;
+  } value;
+  OptionsHiLoSide hi = OptionsHiLoSide ("H"), lo = OptionsHiLoSide ("L");
+  OptionsFont font = OptionsFont (0.03125f);  // 3D labels : 25 pixels at 800 pixels
+  float radius = 10.0f;
+  struct
+  {
+    bool on = false;
+  } collision;
+};
+
 class OptionsFieldValues : public OptionsBase
 {
 public:
@@ -1485,11 +1539,7 @@ public:
     DESC (diff.on,             Show the difference path[slot] - path[slot+1] : first path minus second (u and v pairs for vector types));
     DESC (light.on,            Field darkened by the scene light);
 
-    BLOC (hilo,                High & low values);
-    DESC (hilo.on,             Display low & high);
-    DESC (hilo.radius,         High/low radius in degrees);
-    INCLUDE (hilo.font);
-    DESC (hilo.collision.on,   Hide labels which overlap a label drawn before);
+    INCLUDE_N (hilo,           High & low values);
 
     INCLUDE_N (values, Values written at grid points);
 
@@ -1519,16 +1569,7 @@ public:
     bool on = true;
   } visible;
 
-  struct 
-  {
-    bool on = false;
-    OptionsFont font = OptionsFont (0.03125f);  // 3D labels : 25 pixels at 800 pixels
-    float radius = 10.0f;
-    struct
-    {
-      bool on = false;
-    } collision;
-  } hilo;
+  OptionsFieldHiLo hilo;
 
   OptionsFieldValues values;
 

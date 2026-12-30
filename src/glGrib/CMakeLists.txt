@@ -9,7 +9,7 @@ set (GLGRIB_SOURCES
   GeometryGaussian.cc GeometryLambert.cc GeometryLatLon.cc Grid.cc Grok.cc
   Image.cc KdTree.cc Land.cc Landscape.cc LineStrips.cc Lines.cc Loader.cc MD5.cc Mapscale.cc
   Jpeg.cc OpenGL.cc Options.cc Palette.cc Png.cc Points.cc Program.cc
-  Projection.cc Render.cc Resolve.cc Rivers.cc SQLite.cc Scanning.cc Scene.cc Shader.cc Symbols.cc Units.cc VectorStyle.cc
+  Projection.cc Render.cc Resolve.cc Rivers.cc SQLite.cc Scanning.cc Scene.cc Shader.cc Symbols.cc HiLo.cc LabelCollision.cc Units.cc VectorStyle.cc
   ShapeLib.cc Shell.cc ShellInterpreter.cc ShellRegular.cc String.cc
   Subdivide.cc Test.cc Ticks.cc View.cc WindowDiffSet.cc
   WindowReviewSet.cc WindowSet.cc

@@ -95,6 +95,26 @@ void OptionPaletteName::check (const std::string & name)
   throw std::runtime_error ("unknown palette " + name + " : not in table PALETTES of glGrib.db");
 }
 
+std::string OptionNumberFormat::print (float v) const
+{
+  // The format has one floating point conversion (check)
+  const std::string & fmt = *this;
+  const int len = snprintf (nullptr, 0, fmt.c_str (), v);
+  std::vector<char> tmp (len + 1);
+  snprintf (tmp.data (), tmp.size (), fmt.c_str (), v);
+  std::string str = tmp.data ();
+
+  // Leading and trailing blanks would shift a centred label
+  const size_t i1 = str.find_first_not_of (' '), i2 = str.find_last_not_of (' ');
+  str = i1 == std::string::npos ? "" : str.substr (i1, i2 - i1 + 1);
+
+  // Negative value rounded to zero : no sign
+  if ((str.size () > 1) && (str[0] == '-') && (str.find_first_of ("123456789") == std::string::npos))
+    str = str.substr (1);
+
+  return str;
+}
+
 void OptionNumberFormat::check (const std::string & format)
 {
   // %[flags][width][.precision]conversion, once; %% allowed anywhere

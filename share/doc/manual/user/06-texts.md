@@ -45,7 +45,7 @@ glgrib --field[0].path t850.grb --scene.text-{ --on --s "Max: 31 °C" "Min: −1
 | Labels | Options |
 |:--|:--|
 | contour values | `--field[N].contour.labels.*` (chapter 2) |
-| highs and lows | `--field[N].hilo.on`: H and L at the extrema within `hilo.radius` degrees |
+| highs and lows | `--field[N].hilo.on`: H and L at the extrema within `hilo.radius` degrees, with or without their values (`hilo.type`) |
 | values at grid points | `--field[N].values.*` (chapter 2) |
 | grid | `--grid.labels.*` (chapter 4) |
 | cities | `--cities.on` draws the cities of `glGrib.db` as points; `cities.labels.on` writes the names of those above `cities.labels.population_min` inhabitants (1 000 000) |

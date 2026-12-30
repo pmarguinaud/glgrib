@@ -111,6 +111,26 @@ Groups: [`--field`](#field), [`--view`](#view), [`--render`](#render), [`--scene
 | `--field[0].vector.barb.step` | FLOAT | `5` | Speed of a full barb (half barbs for half this speed) |
 | `--field[0].vector.barb.circle.level` | FLOAT | `1` | Value under which we draw a circle |
 | `--field[0].vector.barb.pennant.step` | FLOAT | `25` | Speed of a pennant |
+| `--field[0].vector.barb.dash` | STRING | `none` | Dashed shaft : none ; off_level : the whole shaft ; off_time : the shaft up to the barbs. Values: none off_level off_time |
+| `--field[0].vector.origin.marker` | STRING | `none` | Marker at the origin of the arrows and barbs. Values: none circle dot |
+| `--field[0].vector.origin.size` | FLOAT | `3` | Radius of the marker (pixels) |
+| `--field[0].vector.color.path` | FIELD-REF-LIST |  | Field whose values give the colours (one per time step ; same grid as the wind) |
+| `--field[0].vector.color.palette.name` | PALETTE-NAME | `default` | Palette name |
+| `--field[0].vector.color.palette.min` | FLOAT | `unset` | Palette min value |
+| `--field[0].vector.color.palette.max` | FLOAT | `unset` | Palette max value |
+| `--field[0].vector.color.palette.values` | FLOAT-LIST |  | Palette values |
+| `--field[0].vector.color.palette.colors` | COLOR-LIST |  | Palette colors |
+| `--field[0].vector.color.palette.ncolors` | INTEGER | `256` | Number of entries of the table : the missing colour and ncolors-1 classes. Values: 3 to 65536 |
+| `--field[0].vector.color.palette.linear.on` | BOOLEAN | `FALSE` | Linear colorbar display |
+| `--field[0].vector.color.palette.scale` | FLOAT | `1` | Scale for colorbar figures |
+| `--field[0].vector.color.palette.offset` | FLOAT | `0` | Offset for colorbar figures |
+| `--field[0].vector.color.palette.rainbow.on` | BOOLEAN | `FALSE` | Generate rainbow palette |
+| `--field[0].vector.color.palette.rainbow.direct.on` | BOOLEAN | `FALSE` | Direct/indirect rainbow |
+| `--field[0].vector.color.palette.generate.on` | BOOLEAN | `FALSE` | Generate values |
+| `--field[0].vector.color.palette.generate.levels` | INTEGER | `10` | Number of values to generate. Values: 2 to 65536 |
+| `--field[0].vector.color.palette.fixed.on` | BOOLEAN | `FALSE` | Fixed palette |
+| `--field[0].vector.color.palette.reverse.on` | BOOLEAN | `FALSE` | Colours in reverse order |
+| `--field[0].vector.color.palette.gradient.on` | BOOLEAN | `FALSE` | Draw a palette of glGrib.db made of classes (blue_red_5 ...) as a gradient |
 | `--field[0].contour.number` | INTEGER | `10` | Number of levels |
 | `--field[0].contour.levels` | FLOAT-LIST |  | List of levels |
 | `--field[0].contour.min` | FLOAT | `unset` | Min level |
@@ -734,6 +754,7 @@ Groups: [`--field`](#field), [`--view`](#view), [`--render`](#render), [`--scene
 | `--geopoints[0].wind.knots.on` | BOOLEAN | `FALSE` | Speeds in knots (the speed variable in m/s times 1.943844) |
 | `--geopoints[0].wind.length` | FLOAT | `30` | Length of the arrows of the reference speed and of the barbs (pixels) |
 | `--geopoints[0].wind.thin` | FLOAT | `30` | Smallest distance between two winds drawn (pixels ; 0 : every wind) |
+| `--geopoints[0].wind.color.var` | STRING |  | Variable whose values give the colours of the winds with the palette wind.vector.color.palette (the speed : colour #00000000) |
 | `--geopoints[0].wind.vector.norm.on` | BOOLEAN | `TRUE` | Show norm field |
 | `--geopoints[0].wind.vector.density` | FLOAT | `50` | Vector density |
 | `--geopoints[0].wind.vector.scale` | FLOAT | `1` | Vector scale |
@@ -755,6 +776,26 @@ Groups: [`--field`](#field), [`--view`](#view), [`--render`](#render), [`--scene
 | `--geopoints[0].wind.vector.barb.step` | FLOAT | `5` | Speed of a full barb (half barbs for half this speed) |
 | `--geopoints[0].wind.vector.barb.circle.level` | FLOAT | `1` | Value under which we draw a circle |
 | `--geopoints[0].wind.vector.barb.pennant.step` | FLOAT | `25` | Speed of a pennant |
+| `--geopoints[0].wind.vector.barb.dash` | STRING | `none` | Dashed shaft : none ; off_level : the whole shaft ; off_time : the shaft up to the barbs. Values: none off_level off_time |
+| `--geopoints[0].wind.vector.origin.marker` | STRING | `none` | Marker at the origin of the arrows and barbs. Values: none circle dot |
+| `--geopoints[0].wind.vector.origin.size` | FLOAT | `3` | Radius of the marker (pixels) |
+| `--geopoints[0].wind.vector.color.path` | FIELD-REF-LIST |  | Field whose values give the colours (one per time step ; same grid as the wind) |
+| `--geopoints[0].wind.vector.color.palette.name` | PALETTE-NAME | `default` | Palette name |
+| `--geopoints[0].wind.vector.color.palette.min` | FLOAT | `unset` | Palette min value |
+| `--geopoints[0].wind.vector.color.palette.max` | FLOAT | `unset` | Palette max value |
+| `--geopoints[0].wind.vector.color.palette.values` | FLOAT-LIST |  | Palette values |
+| `--geopoints[0].wind.vector.color.palette.colors` | COLOR-LIST |  | Palette colors |
+| `--geopoints[0].wind.vector.color.palette.ncolors` | INTEGER | `256` | Number of entries of the table : the missing colour and ncolors-1 classes. Values: 3 to 65536 |
+| `--geopoints[0].wind.vector.color.palette.linear.on` | BOOLEAN | `FALSE` | Linear colorbar display |
+| `--geopoints[0].wind.vector.color.palette.scale` | FLOAT | `1` | Scale for colorbar figures |
+| `--geopoints[0].wind.vector.color.palette.offset` | FLOAT | `0` | Offset for colorbar figures |
+| `--geopoints[0].wind.vector.color.palette.rainbow.on` | BOOLEAN | `FALSE` | Generate rainbow palette |
+| `--geopoints[0].wind.vector.color.palette.rainbow.direct.on` | BOOLEAN | `FALSE` | Direct/indirect rainbow |
+| `--geopoints[0].wind.vector.color.palette.generate.on` | BOOLEAN | `FALSE` | Generate values |
+| `--geopoints[0].wind.vector.color.palette.generate.levels` | INTEGER | `10` | Number of values to generate. Values: 2 to 65536 |
+| `--geopoints[0].wind.vector.color.palette.fixed.on` | BOOLEAN | `FALSE` | Fixed palette |
+| `--geopoints[0].wind.vector.color.palette.reverse.on` | BOOLEAN | `FALSE` | Colours in reverse order |
+| `--geopoints[0].wind.vector.color.palette.gradient.on` | BOOLEAN | `FALSE` | Draw a palette of glGrib.db made of classes (blue_red_5 ...) as a gradient |
 | `--geopoints[0].height.on` | BOOLEAN | `FALSE` | Draw the observations at their height |
 | `--geopoints[0].height.var` | STRING |  | Height variable (default : the vertical coordinate ; a pressure becomes a height of the standard atmosphere) |
 | `--geopoints[0].height.scale` | FLOAT | `50` | Vertical exaggeration |

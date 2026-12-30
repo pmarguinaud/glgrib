@@ -215,6 +215,37 @@
     --view.fov 10.3 --view.projection POLAR_NORTH --grid.on --grid.color 
     black --grid.resolution 18 
 ```
+## Wind barbs, shafts dashed up to the barbs, circles at the origin -- windbarbdash
+![](samples/windbarbdash/TEST_0000.png)
+
+```
+    --field[0].type VECTOR --field[0].path 
+    share/glgrib/testdata/wind+temp/glob025/S032WIND.U.PHYS.grb 
+    share/glgrib/testdata/wind+temp/glob025/S032WIND.V.PHYS.grb 
+    --field[0].vector.norm.off --view.lon 10 --view.lat 50 --view.fov 5 
+    --landscape.on --landscape.path  --landscape.color white 
+    --landscape.scale 0.99 --coast.on --coast.lines.color gray 
+    --render.width 1200 --render.height 800 --field[0].vector-{ 
+    --arrow.off --barb.on --barb.color darkgreen --barb.dash off_time 
+    --origin.marker circle --density 25 --scale 0.8 }- 
+```
+## Wind barbs coloured by the temperature, dots at the origin -- windcolorfield
+![](samples/windcolorfield/TEST_0000.png)
+
+```
+    --field[0].type VECTOR --field[0].path 
+    share/glgrib/testdata/wind+temp/glob025/S032WIND.U.PHYS.grb 
+    share/glgrib/testdata/wind+temp/glob025/S032WIND.V.PHYS.grb 
+    --field[0].vector.norm.off --view.lon 10 --view.lat 50 --view.fov 5 
+    --landscape.on --landscape.path  --landscape.color white 
+    --landscape.scale 0.99 --coast.on --coast.lines.color gray 
+    --render.width 1200 --render.height 800 --view.projection LATLON 
+    --colorbar.on --colorbar.font.color.foreground black 
+    --field[0].vector-{ --arrow.off --barb.on --origin.marker dot 
+    --density 25 --scale 0.8 --color.path 
+    share/glgrib/testdata/wind+temp/glob025/S032TEMPERATURE.grb 
+    --color.palette.name rainbow }- 
+```
 ## Values of the wind speed at grid points, from 8 m/s -- gridvalues_wind
 ![](samples/gridvalues_wind/TEST_0000.png)
 

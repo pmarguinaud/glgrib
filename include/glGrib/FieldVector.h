@@ -38,6 +38,11 @@ public:
     return val[0];
   }
   bool useColorBar () const override { return true; }
+  // Colours from another field : its palette, unless the norm is drawn
+  const Palette & getPalette () const override
+  {
+    return (d.packed_c.empty () || opts.vector.norm.on) ? palette : d.palette_c;
+  }
   // Length of an arrow of the reference speed (distance on the sphere), and that speed
   float getArrowLength () const { return d.vscale; }
   float getArrowRef () const 
@@ -79,16 +84,21 @@ private:
   friend class field_t<VECTOR>;
   // Arrows kept by sample : copied to compact buffers, one instance per arrow
   void compact (const std::vector<int> &);
+  void loadColors (Loader *);
   struct
   {
     OpenGLBufferPtr<T> buffer_n;            // Norm (norm field, height)
     std::vector<T> packed_n, packed_d;      // Norm and direction, packed, on the CPU
     std::vector<T> packed_h;                // Height, if it is not the norm
+    std::vector<float> packed_c;            // Values of the colours, packed (vector.color.path)
+    float min_c = 0.0f, max_c = 0.0f;       // Their range
+    Palette palette_c;
     float vscale;
     int nkept = 0;                          // Number of arrows kept
     OpenGLBufferPtr<unsigned int> buffer_k; // Their grid point indices
     OpenGLBufferPtr<T> buffer_nk, buffer_dk;// Their norm and direction
     OpenGLBufferPtr<T> buffer_hk;           // Their height (if any)
+    OpenGLBufferPtr<float> buffer_vk;       // Values of their colours (if any)
     OpenGLBufferPtr<float> buffer_ck;       // Their coordinates (if the geometry stores them)
   } d;
   scalar_t scalar;

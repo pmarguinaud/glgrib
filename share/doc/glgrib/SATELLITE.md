@@ -232,6 +232,41 @@
     --scene.title.on --colorbar.on --view.lon 8 --view.lat 52 --view.fov 9 
     --view.projection LATLON --render.width 1200 
 ```
+## Observations: wind arrows coloured by the speed -- obswindspeed
+![](samples/obswindspeed/TEST_0000.png)
+
+```
+    --geopoints[0].on --geopoints[0].path 
+    share/glgrib/testdata/geopoints/obs-surface.nc 
+    --geopoints[0].select.time.on --geopoints[0].select.time.date 
+    2023/02/26_06:00:00 --geopoints[0].select.time.closest.on 
+    --geopoints[0].wind.on --scene.title.on 
+    --scene.title.font.color.foreground black --colorbar.on 
+    --colorbar.font.color.foreground black --view.lon 6 --view.lat 52 
+    --view.fov 6 --landscape.on --landscape.path  --landscape.color white 
+    --landscape.scale 0.99 --coast.on --coast.lines.color gray 
+    --render.width 1200 --render.height 800 --geopoints[0].wind.length 40 
+    --geopoints[0].wind.vector.arrow.color #00000000 
+    --geopoints[0].wind.vector.color.palette.name rainbow 
+```
+## Observations: dashed wind barbs coloured by the temperature -- obswindcolor
+![](samples/obswindcolor/TEST_0000.png)
+
+```
+    --geopoints[0].on --geopoints[0].path 
+    share/glgrib/testdata/geopoints/obs-surface.nc 
+    --geopoints[0].select.time.on --geopoints[0].select.time.date 
+    2023/02/26_06:00:00 --geopoints[0].select.time.closest.on 
+    --geopoints[0].wind.on --scene.title.on 
+    --scene.title.font.color.foreground black --colorbar.on 
+    --colorbar.font.color.foreground black --view.lon 6 --view.lat 52 
+    --view.fov 6 --landscape.on --landscape.path  --landscape.color white 
+    --landscape.scale 0.99 --coast.on --coast.lines.color gray 
+    --render.width 1200 --render.height 800 --view.projection LATLON 
+    --geopoints[0].wind.color.var airTemperature 
+    --geopoints[0].wind.vector-{ --barb.on --barb.dash off_level 
+    --origin.marker circle --color.palette.name rainbow }- 
+```
 ## Observations: drifting radiosondes in 3D, temperature -- obstracksonde
 ![](samples/obstracksonde/TEST_0000.png)
 

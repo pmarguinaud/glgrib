@@ -130,6 +130,21 @@ rules: `vector.barb.step` per full barb (5 by default, half barbs for half of it
 `vector.barb.pennant.step`, a circle under `vector.barb.circle.level`. Components relative to the
 grid (`uvRelativeToGrid`) are turned to north and east.
 
+- Colours: the colour `#00000000` for `vector.arrow.color` or `vector.barb.color` gives the arrows
+  the colour of the speed. `vector.color.path` takes the colours from another field on the same
+  grid (temperature, height), one file for each time step or one for all, with the palette
+  `vector.color.palette`; the colour bar shows this palette when `vector.norm.off`.
+- `vector.barb.dash` draws dashed barbs, to tell a second wind from the first one: `off_level`
+  dashes the whole shaft (another level), `off_time` the shaft up to the barbs (another time).
+- `vector.origin.marker` puts a `circle` or a `dot` at the grid point, `vector.origin.size` pixels
+  in radius.
+
+```sh
+glgrib --field[0].type VECTOR --field[0].path u.grib v.grib --colorbar.on --coast.on \
+       --field[0].vector-{ --norm.off --arrow.off --barb.on --barb.dash off_time --origin.marker circle \
+                           --color.path t.grib --color.palette.name cold_hot }-
+```
+
 ### Stream lines
 
 Evenly spaced stream lines (algorithms, chapter 4): `stream.dsep` is the distance between lines in

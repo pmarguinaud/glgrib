@@ -3,6 +3,7 @@
 #include "glGrib/Program.h"
 #include "glGrib/Palette.h"
 #include "glGrib/Clear.h"
+#include "glGrib/VectorStyle.h"
 
 #include <iostream>
 
@@ -105,7 +106,44 @@ void FieldVector::vector_t::setupVertexAttributes () const
       glVertexAttrib1f (hattr, 0.0f);
     }
 
+  // Value of the colour
+  auto cattr = program->getAttributeLocation ("vertexVal_c");
+  if (d.buffer_vk)
+    {
+      d.buffer_vk->bind (GL_ARRAY_BUFFER);
+      glEnableVertexAttribArray (cattr);
+      glVertexAttribPointer (cattr, 1, GL_FLOAT, GL_FALSE, 0, nullptr);
+      glVertexAttribDivisor (cattr, 1);
+    }
+  else
+    {
+      glDisableVertexAttribArray (cattr);
+    }
+
   elements.bind ();
+}
+
+// Field whose values give the colours of the arrows
+
+void FieldVector::loadColors (Loader * ld)
+{
+  const auto & path = opts.vector.color.path;
+
+  if (path.empty ())
+    return;
+
+  // A single field is used for all the time steps
+  const float slot = path.size () > 1 ? opts.slot : 0.0f;
+
+  if (! Geometry::load (ld, path[static_cast<int> (slot)], opts.geometry)->isEqual (*getGeometry ()))
+    throw std::runtime_error ("The wind and the field of vector.color.path have different grids");
+
+  BufferPtr<float> data;
+  FieldMetadata m;
+  ld->load (&data, Loader::Request (path, slot).setMissing (opts.missing), opts.geometry, &m);
+
+  d.packed_c = packColors (&data[0], getGeometry ()->getNumberOfPoints (), m.valmis, &d.min_c, &d.max_c);
+  d.palette_c = Palette (opts.vector.color.palette, d.min_c, d.max_c);
 }
 
 void FieldVector::setup 
@@ -167,6 +205,8 @@ void FieldVector::setup
 
   if (heightbuffer && (heightbuffer != d.buffer_n))
     readBack (heightbuffer, d.packed_h);
+
+  loadColors (ld);
 
   const int npts = opts.vector.density;
 
@@ -296,7 +336,6 @@ void FieldVector::vector_t::render
 const
 {
   const auto & opts = field->opts;
-  const auto & palette = field->palette;
 
   std::vector<float> valmax = field->getMaxValue ();
   std::vector<float> valmin = field->getMinValue ();
@@ -312,8 +351,13 @@ const
 
   view.setMVP (program);
   program->set (light);
-  field->palette.set (program);
 
+  // Colours : from the speed, or from the field vector.color.path
+  const bool lcolor = ! field->d.packed_c.empty ();
+  const auto & palette = lcolor ? field->d.palette_c : field->palette;
+  palette.set (program);
+
+  program->set ("color_val", lcolor);
   program->set ("scale0", opts.scale);
   program->set ("palmin", palette.getMin ());
   program->set ("palmax", palette.getMax ());
@@ -321,8 +365,8 @@ const
   program->set ("valmax_n", valmax[0]);
   program->set ("valmin_d", valmin[1]);
   program->set ("valmax_d", valmax[1]);
-  program->set ("valmin", valmin[0]);
-  program->set ("valmax", valmax[0]);
+  program->set ("valmin", lcolor ? field->d.min_c : valmin[0]);
+  program->set ("valmax", lcolor ? field->d.max_c : valmax[0]);
   program->set ("vscale", field->d.vscale);
   program->set ("height_scale", field->height_scale);
   program->set ("height_offset", field->height_offset);
@@ -333,7 +377,7 @@ const
 
   if (opts.vector.arrow.on)
     {
-      program->set ("color0", opts.vector.arrow.color);
+      program->set ("color0", field->d.packed_c.empty () ? opts.vector.arrow.color : OptionColor (0, 0, 0, 0));
       program->set ("arrow_fixed", opts.vector.arrow.fixed.on);
       program->set ("arrow_min", opts.vector.arrow.min);
       // Speed drawn with the length of the distance between arrows
@@ -357,40 +401,18 @@ const
     }
   else if (opts.vector.barb.on)
     {
-      const auto & barb = opts.vector.barb;
+      program->set ("color0", field->d.packed_c.empty () ? opts.vector.barb.color : OptionColor (0, 0, 0, 0));
 
-      program->set ("arrow_fixed", true);
-      program->set ("arrow_min", 0.0f);
-      program->set ("color0", barb.color);
-
-      // Glyph lengths are fractions of the shaft
-      program->set ("vscale", field->d.vscale * barb.shaft);
-      program->set ("barbxleng", barb.length * std::cos (barb.angle * deg2rad));
-      program->set ("barbyleng", barb.length * std::sin (barb.angle * deg2rad));
-      program->set ("barbdleng", barb.dleng);
-      program->set ("circthres", barb.circle.level);
-
-      // Number of pennants and barbs from the maximum of the field
-      float step = std::max (barb.step, 1.0e-3f);
-      float pstep = std::max (barb.pennant.step, step);
-      int npmax = std::min (20, 1 + static_cast<int> (valmax[0] / pstep));
-      int nbmax = std::min (20, 1 + static_cast<int> (pstep / step));
-
-      program->set ("barb_step", step);
-      program->set ("barb_pstep", pstep);
-      program->set ("barb_npmax", npmax);
-      program->set ("barb_nbmax", nbmax);
-      program->set ("arrow_kind", 3);
-
-      // Segment k : vertices 2k and 2k+1 (shaft, 3 per pennant, 1 per barb; at least 16 for
-      // the circle of calm)
-      int nseg = std::max (16, 1 + 3 * npmax + nbmax);
-      barbs = arrow_t (2 * nseg, GL_LINES);
+      barbs = arrow_t (setBarbs (program, opts.vector, field->d.vscale * opts.vector.barb.shaft, valmax[0]), GL_LINES);
       arrow = &barbs;
     }
 
+  setOrigin (program, opts.vector, view);
+
   // One instance per arrow kept by sample
   arrow->render (elements, field->d.nkept, opts.vector.arrow.fill.on);
+
+  renderOrigin (program, opts.vector, view, field->d.nkept);
 
   view.delMVP (program);
 }
@@ -433,7 +455,7 @@ void FieldVector::reSample (const View & view)
 void FieldVector::compact (const std::vector<int> & kept)
 {
   // Arrows kept by sample, without the points where the wind is missing (direction 0),
-  // copied to compact buffers, so that only they are drawn (one instance each)
+  // (or the value of its colour), copied to compact buffers, so that only they are drawn (one instance each)
 
   const auto & geometry = getGeometry ();
 
@@ -443,7 +465,7 @@ void FieldVector::compact (const std::vector<int> & kept)
 
   k.reserve (kept.size ());
   for (int i : kept)
-    if (d.packed_d[i] != 0)
+    if ((d.packed_d[i] != 0) && (d.packed_c.empty () || (d.packed_c[i] > 0.0f)))
       k.push_back (i);
 
   // Keep the buffers non-empty
@@ -459,6 +481,14 @@ void FieldVector::compact (const std::vector<int> & kept)
     {
       nk[j] = d.packed_n[k[j]];
       dk[j] = d.packed_d[k[j]];
+    }
+
+  if (! d.packed_c.empty ())
+    {
+      std::vector<float> vk (n);
+      for (int j = 0; j < n; j++)
+        vk[j] = d.packed_c[k[j]];
+      d.buffer_vk = OpenGLBufferPtr<float> (vk);
     }
 
   if (heightbuffer)

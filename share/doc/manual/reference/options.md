@@ -115,6 +115,9 @@ Groups: [`--field`](#field), [`--view`](#view), [`--render`](#render), [`--scene
 | `--field[0].vector.origin.marker` | STRING | `none` | Marker at the origin of the arrows and barbs. Values: none circle dot |
 | `--field[0].vector.origin.size` | FLOAT | `3` | Radius of the marker (pixels) |
 | `--field[0].vector.color.path` | FIELD-REF-LIST |  | Field whose values give the colours (one per time step ; same grid as the wind) |
+| `--field[0].vector.color.units.name` | STRING |  | Units of the values and of the options which give values (levels ; range of the palette) : degC hPa dam mm kt g/kg % ... ; auto : the usual units of the parameter ; file or empty : those of the file |
+| `--field[0].vector.color.units.scale` | FLOAT | `1` | Factor applied to the values of the file (for other conversions) |
+| `--field[0].vector.color.units.offset` | FLOAT | `0` | Added to the values after units.scale |
 | `--field[0].vector.color.palette.name` | PALETTE-NAME | `default` | Palette name |
 | `--field[0].vector.color.palette.min` | FLOAT | `unset` | Palette min value |
 | `--field[0].vector.color.palette.max` | FLOAT | `unset` | Palette max value |
@@ -225,6 +228,9 @@ Groups: [`--field`](#field), [`--view`](#view), [`--render`](#render), [`--scene
 | `--field[0].missing.on` | BOOLEAN | `FALSE` | Enable |
 | `--field[0].missing.value` | FLOAT | `0` | Value to be considered as missing |
 | `--field[0].missing.epsilon` | FLOAT | `0` | Tolerance for missing values |
+| `--field[0].units.name` | STRING |  | Units of the values and of the options which give values (levels ; range of the palette) : degC hPa dam mm kt g/kg % ... ; auto : the usual units of the parameter ; file or empty : those of the file |
+| `--field[0].units.scale` | FLOAT | `1` | Factor applied to the values of the file (for other conversions) |
+| `--field[0].units.offset` | FLOAT | `0` | Added to the values after units.scale |
 | `--field[0].slot` | FLOAT | `0` | Field slot |
 
 <a id="view"></a>
@@ -780,6 +786,9 @@ Groups: [`--field`](#field), [`--view`](#view), [`--render`](#render), [`--scene
 | `--geopoints[0].wind.vector.origin.marker` | STRING | `none` | Marker at the origin of the arrows and barbs. Values: none circle dot |
 | `--geopoints[0].wind.vector.origin.size` | FLOAT | `3` | Radius of the marker (pixels) |
 | `--geopoints[0].wind.vector.color.path` | FIELD-REF-LIST |  | Field whose values give the colours (one per time step ; same grid as the wind) |
+| `--geopoints[0].wind.vector.color.units.name` | STRING |  | Units of the values and of the options which give values (levels ; range of the palette) : degC hPa dam mm kt g/kg % ... ; auto : the usual units of the parameter ; file or empty : those of the file |
+| `--geopoints[0].wind.vector.color.units.scale` | FLOAT | `1` | Factor applied to the values of the file (for other conversions) |
+| `--geopoints[0].wind.vector.color.units.offset` | FLOAT | `0` | Added to the values after units.scale |
 | `--geopoints[0].wind.vector.color.palette.name` | PALETTE-NAME | `default` | Palette name |
 | `--geopoints[0].wind.vector.color.palette.min` | FLOAT | `unset` | Palette min value |
 | `--geopoints[0].wind.vector.color.palette.max` | FLOAT | `unset` | Palette max value |

@@ -140,7 +140,7 @@ void FieldVector::loadColors (Loader * ld)
 
   BufferPtr<float> data;
   FieldMetadata m;
-  ld->load (&data, Loader::Request (path, slot).setMissing (opts.missing), opts.geometry, &m);
+  ld->load (&data, Loader::Request (path, slot).setMissing (opts.missing).setUnits (opts.vector.color.units), opts.geometry, &m);
 
   d.packed_c = packColors (&data[0], getGeometry ()->getNumberOfPoints (), m.valmis, &d.min_c, &d.max_c);
   d.palette_c = Palette (opts.vector.color.palette, d.min_c, d.max_c);
@@ -158,9 +158,11 @@ void FieldVector::setup
   BufferPtr<float> data_u, data_v;
 
 
-  ld->load (&data_u, Loader::Request (opts.path, opts.slot).setComponent (0, 2).setDiff (opts.diff.on).setMissing (opts.missing),
+  ld->load (&data_u, Loader::Request (opts.path, opts.slot).setComponent (0, 2).setDiff (opts.diff.on).setMissing (opts.missing)
+            .setUnits (opts.units),
             opts.geometry, &meta_u);
-  ld->load (&data_v, Loader::Request (opts.path, opts.slot).setComponent (1, 2).setDiff (opts.diff.on).setMissing (opts.missing),
+  ld->load (&data_v, Loader::Request (opts.path, opts.slot).setComponent (1, 2).setDiff (opts.diff.on).setMissing (opts.missing)
+            .setUnits (opts.units),
             opts.geometry, &meta_v);
 
   setGeometry (ld->loadVectorGeometry (opts.path, opts.geometry, opts.slot));

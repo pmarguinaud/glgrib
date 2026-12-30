@@ -109,7 +109,7 @@ float levelHeight (const FieldMetadata & meta, const double ps = 101325.0, const
 // Factor converting a height field to metres; fallback (if positive) for unknown units
 float heightFactor (const FieldMetadata & meta, const float fallback = 0.0f)
 {
-  if ((meta.units == "m**2 s**-2") || (meta.CLNOMA.find ("GEOPOTENTIEL") != std::string::npos))
+  if (isGeopotential (meta))
     return 1.0f / gravity;
   if ((meta.units == "m") || (meta.units == "gpm"))
     return 1.0f;
@@ -844,9 +844,10 @@ void FieldVertical::setup (const Field::Privatizer, Loader * ld, const OptionsFi
   };
 
   // Load level k of a list of files, on the grid of the values
-  auto loadLevel = [&] (const std::vector<OptionFieldRef> & path, int k, BufferPtr<float> * data, FieldMetadata * meta_k)
+  auto loadLevel = [&] (const std::vector<OptionFieldRef> & path, int k, BufferPtr<float> * data, FieldMetadata * meta_k,
+                        const OptionsUnits & units = OptionsUnits ())
   {
-    ld->load (data, Loader::Request (path, k).setMissing (opts_missing), opts_geom, meta_k);
+    ld->load (data, Loader::Request (path, k).setMissing (opts_missing).setUnits (units), opts_geom, meta_k);
     const auto geometry_k = Geometry::load (ld, path[k], opts_geom);
     if (! geometry->isEqual (*geometry_k))
       throw std::runtime_error (std::string ("Geometry mismatch : ") + path[k]);
@@ -909,7 +910,7 @@ void FieldVertical::setup (const Field::Privatizer, Loader * ld, const OptionsFi
     {
       FieldMetadata meta_k;
       BufferPtr<float> data_k;
-      loadLevel (opts.path, k, &data_k, &meta_k);
+      loadLevel (opts.path, k, &data_k, &meta_k, opts.units);
 
       if (k == 0)
         {

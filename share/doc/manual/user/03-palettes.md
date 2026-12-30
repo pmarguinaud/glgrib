@@ -62,7 +62,8 @@ palette (chapter 9).
 `colorbar.levels.number` labels (11), or labels at `colorbar.levels.values`, printed with
 `colorbar.format` (a `printf` format with one conversion among `e f g E F G a A`; `%6.4g` by
 default). The labels show `value × palette.scale + palette.offset`: `--field[0].palette.offset
--273.15` labels a temperature field in °C while the palette stays in K.
+-273.15` labels a temperature field in °C while the palette stays in K. To have everything in
+°C (palette, contour levels and labels), use `--field[0].units.name degC` ([Fields](02-fields.md#units)).
 
 For classes, the bar shows one band per class, with heights that follow the values; with
 `palette.linear.on`, all classes get the same height, which is easier to read when the classes

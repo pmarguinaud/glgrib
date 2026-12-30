@@ -1092,6 +1092,20 @@ public:
   } gradient;
 };
 
+class OptionsUnits : public OptionsBase
+{
+public:
+  DEFINE
+  {
+    DESC (name,    Units of the values and of the options which give values (levels ; range of the palette) : degC hPa dam mm kt g/kg % ... ; auto : the usual units of the parameter ; file or empty : those of the file);
+    DESC (scale,   Factor applied to the values of the file (for other conversions));
+    DESC (offset,  Added to the values after units.scale);
+  }
+  std::string name;
+  float scale = 1.0f;
+  float offset = 0.0f;
+};
+
 class OptionsVector : public OptionsBase
 {
 public:
@@ -1130,6 +1144,7 @@ public:
 
     BLOC (color,               Colours of the arrows and barbs from other values than the speed);
     DESC (color.path,          Field whose values give the colours (one per time step ; same grid as the wind));
+    INCLUDE_N (color.units,    Units of these values);
     INCLUDE_N (color.palette,  Palette of these colours (and of observed winds with the colour #00000000));
   }
   struct
@@ -1178,6 +1193,7 @@ public:
   {
     std::vector<OptionFieldRef> path;
     OptionsPalette palette;
+    OptionsUnits units;
   } color;
   struct
   {
@@ -1492,6 +1508,7 @@ public:
     DESC (fatal.on,        Fatal error if field fails to be created);
 
     INCLUDE_N (missing,    Handle some values as missing);
+    INCLUDE_N (units,      Units of the values);
 
     DESC (slot,            Field slot);
   }
@@ -1546,6 +1563,7 @@ public:
   OptionsGeometry geometry;
   OptionsMpiview mpiview;
   OptionsMissing missing;
+  OptionsUnits units;
 
   struct
   {

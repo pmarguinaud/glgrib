@@ -210,6 +210,25 @@
     --grid.resolution 18 --view.fov 10.5 --view.lat 49 --view.lon 2 
     --view.projection POLAR_NORTH --render.width 1200 
 ```
+## Contours of geopotential in dam above temperature in Celsius -- contour_units
+![](samples/contour_units/TEST_0000.png)
+
+```
+    --field[0]-{ --path share/glgrib/testdata/t850.grb --type ISOFILL 
+    --user_pref.off --units.name auto --isofill.levels -20 -15 -10 -5 0 5 
+    10 15 20 --palette.name cold_hot --palette.min -25 --palette.max 25 }- 
+    --field[1]-{ --path share/glgrib/testdata/z500.grb --type CONTOUR 
+    --user_pref.off --scale 1.003 --units.name dam --contour.levels 500 
+    508 516 524 532 540 548 556 564 572 580 588 --palette.colors black 
+    --contour.labels.on --contour.labels.format %.0f 
+    --contour.labels.font.color.background white 
+    --contour.labels.collision.on --contour.labels.font.color.foreground 
+    black }- --scene.select.field_rank 0 --view.fov 8 --landscape.on 
+    --landscape.path  --landscape.color white --landscape.scale 0.99 
+    --coast.on --coast.lines.color gray --colorbar.on --colorbar.format %g 
+    --colorbar.font.color.foreground black --view.lon 10 --view.lat 50 
+    --render.width 1200 --render.height 800 
+```
 ## Joachim storm -- joachim
 ![](samples/joachim/TEST_0000.png)
 

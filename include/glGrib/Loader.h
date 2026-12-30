@@ -30,7 +30,8 @@ public:
 
   // What load reads : the paths of a field and its slot (a fraction interpolates two
   // slots); the paths hold ncomp components per slot (2 for vector fields, u then v),
-  // comp is the one read; diff gives slot + 1 - slot; missing values
+  // comp is the one read; diff gives slot + 1 - slot; missing values (in the units of the file);
+  // units of the values returned
   class Request
   {
   public:
@@ -38,11 +39,13 @@ public:
     Request & setComponent (int _comp, int _ncomp) { comp = _comp; ncomp = _ncomp; return *this; }
     Request & setDiff (bool _diff) { diff = _diff; return *this; }
     Request & setMissing (const OptionsMissing & _missing) { missing = _missing; return *this; }
+    Request & setUnits (const OptionsUnits & _units) { units = _units; return *this; }
     const std::vector<OptionFieldRef> & path;
     float slot = 0.0f;
     int ncomp = 1, comp = 0;
     bool diff = false;
     OptionsMissing missing;
+    OptionsUnits units;
   };
 
   HandlePtr handleFromFile (const std::string &);
@@ -52,6 +55,9 @@ public:
   GeometryPtr loadVectorGeometry (const std::vector<OptionFieldRef> &, const OptionsGeometry &, float);
   void setSize (size_t _size) { size = _size; }
 private:
+  // Values in the units of the file
+  void loadFile (BufferPtr<float> *, const Request &, const OptionsGeometry &, FieldMetadata *);
+
   size_t size = 0;
 
   class entry_t

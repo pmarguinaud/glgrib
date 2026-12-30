@@ -334,7 +334,8 @@ void FieldScalar<N>::setup (const Field::Privatizer, Loader * ld, const OptionsF
   FieldMetadata meta1;
 
   BufferPtr<float> data;
-  ld->load (&data, Loader::Request (opts.path, opts.slot).setDiff (opts.diff.on).setMissing (opts.missing),
+  ld->load (&data, Loader::Request (opts.path, opts.slot).setDiff (opts.diff.on).setMissing (opts.missing)
+            .setUnits (opts.units),
             opts.geometry, &meta1);
   this->meta.push_back (meta1);
 

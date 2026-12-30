@@ -281,7 +281,7 @@ Running the tests : [./share/doc/glgrib/TESTING.md](./share/doc/glgrib/TESTING.m
 ```
 # [Particle ...](./share/doc/glgrib/PARTICLE.md)
 ## Wind particles on a lat/lon grid -- particle_latlon
-![](./share/doc/glgrib/samples/particle_latlon/TEST.gif)
+![](./share/doc/glgrib/samples/particle_latlon/TEST.png)
 
 ```
     --field[0].path share/glgrib/testdata/advection_850.grib%shortName="u" 

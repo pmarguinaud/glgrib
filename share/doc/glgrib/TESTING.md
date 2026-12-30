@@ -17,7 +17,7 @@ NAME=all AUTO=1 perl scripts/runtest.pl         # every test, offscreen
 | `BASE=<dir>` | with `CHECK=1`: compare each frame exactly with `<dir>/<test>/TEST_*.png` |
 | `SAVE=<dir>` | copy the frames of each test to `<dir>/<test>/` |
 | `GLGRIB_BIN` | the glgrib to run (default `bin/glgrib`; `bin/glgrib-egl` without display) |
-| `NOMOVIE=1` | no `TEST.gif` |
+| `NOMOVIE=1` | no `TEST.png` (animated PNG of the frames, 256 colors, made with `ffmpeg` when there are several) |
 | `GDB=1` | run glgrib under `gdb` |
 | `README=1` | regenerate `README.md` and the pages `share/doc/glgrib/*.md` |
 

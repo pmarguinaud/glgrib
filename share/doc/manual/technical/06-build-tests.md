@@ -39,7 +39,7 @@ NAME=all AUTO=1 NOMOVIE=1 perl scripts/runtest.pl     # every test, off screen
 | Variable | Effect |
 |:--|:--|
 | `NAME` | a test, or `all` |
-| `AUTO=1` | off screen; frames in `test.run/<test>/TEST_*.png` (and `TEST.gif` unless `NOMOVIE=1`) |
+| `AUTO=1` | off screen; frames in `test.run/<test>/TEST_*.png` (and `TEST.png`, an animated PNG (256 colors) made with `ffmpeg`, unless `NOMOVIE=1`) |
 | `COMP=1` | mean absolute error against the references `share/doc/glgrib/samples/<test>` |
 | `CHECK=1` | exact comparison: antialiasing off; `SAVE=dir` keeps the frames, `BASE=dir` compares with them |
 | `GLGRIB_BIN` | the program to test |

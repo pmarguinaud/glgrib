@@ -55,7 +55,7 @@
     --scene.image.y1 0.1 
 ```
 ## Interpolate field over time -- interpolation
-![](samples/interpolation/TEST.gif)
+![](samples/interpolation/TEST.png)
 
 ```
     --field[0].path share/glgrib/testdata/interp/01.grb 
@@ -90,7 +90,7 @@
     --field[0].no_value_pointer.on 
 ```
 ## Display field in offscreen mode -- offscreen
-![](samples/offscreen/TEST.gif)
+![](samples/offscreen/TEST.png)
 
 ```
     --landscape.on --landscape.grid.path 
@@ -125,7 +125,7 @@
     --field[0].user_pref.off 
 ```
 ## Test travelling option -- travelling
-![](samples/travelling/TEST.gif)
+![](samples/travelling/TEST.png)
 
 ```
     --scene.travelling.on --scene.travelling.frames 71 
@@ -145,7 +145,7 @@
     --coast.on --grid.on --view.lat 20 
 ```
 ## Light at the position of the sun on the date of the field -- lightgrib
-![](samples/lightgrib/TEST.gif)
+![](samples/lightgrib/TEST.png)
 
 ```
     --landscape.on --field[0].path share/glgrib/testdata/interp/01.grb 
@@ -175,7 +175,7 @@
     --view.lat 46.7 --view.zoom.stretch 0.2 --grid.off 
 ```
 ## Earth rotation, 2 frames -- rotate_earth
-![](samples/rotate_earth/TEST.gif)
+![](samples/rotate_earth/TEST.png)
 
 ```
     --landscape.on --grid.on --coast.on --scene.rotate_earth.on 
@@ -191,7 +191,7 @@
     TEST_%N_%F_%D.png 
 ```
 ## Review: one frame per field of a file -- review
-![](samples/review/TEST.gif)
+![](samples/review/TEST.png)
 
 ```
     --review.on --review.path share/glgrib/testdata/uv200.grib 

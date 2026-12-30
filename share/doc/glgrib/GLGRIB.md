@@ -279,7 +279,7 @@ Running the tests : [TESTING.md](TESTING.md).
 ```
 # [Particle ...](PARTICLE.md)
 ## Wind particles on a lat/lon grid -- particle_latlon
-![](samples/particle_latlon/TEST.gif)
+![](samples/particle_latlon/TEST.png)
 
 ```
     --field[0].path share/glgrib/testdata/advection_850.grib%shortName="u" 

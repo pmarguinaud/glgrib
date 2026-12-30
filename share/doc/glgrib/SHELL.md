@@ -5,7 +5,7 @@
     --shell.on --shell.script scripts/tests/shell_batch.in 
 ```
 ## Test interactive shell -- shell
-![](samples/shell/TEST.gif)
+![](samples/shell/TEST.png)
 
 ```
     --landscape.on --landscape.grid.path 

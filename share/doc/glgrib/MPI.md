@@ -66,7 +66,7 @@
     --view.lat 56.2 --view.lon 32.0 --view.fov 0.8 
 ```
 ## MPI halo -- mpihalo
-![](samples/mpihalo/TEST.gif)
+![](samples/mpihalo/TEST.png)
 
 ```
     --field[0].scale 1.01 --field[0].scalar.widen.on 
@@ -83,7 +83,7 @@
 
 First of 10 commands.
 ## MPI transpositions -- mpitrans
-![](samples/mpitrans/TEST.gif)
+![](samples/mpitrans/TEST.png)
 
 ```
     --field[0].scale 1.01 --field[0].scalar.discrete.on --field[0].path 

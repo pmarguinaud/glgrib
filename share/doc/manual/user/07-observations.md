@@ -77,6 +77,41 @@ when zooming). A variable with a second dimension (channels of a radiance) needs
   where the order jumps by more than that.
 - `time.on` makes the observations appear with time, `time.rate` more at each frame.
 
+## Shapes, symbols and texts
+
+The points are squares; `points.shape.name` chooses another shape: `circle`, `triangle`,
+`triangle_down`, `diamond`, `star`, `hexagram`, `plus`, `cross` or `asterisk`.
+`points.shape.outline.on` adds an outline (`outline.width` in pixels, `outline.color`);
+`points.shape.fill.off` leaves only the outline. The points of cities take the same options
+(`--cities.points.shape.name`). On the globe, give `points.scale` a value just above 1 (1.002): at 1,
+the ground hides parts of the points.
+
+`symbol.on` draws a meteorological symbol instead of each point. Its name is a table and a code, as
+in Magics:
+
+| Table | Codes | Symbols |
+|:--|:--|:--|
+| `ww` | 4 to 99, 104 to 199 | present weather (WMO code tables 4677 and 4680); a few codes have no symbol |
+| `CL`, `CM`, `CH` | 1 to 9 | low, medium and high clouds |
+| `N` | 0 to 9 | cloud cover in octas (9: sky obscured) |
+| `a` | 0 to 8 | characteristic of the pressure tendency |
+
+`symbol.name CM_6` draws the same symbol everywhere; `symbol.name ww` with
+`symbol.var presentWeather` takes the code of each observation from a variable. `symbol.font.*` sets the size
+and the colour.
+
+`text.on` writes a text beside each point or symbol (`text.position`: `right`, `left`, `top`,
+`bottom` or `centre`): the variable `text.var` (strings or numbers), else the texts of `text.list` (one for all, or one for each
+observation of the file), else `val`. Numbers follow `text.format`, `text.scale` and `text.offset`.
+Texts which overlap a text already written are hidden, unless `text.collision.off`.
+
+```sh
+glgrib --geopoints[0]-{ --on --path obs-synop.nc --val airTemperature --points.shape.name circle \
+       --text.on --text.format %.0f --text.offset -273.15 }- --coast.on
+glgrib --geopoints[0]-{ --on --path obs-synop.nc --symbol.on --symbol.name ww \
+       --symbol.var presentWeather --text.on --text.var station --text.position bottom }- --coast.on
+```
+
 ## Station plots
 
 `station.on` draws the classic plot at each station: a circle filled by the cloud cover, the wind

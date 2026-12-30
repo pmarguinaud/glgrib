@@ -475,3 +475,55 @@
     --view.projection LATLON --view.lon 11.6 --view.lat 41 --view.fov 4.2 
     --render.width 1200 --render.height 1000 
 ```
+## Observations: circles with an outline, the temperature beside -- obsshapes
+![](samples/obsshapes/TEST_0000.png)
+
+```
+    --geopoints[0].on --geopoints[0].path 
+    share/glgrib/testdata/geopoints/obs-synop.nc --geopoints[0].val 
+    airTemperature --geopoints[0].points-{ --scale 1.002 --size.value 1.2 
+    --shape.name circle --shape.outline.on --shape.outline.color black 
+    --palette.name cold_hot }- --geopoints[0].text-{ --on --format %.0f 
+    --offset -273.15 --font-{ --color.foreground black --color.background 
+    #00000000 --halo.width 0 }- }- --colorbar.on --landscape.on 
+    --landscape.path  --landscape.color #d8d8c8 --coast.on 
+    --coast.lines.color #404040 --view.lat 45 --view.lon 12 --view.fov 6 
+    --render.width 1000 --render.height 800 
+```
+## Observations: symbols from a code (weather), station names below -- obssymbols
+![](samples/obssymbols/TEST_0000.png)
+
+```
+    --geopoints[0].on --geopoints[0].path 
+    share/glgrib/testdata/geopoints/obs-synop.nc --geopoints[0].symbol-{ 
+    --on --name ww --var presentWeather --font-{ --bitmap.scale 0.04 
+    --color.foreground darkblue --color.background #00000000 --halo.width 
+    0 }- }- --geopoints[0].text-{ --on --var station --position bottom 
+    --font-{ --color.foreground black --color.background #00000000 
+    --halo.width 0 }- }- --landscape.on --landscape.path  
+    --landscape.color #d8d8c8 --coast.on --coast.lines.color #404040 
+    --view.projection LATLON --view.lat 45 --view.lon 12 --view.fov 6 
+    --render.width 1000 --render.height 800 
+```
+## Observations: one cloud symbol for every observation (CM_6) -- obssymbolname
+![](samples/obssymbolname/TEST_0000.png)
+
+```
+    --geopoints[0].on --geopoints[0].path 
+    share/glgrib/testdata/geopoints/obs-synop.nc --geopoints[0].symbol-{ 
+    --on --name CM_6 --font-{ --bitmap.scale 0.04 --color.foreground 
+    darkgreen --color.background #00000000 --halo.width 0 }- }- 
+    --landscape.on --landscape.path  --landscape.color #d8d8c8 --coast.on 
+    --coast.lines.color #404040 --view.lat 45 --view.lon 12 --view.fov 6 
+    --render.width 1000 --render.height 800 
+```
+## Cities drawn as stars -- cities_shape
+![](samples/cities_shape/TEST_0000.png)
+
+```
+    --cities.on --cities.points-{ --scale 1.002 --size.value 1.2 --color 
+    red --shape.name star --shape.outline.on --shape.outline.width 1 }- 
+    --landscape.on --landscape.path  --landscape.color #d8d8c8 --coast.on 
+    --coast.lines.color #404040 --view.lat 46 --view.lon 8 --view.fov 8 
+    --render.width 1000 --render.height 800 
+```

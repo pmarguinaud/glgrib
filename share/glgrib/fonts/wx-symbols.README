@@ -15,10 +15,11 @@ and released, as these atlases, under the Creative Commons Attribution 4.0 Inter
 (CC BY 4.0) license : https://creativecommons.org/licenses/by/4.0
 
 Changes : the glyphs were rasterised into a texture atlas (and a signed distance field
-atlas) with their metrics ; the shapes are unchanged.
+atlas) with their metrics ; the shapes are unchanged. The distances are computed from the
+bitmaps of the glyphs, because the contours of some symbols overlap.
 
 The glyphs are in the private use area : U+E900 to U+E908 pressure tendency (code table 0200),
 U+E90A to U+E915 sky cover, U+E933 to U+E94E cloud types, U+E94F to U+E99D present weather
 of automatic stations (code table 4680), U+E9A2 to U+EA0C present weather (code table 4677).
 The code points of each code are those of MetPy (metpy.plots.wx_symbols, BSD-3-Clause) ;
-glgrib maps them in src/glGrib/GeoPoints.cc (weatherSymbol, tendencySymbol).
+glgrib maps them in src/glGrib/GeoPoints.cc (weatherSymbol, tendencySymbol, symbolText).

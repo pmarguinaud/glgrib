@@ -109,6 +109,40 @@ private:
   friend class OpenGLVertexArray<GeoTracks>;
 };
 
+// Symbols and texts at the observations. Those in the window, on the visible side of the Earth,
+// are chosen again when the view changes
+class GeoLabels
+{
+public:
+  // Observations with a symbol or a text : longitude, latitude (degrees), height (Earth radii,
+  // or nothing), symbol (a character of the symbol font, or empty), text (or empty)
+  void setup (const OptionsGeoPoints &, const std::vector<float> &, const std::vector<float> &,
+              const std::vector<float> &, const std::vector<std::string> &, const std::vector<std::string> &);
+  void render (const View &) const;
+  bool isReady () const { return ready; }
+private:
+  void choose (const View &) const;
+  // Half size of what is drawn at the observation (pixels)
+  float getRadius (const View &) const;
+  OptionsGeoPoints opts;
+  bool ready = false;
+  std::vector<glm::vec3> xyz;              // On the unit sphere
+  std::vector<float> hgt;
+  std::vector<std::string> symbol, text;
+  // View of the labels
+  mutable struct
+  {
+    bool done = false;
+    glm::mat4 MVP = glm::mat4 (0.0f);
+    int width = -1, height = -1;
+    float radius = 0.0f;
+    bool plane = false;
+    std::vector<int> index;
+  } chosen;
+  mutable bool warned = false;
+  mutable std::vector<std::shared_ptr<String3D<0,0>>> labels;
+};
+
 class GeoPoints : public Points
 {
 public:
@@ -118,7 +152,7 @@ public:
   void update ();
   const OptionsGeoPoints & getOptions () const { return opts; }
   float getScale () const override { return opts.points.scale; }
-  bool useColorBar () const { return points; }
+  bool useColorBar () const { return points && (! opts.symbol.on); }
   // Name, units, channel and level of the values
   const std::string & getTitle () const { return title; }
   // Picking : the observation drawn nearest to a position on the screen (pixels), within
@@ -145,6 +179,7 @@ private:
   GeoWinds winds;
   GeoTracks tracks;
   GeoStations stations;
+  GeoLabels labels;
 
   // Picking : observations drawn (index in the file, position, height)
   std::vector<int> pickObs;

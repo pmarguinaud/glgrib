@@ -2392,6 +2392,13 @@ public:
  
     INCLUDE_N (palette,     Points palette);
     DESC (color, Point color);
+
+    BLOC (shape,            Shape of the points);
+    DESC_C (shape.name, "square circle triangle triangle_down diamond star hexagram plus cross asterisk", Shape of the points);
+    DESC (shape.fill.on,          Fill the points ; otherwise only their outline is drawn);
+    DESC (shape.outline.on,       Draw the outline of the points with shape.outline.color);
+    DESC (shape.outline.width,    Width of the outline (pixels ; inside the shape));
+    DESC (shape.outline.color,    Colour of the outline);
   }
   struct
   {
@@ -2409,6 +2416,20 @@ public:
        bool on = false;
     } variable;
   } size;
+  struct
+  {
+    std::string name = "square";
+    struct
+    {
+      bool on = true;
+    } fill;
+    struct
+    {
+      bool on = false;
+      float width = 1.5f;
+      OptionColor color = OptionColor (0, 0, 0);
+    } outline;
+  } shape;
 };
 
 class OptionsGeoPoints : public OptionsBase
@@ -2498,6 +2519,23 @@ public:
     DESC (station.visibility.color,   Colour of the visibility);
     INCLUDE_N (station.font,     Font of the values);
     INCLUDE_N (station.weather.font, Font of the weather symbols);
+
+    BLOC (symbol,                Meteorological symbols instead of points);
+    DESC (symbol.on,             Draw a symbol at each observation (instead of a point));
+    DESC (symbol.name,           Symbol : ww_0 to ww_199 (weather) CL_1 to CL_9 CM_1 to CM_9 CH_1 to CH_9 (clouds) N_0 to N_9 (cover) a_0 to a_8 (tendency) ; with symbol.var only the table (ww CL CM CH N a));
+    DESC (symbol.var,            Variable holding the code of the symbol of each observation in the table symbol.name);
+    INCLUDE_N (symbol.font,      Font of the symbols : size and colours);
+
+    BLOC (text,                  Text at the observations);
+    DESC (text.on,               Write a text at each observation);
+    DESC (text.var,              Variable written (strings or numbers) ; empty : text.list or val);
+    DESC (text.list,             Texts : one for each observation of the file or a single one for all);
+    DESC (text.format,           Format of the numbers (printf));
+    DESC (text.scale,            Factor applied to the numbers);
+    DESC (text.offset,           Added to the numbers after text.scale);
+    DESC_C (text.position,       "right left top bottom centre", Place of the text relative to the point);
+    DESC (text.collision.on,     Hide the texts which overlap a text written before);
+    INCLUDE_N (text.font,        Font of the texts);
 
     BLOC (omb,                   Observation minus model : a field interpolated at the observations);
     DESC (omb.on,                Draw the observation minus the field (val minus the field));
@@ -2593,6 +2631,28 @@ public:
     OptionColor color = OptionColor (255, 255, 0);
     OptionsFont font = pickFont ();
   } pick;
+  struct
+  {
+    bool on = false;
+    std::string name = "ww";
+    std::string var;
+    OptionsFont font = weatherFont ();
+  } symbol;
+  struct
+  {
+    bool on = false;
+    std::string var;
+    std::vector<std::string> list;
+    OptionNumberFormat format = std::string ("%g");
+    float scale = 1.0f;
+    float offset = 0.0f;
+    std::string position = "right";
+    struct
+    {
+      bool on = true;
+    } collision;
+    OptionsFont font = stationFont ();
+  } text;
   struct
   {
     bool on = false;

@@ -647,6 +647,11 @@ Groups: [`--field`](#field), [`--view`](#view), [`--render`](#render), [`--scene
 | `--cities.points.palette.reverse.on` | BOOLEAN | `FALSE` | Colours in reverse order |
 | `--cities.points.palette.gradient.on` | BOOLEAN | `FALSE` | Draw a palette of glGrib.db made of classes (blue_red_5 ...) as a gradient |
 | `--cities.points.color` | COLOR | `#ffffffff` | Point color |
+| `--cities.points.shape.name` | STRING | `square` | Shape of the points. Values: square circle triangle triangle_down diamond star hexagram plus cross asterisk |
+| `--cities.points.shape.fill.on` | BOOLEAN | `TRUE` | Fill the points ; otherwise only their outline is drawn |
+| `--cities.points.shape.outline.on` | BOOLEAN | `FALSE` | Draw the outline of the points with shape.outline.color |
+| `--cities.points.shape.outline.width` | FLOAT | `1.5` | Width of the outline (pixels ; inside the shape) |
+| `--cities.points.shape.outline.color` | COLOR | `#000000ff` | Colour of the outline |
 | `--cities.labels.on` | BOOLEAN | `FALSE` | Enable city names display |
 | `--cities.labels.population_min` | INTEGER | `1000000` | Minimum population of a city to display its name |
 | `--cities.labels.font.bitmap.path` | PATH | `fonts/dejavu-sans.sdf.txt` | Bitmap path |
@@ -688,6 +693,11 @@ Groups: [`--field`](#field), [`--view`](#view), [`--render`](#render), [`--scene
 | `--geopoints[0].points.palette.reverse.on` | BOOLEAN | `FALSE` | Colours in reverse order |
 | `--geopoints[0].points.palette.gradient.on` | BOOLEAN | `FALSE` | Draw a palette of glGrib.db made of classes (blue_red_5 ...) as a gradient |
 | `--geopoints[0].points.color` | COLOR | `#ffffffff` | Point color |
+| `--geopoints[0].points.shape.name` | STRING | `square` | Shape of the points. Values: square circle triangle triangle_down diamond star hexagram plus cross asterisk |
+| `--geopoints[0].points.shape.fill.on` | BOOLEAN | `TRUE` | Fill the points ; otherwise only their outline is drawn |
+| `--geopoints[0].points.shape.outline.on` | BOOLEAN | `FALSE` | Draw the outline of the points with shape.outline.color |
+| `--geopoints[0].points.shape.outline.width` | FLOAT | `1.5` | Width of the outline (pixels ; inside the shape) |
+| `--geopoints[0].points.shape.outline.color` | COLOR | `#000000ff` | Colour of the outline |
 | `--geopoints[0].path` | PATH |  | Path |
 | `--geopoints[0].lon` | STRING |  | Longitude field name (default : the variable whose standard_name is longitude) |
 | `--geopoints[0].lat` | STRING |  | Latitude field name (default : the variable whose standard_name is latitude) |
@@ -783,6 +793,27 @@ Groups: [`--field`](#field), [`--view`](#view), [`--render`](#render), [`--scene
 | `--geopoints[0].station.weather.font.color.foreground` | COLOR | `#ffffffff` | Foreground color |
 | `--geopoints[0].station.weather.font.color.background` | COLOR | `#000000ff` | Background color |
 | `--geopoints[0].station.weather.font.halo.width` | FLOAT | `0.12` | Halo of the background color around letters instead of a box (SDF fonts; fraction of the font size) |
+| `--geopoints[0].symbol.on` | BOOLEAN | `FALSE` | Draw a symbol at each observation (instead of a point) |
+| `--geopoints[0].symbol.name` | STRING | `ww` | Symbol : ww_0 to ww_199 (weather) CL_1 to CL_9 CM_1 to CM_9 CH_1 to CH_9 (clouds) N_0 to N_9 (cover) a_0 to a_8 (tendency) ; with symbol.var only the table (ww CL CM CH N a) |
+| `--geopoints[0].symbol.var` | STRING |  | Variable holding the code of the symbol of each observation in the table symbol.name |
+| `--geopoints[0].symbol.font.bitmap.path` | PATH | `fonts/wx-symbols.sdf.txt` | Bitmap path |
+| `--geopoints[0].symbol.font.bitmap.scale` | FLOAT | `0.03` | Bitmap scale |
+| `--geopoints[0].symbol.font.color.foreground` | COLOR | `#ffffffff` | Foreground color |
+| `--geopoints[0].symbol.font.color.background` | COLOR | `#000000ff` | Background color |
+| `--geopoints[0].symbol.font.halo.width` | FLOAT | `0.12` | Halo of the background color around letters instead of a box (SDF fonts; fraction of the font size) |
+| `--geopoints[0].text.on` | BOOLEAN | `FALSE` | Write a text at each observation |
+| `--geopoints[0].text.var` | STRING |  | Variable written (strings or numbers) ; empty : text.list or val |
+| `--geopoints[0].text.list` | STRING-LIST |  | Texts : one for each observation of the file or a single one for all |
+| `--geopoints[0].text.format` | FORMAT | `%g` | Format of the numbers (printf) |
+| `--geopoints[0].text.scale` | FLOAT | `1` | Factor applied to the numbers |
+| `--geopoints[0].text.offset` | FLOAT | `0` | Added to the numbers after text.scale |
+| `--geopoints[0].text.position` | STRING | `right` | Place of the text relative to the point. Values: right left top bottom centre |
+| `--geopoints[0].text.collision.on` | BOOLEAN | `TRUE` | Hide the texts which overlap a text written before |
+| `--geopoints[0].text.font.bitmap.path` | PATH | `fonts/dejavu-sans.sdf.txt` | Bitmap path |
+| `--geopoints[0].text.font.bitmap.scale` | FLOAT | `0.018` | Bitmap scale |
+| `--geopoints[0].text.font.color.foreground` | COLOR | `#ffffffff` | Foreground color |
+| `--geopoints[0].text.font.color.background` | COLOR | `#000000ff` | Background color |
+| `--geopoints[0].text.font.halo.width` | FLOAT | `0.12` | Halo of the background color around letters instead of a box (SDF fonts; fraction of the font size) |
 | `--geopoints[0].omb.on` | BOOLEAN | `FALSE` | Draw the observation minus the field (val minus the field) |
 | `--geopoints[0].omb.field` | INTEGER | `0` | Rank of the field (--field[N]) |
 | `--geopoints[0].omb.model.on` | BOOLEAN | `FALSE` | Draw the field at the observations instead of the difference |

@@ -224,6 +224,36 @@ Running the tests : [./share/doc/glgrib/TESTING.md](./share/doc/glgrib/TESTING.m
 ```
     --grid.on --grid.labels.on --landscape.on 
 ```
+# [Land ...](./share/doc/glgrib/LAND.md)
+## Lines from a GeoJSON file: fronts and an area -- lines_geojson
+![](./share/doc/glgrib/samples/lines_geojson/TEST_0000.png)
+
+```
+    --lines[0]-{ --on --path share/glgrib/testdata/text/fronts.geojson 
+    --selector type = 'cold' --color blue --width 4 }- --lines[1]-{ --on 
+    --path share/glgrib/testdata/text/fronts.geojson --selector 
+    type = 'warm' --color red --width 4 }- --lines[2]-{ --on --path 
+    share/glgrib/testdata/text/fronts.geojson --selector type = 'occluded' 
+    --color purple --width 4 }- --lines[3]-{ --on --path 
+    share/glgrib/testdata/text/fronts.geojson --selector type = 'area' 
+    --color black --width 2 }- --landscape.on --landscape.path  
+    --landscape.color #f4f4f0 --landscape.scale 0.99 --coast.on 
+    --coast.lines.color gray --render.width 1200 --render.height 800 
+    --view.lon 0 --view.lat 47 --view.fov 10 
+```
+# [Satellite ...](./share/doc/glgrib/SATELLITE.md)
+## Ensemble of cyclone tracks from a GeoJSON file, wind speed -- tracks_geojson
+![](./share/doc/glgrib/samples/tracks_geojson/TEST_0000.png)
+
+```
+    --geopoints[0]-{ --on --path share/glgrib/testdata/text/tracks.json 
+    --val wind --track-{ --on --by track --order step }- --points-{ 
+    --scale 1.002 --palette.name cold_hot }- }- --colorbar.on 
+    --colorbar.font.color.foreground black --landscape.on --landscape.path 
+     --landscape.color #f4f4f0 --landscape.scale 0.99 --coast.on 
+    --coast.lines.color gray --render.width 1200 --render.height 800 
+    --view.lon -50 --view.lat 28 --view.fov 8 
+```
 # [Mpi ...](./share/doc/glgrib/MPI.md)
 ## Display sphere partitionning (t1198) -- myproc
 ![](./share/doc/glgrib/samples/myproc/TEST_0000.png)
@@ -236,13 +266,6 @@ Running the tests : [./share/doc/glgrib/TESTING.md](./share/doc/glgrib/TESTING.m
     share/glgrib/testdata/discrete/SURFTEMPERATURE.grb --field[1]-{ 
     --palette.max 313.15 --palette.min 253.15 --palette.name cold_hot }- 
     --view.lat 36 --view.lon -15 
-```
-# [Land ...](./share/doc/glgrib/LAND.md)
-## Display land surface -- land
-![](./share/doc/glgrib/samples/land/TEST_0000.png)
-
-```
-    --land.on 
 ```
 # [Isofill ...](./share/doc/glgrib/ISOFILL.md)
 ## Isofill test -- isofill
@@ -269,21 +292,6 @@ Running the tests : [./share/doc/glgrib/TESTING.md](./share/doc/glgrib/TESTING.m
     -10.364 --view.lat 46.8244 --view.fov 5.3 --render.width 1200 
     --field[0].scale 1.001 --render.offscreen.on --render.offscreen.frames 
     20 
-```
-# [Satellite ...](./share/doc/glgrib/SATELLITE.md)
-## SSMI satellite data -- ssmigeopoints
-![](./share/doc/glgrib/samples/ssmigeopoints/TEST_0000.png)
-
-```
-    --geopoints[0].path share/glgrib/testdata/geopoints/ssmis_light.nc 
-    --geopoints[0].on --geopoints[0].points.scale 1.005 
-    --geopoints[0].points.palette.name cold_hot --landscape.on 
-    --geopoints[0].points.size.value 0.5 --grid.on --grid.color black 
-    --coast.on --coast.lines.color black --colorbar.on 
-    --geopoints[0].points.palette.min 200 
-    --geopoints[0].points.palette.max 240 --geopoints[0].lon col_4 
-    --geopoints[0].lat col_3 --geopoints[0].val col_5 --render.width 1200 
-    --view.lat -32.736 --view.lon 41.909 
 ```
 # [Vertical ...](./share/doc/glgrib/VERTICAL.md)
 ## TKE vertical sections -- glob025verticaltke

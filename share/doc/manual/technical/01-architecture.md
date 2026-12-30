@@ -46,7 +46,7 @@ observations) on a 3D globe or plane maps.
 | `Loader`, `Container` | reading fields from GRIB and FA files (chapter 3) |
 | `Geometry`, `GeometryLatLon`, `GeometryLambert`, `GeometryGaussian` | grids and their triangles (algorithms, chapter 1) |
 | `Palette` | colour tables |
-| `Lines`, `Coast`, `Border`, `Rivers`, `Departements`, `Land`, `Landscape`, `Grid`, `Cities`, `GeoPoints` | map layers and observations |
+| `Lines`, `Coast`, `Border`, `Rivers`, `Departements`, `UserLines`, `Land`, `Landscape`, `Grid`, `Cities`, `GeoPoints` | map layers and observations |
 | `String`, `Font`, `Colorbar`, `Mapscale`, `ArrowKey`, `Ticks`, `Image` | text and overlays |
 | `Shell`, `ShellRegular`, `ShellInterpreter` | the command shell, for the terminal and for the bindings |
 | `OpenGL`, `Program`, `Shader` | buffers, textures, programs |

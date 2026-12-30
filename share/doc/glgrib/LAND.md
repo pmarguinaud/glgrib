@@ -1,3 +1,32 @@
+## Lines from a GeoJSON file: fronts and an area -- lines_geojson
+![](samples/lines_geojson/TEST_0000.png)
+
+```
+    --lines[0]-{ --on --path share/glgrib/testdata/text/fronts.geojson 
+    --selector type = 'cold' --color blue --width 4 }- --lines[1]-{ --on 
+    --path share/glgrib/testdata/text/fronts.geojson --selector 
+    type = 'warm' --color red --width 4 }- --lines[2]-{ --on --path 
+    share/glgrib/testdata/text/fronts.geojson --selector type = 'occluded' 
+    --color purple --width 4 }- --lines[3]-{ --on --path 
+    share/glgrib/testdata/text/fronts.geojson --selector type = 'area' 
+    --color black --width 2 }- --landscape.on --landscape.path  
+    --landscape.color #f4f4f0 --landscape.scale 0.99 --coast.on 
+    --coast.lines.color gray --render.width 1200 --render.height 800 
+    --view.lon 0 --view.lat 47 --view.fov 10 
+```
+## Lines from a text file, cut to a box; stations from a table (CSV) -- lines_text
+![](samples/lines_text/TEST_0000.png)
+
+```
+    --lines[0]-{ --on --path share/glgrib/testdata/text/areas.txt --color 
+    red --width 3 --latmin 44 }- --geopoints[0]-{ --on --path 
+    share/glgrib/testdata/text/stations.csv --val temperature --points-{ 
+    --size.value 4 --scale 1.002 --shape.name circle --palette.name 
+    cold_hot }- --text-{ --on --var station }- }- --landscape.on 
+    --landscape.path  --landscape.color #f4f4f0 --landscape.scale 0.99 
+    --coast.on --coast.lines.color gray --render.width 1200 
+    --render.height 800 --view.lon 3 --view.lat 46.5 --view.fov 2.5 
+```
 ## Display land surface -- land
 ![](samples/land/TEST_0000.png)
 

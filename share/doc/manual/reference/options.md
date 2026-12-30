@@ -6,7 +6,7 @@ value on the command line (`--coast.on`); `FLOAT`, `INTEGER`, `STRING`, `PATH`, 
 (`red`, `#ff0000`, `#ff000080`) take one; `*-LIST` types take several values, up to the next
 option. Options can be grouped with braces: `--field[0].palette-{ --name cold_hot --min 250 }-`.
 
-Groups: [`--field`](#field), [`--view`](#view), [`--render`](#render), [`--scene`](#scene), [`--colorbar`](#colorbar), [`--coast`](#coast), [`--border`](#border), [`--rivers`](#rivers), [`--departements`](#departements), [`--land`](#land), [`--landscape`](#landscape), [`--grid`](#grid), [`--ticks`](#ticks), [`--mapscale`](#mapscale), [`--arrowkey`](#arrowkey), [`--cities`](#cities), [`--geopoints`](#geopoints), [`--shell`](#shell), [`--review`](#review), [`--diff`](#diff).
+Groups: [`--field`](#field), [`--view`](#view), [`--render`](#render), [`--scene`](#scene), [`--colorbar`](#colorbar), [`--coast`](#coast), [`--border`](#border), [`--rivers`](#rivers), [`--departements`](#departements), [`--lines`](#lines), [`--land`](#land), [`--landscape`](#landscape), [`--grid`](#grid), [`--ticks`](#ticks), [`--mapscale`](#mapscale), [`--arrowkey`](#arrowkey), [`--cities`](#cities), [`--geopoints`](#geopoints), [`--shell`](#shell), [`--review`](#review), [`--diff`](#diff).
 
 <a id="field"></a>
 
@@ -421,8 +421,8 @@ Groups: [`--field`](#field), [`--view`](#view), [`--render`](#render), [`--scene
 | `--coast.lines.resolution` | STRING | `path` | Resolution of GSHHG/WDBII lines : path = the file of path; c l i h f = that letter in the file name of path; auto = chosen from the size of a pixel. Values: path c l i h f auto |
 | `--coast.lines.color` | COLOR | `#ffffffff` | Line color |
 | `--coast.lines.scale` | SCALE | `1.005` | Radius of the lines on the globe (1 = surface) |
-| `--coast.lines.format` | STRING | `gshhg` | Input format : GSHHG binary file or shapefile. Values: gshhg shapeline |
-| `--coast.lines.selector` | STRING |  | SQL condition on the attributes of a shapefile (.dbf) |
+| `--coast.lines.format` | STRING | `gshhg` | Input format : GSHHG binary file ; shapefile ; GeoJSON ; text (a longitude and a latitude per line) ; auto = from the extension of the file (.shp .geojson .json .b ; text otherwise). Values: gshhg shapeline geojson text auto |
+| `--coast.lines.selector` | STRING |  | SQL condition on the attributes of a shapefile (.dbf) or on the properties of a GeoJSON file |
 | `--coast.lines.latmin` | FLOAT | `-90` | Keep the points north of this latitude |
 | `--coast.lines.latmax` | FLOAT | `90` | Keep the points south of this latitude |
 | `--coast.lines.lonmin` | FLOAT | `0` | Keep the points east of this longitude (lonmin = lonmax : all longitudes) |
@@ -450,8 +450,8 @@ Groups: [`--field`](#field), [`--view`](#view), [`--render`](#render), [`--scene
 | `--border.lines.resolution` | STRING | `path` | Resolution of GSHHG/WDBII lines : path = the file of path; c l i h f = that letter in the file name of path; auto = chosen from the size of a pixel. Values: path c l i h f auto |
 | `--border.lines.color` | COLOR | `#ffffffff` | Line color |
 | `--border.lines.scale` | SCALE | `1.005` | Radius of the lines on the globe (1 = surface) |
-| `--border.lines.format` | STRING | `gshhg` | Input format : GSHHG binary file or shapefile. Values: gshhg shapeline |
-| `--border.lines.selector` | STRING |  | SQL condition on the attributes of a shapefile (.dbf) |
+| `--border.lines.format` | STRING | `gshhg` | Input format : GSHHG binary file ; shapefile ; GeoJSON ; text (a longitude and a latitude per line) ; auto = from the extension of the file (.shp .geojson .json .b ; text otherwise). Values: gshhg shapeline geojson text auto |
+| `--border.lines.selector` | STRING |  | SQL condition on the attributes of a shapefile (.dbf) or on the properties of a GeoJSON file |
 | `--border.lines.latmin` | FLOAT | `-90` | Keep the points north of this latitude |
 | `--border.lines.latmax` | FLOAT | `90` | Keep the points south of this latitude |
 | `--border.lines.lonmin` | FLOAT | `0` | Keep the points east of this longitude (lonmin = lonmax : all longitudes) |
@@ -475,8 +475,8 @@ Groups: [`--field`](#field), [`--view`](#view), [`--render`](#render), [`--scene
 | `--rivers.lines.resolution` | STRING | `path` | Resolution of GSHHG/WDBII lines : path = the file of path; c l i h f = that letter in the file name of path; auto = chosen from the size of a pixel. Values: path c l i h f auto |
 | `--rivers.lines.color` | COLOR | `#ffffffff` | Line color |
 | `--rivers.lines.scale` | SCALE | `1.005` | Radius of the lines on the globe (1 = surface) |
-| `--rivers.lines.format` | STRING | `gshhg` | Input format : GSHHG binary file or shapefile. Values: gshhg shapeline |
-| `--rivers.lines.selector` | STRING |  | SQL condition on the attributes of a shapefile (.dbf) |
+| `--rivers.lines.format` | STRING | `gshhg` | Input format : GSHHG binary file ; shapefile ; GeoJSON ; text (a longitude and a latitude per line) ; auto = from the extension of the file (.shp .geojson .json .b ; text otherwise). Values: gshhg shapeline geojson text auto |
+| `--rivers.lines.selector` | STRING |  | SQL condition on the attributes of a shapefile (.dbf) or on the properties of a GeoJSON file |
 | `--rivers.lines.latmin` | FLOAT | `-90` | Keep the points north of this latitude |
 | `--rivers.lines.latmax` | FLOAT | `90` | Keep the points south of this latitude |
 | `--rivers.lines.lonmin` | FLOAT | `0` | Keep the points east of this longitude (lonmin = lonmax : all longitudes) |
@@ -499,8 +499,8 @@ Groups: [`--field`](#field), [`--view`](#view), [`--render`](#render), [`--scene
 | `--departements.lines.resolution` | STRING | `path` | Resolution of GSHHG/WDBII lines : path = the file of path; c l i h f = that letter in the file name of path; auto = chosen from the size of a pixel. Values: path c l i h f auto |
 | `--departements.lines.color` | COLOR | `#ffffffff` | Line color |
 | `--departements.lines.scale` | SCALE | `1.005` | Radius of the lines on the globe (1 = surface) |
-| `--departements.lines.format` | STRING | `shapeline` | Input format : GSHHG binary file or shapefile. Values: gshhg shapeline |
-| `--departements.lines.selector` | STRING |  | SQL condition on the attributes of a shapefile (.dbf) |
+| `--departements.lines.format` | STRING | `shapeline` | Input format : GSHHG binary file ; shapefile ; GeoJSON ; text (a longitude and a latitude per line) ; auto = from the extension of the file (.shp .geojson .json .b ; text otherwise). Values: gshhg shapeline geojson text auto |
+| `--departements.lines.selector` | STRING |  | SQL condition on the attributes of a shapefile (.dbf) or on the properties of a GeoJSON file |
 | `--departements.lines.latmin` | FLOAT | `-90` | Keep the points north of this latitude |
 | `--departements.lines.latmax` | FLOAT | `90` | Keep the points south of this latitude |
 | `--departements.lines.lonmin` | FLOAT | `0` | Keep the points east of this longitude (lonmin = lonmax : all longitudes) |
@@ -510,6 +510,30 @@ Groups: [`--field`](#field), [`--view`](#view), [`--render`](#render), [`--scene
 | `--departements.lines.width` | FLOAT | `0` | Line width in pixels (0 : thin lines) |
 | `--departements.lines.dash.patterns` | STRING |  | Dash pattern : a character equal to the first one is drawn (as --field[i].contour.patterns) |
 | `--departements.lines.dash.length` | FLOAT | `10` | Length of the dash pattern in pixels |
+
+<a id="lines"></a>
+
+## Lines from a file (`--lines[0]` to `--lines[9]`)
+
+| Option | Type | Default | Description |
+|:--|:--|:--|:--|
+| `--lines[0].on` | BOOLEAN | `FALSE` | Display the lines |
+| `--lines[0].visible.on` | BOOLEAN | `TRUE` | Lines are visible |
+| `--lines[0].path` | STRING |  | Path to lines file |
+| `--lines[0].resolution` | STRING | `path` | Resolution of GSHHG/WDBII lines : path = the file of path; c l i h f = that letter in the file name of path; auto = chosen from the size of a pixel. Values: path c l i h f auto |
+| `--lines[0].color` | COLOR | `#ffffffff` | Line color |
+| `--lines[0].scale` | SCALE | `1.005` | Radius of the lines on the globe (1 = surface) |
+| `--lines[0].format` | STRING | `auto` | Input format : GSHHG binary file ; shapefile ; GeoJSON ; text (a longitude and a latitude per line) ; auto = from the extension of the file (.shp .geojson .json .b ; text otherwise). Values: gshhg shapeline geojson text auto |
+| `--lines[0].selector` | STRING |  | SQL condition on the attributes of a shapefile (.dbf) or on the properties of a GeoJSON file |
+| `--lines[0].latmin` | FLOAT | `-90` | Keep the points north of this latitude |
+| `--lines[0].latmax` | FLOAT | `90` | Keep the points south of this latitude |
+| `--lines[0].lonmin` | FLOAT | `0` | Keep the points east of this longitude (lonmin = lonmax : all longitudes) |
+| `--lines[0].lonmax` | FLOAT | `0` | Keep the points west of this longitude (lonmin > lonmax : box across 180) |
+| `--lines[0].fit.on` | BOOLEAN | `FALSE` | Restrict the lines to the lat/lon domain of the fields displayed |
+| `--lines[0].fit.margin` | FLOAT | `2` | Margin around the domain of the fields in degrees. Values: 0 to 90 |
+| `--lines[0].width` | FLOAT | `0` | Line width in pixels (0 : thin lines) |
+| `--lines[0].dash.patterns` | STRING |  | Dash pattern : a character equal to the first one is drawn (as --field[i].contour.patterns) |
+| `--lines[0].dash.length` | FLOAT | `10` | Length of the dash pattern in pixels |
 
 <a id="land"></a>
 

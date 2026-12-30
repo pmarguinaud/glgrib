@@ -4,7 +4,7 @@
 
 ## Line layers
 
-Four layers of lines share the same options (`--LAYER.lines.*`):
+Four layers of lines, and the lines of your own files (below), share the same options (`--LAYER.lines.*`):
 
 | Layer | Default file | Format |
 |:--|:--|:--|
@@ -13,8 +13,8 @@ Four layers of lines share the same options (`--LAYER.lines.*`):
 | `--rivers.on` | `coastlines/gshhg/WDBII_bin/wdb_rivers_h.b` (WDBII rivers) | `gshhg` |
 | `--departements.on` | `coastlines/departements/departements-20180101.shp` (French départements, OpenStreetMap) | `shapeline` |
 
-`lines.path` takes another file, `lines.format` says whether it is a GSHHG binary file or a
-shapefile (`shapeline`). `lines.color`, `lines.width` (pixels; 0 is a thin line) and
+`lines.path` takes another file, `lines.format` says whether it is a GSHHG binary file, a
+shapefile (`shapeline`), a GeoJSON file or a text file. `lines.color`, `lines.width` (pixels; 0 is a thin line) and
 `lines.dash.patterns` with `lines.dash.length` (as the dashes of contours, chapter 2) set the
 drawing; `lines.scale` the radius (1.005: just above the fields).
 
@@ -28,6 +28,33 @@ What each layer keeps:
 - **Rivers**: all the river classes of WDBII.
 - **Shapefiles**: `lines.selector` is an SQL condition on the attributes of the `.dbf`, for
   instance `--departements.lines.selector "code_insee = 23 or code_insee = 19"`.
+
+### Lines from your own files
+
+`--lines[0]` to `--lines[9]` draw the lines of any file: fronts, tracks, the limits of a domain.
+Their options are those of the layers above, without `lines.`:
+
+```sh
+glgrib --lines[0]-{ --on --path fronts.geojson --selector "type = 'cold'" --color blue --width 4 }- \
+       --lines[1]-{ --on --path fronts.geojson --selector "type = 'warm'" --color red --width 4 }- \
+       --lines[2]-{ --on --path domain.txt --color black --dash.patterns X_ }- --coast.on
+```
+
+`format` is `auto`: the extension of the file tells what it is.
+
+| File | Extension | What is drawn |
+|:--|:--|:--|
+| `shapeline` | `.shp` | the shapes; `selector` uses the attributes of the `.dbf` |
+| `geojson` | `.geojson`, `.json` | lines and outlines of polygons, in features, in collections (nested or not) or alone; `selector` is an SQL condition on the properties (those of a nested object are named `"a.b"`) |
+| `gshhg` | `.b` | all the lines |
+| `text` | any other | a longitude and a latitude on each line; an empty line, or a line starting with `>`, starts a new line; `#` starts a comment |
+
+The columns of a text file are separated by blanks, commas, semicolons or tabs. If its first line
+gives their names, longitudes and latitudes are found by name (`lon`, `latitude`, `x` ...), in any
+order. Longitudes and latitudes are in degrees. Long segments of GeoJSON and text files are straight in longitude and latitude, as on a
+lat/lon map.
+
+![Lines of a GeoJSON file, with a selector for each colour](../../glgrib/samples/lines_geojson/TEST_0000.png)
 
 ### Resolution
 

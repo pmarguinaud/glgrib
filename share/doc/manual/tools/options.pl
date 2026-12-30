@@ -31,6 +31,7 @@ my %title =
   coast        => 'Coasts and lakes',
   rivers       => 'Rivers',
   departements => 'French départements',
+  lines        => 'Lines from a file (`--lines[0]` to `--lines[9]`)',
   colorbar     => 'Colour bar',
   mapscale     => 'Map scale',
   arrowkey     => 'Arrow key (vector fields)',
@@ -40,7 +41,7 @@ my %title =
   diff         => 'Difference mode',
 );
 
-my @order = qw (field view render scene colorbar coast border rivers departements land landscape grid
+my @order = qw (field view render scene colorbar coast border rivers departements lines land landscape grid
                 ticks mapscale arrowkey cities geopoints shell review diff);
 
 local $ENV{DISPLAY};

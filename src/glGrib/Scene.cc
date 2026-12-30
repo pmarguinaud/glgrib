@@ -161,6 +161,8 @@ void Scene::render () const
   obj_list.push_back (std::make_pair (&d.border, &nolight));
   obj_list.push_back (std::make_pair (&d.rivers, &nolight));
   obj_list.push_back (std::make_pair (&d.departements, &nolight));
+  for (const auto & l : d.lines)
+    obj_list.push_back (std::make_pair (&l, &nolight));
   obj_list.push_back (std::make_pair (&d.grid, &nolight));
   obj_list.push_back (std::make_pair (&d.cities, &nolight));
   obj_list.push_back (std::make_pair (&d.land, &nolight));
@@ -671,6 +673,8 @@ void Scene::setup (const Options & o)
   setBorderOptions (d.opts.border);
   setRiversOptions (d.opts.rivers);
   setDepartementsOptions (d.opts.departements);
+  for (size_t i = 0; i < d.lines.size (); i++)
+    setUserLinesOptions (i, d.opts.lines[i]);
 
   setDateOptions (d.opts.scene.date);
   setTitleOptions (d.opts.scene.title);
@@ -808,6 +812,8 @@ void Scene::reSize ()
   d.border.reSize (d.view);
   d.rivers.reSize (d.view);
   d.departements.reSize (d.view);
+  for (auto & l : d.lines)
+    l.reSize (d.view);
   d.grid.reSize (d.view);
   d.ticks.reSize (d.view);
   d.mapscale.reSize (d.view);
@@ -829,6 +835,8 @@ const Options Scene::getOptions () const
   o.border         = d.border.getOptions ();
   o.rivers         = d.rivers.getOptions ();
   o.departements   = d.departements.getOptions ();
+  for (size_t i = 0; i < d.lines.size (); i++)
+    o.lines[i] = d.lines[i].getOptions ();
   o.cities         = d.cities.getOptions ();
   o.mapscale       = d.mapscale.getOptions ();
   o.arrowkey       = d.arrowkey.getOptions ();
@@ -971,12 +979,19 @@ const LonLatBox & Scene::getFieldBox ()
   return d.fieldbox;
 }
 
+std::vector<Lines *> Scene::getLineLayers ()
+{
+  std::vector<Lines *> list = {&d.coast, &d.border, &d.rivers, &d.departements};
+  for (auto & l : d.lines)
+    list.push_back (&l);
+  return list;
+}
+
 // Read again the line layers fitted to the fields if the box of the fields has changed
 void Scene::updateLinesDomain ()
 {
-  bool fit = d.coast.fitsFieldBox () || d.border.fitsFieldBox ()
-          || d.rivers.fitsFieldBox () || d.departements.fitsFieldBox ();
-  if (! fit)
+  const auto layers = getLineLayers ();
+  if (std::none_of (layers.begin (), layers.end (), [] (const Lines * l) { return l->fitsFieldBox (); }))
     return;
 
   const LonLatBox & box = getFieldBox ();
@@ -990,6 +1005,9 @@ void Scene::updateLinesDomain ()
     setRiversOptions (OptionsRivers (d.rivers.getOptions ()));
   if (d.departements.fitsFieldBox () && (d.departements.getFieldBox () != box))
     setDepartementsOptions (OptionsDepartements (d.departements.getOptions ()));
+  for (size_t i = 0; i < d.lines.size (); i++)
+    if (d.lines[i].fitsFieldBox () && (d.lines[i].getFieldBox () != box))
+      setUserLinesOptions (i, OptionsUserLines (d.lines[i].getOptions ()));
 }
 
 namespace
@@ -1112,17 +1130,19 @@ void Scene::updateLinesResolution ()
   updateLinesAuto (d.border);
   updateLinesAuto (d.rivers);
   updateLinesAuto (d.departements);
+  for (auto & l : d.lines)
+    updateLinesAuto (l);
 }
 
 void Scene::collectLines (bool wait)
 {
-  for (Lines * l : std::initializer_list<Lines *> {&d.coast, &d.border, &d.rivers, &d.departements})
+  for (Lines * l : getLineLayers ())
     l->collect (wait);
 }
 
 bool Scene::hasLinesDone () const
 {
-  for (const Lines * l : std::initializer_list<const Lines *> {&d.coast, &d.border, &d.rivers, &d.departements})
+  for (const Lines * l : const_cast<Scene *> (this)->getLineLayers ())
     if (l->hasReadDone ())
       return true;
   return false;

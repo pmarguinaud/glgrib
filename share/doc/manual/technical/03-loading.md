@@ -88,6 +88,10 @@ vertical coordinates in Pa or hPa become standard-atmosphere heights, and the se
 level, quality) are applied before anything is sent to the GPU. Winds and station plots are thinned
 on the screen when the view changes: one per cell of `thin` pixels, the first in the file.
 
+Text files (geopoints, CSV, JSON, GeoJSON) are recognised by their first characters and turned into a netCDF
+dataset in memory (`TextData::Observations`, `NC_DISKLESS`, nothing is written to disk), with a variable for each
+column and the CF attributes that `GeoPoints` looks for. The rest of the code sees no difference.
+
 ## See also
 
 - User manual, [chapter 2](../user/02-fields.md) and [chapter 7](../user/07-observations.md)

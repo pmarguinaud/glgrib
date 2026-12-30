@@ -30,7 +30,7 @@ public:
   }
 };
 
-// A line layer (coast, borders, rivers, departements); its options are kept
+// A line layer (coast, borders, rivers, departements, lines of a file); its options are kept
 // by the subclass only, and reached through getLinesOptions
 class Lines : public LineStrips
 {
@@ -80,6 +80,8 @@ protected:
               const std::vector<unsigned int> & = {0x00000000},
               const std::vector<std::string> & extra = {});
   virtual const OptionsLines & getLinesOptions () const = 0;
+  // Format of the file : gshhg, shapeline, geojson or text
+  std::string getFormat () const;
   bool isShapefile () const;
 private:
   const bool & getVisibleRef () const override
@@ -96,8 +98,7 @@ private:
   {
   public:
     OptionsLines ropts;
-    std::string path, selector;
-    bool shapefile = false;
+    std::string path, selector, format;
     std::vector<unsigned int> mask, code;
     std::vector<std::string> extra;
   };

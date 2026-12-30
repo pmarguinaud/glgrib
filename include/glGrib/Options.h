@@ -1894,8 +1894,8 @@ public:
     DESC_C (resolution, "path c l i h f auto", Resolution of GSHHG/WDBII lines : path = the file of path; c l i h f = that letter in the file name of path; auto = chosen from the size of a pixel);
     DESC (color,              Line color);
     DESC (scale,              Radius of the lines on the globe (1 = surface));
-    DESC_C (format, "gshhg shapeline", Input format : GSHHG binary file or shapefile);
-    DESC (selector,           SQL condition on the attributes of a shapefile (.dbf));
+    DESC_C (format, "gshhg shapeline geojson text auto", Input format : GSHHG binary file ; shapefile ; GeoJSON ; text (a longitude and a latitude per line) ; auto = from the extension of the file (.shp .geojson .json .b ; text otherwise));
+    DESC (selector,           SQL condition on the attributes of a shapefile (.dbf) or on the properties of a GeoJSON file);
     DESC (latmin,             Keep the points north of this latitude);
     DESC (latmax,             Keep the points south of this latitude);
     DESC (lonmin,             Keep the points east of this longitude (lonmin = lonmax : all longitudes));
@@ -2930,6 +2930,18 @@ public:
   OptionsLines lines = OptionsLines ("coastlines/departements/departements-20180101.shp", "shapeline");
 };
 
+class OptionsUserLines : public OptionsBase
+{
+public:
+  DEFINE
+  {
+    DESC (on, Display the lines);
+    lines.traverse (p, cb, o);
+  }
+  bool on = false;
+  OptionsLines lines = OptionsLines ("", "auto");
+};
+
 class OptionsShell : public OptionsBase
 {
 public:
@@ -2982,6 +2994,16 @@ public:
     INCLUDE_G (border,       Map layers,  Borders);
     INCLUDE_G (rivers,       Map layers,  Rivers);
     INCLUDE_G (departements, Map layers,  French departements);
+    INCLUDE_G  (lines[0],    Map layers,  Lines from a file);
+    INCLUDE_GH (lines[1],    Map layers,  Lines from a file);
+    INCLUDE_GH (lines[2],    Map layers,  Lines from a file);
+    INCLUDE_GH (lines[3],    Map layers,  Lines from a file);
+    INCLUDE_GH (lines[4],    Map layers,  Lines from a file);
+    INCLUDE_GH (lines[5],    Map layers,  Lines from a file);
+    INCLUDE_GH (lines[6],    Map layers,  Lines from a file);
+    INCLUDE_GH (lines[7],    Map layers,  Lines from a file);
+    INCLUDE_GH (lines[8],    Map layers,  Lines from a file);
+    INCLUDE_GH (lines[9],    Map layers,  Lines from a file);
     INCLUDE_G (cities,       Map layers,  Cities);
     INCLUDE_G (grid,         Map layers,  Grid of meridians and parallels);
     INCLUDE_G (ticks,        Map layers,  Ticks and labels of longitude and latitude);
@@ -3022,6 +3044,7 @@ public:
   OptionsMapscale mapscale;
   OptionsArrowKey arrowkey;
   OptionsDepartements departements;
+  std::vector<OptionsUserLines> lines = std::vector<OptionsUserLines> (10);
   OptionsRender render;
   OptionsLandscape landscape;
   OptionsGrid grid;

@@ -1,8 +1,8 @@
 # 6. Lines and land
 
-## Reading lines (`Lines`, `GSHHG`, `ShapeLib`)
+## Reading lines (`Lines`, `GSHHG`, `ShapeLib`, `TextData`)
 
-Line layers read either a GSHHG/WDBII binary file (big-endian records: a header with the level,
+Line layers read a GeoJSON or text file (below), a GSHHG/WDBII binary file (big-endian records: a header with the level,
 the bounding box in micro-degrees and the number of points, then the points) or an ESRI shapefile
 through shapelib. The result is a list of (lon, lat) points and an index buffer of strips, with
 a restart marker between lines; they are drawn by the `MONO` program with the instanced segment
@@ -11,6 +11,13 @@ technique of the contours (chapter 2): widths, dashes, joins.
 **Selection.** A record is kept by its level (coasts 1, lakes 2–4, Antarctica 5 or 6; border
 and river classes). A shapefile selector is an SQL condition on the attributes: the `.dbf` is read
 into a temporary in-memory SQLite table, queried once.
+
+**GeoJSON and text files** (`TextData`). The JSON parser is recursive and keeps numbers as written; the
+geometries of features and of collections, nested or not, are gathered in one list, and polygons give their
+rings. The properties are put in an in-memory SQLite table for the selector; a property whose values are all
+numbers is compared as a number, except codes such as `01`. A segment is straight in longitude and latitude and
+goes the short way in longitude; a point is added every degree at most, otherwise the chord of a long segment
+would pass under the surface of the globe.
 
 **Domains.** A layer may keep only a lat/lon box (`lines.latmin` ...; the box of the fields with
 `lines.fit.on`; the box of the view with `resolution auto`, below):

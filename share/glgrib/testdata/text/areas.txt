@@ -1,0 +1,10 @@
+# Longitude and latitude of each point; an empty line ends a line
+-6 43
+-6 51
+9 51
+9 43
+-6 43
+
+> Paris - Ajaccio
+2.38 48.72
+8.79 41.92

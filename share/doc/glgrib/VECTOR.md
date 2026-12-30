@@ -215,6 +215,19 @@
     --view.fov 10.3 --view.projection POLAR_NORTH --grid.on --grid.color 
     black --grid.resolution 18 
 ```
+## Values of the wind speed at grid points, from 8 m/s -- gridvalues_wind
+![](samples/gridvalues_wind/TEST_0000.png)
+
+```
+    --field[0].path 
+    share/glgrib/testdata/wind+temp/t0224/S105WIND.U.PHYS.grb 
+    share/glgrib/testdata/wind+temp/t0224/S105WIND.V.PHYS.grb 
+    --field[0].type VECTOR --field[0].palette.name cold_hot 
+    --field[0].vector.arrow.color black --field[0].values-{ --on --format 
+    %.0f --min 8 --font.color.foreground black --font.color.background 
+    white --font.halo.width 0.1 }- --coast.on --coast.lines.color gray 
+    --render.width 1200 --view.lon 2 --view.lat 46 --view.fov 6 
+```
 ## Reference arrow (arrowkey) -- arrowkey
 ![](samples/arrowkey/TEST_0000.png)
 

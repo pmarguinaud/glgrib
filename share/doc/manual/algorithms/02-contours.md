@@ -82,6 +82,18 @@ equal value at a point of smaller index counts as larger, so that only one point
 labelled; missing points are crossed but not compared. Points are tested in parallel, and the
 labels are then stored in the order of the grid, so that collisions always hide the same ones.
 
+## Values at grid points
+
+For `values.on` (class `GridValues`), the points are chosen when the view changes.
+`Geometry::sample`, which also places the arrows of vector fields, keeps points at an even distance
+on the sphere: π × `values.density` / h points from pole to pole, h being the height of the window
+in radians. `Geometry::sampleStep` keeps one row in `values.step` and one point in `values.step`
+along each row. Missing points and values outside `values.min` and `values.max` are removed, and the
+positions of the points left are kept until the density or the step changes. Then, for each view, the points of the
+far side of the globe and those outside of the window are left out, so that only the strings to be
+drawn are made. On the globe, they pass the depth test always,
+since the field has the same height.
+
 ## Performance
 
 On a T1798 field (10.2 million triangles) with missing values, the 10 levels take about 1.1 s on

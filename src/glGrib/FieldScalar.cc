@@ -342,8 +342,7 @@ void FieldScalar<N>::setup (const Field::Privatizer, Loader * ld, const OptionsF
 
   this->setGeometry (Geometry::load (ld, opts.path[int (opts.slot)], opts.geometry));
 
-  if (opts.hilo.on)
-    this->setupHilo (data);
+  this->setupLabels (data);
 
   const auto & geometry = this->getGeometry ();
 
@@ -544,7 +543,7 @@ void FieldScalar<N>::render (const View & view, const OptionsLight & light) cons
 
   view.delMVP (program);
 
-  this->renderHilo (view);
+  this->renderLabels (view);
   
   this->renderFrame (view);
 

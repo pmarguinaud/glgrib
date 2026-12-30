@@ -203,9 +203,8 @@ void FieldStream::setup (const Field::Privatizer, Loader * ld, const OptionsFiel
   meta.push_back (meta_n);
   meta.push_back (meta_d);
 
-  // High and low labels of the norm
-  if (opts.hilo.on)
-    setupHilo (data_n);
+  // Labels (highs and lows, values) of the norm
+  setupLabels (data_n);
 
   if (opts.no_value_pointer.on)
     {
@@ -814,7 +813,7 @@ void FieldStream::render (const View & view, const OptionsLight & light) const
 
   view.delMVP (program);
 
-  renderHilo (view);
+  renderLabels (view);
 
   renderFrame (view);
 

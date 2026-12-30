@@ -133,3 +133,13 @@
     LAMBERT_AZIMUTHAL --view.parallels.on --view.parallels.lat1 52 
     --view.lon 10 --view.lat 52 --view.fov 8 --render.width 1200 
 ```
+## Values at grid points, Mollweide projection -- gridvalues_mollweide
+![](samples/gridvalues_mollweide/TEST_0000.png)
+
+```
+    --field[0].path 
+    share/glgrib/testdata/wind+temp/t0224/S105TEMPERATURE.grb 
+    --field[0].palette.name cold_hot --field[0].values-{ --on --format 
+    %.0f --font.color.foreground black }- --coast.on --coast.lines.color 
+    gray --render.width 1200 --view.projection MOLLWEIDE --view.fov 45 
+```

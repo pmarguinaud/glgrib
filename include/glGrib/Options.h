@@ -1341,6 +1341,56 @@ public:
   } rough;
 };
 
+class OptionsFieldValues : public OptionsBase
+{
+public:
+  static float defaultMin () { return -std::numeric_limits<float>::max (); }
+  static float defaultMax () { return +std::numeric_limits<float>::max (); }
+  DEFINE
+  {
+    DESC (on,              Write the values of the field at grid points);
+    DESC_R (density, 1, 1000, Number of values over the height of the window (whatever the zoom));
+    DESC_R (step, 0, 1000000, Write one row in step and one point in step along the rows (0 : from density));
+    DESC (format,          Format to print values);
+    DESC (scale,           Scale for the values written);
+    DESC (offset,          Offset for the values written (added after the scale));
+    DESC (min,             Values below this one are not written (after scale and offset));
+    DESC (max,             Values above this one are not written (after scale and offset));
+    INCLUDE (font);
+    DESC (collision.on,    Hide values which overlap a value written before);
+    DESC (text.on,         Write the values (off : markers only));
+    BLOC (marker,          Marker at each point);
+    DESC (marker.on,       Draw a marker at each point; the value is written above);
+    DESC (marker.symbol,   Marker : a character of the font);
+    DESC (marker.size,     Font size of the marker (fraction of the window height));
+    DESC (marker.color,    Marker color);
+  }
+  bool on = false;
+  float density = 15.0f;
+  int step = 0;
+  OptionNumberFormat format = std::string ("%.1f");
+  float scale = 1.0f;
+  float offset = 0.0f;
+  float min = defaultMin ();
+  float max = defaultMax ();
+  OptionsFont font = OptionsFont (0.025f);  // 20 pixels at 800 pixels
+  struct
+  {
+    bool on = true;
+  } collision;
+  struct
+  {
+    bool on = true;
+  } text;
+  struct
+  {
+    bool on = false;
+    std::string symbol = "•";
+    float size = 0.03f;
+    OptionColor color;
+  } marker;
+};
+
 class OptionsField : public OptionsBase
 {
 public:
@@ -1360,6 +1410,8 @@ public:
     DESC (hilo.radius,         High/low radius in degrees);
     INCLUDE (hilo.font);
     DESC (hilo.collision.on,   Hide labels which overlap a label drawn before);
+
+    INCLUDE_N (values, Values written at grid points);
 
     INCLUDE_N (palette, Field palette);
 
@@ -1396,6 +1448,8 @@ public:
       bool on = false;
     } collision;
   } hilo;
+
+  OptionsFieldValues values;
 
   OptionFieldType type = "SCALAR";
   struct

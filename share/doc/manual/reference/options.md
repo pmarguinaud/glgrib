@@ -30,6 +30,25 @@ Groups: [`--field`](#field), [`--view`](#view), [`--render`](#render), [`--scene
 | `--field[0].hilo.font.color.background` | COLOR | `#00000000` | Background color |
 | `--field[0].hilo.font.halo.width` | FLOAT | `0` | Halo of the background color around letters instead of a box (SDF fonts; fraction of the font size) |
 | `--field[0].hilo.collision.on` | BOOLEAN | `FALSE` | Hide labels which overlap a label drawn before |
+| `--field[0].values.on` | BOOLEAN | `FALSE` | Write the values of the field at grid points |
+| `--field[0].values.density` | FLOAT | `15` | Number of values over the height of the window (whatever the zoom). Values: 1 to 1000 |
+| `--field[0].values.step` | INTEGER | `0` | Write one row in step and one point in step along the rows (0 : from density). Values: 0 to 1e+06 |
+| `--field[0].values.format` | FORMAT | `%.1f` | Format to print values |
+| `--field[0].values.scale` | FLOAT | `1` | Scale for the values written |
+| `--field[0].values.offset` | FLOAT | `0` | Offset for the values written (added after the scale) |
+| `--field[0].values.min` | FLOAT | `unset` | Values below this one are not written (after scale and offset) |
+| `--field[0].values.max` | FLOAT | `unset` | Values above this one are not written (after scale and offset) |
+| `--field[0].values.font.bitmap.path` | PATH | `fonts/dejavu-sans.sdf.txt` | Bitmap path |
+| `--field[0].values.font.bitmap.scale` | FLOAT | `0.025` | Bitmap scale |
+| `--field[0].values.font.color.foreground` | COLOR | `#ffffffff` | Foreground color |
+| `--field[0].values.font.color.background` | COLOR | `#00000000` | Background color |
+| `--field[0].values.font.halo.width` | FLOAT | `0` | Halo of the background color around letters instead of a box (SDF fonts; fraction of the font size) |
+| `--field[0].values.collision.on` | BOOLEAN | `TRUE` | Hide values which overlap a value written before |
+| `--field[0].values.text.on` | BOOLEAN | `TRUE` | Write the values (off : markers only) |
+| `--field[0].values.marker.on` | BOOLEAN | `FALSE` | Draw a marker at each point; the value is written above |
+| `--field[0].values.marker.symbol` | STRING | `•` | Marker : a character of the font |
+| `--field[0].values.marker.size` | FLOAT | `0.03` | Font size of the marker (fraction of the window height) |
+| `--field[0].values.marker.color` | COLOR | `#ffffffff` | Marker color |
 | `--field[0].palette.name` | PALETTE-NAME | `default` | Palette name |
 | `--field[0].palette.min` | FLOAT | `unset` | Palette min value |
 | `--field[0].palette.max` | FLOAT | `unset` | Palette max value |

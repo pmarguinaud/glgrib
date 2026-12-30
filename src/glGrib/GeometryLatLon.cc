@@ -326,6 +326,14 @@ bool GeometryLatLon::isEqual (const Geometry & geom) const
     }
 }
 
+void GeometryLatLon::sampleStep (std::vector<int> & kept, const int step) const
+{
+  kept.clear ();
+  for (int jlat = 0; jlat < grid_latlon.Nj; jlat += step)
+    for (int jlon = 0; jlon < grid_latlon.Ni; jlon += step)
+      kept.push_back (jlat * grid_latlon.Ni + jlon);
+}
+
 float GeometryLatLon::sample (std::vector<int> & kept, const int level) const
 {
   auto Ni = grid_latlon.Ni;

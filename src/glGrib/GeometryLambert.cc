@@ -288,6 +288,14 @@ bool GeometryLambert::isEqual (const Geometry & geom) const
     }
 }
 
+void GeometryLambert::sampleStep (std::vector<int> & kept, const int step) const
+{
+  kept.clear ();
+  for (int jlat = 0; jlat < grid_lambert.Ny; jlat += step)
+    for (int jlon = 0; jlon < grid_lambert.Nx; jlon += step)
+      kept.push_back (jlat * grid_lambert.Nx + jlon);
+}
+
 float GeometryLambert::sample (std::vector<int> & kept, const int level) const
 {
   kept.clear ();

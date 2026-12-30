@@ -44,6 +44,8 @@ public:
   // Keep the points of an arrow every pi / level : their indices, in increasing order, are
   // written to the vector; returns the distance between the arrows kept (radians of great circle)
   virtual float sample (std::vector<int> &, const int) const = 0;
+  // One row out of step, one point out of step along each row
+  virtual void sampleStep (std::vector<int> &, const int step) const = 0;
   virtual void sampleTriangle (BufferPtr<unsigned char> &, const unsigned char, const int) const = 0;
   virtual float resolution (int = 0) const = 0;
   virtual void getTriangleVertices (int, int [3]) const = 0;

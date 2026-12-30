@@ -1465,6 +1465,14 @@ void GeometryGaussian::applyUVangle (BufferPtr<float> & angle) const
   return;
 }
 
+void GeometryGaussian::sampleStep (std::vector<int> & kept, const int step) const
+{
+  kept.clear ();
+  for (int jlat = 0; jlat < grid_gaussian.Nj; jlat += step)
+    for (int jlon = 0; jlon < grid_gaussian.pl[jlat]; jlon += step)
+      kept.push_back (grid_gaussian.jglooff[jlat] + jlon);
+}
+
 float GeometryGaussian::sample (std::vector<int> & kept, const int level) const
 {
   kept.clear ();

@@ -133,6 +133,8 @@ void Scene::render (const Object2D * obj) const
 
 void Scene::render () const
 {
+  const OptionColor & bg = d.opts.scene.background;
+  glClearColor (bg.r / 255.0f, bg.g / 255.0f, bg.b / 255.0f, 0.0f);
   glClear (GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
   // Debugging aid : a triangle drawn with the TEST shaders
@@ -1355,6 +1357,7 @@ void Scene::setSceneOptions (const OptionsScene & o)
   d.opts.scene.light.rotate = o.light.rotate;
   d.opts.scene.rotate_earth = o.rotate_earth;
   d.opts.scene.fps          = o.fps;
+  d.opts.scene.background   = o.background;
   d.opts.scene.lon_at_hour  = o.lon_at_hour;
   d.opts.scene.travelling   = o.travelling;
 

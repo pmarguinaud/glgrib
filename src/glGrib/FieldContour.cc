@@ -4,6 +4,7 @@
 #include "glGrib/Trigonometry.h"
 #include "glGrib/Clear.h"
 #include "glGrib/Contour.h"
+#include "glGrib/Levels.h"
 
 #include <iostream>
 #include <algorithm>
@@ -114,10 +115,10 @@ void FieldContour::isoline_t::setupLabels (const OptionsField & opts,
 }
 
 void FieldContour::isoline_t::setup (const OptionsField & opts, 
-                                     float _level, size_t rank, const Palette & palette, 
+                                     const Levels & levels, size_t rank, const Palette & palette, 
                                      const FieldContour::isoline_data_t & data)
 {
-  d.level = _level;
+  d.level = levels.values[rank];
 
   d.vertexbuffer   = OpenGLBufferPtr<float> (data.lonlat);
   if (opts.geometry.height.on)
@@ -125,15 +126,20 @@ void FieldContour::isoline_t::setup (const OptionsField & opts,
   d.distancebuffer = OpenGLBufferPtr<float> (data.length);
   d.size = data.size () > 0 ? data.size () - 1 : 0;
   
-  if (rank < opts.contour.widths.size ())
+  const auto & o = opts.contour;
+  const size_t iw = levels.getItem (rank, o.widths.size ());
+  const size_t il = levels.getItem (rank, o.lengths.size ());
+  const size_t ip = levels.getItem (rank, o.patterns.size ());
+
+  if (iw < o.widths.size ())
+    d.wide = (d.width = o.widths[iw]);
+  if (o.highlight.on && (levels.ranks[rank] % o.highlight.frequency == 0))
+    d.wide = (d.width = o.highlight.width);
+  if ((il < o.lengths.size ()) && (ip < o.patterns.size ()))
     {
-      d.wide = (d.width = opts.contour.widths[rank]);
-    }
-  if ((rank < opts.contour.lengths.size ()) && (rank < opts.contour.patterns.size ()))
-    {
-      d.dash = (d.length = opts.contour.lengths[rank]);
-      for (size_t j = 0; j < opts.contour.patterns[rank].length (); j++)
-        d.pattern.push_back (opts.contour.patterns[rank][j] == opts.contour.patterns[rank][0]);
+      d.dash = (d.length = o.lengths[il]);
+      for (size_t j = 0; j < o.patterns[ip].length (); j++)
+        d.pattern.push_back (o.patterns[ip][j] == o.patterns[ip][0]);
     }
   
   d.color = palette.getColor (d.level);
@@ -269,17 +275,10 @@ void FieldContour::setup (const Field::Privatizer, Loader * ld, const OptionsFie
   if (opts.geometry.height.on)
     warnHeightUnits (meta_height);
 
-  std::vector<float> levels = opts.contour.levels;
+  const Levels levels (opts.contour, meta1.valmin, meta1.valmax, "contour");
+  const size_t nlevels = levels.values.size ();
 
-  if (levels.size () == 0)
-    {
-      float min = glGrib::Palette::isDefaultMin (opts.contour.min) ? meta1.valmin : opts.contour.min;
-      float max = glGrib::Palette::isDefaultMax (opts.contour.max) ? meta1.valmax : opts.contour.max;
-      for (int i = 0; i < opts.contour.number; i++)
-        levels.push_back (min + (i + 1) * (max - min) / (opts.contour.number + 1));
-    }
-
-  isoline_data_t iso_data[levels.size ()];
+  std::vector<isoline_data_t> iso_data (nlevels);
 
   class iso_helper
   {
@@ -361,16 +360,16 @@ void FieldContour::setup (const Field::Privatizer, Loader * ld, const OptionsFie
   const Contour::Domain domain (geometry, [&data, valmis] (int jglo) { return data[jglo] == valmis; });
 
 #pragma omp parallel for
-  for (size_t i = 0; i < levels.size (); i++)
+  for (size_t i = 0; i < nlevels; i++)
     {
       iso_helper isoh (&iso_data[i], opts.geometry.height.on, &height, meta_height);
-      Contour::processTriangles (geometry, domain, levels[i], &isoh, val);
+      Contour::processTriangles (geometry, domain, levels.values[i], &isoh, val);
     }
 
-  iso.resize (levels.size ());
+  iso.resize (nlevels);
 
-  for (size_t i = 0; i < levels.size (); i++)
-    iso[i].setup (opts, levels[i], i, palette, iso_data[i]);
+  for (size_t i = 0; i < nlevels; i++)
+    iso[i].setup (opts, levels, i, palette, iso_data[i]);
 
   if (opts.no_value_pointer.on)
     clear (data);

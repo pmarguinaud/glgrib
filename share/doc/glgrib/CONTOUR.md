@@ -229,6 +229,18 @@
     --colorbar.font.color.foreground black --view.lon 10 --view.lat 50 
     --render.width 1200 --render.height 800 
 ```
+## Contours every 8 dam from 552, one thick line in 4, white background -- contour_interval
+![](samples/contour_interval/TEST_0000.png)
+
+```
+    --field[0]-{ --path share/glgrib/testdata/z500.grb --type CONTOUR 
+    --user_pref.off --units.name dam --palette.colors black --contour-{ 
+    --interval 8 --reference 552 --highlight.on --labels-{ --on --format 
+    %.0f --font.color.foreground black --font.color.background white }- }- 
+    }- --scene.background white --coast.on --coast.lines.color #808080 
+    --grid.on --grid.color #c0c0c0 --view.projection LATLON --view.lon 0 
+    --view.lat 40 --view.fov 12 --render.width 1000 --render.height 500 
+```
 ## Joachim storm -- joachim
 ![](samples/joachim/TEST_0000.png)
 

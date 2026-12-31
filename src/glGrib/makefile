@@ -18,7 +18,7 @@ BACKENDS ?= glfw egl
 O=obj
 
 OBJECTS=$(O)/Grok.o $(O)/DBase.o $(O)/ShellInterpreter.o $(O)/Scanning.o $(O)/ShellRegular.o $(O)/Container.o $(O)/ContainerNetCDF.o $(O)/WindowDiffSet.o \
-	$(O)/WindowSet.o $(O)/Ticks.o $(O)/FitPolynomial.o $(O)/FieldIsoFill.o $(O)/FillClasses.o $(O)/Subdivide.o $(O)/ConstrainedDelaunay.o $(O)/Land.o \
+	$(O)/WindowSet.o $(O)/Ticks.o $(O)/FitPolynomial.o $(O)/FieldIsoFill.o $(O)/FillClasses.o $(O)/Levels.o $(O)/Subdivide.o $(O)/ConstrainedDelaunay.o $(O)/Land.o \
 	$(O)/SQLite.o $(O)/Test.o $(O)/Cities.o $(O)/Points.o $(O)/GridPoints.o $(O)/GridSymbols.o $(O)/GridValues.o $(O)/Symbols.o $(O)/HiLo.o $(O)/LabelCollision.o $(O)/TextData.o $(O)/Units.o $(O)/UserLines.o $(O)/VectorStyle.o $(O)/ShapeLib.o $(O)/Departements.o $(O)/Mapscale.o $(O)/ArrowKey.o $(O)/Outline.o \
 	$(O)/Rivers.o $(O)/Border.o $(O)/Lines.o $(O)/GSHHG.o $(O)/Image.o $(O)/Resolve.o $(O)/FieldContour.o \
 	$(O)/FieldVector.o $(O)/FieldScalar.o $(O)/GeometryLambert.o $(O)/Projection.o $(O)/Colorbar.o $(O)/Font.o \

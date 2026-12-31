@@ -158,9 +158,14 @@ Groups: [`--field`](#field), [`--view`](#view), [`--render`](#render), [`--scene
 | `--field[0].contour.levels` | FLOAT-LIST |  | List of levels |
 | `--field[0].contour.min` | FLOAT | `unset` | Min level |
 | `--field[0].contour.max` | FLOAT | `unset` | Max level |
-| `--field[0].contour.widths` | FLOAT-LIST |  | List of widths |
-| `--field[0].contour.patterns` | STRING-LIST |  | List of dash patterns |
-| `--field[0].contour.lengths` | FLOAT-LIST |  | List of dash lengths |
+| `--field[0].contour.interval` | FLOAT | `0` | Interval between two levels (0 : from number). Values: 0 to 1e+30 |
+| `--field[0].contour.reference` | FLOAT | `0` | Level from which the interval and the thick lines are counted |
+| `--field[0].contour.widths` | FLOAT-LIST |  | List of widths (one per level ; repeated from the reference level with interval) |
+| `--field[0].contour.patterns` | STRING-LIST |  | List of dash patterns (one per level ; repeated from the reference level with interval) |
+| `--field[0].contour.lengths` | FLOAT-LIST |  | List of dash lengths (one per level ; repeated from the reference level with interval) |
+| `--field[0].contour.highlight.on` | BOOLEAN | `FALSE` | Draw one line in frequency with another width |
+| `--field[0].contour.highlight.frequency` | INTEGER | `4` | One line in frequency is thick ; counted from the reference level or from the lowest level if the reference is not a level. Values: 1 to 1e+06 |
+| `--field[0].contour.highlight.width` | FLOAT | `3` | Width of the thick lines |
 | `--field[0].contour.labels.on` | BOOLEAN | `FALSE` | Enable labels |
 | `--field[0].contour.labels.font.bitmap.path` | PATH | `fonts/dejavu-sans.sdf.txt` | Bitmap path |
 | `--field[0].contour.labels.font.bitmap.scale` | FLOAT | `0.03125` | Bitmap scale |
@@ -174,6 +179,9 @@ Groups: [`--field`](#field), [`--view`](#view), [`--render`](#render), [`--scene
 | `--field[0].isofill.levels` | FLOAT-LIST |  | List of levels |
 | `--field[0].isofill.min` | FLOAT | `unset` | Min level |
 | `--field[0].isofill.max` | FLOAT | `unset` | Max level |
+| `--field[0].isofill.interval` | FLOAT | `0` | Interval between two levels (0 : from number). Values: 0 to 1e+30 |
+| `--field[0].isofill.reference` | FLOAT | `0` | Level from which the interval is counted |
+| `--field[0].isofill.outside.on` | BOOLEAN | `TRUE` | Draw the values below the first level and those from the last level |
 | `--field[0].isofill.smooth.on` | BOOLEAN | `TRUE` | Blend the edges of the bands over one pixel |
 | `--field[0].isofill.pattern.on` | BOOLEAN | `FALSE` | Fill the classes with patterns (hatches or dots) instead of plain colours |
 | `--field[0].isofill.pattern.names` | STRING-LIST |  | Pattern of each class from the lowest values ; repeated when there are more classes (default : the six hatches). Values: none solid horizontal vertical grid diagonal_up diagonal_down cross dots |
@@ -390,6 +398,7 @@ Groups: [`--field`](#field), [`--view`](#view), [`--render`](#render), [`--scene
 | `--scene.select.field_rank` | INTEGER | `0` | Rank of field to select |
 | `--scene.center.on` | BOOLEAN | `FALSE` | Center on first field |
 | `--scene.center.gridpoint` | INTEGER | `-1` | Rank of grid point to set focus on |
+| `--scene.background` | COLOR | `#000000ff` | Colour of the window outside of the map and where nothing is drawn (the opacity is not used) |
 | `--scene.test.on` | BOOLEAN | `FALSE` | Draw a test triangle with the TEST shaders (debugging aid) |
 
 <a id="colorbar"></a>

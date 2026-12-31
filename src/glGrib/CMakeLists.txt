@@ -5,7 +5,7 @@ set (GLGRIB_SOURCES
   ConstrainedDelaunay.cc Container.cc ContainerNetCDF.cc DBase.cc Departements.cc Field.cc
   FieldContour.cc FieldIsoFill.cc FieldParticle.cc FieldScalar.cc FieldStream.cc
   FieldVector.cc
-  FieldVertical.cc FillClasses.cc FitPolynomial.cc Font.cc GSHHG.cc GeoPoints.cc Geometry.cc GridPoints.cc GridSymbols.cc GridValues.cc
+  FieldVertical.cc FillClasses.cc Levels.cc FitPolynomial.cc Font.cc GSHHG.cc GeoPoints.cc Geometry.cc GridPoints.cc GridSymbols.cc GridValues.cc
   GeometryGaussian.cc GeometryLambert.cc GeometryLatLon.cc Grid.cc Grok.cc
   Image.cc KdTree.cc Land.cc Landscape.cc LineStrips.cc Lines.cc Loader.cc MD5.cc Mapscale.cc
   Jpeg.cc OpenGL.cc Options.cc Outline.cc Palette.cc Png.cc Points.cc Program.cc

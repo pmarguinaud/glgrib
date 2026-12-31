@@ -862,9 +862,15 @@ public:
     DESC (levels,        List of levels);
     DESC (min,           Min level);
     DESC (max,           Max level);
-    DESC (widths,        List of widths);
-    DESC (patterns,      List of dash patterns);
-    DESC (lengths,       List of dash lengths);
+    DESC_R (interval, 0, 1e30, Interval between two levels (0 : from number));
+    DESC (reference,     Level from which the interval and the thick lines are counted);
+    DESC (widths,        List of widths (one per level ; repeated from the reference level with interval));
+    DESC (patterns,      List of dash patterns (one per level ; repeated from the reference level with interval));
+    DESC (lengths,       List of dash lengths (one per level ; repeated from the reference level with interval));
+    BLOC (highlight,     Thick lines);
+    DESC (highlight.on,  Draw one line in frequency with another width);
+    DESC_R (highlight.frequency, 1, 1000000, One line in frequency is thick ; counted from the reference level or from the lowest level if the reference is not a level);
+    DESC (highlight.width, Width of the thick lines);
     BLOC (labels,        Contour labels);
     DESC (labels.on,     Enable labels);
     INCLUDE (labels.font);
@@ -876,9 +882,17 @@ public:
   std::vector<float> levels;
   float min = defaultMin ();
   float max = defaultMax ();
+  float interval = 0.0f;
+  float reference = 0.0f;
   std::vector<float> widths;
   std::vector<std::string> patterns;
   std::vector<float> lengths;
+  struct
+  {
+    bool on = false;
+    int frequency = 4;
+    float width = 3.0f;
+  } highlight;
   struct
   {
     bool on = false;
@@ -943,6 +957,9 @@ public:
     DESC (levels,        List of levels);
     DESC (min,           Min level);
     DESC (max,           Max level);
+    DESC_R (interval, 0, 1e30, Interval between two levels (0 : from number));
+    DESC (reference,     Level from which the interval is counted);
+    DESC (outside.on,    Draw the values below the first level and those from the last level);
     DESC (smooth.on,     Blend the edges of the bands over one pixel);
     INCLUDE_N (pattern,  Classes filled with patterns);
     INCLUDE_N (symbol,   Symbols of the classes);
@@ -951,6 +968,12 @@ public:
   std::vector<float> levels;
   float min = defaultMin ();
   float max = defaultMax ();
+  float interval = 0.0f;
+  float reference = 0.0f;
+  struct
+  {
+    bool on = true;
+  } outside;
   struct
   {
     bool on = true;
@@ -2246,6 +2269,8 @@ public:
     DESC (center.on, Center on first field);
     DESC (center.gridpoint, Rank of grid point to set focus on);
 
+    DESC (background, Colour of the window outside of the map and where nothing is drawn (the opacity is not used));
+
     DESC (test.on,   Draw a test triangle with the TEST shaders (debugging aid));
   }
   struct
@@ -2271,6 +2296,7 @@ public:
     bool on = false;
     int gridpoint = -1;
   } center;
+  OptionColor background = OptionColor (0, 0, 0);
   struct
   {
     bool on = false;

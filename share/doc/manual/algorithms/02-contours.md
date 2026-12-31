@@ -5,7 +5,9 @@ Contour lines are computed once, when the field is loaded (`FieldContour::setup`
 
 ## Levels
 
-`contour.levels` gives the levels. Otherwise `contour.number` levels (n, 10 by default) are
+`contour.levels` gives the levels. With `contour.interval` d and `contour.reference` r, they are r + kd
+for the integers k (`Levels.cc`, also used by the filled contours): those strictly between the extremes of
+the field, or between `contour.min` and `contour.max`, included; 1000 at most. Otherwise `contour.number` levels (n, 10 by default) are
 spread between `contour.min` and `contour.max` (the extremes of the field by default): level i is
 min + (i + 1)(max − min)/(n + 1), so that no level equals an extreme value.
 

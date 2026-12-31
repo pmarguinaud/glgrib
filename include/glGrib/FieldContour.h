@@ -6,6 +6,8 @@
 namespace glGrib
 {
 
+class Levels;
+
 class FieldContour : public Field
 {
 public:
@@ -99,7 +101,7 @@ private:
     {
       d = iso.d;
     }
-    void setup (const OptionsField &, float, size_t, const Palette &, const isoline_data_t &);
+    void setup (const OptionsField &, const Levels &, size_t, const Palette &, const isoline_data_t &);
     void setupVertexAttributes () const;
     void setupLabels (const OptionsField & opts, const isoline_data_t &);
     void clear ()

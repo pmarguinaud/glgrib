@@ -4,6 +4,7 @@
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 #include <string>
+#include <vector>
 
 namespace glGrib
 {
@@ -57,6 +58,9 @@ public:
   virtual bool unmap (const glm::vec2 & xy, float lonc, glm::vec3 * p) const = 0;
   // Scale factor (map units per radian along the meridian) at p
   virtual float scale (const glm::vec3 & p) const = 0;
+  // Edge of the map, a closed line. latmax : largest latitude of the cylindrical maps, latpolar : 
+  // latitude where the maps around a point stop in the other hemisphere (radians; view.clip)
+  virtual std::vector<glm::vec2> outline (float latmax, float latpolar) const = 0;
   static type typeFromString (std::string str);
 protected:
   glm::vec4 par = glm::vec4 (0.0f);
@@ -69,6 +73,7 @@ public:
   bool isPlane () const override { return false; }
   const glm::vec2 map (const glm::vec3 &, float) const override { return glm::vec2 (0.0f, 0.0f); }
   bool unmap (const glm::vec2 &, float, glm::vec3 *) const override { return false; }
+  std::vector<glm::vec2> outline (float, float) const override { return {}; }
   float scale (const glm::vec3 &) const override { return 1.0f; }
   // 3D : intersection of the line (xa, xb) with the unit sphere
   int unproject (const glm::vec3 & xa, const glm::vec3 & xb, glm::vec3 * xyz) const;
@@ -81,6 +86,7 @@ public:
   bool followsView () const override { return true; }
   void getLonRange (const glm::vec2 [4], float *, float *) const override;
   int getType () const override { return Projection::LATLON; }
+  std::vector<glm::vec2> outline (float, float) const override;
   bool isCylindrical () const override { return true; }
   const glm::vec2 map (const glm::vec3 &, float) const override;
   bool unmap (const glm::vec2 &, float, glm::vec3 *) const override;
@@ -94,6 +100,7 @@ public:
   bool followsView () const override { return true; }
   void getLonRange (const glm::vec2 [4], float *, float *) const override;
   int getType () const override { return Projection::MERCATOR; }
+  std::vector<glm::vec2> outline (float, float) const override;
   bool isCylindrical () const override { return true; }
   const glm::vec2 map (const glm::vec3 &, float) const override;
   bool unmap (const glm::vec2 &, float, glm::vec3 *) const override;
@@ -103,6 +110,7 @@ public:
 class ProjectionPolar : public Projection
 {
 public:
+  std::vector<glm::vec2> outline (float, float) const override;
   const glm::vec2 map (const glm::vec3 &, float) const override;
   bool unmap (const glm::vec2 &, float, glm::vec3 *) const override;
   float scale (const glm::vec3 &) const override;
@@ -138,7 +146,10 @@ public:
   bool unmap (const glm::vec2 &, float, glm::vec3 *) const override;
   // Equal area
   float scale (const glm::vec3 &) const override { return 1.0f; }
+  std::vector<glm::vec2> outline (float, float) const override;
 protected:
+  // Range of the latitudes of the map
+  virtual void getLatRange (float, float * latmin, float * latmax) const;
   virtual const glm::vec2 forward (float dlon, float lat) const = 0;
   virtual bool inverse (const glm::vec2 &, float * dlon, float * lat) const = 0;
 };
@@ -211,6 +222,7 @@ public:
   float scale (const glm::vec3 &) const override;
   void getLonRange (const glm::vec2 [4], float *, float *) const override;
 private:
+  void getLatRange (float, float *, float *) const override;
   const glm::vec2 forward (float, float) const override;
   bool inverse (const glm::vec2 &, float *, float *) const override;
 };
@@ -220,6 +232,7 @@ class ProjectionLambertAzimuthal : public Projection
 {
 public:
   int getType () const override { return Projection::LAMBERT_AZIMUTHAL; }
+  std::vector<glm::vec2> outline (float, float) const override;
   void setParallels (float, float, bool) override;
   const glm::vec2 map (const glm::vec3 &, float) const override;
   bool unmap (const glm::vec2 &, float, glm::vec3 *) const override;

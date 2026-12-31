@@ -133,6 +133,25 @@
     LAMBERT_AZIMUTHAL --view.parallels.on --view.parallels.lat1 52 
     --view.lon 10 --view.lat 52 --view.fov 8 --render.width 1200 
 ```
+## Outline of the map, Mollweide projection -- outline_mollweide
+![](samples/outline_mollweide/TEST_0000.png)
+
+```
+    --field[0].path share/glgrib/testdata/t850.grb --field[0].palette.name 
+    cold_hot --coast.on --coast.lines.color black --grid.on --grid.color 
+    gray --outline.on --outline.color yellow --outline.width 4 
+    --view.projection MOLLWEIDE --view.lat 0 --view.lon 0 --view.fov 45 
+    --render.width 1200 --render.height 600 
+```
+## Outline of the globe -- outline_globe
+![](samples/outline_globe/TEST_0000.png)
+
+```
+    --field[0].path share/glgrib/testdata/t850.grb --field[0].palette.name 
+    cold_hot --coast.on --coast.lines.color black --outline.on 
+    --outline.color yellow --outline.width 4 --view.lat 40 --view.lon 0 
+    --render.width 800 --render.height 800 
+```
 ## Values at grid points, Mollweide projection -- gridvalues_mollweide
 ![](samples/gridvalues_mollweide/TEST_0000.png)
 

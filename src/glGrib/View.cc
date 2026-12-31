@@ -182,7 +182,7 @@ void View::setMVP (Program * program) const
             }
         }
 
-      float latmax = glm::radians (glm::clamp (90.0f - opts.clip.dlat, 1.0f, 89.9f));
+      float latmax = getClipLat ();
 
       program->set ("proj_wrap", wrap);
       program->set ("proj_shift", shift);
@@ -199,7 +199,7 @@ void View::setMVP (Program * program) const
       program->set ("proj_ymax", ymax);
       // Polar projections : points beyond latitude view.clip.polar in the other
       // hemisphere are not drawn (1 +/- z < dmin)
-      float latpolar = glm::radians (glm::clamp (float (opts.clip.polar), -89.0f, 89.0f));
+      float latpolar = getClipPolar ();
       program->set ("proj_dmin", 1.0f - std::sin (latpolar));
     }
 
@@ -440,6 +440,52 @@ glm::vec4 View::getFarSidePlane () const
     return glm::vec4 (0.0f, 0.0f, 0.0f, -1.0f);
   // Points beyond the horizon of the camera : dot (p, camera) < 1
   return glm::vec4 (camera, 1.0f);
+}
+
+float View::getClipLat () const
+{
+  return glm::radians (glm::clamp (90.0f - opts.clip.dlat, 1.0f, 89.9f));
+}
+
+float View::getClipPolar () const
+{
+  return glm::radians (glm::clamp (float (opts.clip.polar), -89.0f, 89.0f));
+}
+
+std::vector<glm::vec3> View::getOutline (float scale) const
+{
+  std::vector<glm::vec3> p;
+
+  if (isPlane ())
+    {
+      for (const glm::vec2 & xy : ps.current ()->outline (getClipLat (), getClipPolar ()))
+        p.push_back (glm::vec3 (scale - 1.0f, xy.x, xy.y));
+      return p;
+    }
+
+  // Horizon : circle of centre a c, of radius r, c being the direction of the camera
+  const glm::vec4 plane = getFarSidePlane ();
+  const glm::vec3 n = glm::vec3 (plane);
+  const float d = glm::length (n);
+
+  // Camera inside the sphere of radius 1, or of radius scale
+  if ((d == 0.0f) || ((plane.w != 0.0f) && (d <= scale)))
+    return p;
+
+  const glm::vec3 c = n / d;
+  const float a = plane.w != 0.0f ? scale * scale / d : 0.0f;
+  const float r = std::sqrt (scale * scale - a * a);
+  const glm::vec3 u = glm::normalize (glm::cross (c, std::abs (c.z) < 0.9f ? glm::vec3 (0.0f, 0.0f, 1.0f) : glm::vec3 (1.0f, 0.0f, 0.0f)));
+  const glm::vec3 v = glm::cross (c, u);
+
+  const int np = 720;
+  for (int i = 0; i <= np; i++)
+    {
+      const float t = twopi * static_cast<float> (i % np) / static_cast<float> (np);
+      p.push_back (a * c + r * (std::cos (t) * u + std::sin (t) * v));
+    }
+
+  return p;
 }
 
 int View::getXYZFromScreenCoords (float xpos, float ypos, glm::vec3 * xyz) const

@@ -125,12 +125,26 @@ longitudes along the parallel `grid.labels.lat`, with `grid.labels.format` (`%+4
 (`grid.labels.nswe.on`). On plane projections, `--ticks.*` adds ticks and labels around the frame
 (chapter 6).
 
+## Outline of the map
+
+`--outline.on` draws a line around the map, `outline.width` pixels wide (2), in the colour
+`outline.color` (black: choose another one on a black window): the edge of the plane projections
+(an ellipse for Mollweide, a fan for Lambert; the limits of `view.clip.dlat` and `view.clip.polar`
+for the maps that have no end), or the horizon on the globe. It does not need the grid. The frame
+of `--ticks.frame.on` follows the window, not the edge of the projection.
+
+```sh
+glgrib --field[0].path t850.grib --coast.on --view.projection MOLLWEIDE --view.lat 0 --view.fov 45 \
+       --outline.on --outline.color white --outline.width 4
+```
+
 ## See also
 
 - [Option reference](../reference/options.md): [coast](../reference/options.md#coast),
   [border](../reference/options.md#border), [rivers](../reference/options.md#rivers),
   [départements](../reference/options.md#departements), [land](../reference/options.md#land),
-  [landscape](../reference/options.md#landscape), [grid](../reference/options.md#grid)
+  [landscape](../reference/options.md#landscape), [grid](../reference/options.md#grid),
+  [outline](../reference/options.md#outline)
 - Algorithms, [chapter 6](../algorithms/06-lines.md) (lines and land) and
   [chapter 10](../algorithms/10-landscape.md) (landscape)
 - Galleries: [`LAND.md`](../../glgrib/LAND.md), [`LANDSCAPE.md`](../../glgrib/LANDSCAPE.md),

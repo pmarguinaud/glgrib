@@ -6,7 +6,7 @@ value on the command line (`--coast.on`); `FLOAT`, `INTEGER`, `STRING`, `PATH`, 
 (`red`, `#ff0000`, `#ff000080`) take one; `*-LIST` types take several values, up to the next
 option. Options can be grouped with braces: `--field[0].palette-{ --name cold_hot --min 250 }-`.
 
-Groups: [`--field`](#field), [`--view`](#view), [`--render`](#render), [`--scene`](#scene), [`--colorbar`](#colorbar), [`--legend`](#legend), [`--coast`](#coast), [`--border`](#border), [`--rivers`](#rivers), [`--departements`](#departements), [`--lines`](#lines), [`--land`](#land), [`--landscape`](#landscape), [`--grid`](#grid), [`--ticks`](#ticks), [`--mapscale`](#mapscale), [`--arrowkey`](#arrowkey), [`--cities`](#cities), [`--geopoints`](#geopoints), [`--shell`](#shell), [`--review`](#review), [`--diff`](#diff).
+Groups: [`--field`](#field), [`--view`](#view), [`--render`](#render), [`--scene`](#scene), [`--colorbar`](#colorbar), [`--legend`](#legend), [`--coast`](#coast), [`--border`](#border), [`--rivers`](#rivers), [`--departements`](#departements), [`--lines`](#lines), [`--land`](#land), [`--landscape`](#landscape), [`--grid`](#grid), [`--outline`](#outline), [`--ticks`](#ticks), [`--mapscale`](#mapscale), [`--arrowkey`](#arrowkey), [`--cities`](#cities), [`--geopoints`](#geopoints), [`--shell`](#shell), [`--review`](#review), [`--diff`](#diff).
 
 <a id="field"></a>
 
@@ -676,6 +676,18 @@ Groups: [`--field`](#field), [`--view`](#view), [`--render`](#render), [`--scene
 | `--grid.labels.font.color.background` | COLOR | `#00000000` | Background color |
 | `--grid.labels.font.halo.width` | FLOAT | `0` | Halo of the background color around letters instead of a box (SDF fonts; fraction of the font size) |
 | `--grid.labels.collision.on` | BOOLEAN | `FALSE` | Hide labels which overlap a label drawn before |
+
+<a id="outline"></a>
+
+## Outline of the map
+
+| Option | Type | Default | Description |
+|:--|:--|:--|:--|
+| `--outline.on` | BOOLEAN | `FALSE` | Draw the outline of the map : edge of the projection ; on the globe the horizon |
+| `--outline.visible.on` | BOOLEAN | `TRUE` | Outline is visible |
+| `--outline.color` | COLOR | `#000000ff` | Color of the outline |
+| `--outline.width` | FLOAT | `2` | Width of the outline in pixels. Values: 0.5 to 100 |
+| `--outline.scale` | SCALE | `1` | Radius of the sphere whose horizon is drawn on the globe (1 = surface) |
 
 <a id="ticks"></a>
 

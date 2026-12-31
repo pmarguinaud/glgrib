@@ -39,6 +39,26 @@ void xRange (const glm::vec2 corner[4], float * xmin, float * xmax)
     }
 }
 
+// Closed lines : edges of the maps
+
+std::vector<glm::vec2> rectangle (float x, float y)
+{
+  return {glm::vec2 (-x, -y), glm::vec2 (+x, -y), glm::vec2 (+x, +y), glm::vec2 (-x, +y), glm::vec2 (-x, -y)};
+}
+
+const int nOutline = 360; // Segments of a circle, or of a side of the map
+
+std::vector<glm::vec2> circle (float r)
+{
+  std::vector<glm::vec2> xy;
+  for (int i = 0; i <= nOutline; i++)
+    {
+      const float a = twopi * static_cast<float> (i % nOutline) / static_cast<float> (nOutline);
+      xy.push_back (r * glm::vec2 (std::cos (a), std::sin (a)));
+    }
+  return xy;
+}
+
 }
 
 int ProjectionXYZ::unproject
@@ -350,6 +370,66 @@ bool ProjectionLambertAzimuthal::unmap (const glm::vec2 & xy, float lonc, glm::v
   const float cosc = std::cos (lonc), sinc = std::sin (lonc);
   *p = glm::vec3 (pm * cosc - pe * sinc, pm * sinc + pe * cosc, z);
   return true;
+}
+
+std::vector<glm::vec2> ProjectionLatLon::outline (float latmax, float) const
+{
+  return rectangle (pi, latmax);
+}
+
+std::vector<glm::vec2> ProjectionMercator::outline (float latmax, float) const
+{
+  return rectangle (pi, formulas::mercatorY (std::min (latmax, formulas::mercatorLatMax)));
+}
+
+std::vector<glm::vec2> ProjectionPolar::outline (float, float latpolar) const
+{
+  // r = 2 tan (c / 2), c = angular distance to the pole
+  return circle (2.0f * std::tan (0.5f * (halfpi + latpolar)));
+}
+
+std::vector<glm::vec2> ProjectionLambertAzimuthal::outline (float, float latpolar) const
+{
+  // r = 2 sin (c / 2), c = angular distance to the centre
+  return circle (2.0f * std::sin (0.5f * (halfpi + latpolar)));
+}
+
+void ProjectionCut::getLatRange (float, float * latmin, float * latmax) const
+{
+  *latmin = -halfpi;
+  *latmax = +halfpi;
+}
+
+void ProjectionLambert::getLatRange (float latpolar, float * latmin, float * latmax) const
+{
+  // From the pole of the cone to latitude latpolar of the other hemisphere
+  *latmin = par.w > 0.0f ? -latpolar : -halfpi;
+  *latmax = par.w > 0.0f ? +halfpi : +latpolar;
+}
+
+std::vector<glm::vec2> ProjectionCut::outline (float, float latpolar) const
+{
+  // Along the two sides of the cut and the two ends (which may be points)
+  float latmin, latmax;
+  getLatRange (latpolar, &latmin, &latmax);
+
+  std::vector<glm::vec2> xy;
+  auto side = [this, &xy] (float dlon1, float lat1, float dlon2, float lat2)
+  {
+    for (int i = 0; i < nOutline; i++)
+      {
+        const float a = static_cast<float> (i) / static_cast<float> (nOutline);
+        xy.push_back (forward (dlon1 + a * (dlon2 - dlon1), lat1 + a * (lat2 - lat1)));
+      }
+  };
+
+  side (-pi, latmin, +pi, latmin);
+  side (+pi, latmin, +pi, latmax);
+  side (+pi, latmax, -pi, latmax);
+  side (-pi, latmax, -pi, latmin);
+  xy.push_back (xy[0]);
+
+  return xy;
 }
 
 Projection::type Projection::typeFromString (std::string str)

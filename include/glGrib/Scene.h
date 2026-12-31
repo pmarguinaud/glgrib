@@ -14,6 +14,7 @@
 #include "glGrib/Program.h"
 #include "glGrib/Landscape.h"
 #include "glGrib/Grid.h"
+#include "glGrib/Outline.h"
 #include "glGrib/Ticks.h"
 #include "glGrib/Field.h"
 #include "glGrib/Coast.h"
@@ -227,6 +228,10 @@ public:
   {
     setObjectOptions (d.grid, o);
   }
+  void setOutlineOptions (const OptionsOutline & o)
+  {
+    setObjectOptions (d.outline, o);
+  }
   void setTicksOptions (const OptionsTicks & o)
   {
     setObjectOptions (d.ticks, o);
@@ -305,6 +310,10 @@ public:
   const OptionsGrid & getGridOptions () const
   {
     return d.grid.getOptions ();
+  }
+  const OptionsOutline & getOutlineOptions () const
+  {
+    return d.outline.getOptions ();
   }
   const OptionsTicks & getTicksOptions () const
   {
@@ -429,6 +438,7 @@ private:
       Border border;
       Rivers rivers;
       Grid grid;
+      Outline outline;
       Ticks ticks;
       Departements departements;
       std::array<UserLines,10> lines;

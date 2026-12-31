@@ -347,6 +347,7 @@ void Shell::do_set (const std::vector<std::string> & args, Render * gwindow)
   add ("--grid"                 , [&opts,&scene] () { scene.setGridOptions           (opts.grid               ); });
   add ("--grid.color"           , [&opts,&scene] () { scene.setGridColorOptions      (opts.grid.color         ); });
   add ("--grid.scale"           , [&opts,&scene] () { scene.setGridScaleOptions      (opts.grid.scale         ); });
+  add ("--outline"              , [&opts,&scene] () { scene.setOutlineOptions        (opts.outline            ); });
   add ("--land"                 , [&opts,&scene] () { scene.setLandOptions           (opts.land               ); });
   add ("--ticks"                , [&opts,&scene] () { scene.setTicksOptions          (opts.ticks              ); });
   add ("--coast"                , [&opts,&scene] () { scene.setCoastOptions          (opts.coast              ); });

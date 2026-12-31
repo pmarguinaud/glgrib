@@ -5,6 +5,7 @@
 #include "glGrib/Options.h"
 #include "glGrib/Projection.h"
 
+#include <vector>
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 #include <string>
@@ -51,6 +52,9 @@ public:
   bool isOnVisibleSide (const glm::vec3 &) const;
   // XYZ : (n, c) such that a point p of the unit sphere is hidden by the sphere if dot (p, n) < c
   glm::vec4 getFarSidePlane () const;
+  // Closed line around the map, in the coordinates of MVP : edge of the plane projections, horizon
+  // of the sphere of radius scale; empty if the camera is inside the sphere
+  std::vector<glm::vec3> getOutline (float scale) const;
   int getXYZFromScreenCoords (float, float, glm::vec3 *) const;
   float pixelToDistAtNadir (float) const;
   float fracToDistAtNadir (float) const;
@@ -104,6 +108,10 @@ private:
   const glm::mat3 & getCoordm () const;
   void calcMVPPlane ();
   float getHalfHeight0 () const;
+  // Limits of the plane projections (radians) : latitude of the cylindrical maps, latitude in the
+  // other hemisphere of the maps around a point
+  float getClipLat () const;
+  float getClipPolar () const;
   OptionsView opts;
   int width = 1, height = 1;
   ProjectionSet ps;

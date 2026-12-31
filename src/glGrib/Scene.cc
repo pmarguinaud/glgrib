@@ -180,6 +180,14 @@ void Scene::render () const
   for (auto obj : obj_list)
     render (obj.first, *obj.second);
 
+  // On top of the map; it is not clipped by the projection, one pass is enough
+  if (d.outline.isReady () && d.outline.visible ())
+    {
+      d.outline.render (d.view, nolight);
+      if (glDebugOn ())
+        glCheck ("Outline");
+    }
+
   render (&d.image);
 
   auto renderColorbar = [this] (const Colorbar & c)
@@ -713,6 +721,7 @@ void Scene::setup (const Options & o)
 
   setLandscapeOptions (d.opts.landscape);
   setGridOptions (d.opts.grid);
+  setOutlineOptions (d.opts.outline);
   setTicksOptions (d.opts.ticks);
   setLandOptions (d.opts.land);
 
@@ -876,6 +885,7 @@ void Scene::reSize ()
   for (auto & l : d.lines)
     l.reSize (d.view);
   d.grid.reSize (d.view);
+  d.outline.reSize (d.view);
   d.ticks.reSize (d.view);
   d.mapscale.reSize (d.view);
   for (auto f : fieldlist)
@@ -891,6 +901,7 @@ const Options Scene::getOptions () const
   o.view           = d.view.getOptions ();
   o.landscape      = d.landscape.getOptions ();
   o.grid           = d.grid.getOptions ();
+  o.outline        = d.outline.getOptions ();
   o.ticks          = d.ticks.getOptions ();
   o.coast          = d.coast.getOptions ();
   o.border         = d.border.getOptions ();

@@ -27,6 +27,7 @@ my %title =
   view         => 'View and projection',
   render       => 'Rendering, window and off-screen output',
   grid         => 'Grid of meridians and parallels',
+  outline      => 'Outline of the map',
   border       => 'Borders',
   coast        => 'Coasts and lakes',
   rivers       => 'Rivers',
@@ -43,7 +44,7 @@ my %title =
 );
 
 my @order = qw (field view render scene colorbar legend coast border rivers departements lines land landscape grid
-                ticks mapscale arrowkey cities geopoints shell review diff);
+                outline ticks mapscale arrowkey cities geopoints shell review diff);
 
 local $ENV{DISPLAY};
 delete $ENV{DISPLAY};

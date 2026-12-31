@@ -2505,6 +2505,27 @@ public:
   } position;
 };
 
+class OptionsOutline : public OptionsBase
+{
+public:
+  DEFINE
+  {
+    DESC (on, Draw the outline of the map : edge of the projection ; on the globe the horizon);
+    DESC (visible.on, Outline is visible);
+    DESC (color, Color of the outline);
+    DESC_R (width, 0.5, 100, Width of the outline in pixels);
+    DESC (scale, Radius of the sphere whose horizon is drawn on the globe (1 = surface));
+  }
+  struct
+  {
+    bool on = true;
+  } visible;
+  bool on = false;
+  OptionColor color = OptionColor (0, 0, 0);
+  float width = 2.0f;
+  OptionScale scale = 1.0;
+};
+
 class OptionsArrowKey : public OptionsBase
 {
 public:
@@ -3082,6 +3103,7 @@ public:
     INCLUDE_GH (lines[9],    Map layers,  Lines from a file);
     INCLUDE_G (cities,       Map layers,  Cities);
     INCLUDE_G (grid,         Map layers,  Grid of meridians and parallels);
+    INCLUDE_G (outline,      Map layers,  Outline of the map);
     INCLUDE_G (ticks,        Map layers,  Ticks and labels of longitude and latitude);
 
     INCLUDE_G (colorbar,     Decorations, Colour bar);
@@ -3143,6 +3165,7 @@ public:
   OptionsRender render;
   OptionsLandscape landscape;
   OptionsGrid grid;
+  OptionsOutline outline;
   OptionsTicks ticks;
   OptionsScene scene;
   OptionsView view;

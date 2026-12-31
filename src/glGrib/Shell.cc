@@ -99,7 +99,7 @@ const std::vector<Shell::command_t> & Shell::getCommands ()
     {"goto",       1,    1, "goto min|max|INDEX",           "Centre the view on the minimum, the maximum (norm of vectors) or a grid point of the current field",
                                                                                                                                          false, false, &Shell::do_goto,      nullptr},
     {"pick",       2,    2, "pick LAT LON",                 "Report of the observation of the current geopoints nearest to a position",  false, false, &Shell::do_pick,      &Shell::process_pick},
-    {"list",       1,    1, "list FILE",                    "Fields of a GRIB or FA file",                                               false, false, &Shell::do_list,      &Shell::process_list},
+    {"list",       1,    1, "list FILE",                    "Fields of a GRIB, FA or netCDF file",                                       false, false, &Shell::do_list,      &Shell::process_list},
     {"resolve",    1,    1, "resolve FILE",                 "Path where glgrib finds a data file",                                       false, false, &Shell::do_resolve,   &Shell::process_resolve},
   };
   return commands;
@@ -190,10 +190,12 @@ void Shell::do_list (const std::vector<std::string> & args, Render * gwindow)
     throw std::runtime_error ("cannot open " + args[1]);
 
   auto cont = Container::create (args[1]);
+  std::string none;
   try
     {
       for (auto it = cont->begin (); it != cont->end (); ++it)
         listStr.push_back (*it);
+      none = cont->noField ();
     } 
   catch (...)
     {
@@ -203,7 +205,7 @@ void Shell::do_list (const std::vector<std::string> & args, Render * gwindow)
   delete cont;
 
   if (listStr.size () == 0)
-    throw std::runtime_error ("no field in " + args[1]);
+    throw std::runtime_error (none);
 }
 
 void Shell::do_resolve (const std::vector<std::string> & args, Render * gwindow)

@@ -88,7 +88,7 @@ time, unless `--render.offscreen.metadata.off`.
 
 | Mode | Command | Chapter |
 |:--|:--|:--|
-| Review the fields of a file one by one (Page Up, Page Down) | `glgrib FILE.fa`, `--review.path FILE` | 2 |
+| Review the fields of a file one by one (Page Up, Page Down) | `glgrib FILE.fa`, `glgrib FILE.nc`, `--review.path FILE` | 2 |
 | Difference of two files, field by field | `glgrib --diff FILE1 FILE2` | 2 |
 | Interactive shell (commands typed or read from a file) | `--shell.on`, `glgrib SCRIPT` | 8 |
 | Perl or Python program | `use glGrib::shell;` / `import glGrib.shell` | 8 |

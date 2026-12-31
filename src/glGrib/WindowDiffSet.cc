@@ -85,7 +85,7 @@ WindowDiffSet::WindowDiffSet (const Options & o)
 
   setDiffOptions (opts1.field[0], opts2.field[0], 
                   getOptions ().diff.path[0] + "%" + ext, 
-                  getOptions ().diff.path[1] + "%" + cont2->diffExt (ext));
+                  getOptions ().diff.path[1] + "%" + cont2->diffExt (*cont1, ext));
 
   gwindow1 = createWindow (opts1);
   gwindow2 = gwindow1->clone ();
@@ -125,7 +125,7 @@ void WindowDiffSet::handleMasterWindow ()
 int WindowDiffSet::getNextRank () const
 {
   for (int r = rank + 1; r < static_cast<int> (cont1->size ()); r++)
-    if (cont2->diffExt (cont1->getExt (r)) != "")
+    if (cont2->diffExt (*cont1, cont1->getExt (r)) != "")
       return r;
   return -1;
 }
@@ -133,7 +133,7 @@ int WindowDiffSet::getNextRank () const
 int WindowDiffSet::getPrevRank () const
 {
   for (int r = std::min (rank, static_cast<int> (cont1->size ())) - 1; r >= 0; r--)
-    if (cont2->diffExt (cont1->getExt (r)) != "")
+    if (cont2->diffExt (*cont1, cont1->getExt (r)) != "")
       return r;
   return -1;
 }
@@ -177,7 +177,7 @@ void WindowDiffSet::updateWindows ()
   auto fopts1 = getOptions ().field[0];
   auto fopts2 = getOptions ().field[0];
   
-  setDiffOptions (fopts1, fopts2, cont1->getFile () + "%" + ext, cont2->getFile () + "%" + cont2->diffExt (ext));
+  setDiffOptions (fopts1, fopts2, cont1->getFile () + "%" + ext, cont2->getFile () + "%" + cont2->diffExt (*cont1, ext));
   
   if (gwindow1 != nullptr)
     {

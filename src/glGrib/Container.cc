@@ -429,7 +429,7 @@ std::string withoutTime (const std::string & ext)
 
 }
 
-std::string glGrib::Container::diffExt (const std::string & ext) const
+std::string glGrib::Container::diffExt (const glGrib::Container &, const std::string & ext) const
 {
   if (hasExt (ext))
     return ext;

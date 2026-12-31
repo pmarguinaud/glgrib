@@ -21,7 +21,7 @@ WindowReviewSet::WindowReviewSet (const Options & o)
   cont->buildIndex ();
 
   if (cont->size () == 0)
-    throw std::runtime_error (std::string ("No field in ") + std::string (opts.review.path));
+    throw std::runtime_error (cont->noField ());
 
   rank = 0;
 
@@ -48,16 +48,19 @@ void WindowReviewSet::updateWindows ()
   if (gwindow == nullptr)
     return;
 
+  // The flags are cleared when they are read
+  const bool next = gwindow->getNext (), prev = gwindow->getPrev ();
+
   int r = -1;
 
   // The index of a file changed on disk is built again : the walk keeps its rank
-  if (gwindow->getNext () || gwindow->getPrev ())
+  if (next || prev)
     cont = Container::create (cont->getFile (), true);
   
-  if (gwindow->getNext ())
+  if (next)
     r = getNextRank ();
   
-  if (gwindow->getPrev ())
+  if (prev)
     r = getPrevRank ();
   
   if (r < 0)

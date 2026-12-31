@@ -328,7 +328,7 @@ void Render::renderOffscreen ()
           const std::string & e = cont1->getExt (rank);
 
           // The same field in the second file, at its own step and date
-          const std::string e2 = cont2->diffExt (e);
+          const std::string e2 = cont2->diffExt (*cont1, e);
           if (e2 == "")
             continue;
 
@@ -348,7 +348,9 @@ void Render::renderOffscreen ()
           framebuffer (opts.offscreen.format, frame++);
         }  
 
-
+      if (frame == 0)
+        throw std::runtime_error (std::string ("No common field in ") + sopts.diff.path[0] 
+                                + " and " + sopts.diff.path[1]);
     }  
   else if (sopts.review.on)
     {
@@ -356,6 +358,8 @@ void Render::renderOffscreen ()
         throw std::runtime_error (std::string ("Option --review.path is required"));
       auto cont = Container::create (sopts.review.path, true);
       cont->buildIndex ();
+      if (cont->size () == 0)
+        throw std::runtime_error (cont->noField ());
       
       int frame = 0;
 

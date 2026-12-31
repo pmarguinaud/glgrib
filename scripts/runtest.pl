@@ -481,6 +481,8 @@ Running the tests : [TESTING.md](TESTING.md).
  'MISC'         , "Offscreen file names with the field name and the date            " ,  offscreen_format    => '--field[0].path share/glgrib/testdata/t1198c2.2/N.grb --field[0].scale 1.03 --landscape.on --render.offscreen.on --render.offscreen.format TEST_%N_%F_%D.png',
  'MISC'         , "A missing file with fatal.on stops glgrib (expected failure)     " ,  fatal_missing       => '--field[0].path share/glgrib/testdata/nonexist.grb --field[0].fatal.on',
  'MISC'         , "Review: one frame per field of a file                            " ,  review              => '--review.on --review.path share/glgrib/testdata/uv200.grib --field[0].scale 1.01 --landscape.on',
+ 'MISC'         , "Review of a netCDF file: one frame per variable and level        " ,  netcdfreview        => '--review.on --review.path share/glgrib/testdata/netcdf/europe.nc --view.lon 5 --view.lat 50 --view.fov 9 --coast.on --render.width 600 --render.height 400',
+ 'DIFF'         , "Difference of two netCDF files with other dates, levels in reverse order" ,  netcdfdiff          => '--diff.on --diff.path share/glgrib/testdata/netcdf/europe.nc share/glgrib/testdata/netcdf/europe_t.nc --colorbar.on --view.lon 5 --view.lat 50 --view.fov 9 --coast.on --render.width 600 --render.height 400',
  'VECTOR'       , "Reference arrow (arrowkey)                                       " ,  arrowkey            => '--field[0].type VECTOR --field[0].path share/glgrib/testdata/aro2.5/S090WIND.U.PHYS.grb share/glgrib/testdata/aro2.5/S090WIND.V.PHYS.grb --field[0].scale 1.00 --field[0].vector.arrow.color green --view.lat 46.2 --view.lon 2.0 --view.fov 5 --coast.on --arrowkey.on --arrowkey.units m/s',
 );
 
@@ -490,6 +492,8 @@ Running the tests : [TESTING.md](TESTING.md).
   debug            => { output => qr/GL_RENDERER/o },
   fatal_missing    => { fail => 1 },
   review           => { images => qr/^TEST_000[01]\.png$/o },
+  netcdfreview     => { images => qr/^TEST_000[0-7]\.png$/o },
+  netcdfdiff       => { images => qr/^TEST_000[01]\.png$/o },
   offscreen_format => { images => qr/^TEST_0000_SURFNEBUL\.TOTALE_2019:01:03_12:00:00\.png$/o },
 );
 

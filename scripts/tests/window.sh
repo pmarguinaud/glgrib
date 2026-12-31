@@ -1,7 +1,8 @@
 #!/bin/bash
 # Smoke test of the GLFW backend on an X display (Xvfb): the interactive
 # window driven by a shell script (snapshot, sleep, snapshot, close), with
-# and without arrow keys sent by xdotool, and the GLFW offscreen backend.
+# and without arrow keys sent by xdotool, the review mode (Page Up), and the
+# GLFW offscreen backend.
 # Usage: scripts/tests/window.sh DISPLAY [WORK]  (in a built source tree)
 # If no X server answers on DISPLAY, Xvfb is started there and stopped at
 # the end. Prints one line per check (ok / FAIL / skip) and exits with the
@@ -58,14 +59,15 @@ ae ()
 }
 
 # The window, driven by a script; with KEYS, xdotool sends them to the
-# window after the first snapshot, during the sleep of the script
+# window after the first snapshot, during the sleep of the script; OPTIONS
+# replace those of the field
 window ()
 {
-  local dir=$1 keys=$2
+  local dir=$1 keys=$2 options=${3:-$opts}
   mkdir -p $dir
   rm -f $dir/snapshot_*.png
   printf 'snapshot\nsleep 4\nsnapshot\nclose\n' > $dir/window.in
-  (cd $dir && timeout 120 $G/bin/glgrib-glfw $opts --shell.on --shell.script window.in > log 2>&1; echo $? > status) &
+  (cd $dir && timeout 120 $G/bin/glgrib-glfw $options --shell.on --shell.script window.in > log 2>&1; echo $? > status) &
   local pid=$!
   if [ "$keys" != "" ]
     then
@@ -81,12 +83,13 @@ window ()
   wait $pid
 }
 
+# good DIR [no] : with no, do not count the colours (a field alone has 256 at most)
 good ()
 {
-  local dir=$1
+  local dir=$1 colours=${2:-yes}
   [ "$(cat $dir/status)" == 0 ] && [ -f $dir/snapshot_0000.png ] && [ -f $dir/snapshot_0001.png ] \
     && ! grep -q "Cannot load field" $dir/log \
-    && image $dir/snapshot_0000.png
+    && { [ $colours == no ] || image $dir/snapshot_0000.png; }
 }
 
 window $W/still
@@ -98,8 +101,12 @@ if type xdotool > /dev/null 2>&1
     window $W/keys "Right Right Right"
     ok=no; good $W/keys && [ "$(ae $W/keys/snapshot_0000.png $W/keys/snapshot_0001.png)" -gt 1000 ] && ok=yes
     check "GLFW window: the arrow keys move the view" $ok $W/keys
+
+    window $W/review "Prior" "--review.on --review.path $G/share/glgrib/testdata/uv200.grib --field[0].scale 1.01 --landscape.on"
+    ok=no; good $W/review no && [ "$(ae $W/review/snapshot_0000.png $W/review/snapshot_0001.png)" -gt 1000 ] && ok=yes
+    check "GLFW window: Page Up shows the next field of a review" $ok $W/review
   else
-    echo "skip GLFW window: the arrow keys (no xdotool)"
+    echo "skip GLFW window: the arrow keys, Page Up (no xdotool)"
   fi
 
 mkdir -p $W/offscreen

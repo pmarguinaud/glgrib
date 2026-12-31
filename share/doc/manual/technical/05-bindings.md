@@ -48,16 +48,16 @@ modules `glGrib.glfw` and `glGrib::glfw` are kept, deprecated, with their former
 
 `src/glGribTk` is a Perl/Tk application on `glGrib::shell`. It reads the option tree with `json`,
 and builds one widget per option type (`Tk/glGrib*.pm`: colours, palette and colour pickers backed
-by `glGrib.db`, field references that list the content of GRIB and FA files, angles, dates, lists,
+by `glGrib.db`, field references that list the content of GRIB, FA and netCDF files, angles, dates, lists,
 enumerations). "Apply" sends the changed options with `set`; "Reload" reads them back with `json`.
 
 ## Review and difference windows
 
-- **Review** (`glgrib file.fa`, `--review.path`): `WindowReviewSet` walks the fields of the file by
+- **Review** (`glgrib file.fa`, `glgrib file.nc`, `--review.path`): `WindowReviewSet` walks the fields of the file by
   position, Page Up and Page Down moving through them; off screen, one image per field.
 - **Difference** (`glgrib --diff a b`): `WindowDiffSet` opens two windows of half the screen,
   `a − b` with `cold_hot` and `b`, with synchronised views, and steps through the fields of both
-  files; off screen, one difference image per field.
+  files (`Container::diffExt` pairs them); off screen, one difference image per field.
 
 ## See also
 

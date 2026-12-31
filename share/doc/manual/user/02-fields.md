@@ -240,7 +240,13 @@ frames per slot; Page Up and Page Down move the slot of the selected field in a 
 every type (the components of vector types are subtracted). The colour range is made symmetric
 around 0 and the title says "NAME (difference)". `glgrib --diff FILE1 FILE2` (or
 `--diff.path FILE1 FILE2`) walks two files message by message and shows the differences, with
-the `cold_hot` palette.
+the `cold_hot` palette. The fields which the second file does not have are skipped:
+
+- GRIB: the message with the same keys, else the first one which differs only by its date and step;
+- netCDF: the same variable and level, whatever their order (hPa and Pa are converted). If the files have
+  dates in common, the fields of the same date are compared; otherwise, those of the same position in
+  time, so that two forecasts can be compared. A netCDF file cannot be paired with a GRIB file in this
+  mode; give the two fields to `--field[N].path` with `--field[N].diff.on`.
 
 ## Missing values
 
@@ -333,8 +339,10 @@ With `geometry.height.on`, the figures stay at the height of the sphere, drawn i
 
 ## Review mode
 
-`glgrib FILE.fa` (or `--review.path FILE`) shows the fields of a file one at a time, with the
-preferences of `glGrib.db` (chapter 9): Page Up and Page Down move to the next and previous field.
+`glgrib FILE.fa`, `glgrib FILE.nc` (or `--review.path FILE`, for GRIB files too) shows the fields of a
+file one at a time, with the preferences of `glGrib.db` (chapter 9): Page Up and Page Down move to the
+next and previous field. For netCDF, the fields are all the levels and times of all the variables on a
+regular lat/lon grid.
 
 ## Value under the cursor
 

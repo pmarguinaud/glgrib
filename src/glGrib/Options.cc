@@ -762,6 +762,7 @@ bool Options::parse (int argc, const char * argv[], const std::set<std::string> 
             opts.shell.script = std::string (argv[1]);
             break;
           case grok_t::LFI:
+          case grok_t::NETCDF:
             opts.review.on = true;
             opts.review.path = std::string (argv[1]);
             opts.scene.title.on = true;
@@ -770,7 +771,6 @@ bool Options::parse (int argc, const char * argv[], const std::set<std::string> 
           case grok_t::LFI_EXT:
           case grok_t::GRIB:
           case grok_t::GRIB_EXT:
-          case grok_t::NETCDF:
           case grok_t::NETCDF_EXT:
             opts.field[0].path.push_back (std::string (argv[1]));
             simple = true;

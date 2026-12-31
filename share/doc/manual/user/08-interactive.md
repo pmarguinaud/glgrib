@@ -40,7 +40,7 @@ images (`snapshot`), open or close windows, and query the data:
 | `window [ID]`, `clone`, `close`, `clear` | list, select, copy, close, empty windows |
 | `goto min\|max\|INDEX` | centre the view on the minimum, maximum or a grid point of the current field |
 | `pick LAT LON` | report of the observation nearest to a position |
-| `list FILE` | fields of a GRIB or FA file |
+| `list FILE` | fields of a GRIB, FA or netCDF file |
 | `resolve FILE` | the path where glgrib finds a data file |
 
 The prompt completes commands and option names and keeps a history in `~/.glGribHistory`. A

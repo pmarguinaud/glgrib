@@ -444,6 +444,11 @@ public:
     return iterator (); 
   }
   void buildIndex () override;
+  std::string diffExt (const Container &, const std::string &) const override;
+  std::string noField () const override
+  {
+    return "No field in " + getFile () + available ();
+  }
 private:
   class _iteratorNetCDF : public _iterator
   {
@@ -479,6 +484,7 @@ private:
   bool match (const entry_t &, const std::string &, const std::string &) const;
   std::string describe (const var_t &) const;
   std::string available (const std::string & = "") const;
+  int findDim (const var_t &, const dim_t &) const;
   HandlePtr read (const entry_t &);
 
   std::vector<dim_t> dims;
@@ -767,6 +773,97 @@ bool containerNetCDF::match (const entry_t & e, const std::string & key, const s
       return e.pos[i] + 1 == position ();
     }
   return false;
+}
+
+// Position in the dimensions of the variable v of the one which plays the part of d, a dimension
+// of another file; -1 if there is none
+int containerNetCDF::findDim (const var_t & v, const dim_t & d) const
+{
+  for (size_t i = 0; i < v.dims.size (); i++)
+    {
+      const dim_t & e = dims[v.dims[i]];
+      if ((e.role == d.role) && ((d.role != role_t::OTHER) || (e.name == d.name)))
+        return i;
+    }
+  return -1;
+}
+
+// Same variable, same level and same positions in the other dimensions. The times are those of the
+// same date when the two files have dates in common, otherwise those of the same position : two
+// forecasts can be compared
+std::string containerNetCDF::diffExt (const Container & _other, const std::string & ext) const
+{
+  const containerNetCDF * other = dynamic_cast<const containerNetCDF *> (&_other);
+  if (other == nullptr)
+    return "";
+
+  auto it = std::find_if (other->index.begin (), other->index.end (), [&ext] (const entry_t & e) { return e.ext == ext; });
+  if (it == other->index.end ())
+    return "";
+  const entry_t & e1 = *it;
+  const var_t & v1 = other->vars[e1.var];
+
+  auto same = [&] (const entry_t & e2)
+  {
+    const var_t & v2 = vars[e2.var];
+    if (v1.name != v2.name)
+      return false;
+    // A dimension which the other file does not have must have a single value
+    for (int d : v2.dims)
+      if ((dims[d].size > 1) && (other->findDim (v1, dims[d]) < 0))
+        return false;
+    for (size_t i = 0; i < v1.dims.size (); i++)
+      {
+        const dim_t & d1 = other->dims[v1.dims[i]];
+        if ((d1.role == role_t::LAT) || (d1.role == role_t::LON))
+          continue;
+        const int k = findDim (v2, d1);
+        if (k < 0)
+          {
+            if (d1.size > 1)
+              return false;
+            continue;
+          }
+        const dim_t & d2 = dims[v2.dims[k]];
+        const size_t p1 = e1.pos[i], p2 = e2.pos[k];
+        if ((d1.role == role_t::LEVEL) && (! d1.values.empty ()) && (! d2.values.empty ()))
+          {
+            double x1 = d1.values[p1], x2 = d2.values[p2];
+            const double f1 = pressureFactor (d1.units), f2 = pressureFactor (d2.units);
+            if ((f1 > 0.0) && (f2 > 0.0))
+              {
+                x1 *= f1;
+                x2 *= f2;
+              }
+            else if (d1.units != d2.units)
+              {
+                return false;
+              }
+            if (std::abs (x1 - x2) > 1e-6 * std::max (std::abs (x1), std::abs (x2)))
+              return false;
+            continue;
+          }
+        if (d1.role == role_t::TIME)
+          {
+            const bool common = std::find_first_of (d1.dates.begin (), d1.dates.end (), 
+                                                    d2.dates.begin (), d2.dates.end ()) != d1.dates.end ();
+            if (common)
+              {
+                if (d1.dates[p1] != d2.dates[p2])
+                  return false;
+                continue;
+              }
+          }
+        if (p1 != p2)
+          return false;
+      }
+    return true;
+  };
+
+  for (const auto & e2 : index)
+    if (same (e2))
+      return e2.ext;
+  return "";
 }
 
 // The slice of a selector; it must be the only one

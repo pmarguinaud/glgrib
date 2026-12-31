@@ -23,7 +23,7 @@ fields and observations) on a 3D globe or plane maps.
 
 1. `Options::parse` fills the tree of options from the command line (technical, chapter 2). A
    single file argument is recognised by `Grok`: a field opens it with a colour bar, a grid and
-   coastlines; an FA file starts the review mode; any other file is run as a shell script.
+   coastlines; an FA or a netCDF file starts the review mode; any other file is run as a shell script.
 2. `glStart` chooses and loads the backend plugin (`--render.backend auto`: GLFW for windows, EGL
    off screen or without a display) and creates the OpenGL context, checking its version.
 3. `WindowSet::create` returns a `WindowSet`, or for interactive windows a `WindowDiffSet`

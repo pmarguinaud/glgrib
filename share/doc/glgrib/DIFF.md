@@ -17,3 +17,12 @@
     --view.lat 46.7 --view.fov 5 --field[0].palette-{ --name cold_hot 
     --min -10 --max +10 }- 
 ```
+## Difference of two netCDF files with other dates, levels in reverse order -- netcdfdiff
+![](samples/netcdfdiff/TEST_0000.png)
+
+```
+    --diff.on --diff.path share/glgrib/testdata/netcdf/europe.nc 
+    share/glgrib/testdata/netcdf/europe_t.nc --colorbar.on --view.lon 5 
+    --view.lat 50 --view.fov 9 --coast.on --render.width 600 
+    --render.height 400 
+```

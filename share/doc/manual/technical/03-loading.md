@@ -38,6 +38,9 @@ precision of GRIB 2 (10⁻⁶ degree). What GRIB cannot hold (name of an unknown
 levels which are not pressures, no date) goes with the handle (`Handle::extra_t`), and `Loader::load`
 puts it in `FieldMetadata`.
 
+`Container::diffExt` gives the field of a file to compare with a field of another one (diff mode); netCDF
+files have their own version, on the levels and dates, since the selectors only hold positions in time.
+
 Containers walk their entries by position: the review and diff modes use this to go through a file,
 and stop at its end. Each entry is named by a selector unique in the file (the keys of the index,
 with `,rank=N` added when two messages would share them). LFI errors come back as codes

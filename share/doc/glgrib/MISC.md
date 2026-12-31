@@ -197,3 +197,11 @@
     --review.on --review.path share/glgrib/testdata/uv200.grib 
     --field[0].scale 1.01 --landscape.on 
 ```
+## Review of a netCDF file: one frame per variable and level -- netcdfreview
+![](samples/netcdfreview/TEST_0000.png)
+
+```
+    --review.on --review.path share/glgrib/testdata/netcdf/europe.nc 
+    --view.lon 5 --view.lat 50 --view.fov 9 --coast.on --render.width 600 
+    --render.height 400 
+```

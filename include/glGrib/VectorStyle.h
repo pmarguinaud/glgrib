@@ -1,5 +1,6 @@
 #pragma once
 
+#include "glGrib/OpenGL.h"
 #include "glGrib/Options.h"
 #include "glGrib/Program.h"
 #include "glGrib/View.h"
@@ -11,15 +12,12 @@
 namespace glGrib
 {
 
-// Uniforms of the barbs ; length of the shaft : distance on the sphere ; max : largest speed.
-// Returns the number of vertices (GL_LINES)
-int setBarbs (Program *, const OptionsVector &, float length, float max);
-
-// Space left between the grid point and the shaft for the marker of the origin
-void setOrigin (Program *, const OptionsVector &, const View &);
-
-// Markers at the origin of n arrows or barbs (vertex array bound, after the arrows)
-void renderOrigin (Program *, const OptionsVector &, const View &, int n);
+// Arrows or barbs of n winds, with their circles of calm and the markers of their origins. The vertex
+// array (one instance per wind) is bound, and the program has the view, the values and the colours.
+// elements : triangles of the filled arrows (lists 0 and 1 : kinds 1 and 2); length : length of an arrow of the reference speed, or of the shaft of
+// the barbs (distance on the sphere); max : largest speed
+void renderWinds (Program *, const OptionsVector &, const View &, const OpenGLElements & elements,
+                  bool barbs, float length, float max, int n);
 
 // Values which give the colours of the arrows, as the shader unpacks them : in ]0, 1], or 0 when
 // missing ; min and max : range of the values

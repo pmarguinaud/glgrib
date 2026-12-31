@@ -136,6 +136,13 @@ grid (`uvRelativeToGrid`) are turned to north and east.
   `vector.color.palette`; the colour bar shows this palette when `vector.norm.off`.
 - `vector.barb.dash` draws dashed barbs, to tell a second wind from the first one: `off_level`
   dashes the whole shaft (another level), `off_time` the shaft up to the barbs (another time).
+- `vector.arrow.width` and `vector.barb.width` give the width of the lines in pixels (0, the
+  default: thin lines); the reference arrow has the same width. `vector.barb.pennant.fill.on`
+  fills the pennants.
+- `vector.arrow.position center` puts the middle of the arrows at the grid points, instead of
+  their tail.
+- `vector.arrow.calm.on` draws a circle of `vector.arrow.calm.size` pixels instead of the arrow
+  when the speed is under `vector.arrow.calm.level` (0.5; in the units of the field).
 - `vector.origin.marker` puts a `circle` or a `dot` at the grid point, `vector.origin.size` pixels
   in radius.
 

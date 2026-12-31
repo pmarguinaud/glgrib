@@ -31,8 +31,11 @@ any speed: pennants per `barb.pennant.step`, full barbs per `barb.step`, a half 
 rounded to half a step, a circle below `barb.circle.level`; the shaft is shorter than the distance
 between barbs, so that barbs do not touch. Dashes (`barb.dash`) are cut in the fragment shader from
 the position along the shaft. The markers of the origin are drawn by a second instanced call with
-the same buffers. The values of the colours (`vector.color.path`) are one more attribute of each
-arrow; arrows without a value are left out. `VectorStyle` holds what the wind fields and the
+the same buffers, like the circles of calm of the arrows. Lines with a width (`arrow.width`,
+`barb.width`) are drawn as triangles: the vertex shader computes the two ends of each segment and
+widens it on the screen, and the fragment shader rounds its ends, which joins the segments
+(`thickline.h`, `thicklinefrag.h`). The values of the colours (`vector.color.path`) are one more
+attribute of each arrow; arrows without a value are left out. `VectorStyle` holds what the wind fields and the
 observed winds (`GeoWinds`) share.
 
 ## Stream lines (`FieldStream`)

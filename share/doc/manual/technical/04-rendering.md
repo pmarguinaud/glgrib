@@ -45,7 +45,7 @@ The headers shared by the programs give one definition of each formula, and seve
 compiled as C++ (`formulas.h`, `grids.h`, `projection.h`, the Gaussian row search), so the CPU uses
 the same text: `projection.h` (projections and clipping), `schmidt.h`, `geometry/*.h` (positions of
 grid points computed on the GPU), `unpack.h`, `palette.h`, `enlight.h` (palette and light),
-`linevertex.h` (wide lines and dashes), `scale.h`, `mpiview.h`.
+`linevertex.h` (wide lines and dashes), `thickline.h` (wide segments: arrows, barbs), `scale.h`, `mpiview.h`.
 
 ## A vertex, a fragment
 

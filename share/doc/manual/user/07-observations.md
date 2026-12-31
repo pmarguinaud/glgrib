@@ -104,6 +104,8 @@ when zooming). A variable with a second dimension (channels of a radiance) needs
 - `wind.vector.barb.dash` and `wind.vector.origin.marker` give dashed barbs and a circle or a dot
   at the observation, as for the wind fields (chapter 2). To compare two times or two levels,
   draw two sets of observations, the second one dashed.
+- The widths, the filled pennants, the centred arrows and the circles of calm of the wind fields
+  (chapter 2) are also options of `wind.vector`.
 - `height.on` draws the observations at their height: the vertical coordinate (a pressure
   becomes a height of the standard atmosphere), or `height.var`, exaggerated `height.scale` times.
 - `track.on` joins the observations of each `track.by` (a station, a flight) in the order of

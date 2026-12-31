@@ -1621,54 +1621,15 @@ void GeoWinds::render (const View & view, const OptionsLight & light) const
       program->set ("palmax", palette.getMax ());
       palette.set (program);
     }
-  setOrigin (program, vec, view);
 
   // Length on the sphere of wind.length pixels at the centre of the view
   const float vscale = view.pixelToDistAtNadir (opts.wind.length);
 
-  int numPoints = 0;
-  GLenum mode = GL_LINE_STRIP;
-
-  if (vec.barb.on)
-    {
-      program->set ("color0", lpalette ? OptionColor (0, 0, 0, 0) : vec.barb.color);
-      numPoints = setBarbs (program, vec, vscale, nmax);
-      mode = GL_LINES;
-    }
-  else
-    {
-      const auto & arrow = vec.arrow;
-      program->set ("color0", lpalette ? OptionColor (0, 0, 0, 0) : arrow.color);
-      program->set ("vscale", vscale);
-      program->set ("arrow_fixed", arrow.fixed.on);
-      program->set ("arrow_min", arrow.min);
-      program->set ("arrow_ref", arrow.ref > 0.0f ? arrow.ref : nmax);
-      program->set ("head", arrow.head_size);
-      program->set ("head_min", view.pixelToDistAtNadir (arrow.head_min));
-      // Arrow shapes of FieldVector : points, and triangles when filled (list of elements)
-      static const std::vector<std::pair<int,int>> arrows =
-      {
-        {5, -1},
-        {8,  0},
-        {8,  1},
-      };
-      int kind = std::min (int (arrows.size () - 1), std::max (arrow.kind, 0));
-      program->set ("arrow_kind", kind);
-      numPoints = arrows[kind].first;
-      if (arrow.fill.on && (arrows[kind].second >= 0))
-        {
-          VAID.bind ();
-          elements.drawInstanced (GL_TRIANGLES, nkept, arrows[kind].second);
-          renderOrigin (program, vec, view, nkept);
-          VAID.unbind ();
-          view.delMVP (program);
-          return;
-        }
-    }
+  const bool barbs = vec.barb.on;
+  program->set ("color0", lpalette ? OptionColor (0, 0, 0, 0) : barbs ? vec.barb.color : vec.arrow.color);
 
   VAID.bind ();
-  glDrawArraysInstanced (mode, 0, numPoints, nkept);
-  renderOrigin (program, vec, view, nkept);
+  renderWinds (program, vec, view, elements, barbs, vscale, nmax, nkept);
   VAID.unbind ();
 
   view.delMVP (program);

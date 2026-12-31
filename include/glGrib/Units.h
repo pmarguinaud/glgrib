@@ -8,6 +8,9 @@
 namespace glGrib
 {
 
+// The same units under two names (m2 s-2, m**2 s**-2)
+bool sameUnits (const std::string &, const std::string &);
+
 // Conversion of the values of a field from the units of the file : v * scale + offset
 class UnitConversion
 {

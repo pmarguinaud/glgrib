@@ -2,19 +2,23 @@
 
 Every field reaches glgrib as an ecCodes handle, whatever the file: an FA article holds a GRIB
 message after a header of 3 words, which the LFI library extracts and gives to
-`codes_handle_new_from_message_copy`. Above that point the code does not depend on the format.
+`codes_handle_new_from_message_copy`. A slice of a netCDF
+variable is turned into a GRIB 2 message in memory. Above that point the code does not depend on the
+format.
 
 ## Field references
 
 A reference is an `OptionFieldRef`, `FILE%SELECTOR` (`%` is split only where it makes sense, and
-`Grok` recognises the file: the LFI variants, else `GRIB` in the first bytes, after a header if
-there is one):
+`Grok` recognises the file: the LFI variants, netCDF by its first bytes (`CDF` or HDF5), else `GRIB`
+in the first bytes, after a header if there is one):
 
 - GRIB: a comma-separated list of `key=value`; each value is compared with the key in its
   native type (integer, real, string; a quoted value is a string), and the whole value must
   match; the pseudo-key `rank=N` takes the N-th message (from 1);
 - FA: the name of the article (`CLNOMA`);
-- no selector: the first message.
+- netCDF: the name of the variable and `key=value` for the other dimensions; the slice must be the only one
+  that matches;
+- no selector: the first message (netCDF: the only field).
 
 ## Containers (`Container.cc`)
 
@@ -24,6 +28,15 @@ there is one):
 |:--|:--|:--|
 | `containerPlain` | GRIB 1 and 2 | one pass builds an index: the offset of each message and the values of a few keys (`discipline`, `parameterCategory`, `parameterNumber`, `level`, `indicatorOfParameter`, `indicatorOfTypeOfLevel`, `table2Version`, `typeOfLevel`, `stepRange`, `number`, `dataDate`, `dataTime`); a selector is evaluated on the indexed keys, else on the messages read at their offset |
 | `containerFA` | LFI files: plain, multi-file, network (HTTP/FTP through curl) | the list of article names; an article is read with `lfinfo` and `lfilec` |
+
+| `containerNetCDF` (`ContainerNetCDF.cc`) | netCDF, regular lat/lon grids | the header is read once: role of each dimension (latitude, longitude, level, time, other), then one entry per slice |
+
+`containerNetCDF` checks that the coordinates are regular (1% of the step), puts the values from north to
+south and from west to east, and encodes them as 32-bit IEEE floats (`grid_ieee`), so that they are not
+rounded; the missing value is chosen above the range. The corners of the grid are rounded to the
+precision of GRIB 2 (10⁻⁶ degree). What GRIB cannot hold (name of an unknown variable, its units,
+levels which are not pressures, no date) goes with the handle (`Handle::extra_t`), and `Loader::load`
+puts it in `FieldMetadata`.
 
 Containers walk their entries by position: the review and diff modes use this to go through a file,
 and stop at its end. Each entry is named by a selector unique in the file (the keys of the index,

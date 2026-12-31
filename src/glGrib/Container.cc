@@ -1,5 +1,7 @@
 #include "glGrib/Container.h"
 #include "glGrib/Buffer.h"
+#include "glGrib/ContainerNetCDF.h"
+#include "glGrib/Grok.h"
 #include <eccodes.h>
 #include <algorithm>
 #include <stdexcept>
@@ -34,7 +36,7 @@ public:
   {
     close ();
   }
-  codes_handle * getHandleByExt (const std::string &) override;
+  glGrib::HandlePtr getHandleByExt (const std::string &) override;
   size_t size () const override
   {
     return index.size ();
@@ -183,7 +185,7 @@ public:
   {
     close ();
   }
-  codes_handle * getHandleByExt (const std::string &) override;
+  glGrib::HandlePtr getHandleByExt (const std::string &) override;
   size_t size () const override
   {
     return names.size ();
@@ -281,6 +283,39 @@ container_cache_t contCache;
 std::vector<glGrib::Container *> contRetired;
 }
 
+namespace
+{
+
+enum class kind_t
+{
+  MISSING, PLAIN, FA, NETCDF
+};
+
+kind_t findKind (const std::string & file)
+{
+  switch (lfi_grok (file.c_str (), file.length ()))
+    {
+      case LFI_NONE:
+        return kind_t::MISSING;
+      case LFI_NETW:
+      case LFI_PURE:
+      case LFI_ALTM:
+        return kind_t::FA;
+      default:
+        break;
+    }
+  return glGrib::isNetCDF (file) ? kind_t::NETCDF : kind_t::PLAIN;
+}
+
+kind_t getKind (const glGrib::Container * cont)
+{
+  if (dynamic_cast<const containerFA *> (cont) != nullptr)
+    return kind_t::FA;
+  return dynamic_cast<const containerPlain *> (cont) != nullptr ? kind_t::PLAIN : kind_t::NETCDF;
+}
+
+}
+
 glGrib::FileStamp::FileStamp (const std::string & file)
 {
   struct stat st;
@@ -323,9 +358,9 @@ glGrib::Container * glGrib::Container::create (const std::string & file, bool ke
       const FileStamp stamp (file);
       if (stamp != cont->stamp)
         {
-          lfi_grok_t type = lfi_grok (file.c_str (), file.length ());
-          const bool fa = (type == LFI_NETW) || (type == LFI_PURE) || (type == LFI_ALTM);
-          if (fa == (dynamic_cast<containerFA *> (cont) != nullptr))
+          // A GRIB file removed keeps its container, which reports the error
+          const kind_t kind = findKind (file);
+          if ((kind == kind_t::MISSING ? kind_t::PLAIN : kind) == getKind (cont))
             {
               cont->stamp = stamp;
               cont->reset ();
@@ -341,20 +376,20 @@ glGrib::Container * glGrib::Container::create (const std::string & file, bool ke
 
   if (cont == nullptr)
     {
-      lfi_grok_t type = lfi_grok (file.c_str (), file.length ());
-      switch (type)
+      switch (findKind (file))
         {
-          case LFI_NONE:
+          case kind_t::MISSING:
             throw std::runtime_error (std::string ("Could not open ") + 
                                       file + std::string (" for reading"));
             break;
-          case LFI_UNKN:
+          case kind_t::PLAIN:
             cont = new containerPlain (file);
             break;
-          case LFI_NETW:
-          case LFI_PURE:
-          case LFI_ALTM:
+          case kind_t::FA:
             cont = new containerFA (file);
+            break;
+          case kind_t::NETCDF:
+            cont = createContainerNetCDF (file);
             break;
         }
       if (keep)
@@ -793,7 +828,7 @@ codes_handle * containerPlain::searchHandleByExt (const std::string & ext)
   return h;
 }
 
-codes_handle * containerPlain::getHandleByExt (const std::string & ext)
+glGrib::HandlePtr containerPlain::getHandleByExt (const std::string & ext)
 {
   codes_handle * h = nullptr;
 
@@ -812,7 +847,7 @@ codes_handle * containerPlain::getHandleByExt (const std::string & ext)
   if (h == nullptr)
     throw std::runtime_error (std::string ("No match for ") + ext + std::string (" in file ") + getFile ());
  
-  return h;
+  return std::make_shared<glGrib::Handle> (h);
 }
 
 void containerFA::open () 
@@ -890,7 +925,7 @@ void containerFA::buildIndex ()
   this->close ();
 }
 
-codes_handle * containerFA::getHandleByExt (const std::string & ext)
+glGrib::HandlePtr containerFA::getHandleByExt (const std::string & ext)
 {
   codes_handle * h = nullptr;
 
@@ -932,5 +967,5 @@ codes_handle * containerFA::getHandleByExt (const std::string & ext)
     throw std::runtime_error (std::string ("Article ") + ext + std::string (" of file ") + getFile () +
                               std::string (" does not contain a GRIB message"));
  
-  return h;
+  return std::make_shared<glGrib::Handle> (h);
 }

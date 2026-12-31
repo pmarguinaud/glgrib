@@ -358,3 +358,20 @@
     --coast.lines.color gray --render.width 1200 --view.projection LATLON 
     --view.lon 15 --view.lat 45 --view.fov 8 
 ```
+## netCDF file : temperature in degrees C and geopotential, 700 hPa -- netcdfcontour
+![](samples/netcdfcontour/TEST_0000.png)
+
+```
+    --field[0]-{ --path share/glgrib/testdata/netcdf/europe.nc%t,level=700 
+    --units.name degC --user_pref.off --palette.name cold_hot }- 
+    --field[1]-{ --path 
+    share/glgrib/testdata/netcdf/europe.nc%shortName=z,level=700,time=1 
+    --type CONTOUR --user_pref.off --scale 1.001 --units.name dam 
+    --palette.colors black --contour.levels 264 270 276 282 288 294 300 
+    306 312 318 --contour.labels.on --contour.labels.format %.0f 
+    --contour.labels.font.color.foreground black 
+    --contour.labels.font.color.background white }- --colorbar.on 
+    --landscape.on --landscape.path  --landscape.color white 
+    --landscape.scale 0.99 --coast.on --coast.lines.color gray --view.lon 
+    5 --view.lat 50 --view.fov 9 --render.width 1200 
+```

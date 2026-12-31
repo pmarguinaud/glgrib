@@ -42,6 +42,17 @@ void splitFieldRef (const std::string & f, std::string * file, std::string * ext
   *file = f.substr (0, k); 
 }
 
+bool isNetCDF (const std::string & file)
+{
+  std::ifstream fh (file, std::ios::in | std::ios::binary);
+  char head[8] = "";
+  fh.read (head, sizeof (head));
+  if (fh.gcount () < 8)
+    return false;
+  return ((strncmp (head, "CDF", 3) == 0) && ((head[3] == 1) || (head[3] == 2) || (head[3] == 5)))
+      || (memcmp (head, "\211HDF\r\n\032\n", 8) == 0);
+}
+
 grok_t Grok (const std::string & f)
 {
   std::string file, ext;
@@ -62,6 +73,9 @@ grok_t Grok (const std::string & f)
       default:
         return ext.length () > 0 ? grok_t::LFI_EXT : grok_t::LFI;
     }
+
+  if (isNetCDF (file))
+    return ext.length () > 0 ? grok_t::NETCDF_EXT : grok_t::NETCDF;
 
   // GRIB, possibly after a header (WMO bulletin, ...), as ecCodes reads it :
   // look for GRIB followed by an edition number in the first kilobytes

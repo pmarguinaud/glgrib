@@ -770,6 +770,8 @@ bool Options::parse (int argc, const char * argv[], const std::set<std::string> 
           case grok_t::LFI_EXT:
           case grok_t::GRIB:
           case grok_t::GRIB_EXT:
+          case grok_t::NETCDF:
+          case grok_t::NETCDF_EXT:
             opts.field[0].path.push_back (std::string (argv[1]));
             simple = true;
             break;

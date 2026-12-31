@@ -41,7 +41,7 @@ HandlePtr Loader::handleFromFile (const std::string & f)
 
   cache.remove_if ([&file, &stamp] (const entry_t & e) { return (e.path == file) && (e.stamp != stamp); });
 
-  codes_handle * h = nullptr;
+  HandlePtr ghp;
 
   // The container of the review and diff modes is shared : its index gives the
   // offset of their messages
@@ -49,7 +49,7 @@ HandlePtr Loader::handleFromFile (const std::string & f)
 
   try
     {
-      h = cont->getHandleByExt (ext);
+      ghp = cont->getHandleByExt (ext);
     }
   catch (...)
     {
@@ -58,8 +58,6 @@ HandlePtr Loader::handleFromFile (const std::string & f)
     }
 
   Container::remove (cont);
-
-  HandlePtr ghp = std::make_shared<Handle>(h);
 
   if (this->size > 0)
     {
@@ -79,6 +77,9 @@ HandlePtr Loader::handleFromFile (const std::string & f)
 
 namespace
 {
+
+// Date of the fields which have none
+const OptionDate nodate (255, 255, 255, 255, 255, 255);
 
 std::string slotString (float fslot)
 {
@@ -233,7 +234,7 @@ void Loader::loadFile (BufferPtr<float> * ptr, const Request & req, const Option
     
       *meta = meta1;
     
-      if (! diff)
+      if ((! diff) && (! (meta1.term == nodate)) && (! (meta2.term == nodate)))
         meta->term = OptionDate::interpolate (meta1.term, meta2.term, a);
 
       meta->valmin = valmin;
@@ -453,6 +454,18 @@ void Loader::load (BufferPtr<float> * ptr, const OptionFieldRef & file,
 
   if (! getDate ("validityDate", "validityTime", &meta->term))
     meta->term = meta->base;
+
+  // Fields which do not come from GRIB
+  const auto & extra = ghp->getExtra ();
+  if (extra.on)
+    {
+      meta->shortName = extra.name;
+      meta->units = meta->fileUnits = extra.units;
+      meta->typeOfLevel = extra.typeOfLevel;
+      meta->level = extra.level;
+      if (! extra.date)
+        meta->base = meta->term = nodate;
+    }
 
 }
 

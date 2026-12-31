@@ -15,6 +15,7 @@
 
 #include "glGrib/Resolve.h"
 #include "glGrib/SQLite.h"
+#include "glGrib/Styles.h"
 
 #include <iostream>
 #include <fstream>
@@ -56,37 +57,21 @@ bool hasParamIdTable (glGrib::SQLite & db)
 
 }
 
-void glGrib::Field::getUserPref (glGrib::OptionsField * opts, glGrib::Loader * ld, int slot)
+namespace
 {
-  // Colours or values given (a colour table of the user) : the preference is not applied, it
-  // would mix its name and range with them
-  if ((opts->seen.count ("--palette.colors") > 0) || (opts->seen.count ("--palette.values") > 0))
-    return;
 
-  glGrib::OptionsField opts_sql = *opts;
-  glGrib::OptionsField opts_ref;
+// Options of the palette saved for a parameter in a database, in the units of the file
+
+bool findPref (const std::string & file, const glGrib::FieldMetadata & meta, std::string * options)
+{
+  glGrib::SQLite db (file);
   
-  glGrib::FieldMetadata meta;
-
-  // Vector fields have two files per slot : read u
-  std::string type = opts->type;
-  std::transform (type.begin (), type.end (), type.begin (), ::toupper);
-  const int mult = ((type == "VECTOR") || (type == "STREAM") || (type == "PARTICLE")) ? 2 : 1;
-
-  ld->load (nullptr, glGrib::Loader::Request (opts_sql.path, slot).setComponent (0, mult), opts->geometry, &meta);
-
-  const glGrib::UnitConversion units (opts->units, meta, opts->diff.on);
-
-  glGrib::SQLite db (glGrib::Resolve ("glGrib.db"));
-  
-  std::string options;
-
   if (meta.CLNOMA != "")
     {
       glGrib::SQLite::stmt st = db.prepare ("SELECT options FROM CLNOMA2OPTIONS WHERE CLNOMA = ?;");
       st.bindall (&meta.CLNOMA);
-      if (st.fetchRow (&options))
-        goto found;
+      if (st.fetchRow (options))
+        return true;
     }
 
   if ((meta.discipline != 255) && (meta.parameterCategory != 255) && (meta.parameterNumber != 255))
@@ -94,8 +79,8 @@ void glGrib::Field::getUserPref (glGrib::OptionsField * opts, glGrib::Loader * l
       glGrib::SQLite::stmt st = db.prepare ("SELECT options FROM GRIB2OPTIONS WHERE discipline = ? "
 		                           "AND parameterCategory = ? AND parameterNumber = ?;");
       st.bindall (&meta.discipline, &meta.parameterCategory, &meta.parameterNumber);
-      if (st.fetchRow (&options))
-        goto found;
+      if (st.fetchRow (options))
+        return true;
     }
 
   // paramId of ecCodes (GRIB1 and GRIB2); a user database made by an older glgrib may not
@@ -104,39 +89,231 @@ void glGrib::Field::getUserPref (glGrib::OptionsField * opts, glGrib::Loader * l
     {
       glGrib::SQLite::stmt st = db.prepare ("SELECT options FROM PARAMID2OPTIONS WHERE paramId = ?;");
       st.bindall (&meta.paramId);
-      if (st.fetchRow (&options))
-        goto found;
+      if (st.fetchRow (options))
+        return true;
     }
 
-  return;
+  return false;
+}
 
-found:
-  // Only the palette is applied (decision X1) : the other options of old entries are ignored
-  opts_sql.parseUnseen (options.c_str ());
+// Values of the options read from a string, from their units (from) to those of the field (to)
 
-  // The values of the preferences are in the units of the file
-  if (! units.identity ())
+class Converter
+{
+public:
+  Converter (const std::string & _options, const std::set<std::string> & _seen,
+             const glGrib::UnitConversion & _from, const glGrib::UnitConversion & _to)
+    : options (" " + _options + " "), seen (_seen), from (_from), to (_to) {}
+  bool read (const std::string & name) const
+  {
+    return (options.find (" " + name + " ") != std::string::npos) && (seen.count (name) == 0);
+  }
+  void value (const std::string & name, float * v) const
+  {
+    if (read (name))
+      *v = apply (*v);
+  }
+  void values (const std::string & name, std::vector<float> * list) const
+  {
+    if (read (name))
+      for (auto & v : *list)
+        v = apply (v);
+  }
+  void interval (const std::string & name, float * v) const
+  {
+    if (read (name))
+      *v = static_cast<float> (*v * to.scale / from.scale);
+  }
+private:
+  // No arithmetic on the values when the units are the same
+  float apply (float v) const
+  {
+    return (from.scale == to.scale) && (from.offset == to.offset) ? v : to.apply (from.revert (v));
+  }
+  const std::string options;
+  const std::set<std::string> & seen;
+  const glGrib::UnitConversion & from, & to;
+};
+
+// The palette of the options given is not completed by the palette of a style, which has its own 
+// colours and values
+
+bool paletteGiven (const std::set<std::string> & seen)
+{
+  static const std::vector<std::string> list = 
+    {"name", "min", "max", "values", "colors", "rainbow.on", "generate.on", "fixed.on"};
+  return std::any_of (list.begin (), list.end (), [&seen] (const std::string & o) 
+                      { return seen.count ("--palette." + o) > 0; });
+}
+
+}
+
+// Options of a field from its parameter : 
+//  - style.name : the style of this name
+//  - the palette saved by the user (Ctrl-S)
+//  - the style of the parameter (styles.json)
+//  - the palette of the parameter in the installed glGrib.db
+// Only the palette is applied (decision X1), unless style.on; the options given are kept
+
+void glGrib::Field::getUserPref (glGrib::OptionsField * opts, glGrib::Loader * ld, int slot)
+{
+  // Colours or values given (a colour table of the user) : the preference is not applied, it
+  // would mix its name and range with them
+  const bool own = (opts->seen.count ("--palette.colors") > 0) || (opts->seen.count ("--palette.values") > 0);
+  if (own && (! opts->style.on))
+    return;
+
+  glGrib::FieldMetadata meta;
+
+  // Vector fields have two files per slot : read u
+  std::string type = opts->type;
+  std::transform (type.begin (), type.end (), type.begin (), ::toupper);
+  const int mult = ((type == "VECTOR") || (type == "STREAM") || (type == "PARTICLE")) ? 2 : 1;
+
+  ld->load (nullptr, glGrib::Loader::Request (opts->path, slot).setComponent (0, mult), opts->geometry, &meta);
+
+  // Style
+
+  const glGrib::Styles styles;
+  const glGrib::Styles::style_t * style = nullptr;
+
+  if (opts->style.name != "")
     {
-      auto & p = opts_sql.palette;
-      auto read = [&] (const std::string & name)
-      {
-        return (options.find (name + " ") != std::string::npos) && (opts->seen.count (name) == 0);
-      };
-      if (read ("--palette.min") && (! glGrib::Palette::isDefaultMin (p.min)))
-        p.min = units.apply (p.min);
-      if (read ("--palette.max") && (! glGrib::Palette::isDefaultMax (p.max)))
-        p.max = units.apply (p.max);
-      if (read ("--palette.values"))
-        for (auto & v : p.values)
-          v = units.apply (v);
-      // Figures of the colour bar : in the units asked
-      if (read ("--palette.scale"))
-        p.scale = 1.0f;
-      if (read ("--palette.offset"))
-        p.offset = 0.0f;
+      style = styles.find (opts->style.name);
+      if (style == nullptr)
+        {
+          std::string list;
+          for (const auto & n : styles.getNames ())
+            list += " " + n;
+          throw std::runtime_error ("Unknown style " + opts->style.name + "; known styles :" + list);
+        }
+    }
+  else
+    {
+      style = styles.find (meta, mult == 2);
+      if (opts->style.on && (style == nullptr))
+        std::cerr << "Warning: no style for " << meta.getName () << "; see style.name" << std::endl;
     }
 
-  opts->palette = opts_sql.palette;
+  // Palette saved by the user : different from the installed one, of which the database of the user 
+  // is a copy
+
+  std::string pref;
+  bool haspref = false;
+  
+  if (opts->user_pref.on && (opts->style.name == ""))
+    {
+      std::string inst;
+      const std::vector<std::string> files = glGrib::ResolveAll ("glGrib.db");
+      const bool hasinst = findPref (files.back (), meta, &inst);
+      if (files.size () > 1)
+        haspref = findPref (files.front (), meta, &pref) && ((! hasinst) || (pref != inst));
+      if ((! haspref) && hasinst && ((style == nullptr) || paletteGiven (opts->seen)))
+        {
+          haspref = true;
+          pref = inst;
+        }
+    }
+
+  const bool whole = (style != nullptr) && opts->style.on;
+  const glGrib::UnitConversion file;          // Values in the units of the file
+  glGrib::UnitConversion from;                // Values in the units of the style
+  
+  if (style != nullptr)
+    {
+      glGrib::OptionsUnits o;
+      o.name = style->units;
+      const glGrib::FieldMetadata m = styles.withUnits (*style, meta);
+      from = glGrib::UnitConversion (o, m, false);
+      bool same = glGrib::sameUnits (m.units, meta.units);
+      // Some fields in % are between 0 and 1 (SURFNEBUL.HAUTE, CLOUD_FRACTI) : the values tell
+      if ((style->units == "%") && from.identity ())
+        {
+          glGrib::BufferPtr<float> values;
+          glGrib::FieldMetadata v;
+          ld->load (&values, glGrib::Loader::Request (opts->path, slot).setComponent (0, mult), opts->geometry, &v);
+          if ((v.valmax > 0.0f) && (v.valmax <= 1.01f))
+            {
+              from.scale = 100.0;
+              same = false;
+            }
+        }
+      // Units of the field : those of the style, unless they are given
+      const bool given = (opts->seen.count ("--units.name") > 0) || (opts->seen.count ("--units.scale") > 0) 
+                      || (opts->seen.count ("--units.offset") > 0);
+      if (whole && (! given) && (style->units != "") && (type != "PARTICLE"))
+        {
+          // The units of the file, if they are assumed, are not those of the field
+          if (same)
+            opts->units.name = style->units;
+          else if (! from.identity ())
+            {
+              opts->units.scale = from.scale;
+              opts->units.offset = from.offset;
+              opts->units.name = style->units;
+            }
+        }
+    }
+
+  const glGrib::UnitConversion units (opts->units, meta, opts->diff.on);
+
+  // The palette
+
+  if ((! own) && (haspref || ((style != nullptr) && (! paletteGiven (opts->seen)))))
+    {
+      const std::string options = haspref ? pref : glGrib::Styles::getPalette (*style);
+
+      glGrib::OptionsField opts_sql = *opts;
+      // Only the palette is applied : the other options of old entries are ignored
+      opts_sql.parseUnseen (options.c_str ());
+
+      const Converter c (options, opts->seen, haspref ? file : from, units);
+      auto & p = opts_sql.palette;
+      if (! glGrib::Palette::isDefaultMin (p.min))
+        c.value ("--palette.min", &p.min);
+      if (! glGrib::Palette::isDefaultMax (p.max))
+        c.value ("--palette.max", &p.max);
+      c.values ("--palette.values", &p.values);
+      // Figures of the colour bar : in the units asked
+      if (! units.identity ())
+        {
+          if (c.read ("--palette.scale"))
+            p.scale = 1.0f;
+          if (c.read ("--palette.offset"))
+            p.offset = 0.0f;
+        }
+      // Lines : the weak winds are drawn too
+      if ((! haspref) && ((type == "STREAM") || (type == "PARTICLE")))
+        for (auto & col : p.colors)
+          if (col.a == 0)
+            col = glGrib::OptionColor (192, 192, 192);
+      opts->palette = opts_sql.palette;
+    }
+
+  // The rest of the style
+
+  if (whole)
+    {
+      const std::string options = glGrib::Styles::getOptions (*style);
+      glGrib::OptionsField o = *opts;
+      o.parseUnseen (options.c_str ());
+      o.palette = opts->palette;
+      const Converter c (options, opts->seen, from, units);
+      c.values ("--contour.levels", &o.contour.levels);
+      c.value ("--contour.min", &o.contour.min);
+      c.value ("--contour.max", &o.contour.max);
+      c.value ("--contour.reference", &o.contour.reference);
+      c.interval ("--contour.interval", &o.contour.interval);
+      c.values ("--isofill.levels", &o.isofill.levels);
+      c.value ("--isofill.min", &o.isofill.min);
+      c.value ("--isofill.max", &o.isofill.max);
+      c.value ("--isofill.reference", &o.isofill.reference);
+      c.interval ("--isofill.interval", &o.isofill.interval);
+      // The type is kept when it needs other files
+      if (mult == 2)
+        o.type = opts->type;
+      *opts = o;
+    }
 }
 
 glGrib::Field * glGrib::Field::create (const glGrib::OptionsField & opts, glGrib::Loader * ld)
@@ -151,9 +328,13 @@ glGrib::Field * glGrib::Field::create (const glGrib::OptionsField & opts, glGrib
 
       glGrib::OptionsField opts1 = opts;
 
-      std::string type = opts1.type;
+      auto upper = [] (std::string t)
+      {
+        std::transform (t.begin (), t.end (), t.begin (), ::toupper);
+        return t;
+      };
 
-      std::transform (type.begin (), type.end (), type.begin (), ::toupper);
+      std::string type = upper (opts1.type);
 
       // The particles move with the speeds of the file
       const bool units = ((opts.units.name != "") && (opts.units.name != "file")) || (opts.units.scale != 1.0f) || (opts.units.offset != 0.0f);
@@ -161,8 +342,11 @@ glGrib::Field * glGrib::Field::create (const glGrib::OptionsField & opts, glGrib
         opts1.units = glGrib::OptionsUnits ();
      
       // No preferences for a difference : they are those of the parameter, not of a difference
-      if (opts.user_pref.on && (! opts.diff.on))
+      if ((opts.user_pref.on || opts.style.on || (opts.style.name != "")) && (! opts.diff.on))
         getUserPref (&opts1, ld, opts.slot);
+
+      // The style may choose it
+      type = upper (opts1.type);
      
      
       // Shared options that some types do not support (decision FP10) : a warning, not an

@@ -16,7 +16,9 @@ Groups: [`--field`](#field), [`--view`](#view), [`--render`](#render), [`--scene
 |:--|:--|:--|:--|
 | `--field[0].type` | FIELD-TYPE | `SCALAR` | Field type. Values: SCALAR VECTOR STREAM PARTICLE CONTOUR ISOFILL VERTICAL |
 | `--field[0].visible.on` | BOOLEAN | `TRUE` | Field is visible |
-| `--field[0].user_pref.on` | BOOLEAN | `TRUE` | Lookup field settings in database |
+| `--field[0].user_pref.on` | BOOLEAN | `TRUE` | Take the palette of the parameter : saved by the user or from styles.json or from glGrib.db |
+| `--field[0].style.on` | BOOLEAN | `FALSE` | Apply the whole style of the parameter : type ; units ; levels ; palette (off : the palette only ; see user_pref.on) |
+| `--field[0].style.name` | STRING |  | Name of a style of styles.json (empty : chosen from the parameter and the level) |
 | `--field[0].path` | FIELD-REF-LIST |  | List of GRIB files |
 | `--field[0].scale` | SCALE | `1.001` | Scales to be applied to fields |
 | `--field[0].no_value_pointer.on` | BOOLEAN | `FALSE` | Do not keep field values in memory |

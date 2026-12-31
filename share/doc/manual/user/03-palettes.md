@@ -46,8 +46,8 @@ sqlite3 share/glgrib/glGrib.db 'SELECT name, kind FROM PALETTES ORDER BY name;'
 ```
 
 or shown in the palette picker of `glgrib-tk`. A name that is not in the database is an error.
-The difference mode uses `cold_hot`; a field without a palette uses `default`, or the
-preferences of its parameter (chapter 9). `none` draws points (observations, cities) in one
+The difference mode uses `cold_hot`; a field without a palette uses the palette
+saved for its parameter, or its style (chapter 9), else `default`. `none` draws points (observations, cities) in one
 colour.
 
 ## Saving a palette

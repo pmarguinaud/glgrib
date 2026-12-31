@@ -58,7 +58,7 @@ do
   ss $x $dir/usr/$x
 done
 
-for x in share/glgrib/glGrib.db
+for x in share/glgrib/glGrib.db share/glgrib/styles.json
 do
   cp -alf $x $dir/usr/$x
 done

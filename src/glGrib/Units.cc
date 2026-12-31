@@ -75,6 +75,10 @@ bool contains (const std::string & s, const std::string & t)
 // Units of the file ; those of the usual FA fields when the file does not give them
 std::string fileUnits (const FieldMetadata & meta)
 {
+  // Geopotential of a level (P50000GEOPOTENTI) : m2 s-2 in the FA files, even with the GRIB2
+  // parameter of a height (gpm)
+  if ((meta.CLNOMA.find ("GEOPOTENTI") == meta.CLNOMA.find_first_not_of ("0123456789", 1)) && contains (meta.CLNOMA, "GEOPOTENTI"))
+    return "m2/s2";
   if ((meta.units != "") && (meta.units != "unknown") && (meta.units != "~"))
     return meta.units;
   if (contains (meta.CLNOMA, "GEOPOTENTIEL"))
@@ -103,7 +107,7 @@ std::string usualUnits (const FieldMetadata & meta, const std::string & from)
   if (u->name == "K m2/kg/s")
     return "PVU";
   // Geopotential and its height, but neither the energies (m2 s-2) nor the other lengths
-  if ((meta.shortName == "z") || (meta.shortName == "gh") || contains (meta.CLNOMA, "GEOPOTENTIEL"))
+  if ((meta.shortName == "z") || (meta.shortName == "gh") || contains (meta.CLNOMA, "GEOPOTENTI"))
     return "dam";
   // Precipitation, evaporation and snow
   static const std::set<std::string> water = {"tp", "cp", "lsp", "sf", "csf", "lsf", "e", "ro", "sd", "smlt"};

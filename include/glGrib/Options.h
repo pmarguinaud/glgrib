@@ -1518,6 +1518,18 @@ public:
   } collision;
 };
 
+class OptionsFieldStyle : public OptionsBase
+{
+public:
+  DEFINE
+  {
+    DESC (on,    Apply the whole style of the parameter : type ; units ; levels ; palette (off : the palette only ; see user_pref.on));
+    DESC (name,  Name of a style of styles.json (empty : chosen from the parameter and the level));
+  }
+  bool on = false;
+  std::string name;
+};
+
 class OptionsFieldValues : public OptionsBase
 {
 public:
@@ -1575,7 +1587,8 @@ public:
   {
     DESC_C (type, "SCALAR VECTOR STREAM PARTICLE CONTOUR ISOFILL VERTICAL", Field type);
     DESC (visible.on,          Field is visible);
-    DESC (user_pref.on,        Lookup field settings in database);
+    DESC (user_pref.on,        Take the palette of the parameter : saved by the user or from styles.json or from glGrib.db);
+    INCLUDE_N (style,          Ready-made style);
     DESC (path,                List of GRIB files);                    
     DESC (scale,               Scales to be applied to fields);        
     DESC (no_value_pointer.on, Do not keep field values in memory);    
@@ -1621,6 +1634,7 @@ public:
   {
     bool on = true;
   } user_pref;
+  OptionsFieldStyle style;
   struct
   {
     bool on = true;

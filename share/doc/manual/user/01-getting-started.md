@@ -99,8 +99,8 @@ time, unless `--render.offscreen.metadata.off`.
 Data files given in options (coastlines, fonts, landscape images, palettes in `glGrib.db`) are
 searched, in this order, in the current directory, in `~/.glGribrc`, in
 `$GLGRIB_PREFIX/share/glgrib`, and in `share/glgrib` next to the program. Field files (`path`) are
-taken as given, relative to the current directory. Chapter 9 describes `glGrib.db` and the user
-preferences.
+taken as given, relative to the current directory. Chapter 9 describes `glGrib.db`, the user
+preferences and the styles of the parameters.
 
 ## The examples of this manual
 

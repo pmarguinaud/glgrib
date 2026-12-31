@@ -7,6 +7,7 @@
 #include "glGrib/Grok.h"
 #include "glGrib/Scanning.h"
 
+#include <map>
 #include <eccodes.h>
 #include <iostream>
 #include <stdexcept>
@@ -455,6 +456,30 @@ void Loader::load (BufferPtr<float> * ptr, const OptionFieldRef & file,
   if (! getDate ("validityDate", "validityTime", &meta->term))
     meta->term = meta->base;
 
+  // Length of the time interval (accumulation, mean, extreme)
+  meta->period = 0.0;
+  long length = 0, unit = 255;
+  if (codes_is_defined (h, "lengthOfTimeRange") && codes_is_defined (h, "indicatorOfUnitForTimeRange")
+   && (codes_get_long (h, "lengthOfTimeRange", &length) == 0)
+   && (codes_get_long (h, "indicatorOfUnitForTimeRange", &unit) == 0))
+    {
+      // Code table 4.4
+      static const std::map<long,double> hours = {{0, 1.0 / 60.0}, {1, 1.0}, {2, 24.0}, {10, 3.0}, 
+                                                  {11, 6.0}, {12, 12.0}, {13, 1.0 / 3600.0}};
+      const auto it = hours.find (unit);
+      if (it != hours.end ())
+        meta->period = length * it->second;
+    }
+  meta->step = 0.0;
+  long start = 0, end = 0;
+  if (codes_is_defined (h, "startStep") && codes_is_defined (h, "endStep")
+   && (codes_get_long (h, "startStep", &start) == 0) && (codes_get_long (h, "endStep", &end) == 0))
+    {
+      meta->step = end;
+      if (meta->period == 0.0)
+        meta->period = end - start;
+    }
+
   // Fields which do not come from GRIB
   const auto & extra = ghp->getExtra ();
   if (extra.on)
@@ -463,6 +488,7 @@ void Loader::load (BufferPtr<float> * ptr, const OptionFieldRef & file,
       meta->units = meta->fileUnits = extra.units;
       meta->typeOfLevel = extra.typeOfLevel;
       meta->level = extra.level;
+      meta->period = meta->step = 0.0;
       if (! extra.date)
         meta->base = meta->term = nodate;
     }

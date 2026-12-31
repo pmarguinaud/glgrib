@@ -1,0 +1,334 @@
+{
+"comment" : "Styles of the parameters ; see the manual (user, chapter 9). The first rule which matches is taken. Colours : epygram (CeCILL-C) and Magics (Apache 2.0)",
+"styles" :
+{
+  "temperature_2m" :
+  {
+    "comment" : "Magics sh_all_fM48t56i4",
+    "units" : "degC",
+    "file_units" : "K",
+    "levels" : [-48, -44, -40, -36, -32, -28, -24, -20, -16, -12, -8, -4, 0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48, 52, 56],
+    "colors" : ["#000080", "#000080", "#000080", "#000080", "#000080", "#0000d9", "#4000ff", "#8000ff", "#0080ff", "#00ffff", "#00ff80", "#80ff00", "#daff00", "#ffff00", "#fff500", "#ffda00", "#ffb000", "#ff8000", "#ff4f00", "#ff2500", "#ff0a00", "#ff0000", "#ff00ff", "#ff00ff", "#ff00ff", "#ff00ff"]
+  },
+  "temperature" :
+  {
+    "comment" : "Magics sh_all_fM80t56i4_v2",
+    "units" : "degC",
+    "file_units" : "K",
+    "levels" : [-80, -76, -72, -68, -64, -60, -56, -52, -48, -44, -40, -36, -32, -28, -24, -20, -16, -12, -8, -4, 0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48, 52, 56],
+    "colors" : ["#cc9e86", "#c0896b", "#b67552", "#975f40", "#7c4e34", "#8000e6", "#9933ff", "#c066ff", "#d779ff", "#ff97ff", "#e133e1", "#ae33ae", "#8e3c8e", "#8000ff", "#0080ff", "#00ccff", "#00ffff", "#00eaaa", "#80ff00", "#daff00", "#ffff80", "#ffff00", "#ffda00", "#ffb000", "#ff7300", "#ff0000", "#c10000", "#cc3d6e", "#ff00ff", "#ff97ff", "#ffc0ff", "#d779ff", "#ae00f9", "#7d00b3"]
+  },
+  "temperature_low" :
+  {
+    "comment" : "Magics sh_all_fM52t48i4",
+    "units" : "degC",
+    "file_units" : "K",
+    "levels" : [-52, -48, -44, -40, -36, -32, -28, -24, -20, -16, -12, -8, -4, 0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48],
+    "colors" : ["#e033e0", "#ad33ad", "#7a337a", "#473347", "#330066", "#590080", "#8000ff", "#0080ff", "#00ccff", "#00ffff", "#00ff80", "#80ff00", "#daff00", "#ffff80", "#ffff00", "#ffda00", "#ffb000", "#ff7300", "#ff0000", "#cc0000", "#80002c", "#cc3d6f", "#ff00ff", "#ff80ff", "#ffbfff"]
+  },
+  "temperature_middle" :
+  {
+    "comment" : "Magics sh_all_fM64t52i4",
+    "units" : "degC",
+    "file_units" : "K",
+    "levels" : [-72, -68, -64, -60, -56, -52, -48, -44, -40, -36, -32, -28, -24, -20, -16, -12, -8, -4, 0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48, 52],
+    "colors" : ["#00001a", "#1a0033", "#330066", "#590080", "#6b0099", "#7b12b2", "#8000d9", "#8000ff", "#6b14ff", "#5c29ff", "#4040ff", "#1a66ff", "#0080ff", "#0099ff", "#00b2ff", "#00ccff", "#00e6ff", "#00ffff", "#00ff80", "#80ff00", "#daff00", "#ffff00", "#fff500", "#ffda00", "#ffb000", "#ff8000", "#ff4f00", "#ff2500", "#ff0a00", "#ff0000", "#ff00ff"]
+  },
+  "temperature_high" :
+  {
+    "comment" : "Magics sh_all_fM96tM8i4",
+    "units" : "degC",
+    "file_units" : "K",
+    "levels" : [-96, -92, -88, -84, -80, -76, -72, -68, -64, -60, -56, -52, -48, -44, -40, -36, -32, -28, -24, -20, -16, -12, -8],
+    "colors" : ["#1a0033", "#590080", "#6b0099", "#7b12b2", "#8000ff", "#5c29ff", "#4040ff", "#0080ff", "#0099ff", "#00b2ff", "#00e6ff", "#00ffff", "#00ff80", "#80ff00", "#daff00", "#fff500", "#ffda00", "#ffb000", "#ff8000", "#ff4f00", "#ff0a00", "#ce2010"]
+  },
+  "rain" :
+  {
+    "comment" : "epygram rr1h, rr6h",
+    "units" : "mm",
+    "file_units" : "kg m-2",
+    "levels" : [0, 0.2, 0.5, 1, 1.5, 2, 4, 10, 25, 50, 100, 300],
+    "colors" : ["#00000000", "#00ffff", "#00d9ff", "#00baff", "#009cff", "#007dff", "#0000ff", "#b200ff", "#ff00ff", "#ff8000", "#ff0000"],
+    "palette" : "--palette.linear.on"
+  },
+  "rain_24h" :
+  {
+    "comment" : "epygram rr24h",
+    "units" : "mm",
+    "file_units" : "kg m-2",
+    "levels" : [0, 0.2, 1, 2, 4, 10, 25, 50, 100, 150, 200, 300, 500],
+    "colors" : ["#00000000", "#00ffff", "#009cff", "#007dff", "#0000ff", "#b200ff", "#ff00ff", "#ff8700", "#e65c00", "#cc2e00", "#b20000", "#730000"],
+    "palette" : "--palette.linear.on"
+  },
+  "rain_rate" :
+  {
+    "comment" : "epygram radar",
+    "units" : "mm/h",
+    "levels" : [0, 0.1, 1, 3, 5, 7, 10, 15, 20, 30, 50, 70, 100, 150, 300],
+    "colors" : ["#00000000", "#6600cb", "#0000ff", "#00b2ff", "#00ffff", "#0edcd2", "#1cb8a5", "#6ba530", "#ffff00", "#ffd800", "#ffa500", "#ff0000", "#991407", "#ff00ff"],
+    "palette" : "--palette.linear.on"
+  },
+  "precipitation_type" :
+  {
+    "comment" : "epygram ptype : code table 4.201",
+    "levels" : [0, 0.5, 2.5, 4.5, 5.5, 6.5, 7.5, 8.5, 9.5, 10.5, 11.5, 192.5, 200.5, 204.5, 205.5, 206.5, 212.5, 213.5],
+    "colors" : ["#00000000", "#00c000", "#ca1718", "#456cff", "#0000e5", "#009a80", "#800080", "#ffff00", "#ffc000", "#3aff3a", "#ff4040", "#000080", "#b0ffb0", "#ed7bf5", "#c94ed1", "#66fff1", "#ab23bc"],
+    "palette" : "--palette.linear.on"
+  },
+  "wind_10m" :
+  {
+    "comment" : "Magics sh_red_f5t70lst",
+    "units" : "m/s",
+    "file_units" : "m s-1",
+    "levels" : [0, 5, 10, 15, 20, 25, 30, 40, 50, 60, 70],
+    "colors" : ["#00000000", "#ffff00", "#ffdf00", "#ffbf00", "#ff9f00", "#ff8000", "#ff6000", "#ff4000", "#ff2000", "#ff0000"],
+    "palette" : "--palette.linear.on"
+  },
+  "gust" :
+  {
+    "comment" : "Magics sh_red_f10t70lst",
+    "units" : "m/s",
+    "file_units" : "m s-1",
+    "levels" : [0, 10, 15, 20, 25, 30, 40, 50, 60, 70],
+    "colors" : ["#00000000", "#ffff00", "#ffdb00", "#ffb600", "#ff9200", "#ff6d00", "#ff4900", "#ff2400", "#ff0000"],
+    "palette" : "--palette.linear.on"
+  },
+  "wind_middle" :
+  {
+    "comment" : "Magics sh_grn_f10t100lst",
+    "units" : "m/s",
+    "file_units" : "m s-1",
+    "levels" : [0, 10, 15, 20, 25, 30, 40, 50, 60, 80, 100],
+    "colors" : ["#00000000", "#ffff66", "#daff00", "#94ff00", "#6ca632", "#00734b", "#005447", "#004247", "#003370", "#0033a3"],
+    "palette" : "--palette.linear.on"
+  },
+  "wind_high" :
+  {
+    "comment" : "Magics sh_grn_f30t100i10",
+    "units" : "m/s",
+    "file_units" : "m s-1",
+    "levels" : [0, 30, 40, 50, 60, 70, 80, 90, 100],
+    "colors" : ["#00000000", "#ffff00", "#a8e800", "#5dd000", "#20b900", "#00a211", "#008a34", "#00734b"],
+    "palette" : "--palette.linear.on"
+  },
+  "pressure_msl" :
+  {
+    "comment" : "Isobars : Magics ct_blk_i5_t2",
+    "units" : "hPa",
+    "file_units" : "Pa",
+    "palette" : "--palette.name rainbow --palette.min 960 --palette.max 1050",
+    "options" : "--type CONTOUR --contour.interval 5 --contour.reference 1010 --contour.highlight.on --contour.highlight.frequency 4 --contour.labels.on --contour.labels.collision.on --contour.labels.format %.0f"
+  },
+  "pressure_surface" :
+  {
+    "units" : "hPa",
+    "file_units" : "Pa",
+    "palette" : "--palette.name rainbow --palette.min 500 --palette.max 1050"
+  },
+  "geopotential_1000" :
+  {
+    "units" : "dam",
+    "file_units" : "m2 s-2",
+    "palette" : "--palette.name rainbow --palette.min -24 --palette.max 40",
+    "options" : "--type CONTOUR --contour.interval 4 --contour.reference 0 --contour.highlight.on --contour.highlight.frequency 4 --contour.labels.on --contour.labels.collision.on --contour.labels.format %.0f"
+  },
+  "geopotential_925" :
+  {
+    "units" : "dam",
+    "file_units" : "m2 s-2",
+    "palette" : "--palette.name rainbow --palette.min 40 --palette.max 104",
+    "options" : "--type CONTOUR --contour.interval 4 --contour.reference 0 --contour.highlight.on --contour.highlight.frequency 4 --contour.labels.on --contour.labels.collision.on --contour.labels.format %.0f"
+  },
+  "geopotential_900" :
+  {
+    "units" : "dam",
+    "file_units" : "m2 s-2",
+    "palette" : "--palette.name rainbow --palette.min 64 --palette.max 128",
+    "options" : "--type CONTOUR --contour.interval 4 --contour.reference 0 --contour.highlight.on --contour.highlight.frequency 4 --contour.labels.on --contour.labels.collision.on --contour.labels.format %.0f"
+  },
+  "geopotential_850" :
+  {
+    "units" : "dam",
+    "file_units" : "m2 s-2",
+    "palette" : "--palette.name rainbow --palette.min 96 --palette.max 168",
+    "options" : "--type CONTOUR --contour.interval 4 --contour.reference 0 --contour.highlight.on --contour.highlight.frequency 4 --contour.labels.on --contour.labels.collision.on --contour.labels.format %.0f"
+  },
+  "geopotential_800" :
+  {
+    "units" : "dam",
+    "file_units" : "m2 s-2",
+    "palette" : "--palette.name rainbow --palette.min 144 --palette.max 216",
+    "options" : "--type CONTOUR --contour.interval 4 --contour.reference 0 --contour.highlight.on --contour.highlight.frequency 4 --contour.labels.on --contour.labels.collision.on --contour.labels.format %.0f"
+  },
+  "geopotential_700" :
+  {
+    "units" : "dam",
+    "file_units" : "m2 s-2",
+    "palette" : "--palette.name rainbow --palette.min 232 --palette.max 328",
+    "options" : "--type CONTOUR --contour.interval 4 --contour.reference 0 --contour.highlight.on --contour.highlight.frequency 4 --contour.labels.on --contour.labels.collision.on --contour.labels.format %.0f"
+  },
+  "geopotential_600" :
+  {
+    "units" : "dam",
+    "file_units" : "m2 s-2",
+    "palette" : "--palette.name rainbow --palette.min 344 --palette.max 456",
+    "options" : "--type CONTOUR --contour.interval 4 --contour.reference 0 --contour.highlight.on --contour.highlight.frequency 4 --contour.labels.on --contour.labels.collision.on --contour.labels.format %.0f"
+  },
+  "geopotential_500" :
+  {
+    "units" : "dam",
+    "file_units" : "m2 s-2",
+    "palette" : "--palette.name rainbow --palette.min 472 --palette.max 600",
+    "options" : "--type CONTOUR --contour.interval 4 --contour.reference 0 --contour.highlight.on --contour.highlight.frequency 4 --contour.labels.on --contour.labels.collision.on --contour.labels.format %.0f"
+  },
+  "geopotential_400" :
+  {
+    "units" : "dam",
+    "file_units" : "m2 s-2",
+    "palette" : "--palette.name rainbow --palette.min 620 --palette.max 776",
+    "options" : "--type CONTOUR --contour.interval 4 --contour.reference 0 --contour.highlight.on --contour.highlight.frequency 4 --contour.labels.on --contour.labels.collision.on --contour.labels.format %.0f"
+  },
+  "geopotential_300" :
+  {
+    "units" : "dam",
+    "file_units" : "m2 s-2",
+    "palette" : "--palette.name rainbow --palette.min 800 --palette.max 980",
+    "options" : "--type CONTOUR --contour.interval 4 --contour.reference 0 --contour.highlight.on --contour.highlight.frequency 4 --contour.labels.on --contour.labels.collision.on --contour.labels.format %.0f"
+  },
+  "geopotential_250" :
+  {
+    "units" : "dam",
+    "file_units" : "m2 s-2",
+    "palette" : "--palette.name rainbow --palette.min 900 --palette.max 1104",
+    "options" : "--type CONTOUR --contour.interval 4 --contour.reference 0 --contour.highlight.on --contour.highlight.frequency 4 --contour.labels.on --contour.labels.collision.on --contour.labels.format %.0f"
+  },
+  "geopotential_200" :
+  {
+    "units" : "dam",
+    "file_units" : "m2 s-2",
+    "palette" : "--palette.name rainbow --palette.min 1040 --palette.max 1264",
+    "options" : "--type CONTOUR --contour.interval 8 --contour.reference 0 --contour.highlight.on --contour.highlight.frequency 4 --contour.labels.on --contour.labels.collision.on --contour.labels.format %.0f"
+  },
+  "geopotential_150" :
+  {
+    "units" : "dam",
+    "file_units" : "m2 s-2",
+    "palette" : "--palette.name rainbow --palette.min 1232 --palette.max 1456",
+    "options" : "--type CONTOUR --contour.interval 8 --contour.reference 0 --contour.highlight.on --contour.highlight.frequency 4 --contour.labels.on --contour.labels.collision.on --contour.labels.format %.0f"
+  },
+  "geopotential_100" :
+  {
+    "units" : "dam",
+    "file_units" : "m2 s-2",
+    "palette" : "--palette.name rainbow --palette.min 1480 --palette.max 1704",
+    "options" : "--type CONTOUR --contour.interval 8 --contour.reference 0 --contour.highlight.on --contour.highlight.frequency 4 --contour.labels.on --contour.labels.collision.on --contour.labels.format %.0f"
+  },
+  "geopotential" :
+  {
+    "comment" : "Other levels : range of the field",
+    "units" : "dam",
+    "file_units" : "m2 s-2",
+    "palette" : "--palette.name rainbow",
+    "options" : "--type CONTOUR --contour.interval 4 --contour.reference 0 --contour.highlight.on --contour.highlight.frequency 4 --contour.labels.on --contour.labels.collision.on --contour.labels.format %.0f"
+  },
+  "geopotential_high" :
+  {
+    "comment" : "Other levels : range of the field",
+    "units" : "dam",
+    "file_units" : "m2 s-2",
+    "palette" : "--palette.name rainbow",
+    "options" : "--type CONTOUR --contour.interval 8 --contour.reference 0 --contour.highlight.on --contour.highlight.frequency 4 --contour.labels.on --contour.labels.collision.on --contour.labels.format %.0f"
+  },
+  "cloud_low" :
+  {
+    "comment" : "Magics sh_gry_f0t1lst",
+    "units" : "%",
+    "file_units" : "%",
+    "levels" : [0, 1, 18.75, 31.25, 43.75, 56.25, 68.75, 81.25, 99, 100],
+    "colors" : ["#00000000", "#b2b2b2", "#adadad", "#a8a8a8", "#a3a3a3", "#9e9e9e", "#999999", "#949494", "#8f8f8f"],
+    "palette" : "--palette.linear.on"
+  },
+  "cloud_middle" :
+  {
+    "comment" : "Magics sh_lgtgry_f0t1lst",
+    "units" : "%",
+    "file_units" : "%",
+    "levels" : [0, 1, 18.75, 31.25, 43.75, 56.25, 68.75, 81.25, 99, 100],
+    "colors" : ["#00000000", "#dbdbdb", "#d6d6d6", "#d1d1d1", "#cccccc", "#c7c7c7", "#c2c2c2", "#bdbdbd", "#b8b8b8"],
+    "palette" : "--palette.linear.on"
+  },
+  "cloud_high" :
+  {
+    "comment" : "Magics sh_blugry_f0t1lst",
+    "units" : "%",
+    "file_units" : "%",
+    "levels" : [0, 1, 18.75, 31.25, 43.75, 56.25, 68.75, 81.25, 99, 100],
+    "colors" : ["#00000000", "#f2fafa", "#e6f0f0", "#d9e6e6", "#ccdbdb", "#c2d4d4", "#b8cccc", "#adc4c4", "#a3bdbd"],
+    "palette" : "--palette.linear.on"
+  },
+  "cloud" :
+  {
+    "units" : "%",
+    "file_units" : "%",
+    "palette" : "--palette.name cloud_auto --palette.min 0 --palette.max 100"
+  },
+  "cloud_fraction" :
+  {
+    "units" : "%",
+    "file_units" : "1",
+    "palette" : "--palette.name cloud_auto --palette.min 0 --palette.max 100"
+  }
+},
+"rules" :
+[
+  {"style" : "temperature_2m", "fa" : ["CLSTEMPERATURE", "CLSMAXI.TEMPERAT", "CLSMINI.TEMPERAT", "SURFTEMPERATURE", "PROFTEMPERATURE", "RELATEMPERATURE", "SFX.SST", "SFX.T2M", "SFX.TSRAD_NAT", "SFX.TS_WATER", "X001TG1", "X001TG2"], "shortName" : ["2t", "mx2t", "mn2t", "mx2t3", "mn2t3", "mx2t6", "mn2t6", "skt", "sst", "stl1", "stl2", "stl3", "stl4", "sot"], "grib2" : ["2/3/18"], "paramId" : [34, 139, 167, 170, 183, 201, 202, 235, 236, 260360]},
+  {"style" : "temperature_2m", "typeOfLevel" : ["surface", "heightAboveGround", "depthBelowLand", "depthBelowLandLayer"], "fa" : ["TEMPERATUR*"], "shortName" : ["t"], "grib2" : ["0/0/0"], "paramId" : [130]},
+  {"style" : "temperature", "typeOfLevel" : ["isobaricInhPa"], "level" : [0, 4], "fa" : ["TEMPERATUR*"], "shortName" : ["t"], "grib2" : ["0/0/0"], "paramId" : [130]},
+  {"style" : "temperature_high", "typeOfLevel" : ["isobaricInhPa"], "level" : [4, 225], "fa" : ["TEMPERATUR*"], "shortName" : ["t"], "grib2" : ["0/0/0"], "paramId" : [130]},
+  {"style" : "temperature_middle", "typeOfLevel" : ["isobaricInhPa"], "level" : [225, 425], "fa" : ["TEMPERATUR*"], "shortName" : ["t"], "grib2" : ["0/0/0"], "paramId" : [130]},
+  {"style" : "temperature_low", "typeOfLevel" : ["isobaricInhPa"], "level" : [425, 1100], "fa" : ["TEMPERATUR*"], "shortName" : ["t"], "grib2" : ["0/0/0"], "paramId" : [130]},
+  {"style" : "temperature", "fa" : ["TEMPERATUR*"], "shortName" : ["t"], "grib2" : ["0/0/0"], "paramId" : [130]},
+  {"style" : "rain_24h", "hours" : [13, 1000000], "fa" : ["SURFACCPLUIE", "SURFACCNEIGE", "SURFACCGRAUPEL", "SURFACCGRELE", "SURFPREC.EAU.CON", "SURFPREC.EAU.GEC", "SURFPREC.NEI.CON", "SURFPREC.NEI.GEC"], "shortName" : ["tp", "cp", "lsp", "sf", "csf", "lsf"], "grib2" : ["0/1/8", "0/1/49", "0/1/52", "0/1/53", "0/1/55", "0/1/56", "0/1/65", "0/1/66", "0/1/73", "0/1/75", "0/1/76", "0/1/77"], "paramId" : [142, 143, 144, 228, 228228, 228144]},
+  {"style" : "rain", "hours" : [0.001, 13], "fa" : ["SURFACCPLUIE", "SURFACCNEIGE", "SURFACCGRAUPEL", "SURFACCGRELE", "SURFPREC.EAU.CON", "SURFPREC.EAU.GEC", "SURFPREC.NEI.CON", "SURFPREC.NEI.GEC"], "shortName" : ["tp", "cp", "lsp", "sf", "csf", "lsf"], "grib2" : ["0/1/8", "0/1/49", "0/1/52", "0/1/53", "0/1/55", "0/1/56", "0/1/65", "0/1/66", "0/1/73", "0/1/75", "0/1/76", "0/1/77"], "paramId" : [142, 143, 144, 228, 228228, 228144]},
+  {"style" : "rain_24h", "fa" : ["SURFACCPLUIE", "SURFACCNEIGE", "SURFACCGRAUPEL", "SURFACCGRELE", "SURFPREC.EAU.CON", "SURFPREC.EAU.GEC", "SURFPREC.NEI.CON", "SURFPREC.NEI.GEC"], "shortName" : ["tp", "cp", "lsp", "sf", "csf", "lsf"], "hours" : [0, 0], "step" : [13, 1000000], "comment" : "Length of the accumulation not given : since the start of the forecast"},
+  {"style" : "rain", "fa" : ["SURFACCPLUIE", "SURFACCNEIGE", "SURFACCGRAUPEL", "SURFACCGRELE", "SURFPREC.EAU.CON", "SURFPREC.EAU.GEC", "SURFPREC.NEI.CON", "SURFPREC.NEI.GEC"], "shortName" : ["tp", "cp", "lsp", "sf", "csf", "lsf"], "comment" : "Length of the accumulation not given : since the start of the forecast"},
+  {"style" : "rain_rate", "fa" : ["SURFINSPLUIE", "SURFINSNEIGE", "SURFINSGRAUPEL"], "shortName" : ["tprate", "prate", "crr", "lsrr", "csfr", "lssfr"], "grib2" : ["0/1/8", "0/1/49", "0/1/52", "0/1/53", "0/1/55", "0/1/56", "0/1/65", "0/1/66", "0/1/73", "0/1/75", "0/1/76", "0/1/77"], "hours" : [0, 0]},
+  {"style" : "precipitation_type", "shortName" : ["ptype"], "grib2" : ["0/1/19"], "paramId" : [260015]},
+  {"style" : "gust", "vector" : true, "fa" : ["CLSU.RAF*"], "grib2" : ["0/2/23"]},
+  {"style" : "gust", "shortName" : ["10fg", "fg10", "10fg3", "10fg6", "gust", "i10fg"], "grib2" : ["0/2/22"], "paramId" : [49, 228028, 123, 228029]},
+  {"style" : "wind_high", "typeOfLevel" : ["isobaricInhPa"], "level" : [0, 350], "fa" : ["CLSVENT.ZONAL", "WIND.U.PHYS", "VENT_ZONAL*"], "shortName" : ["u", "10u"], "grib2" : ["0/2/2"], "paramId" : [131, 165], "vector" : true},
+  {"style" : "wind_high", "typeOfLevel" : ["potentialVorticity"], "comment" : "Tropopause", "fa" : ["CLSVENT.ZONAL", "WIND.U.PHYS", "VENT_ZONAL*"], "shortName" : ["u", "10u"], "grib2" : ["0/2/2"], "paramId" : [131, 165], "vector" : true},
+  {"style" : "wind_middle", "typeOfLevel" : ["isobaricInhPa"], "level" : [350, 600], "fa" : ["CLSVENT.ZONAL", "WIND.U.PHYS", "VENT_ZONAL*"], "shortName" : ["u", "10u"], "grib2" : ["0/2/2"], "paramId" : [131, 165], "vector" : true},
+  {"style" : "wind_middle", "typeOfLevel" : ["hybrid", "hybridPressure"], "level" : [0, 60], "fa" : ["CLSVENT.ZONAL", "WIND.U.PHYS", "VENT_ZONAL*"], "shortName" : ["u", "10u"], "grib2" : ["0/2/2"], "paramId" : [131, 165], "vector" : true},
+  {"style" : "wind_10m", "fa" : ["CLSVENT.ZONAL", "WIND.U.PHYS", "VENT_ZONAL*"], "shortName" : ["u", "10u"], "grib2" : ["0/2/2"], "paramId" : [131, 165], "vector" : true},
+  {"style" : "wind_high", "typeOfLevel" : ["isobaricInhPa"], "level" : [0, 350], "shortName" : ["ws", "10si", "10ws"], "grib2" : ["0/2/1"], "paramId" : [10, 207]},
+  {"style" : "wind_high", "typeOfLevel" : ["potentialVorticity"], "comment" : "Tropopause", "shortName" : ["ws", "10si", "10ws"], "grib2" : ["0/2/1"], "paramId" : [10, 207]},
+  {"style" : "wind_middle", "typeOfLevel" : ["isobaricInhPa"], "level" : [350, 600], "shortName" : ["ws", "10si", "10ws"], "grib2" : ["0/2/1"], "paramId" : [10, 207]},
+  {"style" : "wind_middle", "typeOfLevel" : ["hybrid", "hybridPressure"], "level" : [0, 60], "shortName" : ["ws", "10si", "10ws"], "grib2" : ["0/2/1"], "paramId" : [10, 207]},
+  {"style" : "wind_10m", "shortName" : ["ws", "10si", "10ws"], "grib2" : ["0/2/1"], "paramId" : [10, 207]},
+  {"style" : "pressure_msl", "fa" : ["MSLPRESSURE", "MSL_NHPRESSURE"], "shortName" : ["msl", "prmsl"], "grib2" : ["0/3/1"], "paramId" : [151, 260074]},
+  {"style" : "pressure_surface", "fa" : ["SURFPRESSION"], "shortName" : ["sp"], "paramId" : [134]},
+  {"style" : "pressure_surface", "grib2" : ["0/3/0"], "typeOfLevel" : ["surface"]},
+  {"style" : "geopotential_1000", "typeOfLevel" : ["isobaricInhPa"], "level" : [990, 1010], "fa" : ["GEOPOTENTI*"], "shortName" : ["z", "gh"], "grib2" : ["0/3/4", "0/3/5"], "paramId" : [129, 156]},
+  {"style" : "geopotential_925", "typeOfLevel" : ["isobaricInhPa"], "level" : [915, 935], "fa" : ["GEOPOTENTI*"], "shortName" : ["z", "gh"], "grib2" : ["0/3/4", "0/3/5"], "paramId" : [129, 156]},
+  {"style" : "geopotential_900", "typeOfLevel" : ["isobaricInhPa"], "level" : [890, 910], "fa" : ["GEOPOTENTI*"], "shortName" : ["z", "gh"], "grib2" : ["0/3/4", "0/3/5"], "paramId" : [129, 156]},
+  {"style" : "geopotential_850", "typeOfLevel" : ["isobaricInhPa"], "level" : [840, 860], "fa" : ["GEOPOTENTI*"], "shortName" : ["z", "gh"], "grib2" : ["0/3/4", "0/3/5"], "paramId" : [129, 156]},
+  {"style" : "geopotential_800", "typeOfLevel" : ["isobaricInhPa"], "level" : [790, 810], "fa" : ["GEOPOTENTI*"], "shortName" : ["z", "gh"], "grib2" : ["0/3/4", "0/3/5"], "paramId" : [129, 156]},
+  {"style" : "geopotential_700", "typeOfLevel" : ["isobaricInhPa"], "level" : [690, 710], "fa" : ["GEOPOTENTI*"], "shortName" : ["z", "gh"], "grib2" : ["0/3/4", "0/3/5"], "paramId" : [129, 156]},
+  {"style" : "geopotential_600", "typeOfLevel" : ["isobaricInhPa"], "level" : [590, 610], "fa" : ["GEOPOTENTI*"], "shortName" : ["z", "gh"], "grib2" : ["0/3/4", "0/3/5"], "paramId" : [129, 156]},
+  {"style" : "geopotential_500", "typeOfLevel" : ["isobaricInhPa"], "level" : [490, 510], "fa" : ["GEOPOTENTI*"], "shortName" : ["z", "gh"], "grib2" : ["0/3/4", "0/3/5"], "paramId" : [129, 156]},
+  {"style" : "geopotential_400", "typeOfLevel" : ["isobaricInhPa"], "level" : [390, 410], "fa" : ["GEOPOTENTI*"], "shortName" : ["z", "gh"], "grib2" : ["0/3/4", "0/3/5"], "paramId" : [129, 156]},
+  {"style" : "geopotential_300", "typeOfLevel" : ["isobaricInhPa"], "level" : [300, 300], "fa" : ["GEOPOTENTI*"], "shortName" : ["z", "gh"], "grib2" : ["0/3/4", "0/3/5"], "paramId" : [129, 156]},
+  {"style" : "geopotential_250", "typeOfLevel" : ["isobaricInhPa"], "level" : [250, 250], "fa" : ["GEOPOTENTI*"], "shortName" : ["z", "gh"], "grib2" : ["0/3/4", "0/3/5"], "paramId" : [129, 156]},
+  {"style" : "geopotential_200", "typeOfLevel" : ["isobaricInhPa"], "level" : [200, 200], "fa" : ["GEOPOTENTI*"], "shortName" : ["z", "gh"], "grib2" : ["0/3/4", "0/3/5"], "paramId" : [129, 156]},
+  {"style" : "geopotential_150", "typeOfLevel" : ["isobaricInhPa"], "level" : [150, 150], "fa" : ["GEOPOTENTI*"], "shortName" : ["z", "gh"], "grib2" : ["0/3/4", "0/3/5"], "paramId" : [129, 156]},
+  {"style" : "geopotential_100", "typeOfLevel" : ["isobaricInhPa"], "level" : [100, 100], "fa" : ["GEOPOTENTI*"], "shortName" : ["z", "gh"], "grib2" : ["0/3/4", "0/3/5"], "paramId" : [129, 156]},
+  {"style" : "geopotential_high", "typeOfLevel" : ["isobaricInhPa"], "level" : [0, 225], "fa" : ["GEOPOTENTI*"], "shortName" : ["z", "gh"], "grib2" : ["0/3/4", "0/3/5"], "paramId" : [129, 156]},
+  {"style" : "geopotential", "typeOfLevel" : ["isobaricInhPa", "potentialVorticity"], "fa" : ["GEOPOTENTI*"], "shortName" : ["z", "gh"], "grib2" : ["0/3/4", "0/3/5"], "paramId" : [129, 156]},
+  {"style" : "cloud_low", "fa" : ["SURFNEBUL.BASSE"], "shortName" : ["lcc"], "grib2" : ["0/6/3"], "paramId" : [186, 3073], "hours" : [0, 0]},
+  {"style" : "cloud_middle", "fa" : ["SURFNEBUL.MOYENN"], "shortName" : ["mcc"], "grib2" : ["0/6/4"], "paramId" : [187, 3074], "hours" : [0, 0]},
+  {"style" : "cloud_high", "fa" : ["SURFNEBUL.HAUTE"], "shortName" : ["hcc"], "grib2" : ["0/6/5"], "paramId" : [188, 3075], "hours" : [0, 0]},
+  {"style" : "cloud", "fa" : ["SURFNEBUL.TOTALE", "SURFNEBUL.CONVEC"], "shortName" : ["tcc", "ccc"], "grib2" : ["0/6/1", "0/6/2"], "paramId" : [164, 185, 228164], "hours" : [0, 0]},
+  {"style" : "cloud_fraction", "fa" : ["CLOUD_FRAC*"], "shortName" : ["cc"], "grib2" : ["0/6/32"], "paramId" : [248]}
+]
+}

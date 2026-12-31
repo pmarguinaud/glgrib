@@ -11,6 +11,8 @@ glgrib (1.0-9) UNRELEASED; urgency=medium
     EGL plugins (Window.h, WindowOffscreen.h, Batch.h) are no longer installed.
   * glgrib-data: borders of countries and of their regions from Natural Earth
     5.1.0 (public domain); debian/copyright updated.
+  * glgrib-data: styles of the parameters (styles.json), with colours of Magics
+    (Apache-2.0) and epygram (CeCILL-C); debian/copyright updated.
 
  -- Philippe Marguinaud <pmarguinaud@hotmail.com>  Thu, 31 Dec 2026 13:54:01 +0100
 

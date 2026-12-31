@@ -2,7 +2,7 @@
 
 set (GLGRIB_SOURCES
   ArrowKey.cc Backend.cc Bitmap.cc Border.cc Cities.cc Coast.cc Colorbar.cc
-  ConstrainedDelaunay.cc Container.cc DBase.cc Departements.cc Field.cc
+  ConstrainedDelaunay.cc Container.cc ContainerNetCDF.cc DBase.cc Departements.cc Field.cc
   FieldContour.cc FieldIsoFill.cc FieldParticle.cc FieldScalar.cc FieldStream.cc
   FieldVector.cc
   FieldVertical.cc FillClasses.cc FitPolynomial.cc Font.cc GSHHG.cc GeoPoints.cc Geometry.cc GridPoints.cc GridSymbols.cc GridValues.cc

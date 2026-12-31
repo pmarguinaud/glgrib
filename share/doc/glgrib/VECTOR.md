@@ -293,6 +293,19 @@
     --arrow.position center --arrow.ref 30 --arrow.calm.on 
     --arrow.calm.level 2 --density 25 }- 
 ```
+## netCDF file : wind barbs, 300 hPa -- netcdfwind
+![](samples/netcdfwind/TEST_0000.png)
+
+```
+    --field[0]-{ --type VECTOR --path 
+    share/glgrib/testdata/netcdf/europe.nc%u,level=300 
+    share/glgrib/testdata/netcdf/europe.nc%v,level=300 --units.name kt 
+    --user_pref.off --palette.name BuPu --palette.min 0 --palette.max 120 
+    --vector-{ --arrow.off --barb.on --barb.color black --density 25 }- }- 
+    --colorbar.on --landscape.on --landscape.path  --landscape.color white 
+    --landscape.scale 0.99 --coast.on --coast.lines.color gray --view.lon 
+    5 --view.lat 50 --view.fov 9 --render.width 1200 
+```
 ## Values of the wind speed at grid points, from 8 m/s -- gridvalues_wind
 ![](samples/gridvalues_wind/TEST_0000.png)
 

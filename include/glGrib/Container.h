@@ -3,6 +3,7 @@
 #include <string>
 #include <vector>
 #include <eccodes.h>
+#include "glGrib/Handle.h"
 
 namespace glGrib
 {
@@ -30,7 +31,7 @@ public:
   static void clear ();
   explicit Container (const std::string & _file) : file (_file), stamp (_file) {}
   virtual ~Container () {}
-  virtual codes_handle * getHandleByExt (const std::string &) = 0;
+  virtual HandlePtr getHandleByExt (const std::string &) = 0;
   virtual bool hasExt (const std::string &) const = 0;
   const std::string & getFile () const { return file; }
   virtual void buildIndex () = 0;

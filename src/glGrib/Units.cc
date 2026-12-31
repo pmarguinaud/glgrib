@@ -25,14 +25,14 @@ const double g = 9.80665;
 
 const std::vector<unit_t> units =
 {
-  {"K",       "temperature",   1.0,          0.0,                    {}},
-  {"degC",    "temperature",   1.0,          273.15,                 {"C", "celsius", "°C"}},
+  {"K",       "temperature",   1.0,          0.0,                    {"kelvin", "Kelvin", "degK"}},
+  {"degC",    "temperature",   1.0,          273.15,                 {"C", "celsius", "°C", "degree_C", "degrees_C", "degree_Celsius", "degrees_Celsius"}},
   {"degF",    "temperature",   5.0 / 9.0,    459.67 * 5.0 / 9.0,     {"F", "°F"}},
   {"Pa",      "pressure",      1.0,          0.0,                    {}},
-  {"hPa",     "pressure",      100.0,        0.0,                    {"mbar", "mb"}},
+  {"hPa",     "pressure",      100.0,        0.0,                    {"mbar", "mb", "millibar", "millibars"}},
   {"kPa",     "pressure",      1000.0,       0.0,                    {}},
   // Heights (also of geopotential), water : kg m-2 is one millimetre
-  {"m",       "length",        1.0,          0.0,                    {"gpm", "m of water equivalent", "m of water"}},
+  {"m",       "length",        1.0,          0.0,                    {"gpm", "metre", "metres", "meter", "meters", "m of water equivalent", "m of water"}},
   {"dam",     "length",        10.0,         0.0,                    {"gpdm", "dagpm"}},
   {"km",      "length",        1000.0,       0.0,                    {}},
   {"cm",      "length",        0.01,         0.0,                    {}},
@@ -112,6 +112,12 @@ std::string usualUnits (const FieldMetadata & meta, const std::string & from)
   return "";
 }
 
+}
+
+bool sameUnits (const std::string & a, const std::string & b)
+{
+  const unit_t * u = findUnit (a);
+  return (a == b) || ((u != nullptr) && (u == findUnit (b)));
 }
 
 UnitConversion::UnitConversion (const OptionsUnits & o, const FieldMetadata & meta, bool diff)

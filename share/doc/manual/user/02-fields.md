@@ -17,6 +17,7 @@ selector.
 | `data_uv.grib%shortName="u"` | the first message whose keys all have the given values |
 | `ghtuv.grib%discipline=0,parameterCategory=2,parameterNumber=2,level=850` | the same, with several keys |
 | `joachim_surf.grib%rank=3` | the third message of the file (counted from 1) |
+| `era5.nc%t,level=500,time=2` | a slice of the variable `t` of a netCDF file (see [netCDF files](#netcdf-files)) |
 | `ICMSHFCST+0001%SURFTEMPERATURE` | the article `SURFTEMPERATURE` of an FA (LFI) file, which holds a GRIB message |
 
 Keys are ecCodes keys, compared by their native type, and the whole value must match; a value in
@@ -29,6 +30,43 @@ grids may have any scanning mode. Field references are relative to the current d
 
 A field that cannot be read (missing file, no message, grids that differ) is skipped with
 "Cannot load field : ..."; `--field[N].fatal.on` stops glgrib instead.
+
+### netCDF files
+
+Fields of netCDF files (classic or netCDF-4) on a **regular lat/lon grid** are read as well:
+
+```sh
+glgrib --field[0].path 'era5.nc%t2m'
+glgrib --field[0].path 'levels.nc%t,level=500,time=2' --field[0].units.name degC
+glgrib --field[0].type VECTOR --field[0].path 'levels.nc%u,level=500' 'levels.nc%v,level=500'
+```
+
+The selector holds the name of the variable (`%t`, or `%shortName="t"`), then the slice:
+
+| Key | Value |
+|:--|:--|
+| `level` | value of the level, in the units of the file |
+| `time` | position from 1, or date `YYYY/MM/DD_hh:mm:ss` |
+| name of another dimension | position from 1 |
+
+What is not needed can be left out: a file with a single field needs no selector, and a dimension
+of size 1 no key. When several fields match, glgrib draws none, and the message lists the
+variables, levels and times of the file.
+
+- The latitudes and longitudes are found by the CF attributes `units`, `standard_name` and `axis`,
+  then by the usual names. Rows may go south or north, longitudes may cross 180° or 360°.
+- Rotated and projected grids (`grid_mapping`), latitudes and longitudes of two dimensions, and
+  irregular values are refused, with a message. One exception: when only the rows next to the poles
+  are out of step (half cells), they are drawn at the poles, with a warning.
+- `scale_factor`, `add_offset`, `_FillValue`, `missing_value` are applied; `valid_min`, `valid_max`
+  and `valid_range` too, if they have the type of the variable.
+- The usual variables (`t2m`, `msl`, `z`, or `standard_name` such as `air_temperature`) take the
+  GRIB parameter, hence the palettes of the preferences, if their units are the same. The others
+  keep the name and the units of the file.
+- A field has no date if the calendar is not the usual one (`noleap`, `360_day`) or if the times
+  are in months or years.
+- Only the variables of the root group are read. Observations in netCDF are read by
+  `--geopoints[N].path` (chapter 7).
 
 ## Types
 

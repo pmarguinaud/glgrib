@@ -205,3 +205,39 @@
     --view.lon 5 --view.lat 50 --view.fov 9 --coast.on --render.width 600 
     --render.height 400 
 ```
+## Style of the parameter: palette of the 2 m temperature -- style_palette
+![](samples/style_palette/TEST_0000.png)
+
+```
+    --field[0].path share/glgrib/testdata/2m_temperature.grib 
+    --landscape.on --coast.on --colorbar.on --colorbar.format %g 
+    --view.lon 5 --view.lat 45 --render.width 800 --render.height 800 
+```
+## Whole styles: z500 every 4 dam above rain in 24 h, in mm -- style_whole
+![](samples/style_whole/TEST_0000.png)
+
+```
+    --field[0].path share/glgrib/testdata/total_precipitation.grib 
+    --field[0].style.on --field[1].path share/glgrib/testdata/z500.grb 
+    --field[1].style.on --field[1].scale 1.003 --scene.select.field_rank 0 
+    --landscape.on --coast.on --colorbar.on --colorbar.format %g 
+    --view.lon 5 --view.lat 45 --render.width 800 --render.height 800 
+```
+## Style of the wind, chosen by its name -- style_name
+![](samples/style_name/TEST_0000.png)
+
+```
+    --field[0].path share/glgrib/testdata/uv200.grib 
+    share/glgrib/testdata/uv200.grib%shortName=v --field[0].type STREAM 
+    --field[0].style.name wind_middle --landscape.on --coast.on 
+    --colorbar.on --colorbar.format %g --view.lon 5 --view.lat 45 
+    --render.width 800 --render.height 800 
+```
+## Whole style of the cloud cover, whose file does not give the units -- style_nounits
+![](samples/style_nounits/TEST_0000.png)
+
+```
+    --field[0].path share/glgrib/testdata/t1198c2.2/SURFNEBUL.TOTALE.grb 
+    --field[0].style.on --landscape.on --coast.on --colorbar.on 
+    --colorbar.format %g --render.width 800 --render.height 800 
+```

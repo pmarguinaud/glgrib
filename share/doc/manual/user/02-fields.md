@@ -299,7 +299,8 @@ glgrib --field[0].path z500.grb --field[0].type CONTOUR --field[0].units.name da
 - A geopotential (`m**2 s**-2`) is divided by 9.80665 to give a height. Other quantities in
   `m**2 s**-2` (CAPE) are converted in the same way if a length is asked: do not ask for it.
 - A conversion which has no meaning (a geopotential in °C) is an error.
-- The palettes of the preferences by parameter are converted, and the palette saved by Ctrl-S is
+- `style.on` chooses the usual units of the parameter, with its palette and its levels (chapter 9).
+- The palettes of the preferences and of the styles are converted, and the palette saved by Ctrl-S is
   written in the units of the file.
 - A difference of two fields has no offset: 1 K is 1 °C.
 - `missing.value` stays in the units of the file, and the relief does not depend on the units.

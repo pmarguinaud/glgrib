@@ -3,7 +3,7 @@
 set (data_src ${CMAKE_SOURCE_DIR}/share/glgrib)
 set (data_bin ${CMAKE_BINARY_DIR}/share/glgrib)
 
-set (data_entries glGrib.db coastlines fonts landscape testdata)
+set (data_entries glGrib.db styles.json coastlines fonts landscape testdata)
 
 # Build tree: symlinks to the source data, so that programs run from
 # <build>/bin find them (the shaders are generated there by src/glGrib)
@@ -15,7 +15,7 @@ foreach (entry ${data_entries})
   endif ()
 endforeach ()
 
-install (FILES ${data_src}/glGrib.db DESTINATION ${CMAKE_INSTALL_DATADIR}/glgrib)
+install (FILES ${data_src}/glGrib.db ${data_src}/styles.json DESTINATION ${CMAKE_INSTALL_DATADIR}/glgrib)
 install (DIRECTORY ${data_src}/coastlines ${data_src}/fonts ${data_src}/landscape ${data_src}/testdata
   DESTINATION ${CMAKE_INSTALL_DATADIR}/glgrib
   USE_SOURCE_PERMISSIONS

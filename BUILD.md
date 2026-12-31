@@ -33,7 +33,7 @@ The build tree has the same layout as an installation, so the programs run from 
 | `lib/libglGrib.so.0`, `lib/libLFI.so.0` | Libraries (`libglGrib` does not depend on GLFW, EGL or X11) |
 | `lib/glgrib/backends/glfw.so`, `lib/glgrib/backends/egl.so` | Backend plugins, loaded at run time |
 | `share/glgrib/shaders` | Shaders, with their `#include` directives expanded |
-| `share/glgrib/{glGrib.db,coastlines,fonts,landscape,testdata}` | Links to the data of the source tree |
+| `share/glgrib/{glGrib.db,styles.json,coastlines,fonts,landscape,testdata}` | Links to the data of the source tree |
 | `share/man/man1`, `share/man/man3` | Man pages |
 | `perl5/` | Perl module: `perl -Ibuild/perl5 -MglGrib::shell ...` |
 | `python3/` | Python module: `PYTHONPATH=build/python3 python3 -c 'import glGrib.shell'` |

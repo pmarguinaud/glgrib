@@ -81,6 +81,17 @@ Comment: Atlases of the WMO weather symbols, made by src/fontAtlas/fontatlas
  (https://github.com/OGCMetOceanDWG/WorldWeatherSymbols). See
  share/glgrib/fonts/wx-symbols.README.
 
+Files: share/glgrib/styles.json
+Copyright: 2007-2020 ECMWF
+           Meteo-France
+           2026 Philippe Marguinaud
+License: Apache-2.0 and CeCILL-C
+Comment: The colours and levels of temperature, wind and clouds are those of
+ share/magics/styles/ecmwf of Magics (https://github.com/ecmwf/magics,
+ Apache-2.0) ; those of precipitation are the colormaps rr1h, rr6h, rr24h, radar and
+ ptype of epygram (https://github.com/UMR-CNRM/EPyGrAM, CeCILL-C). Both were
+ converted to the format of glgrib ; the first class is transparent.
+
 Files: debian/*
 Copyright: 2022 Pierre Gruet <pgt@debian.org>
 License: GPL-3
@@ -706,6 +717,14 @@ License: CC-BY-4.0
  purpose, even commercially, under the following terms : attribution (you
  must give appropriate credit, provide a link to the license, and indicate if
  changes were made) and no additional restrictions.
+
+License: Apache-2.0
+ On Debian systems the full text of the Apache-2.0 license can be found in
+ /usr/share/common-licenses/Apache-2.0
+
+License: CeCILL-C
+ Free software license of CEA, CNRS and INRIA, compatible with the LGPL. The
+ full text is at https://cecill.info/licences/Licence_CeCILL-C_V1-en.html
 
 License: Apache-2.0 with LLVM exception
  On Debian systems the full text of the Apache-2.0 license can be found in

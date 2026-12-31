@@ -23,6 +23,8 @@ public:
   std::string units = "";        // GRIB key units, or units of the options (units.name)
   std::string fileUnits = "";    // GRIB key units
   double unitsScale = 1.0, unitsOffset = 0.0; // Conversion of the values : file * scale + offset
+  double period = 0.0;           // Length in hours of an accumulation, a mean, a maximum ... (0 : instantaneous)
+  double step = 0.0;             // Hours since the reference time (end of the interval)
   std::vector<double> pv;        // GRIB key pv : coefficients A (Pa), then B of the half levels (hybrid levels)
   // Computed at each call : a cached name would be carried along by copies
   const std::string getName () const 

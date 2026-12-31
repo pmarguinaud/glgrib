@@ -918,7 +918,8 @@ void containerFA::buildIndex ()
       integer64 ILONGD = 3;
       integer64 ITAB[3] = {0, 0, 0};
       lfilec_mt64_ (LFI, &IREP, &INUMER, CLNOMA, ITAB, &ILONGD, CLNOMA_len);
-      if ((ITAB[0] == 120) && (ITAB[1] == 0)) // Grid-point GRIB2
+      // Grid-point GRIB2 : 100 and above, 120 (second order ...), 140 (CCSDS) in the files of FALFILFA
+      if ((ITAB[0] >= 100) && (ITAB[0] < 200) && (ITAB[1] == 0))
         names.push_back (n);
     }
 

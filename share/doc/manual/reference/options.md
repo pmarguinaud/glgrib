@@ -115,6 +115,11 @@ Groups: [`--field`](#field), [`--view`](#view), [`--render`](#render), [`--scene
 | `--field[0].vector.arrow.fill.on` | BOOLEAN | `FALSE` | Fill arrow |
 | `--field[0].vector.arrow.fixed.on` | BOOLEAN | `FALSE` | Fixed sized arrow |
 | `--field[0].vector.arrow.min` | FLOAT | `0` | Vector min value |
+| `--field[0].vector.arrow.width` | FLOAT | `0` | Width of the lines of the arrows in pixels (0 : thin lines) |
+| `--field[0].vector.arrow.position` | STRING | `tail` | Part of the arrow at the grid point. Values: tail center |
+| `--field[0].vector.arrow.calm.on` | BOOLEAN | `FALSE` | Draw a circle instead of the arrow when the wind is calm |
+| `--field[0].vector.arrow.calm.level` | FLOAT | `0.5` | Speed under which the wind is calm |
+| `--field[0].vector.arrow.calm.size` | FLOAT | `4` | Radius of the circle of calm (pixels) |
 | `--field[0].vector.barb.on` | BOOLEAN | `FALSE` | Enable barbs |
 | `--field[0].vector.barb.color` | COLOR | `#ffffffff` | Barbs color |
 | `--field[0].vector.barb.angle` | FLOAT | `60` | Barbs angle |
@@ -124,6 +129,8 @@ Groups: [`--field`](#field), [`--view`](#view), [`--render`](#render), [`--scene
 | `--field[0].vector.barb.step` | FLOAT | `5` | Speed of a full barb (half barbs for half this speed) |
 | `--field[0].vector.barb.circle.level` | FLOAT | `1` | Value under which we draw a circle |
 | `--field[0].vector.barb.pennant.step` | FLOAT | `25` | Speed of a pennant |
+| `--field[0].vector.barb.pennant.fill.on` | BOOLEAN | `FALSE` | Fill the pennants |
+| `--field[0].vector.barb.width` | FLOAT | `0` | Width of the lines of the barbs in pixels (0 : thin lines) |
 | `--field[0].vector.barb.dash` | STRING | `none` | Dashed shaft : none ; off_level : the whole shaft ; off_time : the shaft up to the barbs. Values: none off_level off_time |
 | `--field[0].vector.origin.marker` | STRING | `none` | Marker at the origin of the arrows and barbs. Values: none circle dot |
 | `--field[0].vector.origin.size` | FLOAT | `3` | Radius of the marker (pixels) |
@@ -862,6 +869,11 @@ Groups: [`--field`](#field), [`--view`](#view), [`--render`](#render), [`--scene
 | `--geopoints[0].wind.vector.arrow.fill.on` | BOOLEAN | `FALSE` | Fill arrow |
 | `--geopoints[0].wind.vector.arrow.fixed.on` | BOOLEAN | `FALSE` | Fixed sized arrow |
 | `--geopoints[0].wind.vector.arrow.min` | FLOAT | `0` | Vector min value |
+| `--geopoints[0].wind.vector.arrow.width` | FLOAT | `0` | Width of the lines of the arrows in pixels (0 : thin lines) |
+| `--geopoints[0].wind.vector.arrow.position` | STRING | `tail` | Part of the arrow at the grid point. Values: tail center |
+| `--geopoints[0].wind.vector.arrow.calm.on` | BOOLEAN | `FALSE` | Draw a circle instead of the arrow when the wind is calm |
+| `--geopoints[0].wind.vector.arrow.calm.level` | FLOAT | `0.5` | Speed under which the wind is calm |
+| `--geopoints[0].wind.vector.arrow.calm.size` | FLOAT | `4` | Radius of the circle of calm (pixels) |
 | `--geopoints[0].wind.vector.barb.on` | BOOLEAN | `FALSE` | Enable barbs |
 | `--geopoints[0].wind.vector.barb.color` | COLOR | `#ffffffff` | Barbs color |
 | `--geopoints[0].wind.vector.barb.angle` | FLOAT | `60` | Barbs angle |
@@ -871,6 +883,8 @@ Groups: [`--field`](#field), [`--view`](#view), [`--render`](#render), [`--scene
 | `--geopoints[0].wind.vector.barb.step` | FLOAT | `5` | Speed of a full barb (half barbs for half this speed) |
 | `--geopoints[0].wind.vector.barb.circle.level` | FLOAT | `1` | Value under which we draw a circle |
 | `--geopoints[0].wind.vector.barb.pennant.step` | FLOAT | `25` | Speed of a pennant |
+| `--geopoints[0].wind.vector.barb.pennant.fill.on` | BOOLEAN | `FALSE` | Fill the pennants |
+| `--geopoints[0].wind.vector.barb.width` | FLOAT | `0` | Width of the lines of the barbs in pixels (0 : thin lines) |
 | `--geopoints[0].wind.vector.barb.dash` | STRING | `none` | Dashed shaft : none ; off_level : the whole shaft ; off_time : the shaft up to the barbs. Values: none off_level off_time |
 | `--geopoints[0].wind.vector.origin.marker` | STRING | `none` | Marker at the origin of the arrows and barbs. Values: none circle dot |
 | `--geopoints[0].wind.vector.origin.size` | FLOAT | `3` | Radius of the marker (pixels) |

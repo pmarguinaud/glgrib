@@ -20,8 +20,11 @@ uniform mat4 MVP;
 #include "scale.h"
 #include "unpack.h"
 #include "geometry.h"
+#include "thickline.h"
 
 const float deg2rad = pi / 180.0;
+
+int vertexId = 0;                  // Vertex of the shape; not gl_VertexID when the lines have a width
 
 uniform bool  color_val = false;  // Colour from vertexVal_c instead of the speed
 uniform float vscale = 0.01;
@@ -37,41 +40,44 @@ uniform float height_scale = 0.0;
 uniform float height_offset = 0.0;
 uniform int arrow_kind = 1;
 uniform float arrow_min = 0.;
+uniform float arrow_shift = 0.;   // Part of the arrow before the grid point (0.5 : centred)
+uniform float arrow_calm = 0.;    // Speed under which a circle is drawn instead of the arrow
+uniform bool line_strip = true;   // Lines with a width : segments (k, k + 1), or (2 k, 2 k + 1)
 uniform float arrow_ref = 1.;  // Speed drawn with the length vscale
 
 vec3 getPos0 ()
 {
   vec3 pos;
-       if (gl_VertexID == 0) pos = vec3 (+start   ,  +0.0, +0.0);
-  else if (gl_VertexID == 1) pos = vec3 (+1.0     ,  +0.0, +0.0);
-  else if (gl_VertexID == 2) pos = vec3 (+1.0-headf, +headf, +0.0);
-  else if (gl_VertexID == 3) pos = vec3 (+1.0-headf, -headf, +0.0);
-  else if (gl_VertexID == 4) pos = vec3 (+1.0     ,  +0.0, +0.0);
+       if (vertexId == 0) pos = vec3 (+start   ,  +0.0, +0.0);
+  else if (vertexId == 1) pos = vec3 (+1.0     ,  +0.0, +0.0);
+  else if (vertexId == 2) pos = vec3 (+1.0-headf, +headf, +0.0);
+  else if (vertexId == 3) pos = vec3 (+1.0-headf, -headf, +0.0);
+  else if (vertexId == 4) pos = vec3 (+1.0     ,  +0.0, +0.0);
   return pos;
 }
 
 vec3 getPos1 ()
 {
   vec3 pos;
-       if (gl_VertexID == 0) pos = vec3 (+0.0     ,  +0.0, +0.0);
-  else if (gl_VertexID == 1) pos = vec3 (+0.0     , +headf, +0.0);
-  else if (gl_VertexID == 2) pos = vec3 (+1.0     ,  +0.0, +0.0);
-  else if (gl_VertexID == 3) pos = vec3 (+1.0-headf, +headf, +0.0);
-  else if (gl_VertexID == 4) pos = vec3 (+1.0-headf, -headf, +0.0);
-  else if (gl_VertexID == 5) pos = vec3 (+1.0     ,  +0.0, +0.0);
-  else if (gl_VertexID == 6) pos = vec3 (+0.0     , -headf, +0.0);
-  else if (gl_VertexID == 7) pos = vec3 (+0.0     ,  +0.0, +0.0);
+       if (vertexId == 0) pos = vec3 (+0.0     ,  +0.0, +0.0);
+  else if (vertexId == 1) pos = vec3 (+0.0     , +headf, +0.0);
+  else if (vertexId == 2) pos = vec3 (+1.0     ,  +0.0, +0.0);
+  else if (vertexId == 3) pos = vec3 (+1.0-headf, +headf, +0.0);
+  else if (vertexId == 4) pos = vec3 (+1.0-headf, -headf, +0.0);
+  else if (vertexId == 5) pos = vec3 (+1.0     ,  +0.0, +0.0);
+  else if (vertexId == 6) pos = vec3 (+0.0     , -headf, +0.0);
+  else if (vertexId == 7) pos = vec3 (+0.0     ,  +0.0, +0.0);
   return pos;
 }
 
 vec3 getPos2 ()
 {
   vec3 pos;
-       if (gl_VertexID == 0) pos = vec3 (+0.0     ,  +0.0, +0.0);
-  else if (gl_VertexID == 1) pos = vec3 (+0.0     , +headf, +0.0);
-  else if (gl_VertexID == 2) pos = vec3 (+1.0     ,  +0.0, +0.0);
-  else if (gl_VertexID == 3) pos = vec3 (+0.0     , -headf, +0.0);
-  else if (gl_VertexID == 4) pos = vec3 (+0.0     ,  +0.0, +0.0);
+       if (vertexId == 0) pos = vec3 (+0.0     ,  +0.0, +0.0);
+  else if (vertexId == 1) pos = vec3 (+0.0     , +headf, +0.0);
+  else if (vertexId == 2) pos = vec3 (+1.0     ,  +0.0, +0.0);
+  else if (vertexId == 3) pos = vec3 (+0.0     , -headf, +0.0);
+  else if (vertexId == 4) pos = vec3 (+0.0     ,  +0.0, +0.0);
   return pos;
 }
 
@@ -93,8 +99,8 @@ const float ndash = 5.0;       // Number of dashes in the length of a shaft
 
 vec3 getPos3 (float N, vec2 vertexLonLat)
 {
-  const int nseg = gl_VertexID / 2;   // Segment
-  const int iend = gl_VertexID % 2;   // End of the segment
+  const int nseg = vertexId / 2;   // Segment
+  const int iend = vertexId % 2;   // End of the segment
   const int nsegmax = 1 + 3 * barb_npmax + barb_nbmax;
 
   vec3 pos = vec3 (0.0, 0.0, 0.0);
@@ -174,12 +180,12 @@ vec3 getPos3 (float N, vec2 vertexLonLat)
   return pos;
 }
 
-// Marker of the origin : centre, then circle of radius 1
+// Marker of the origin, circle of calm : centre, then circle of radius 1
 vec3 getPos4 ()
 {
-  if (gl_VertexID == 0)
+  if (vertexId == 0)
     return vec3 (0.0, 0.0, 0.0);
-  const float ang = 2.0 * pi * float (gl_VertexID - 1) / 16.0;
+  const float ang = 2.0 * pi * float (vertexId - 1) / 16.0;
   return vec3 (cos (ang), sin (ang), 0.0);
 }
 
@@ -243,7 +249,8 @@ vec3 posInMap (vec3 vertexPos, vec3 a, vec3 b, vec3 pos, float L)
   return vec3 (0.0, m.x, m.y);
 }
 
-void main ()
+// Position of vertex vertexId of the shape (clip coordinates); sets the clip distances and the dashes
+vec4 shapePosition ()
 {
   noClip ();
 
@@ -261,7 +268,11 @@ void main ()
   float N = unpack (vertexVal_n, valmin_n, valmax_n);
   float D = unpack (vertexVal_d, valmin_d, valmax_d);
 
-  bool defined = (vertexVal_d != 0) && (N > arrow_min);
+  bool defined = vertexVal_d != 0;
+  if (arrow_kind == 5)
+    defined = defined && (N < arrow_calm);
+  else
+    defined = defined && (N > arrow_min) && ((arrow_kind > 2) || (N >= arrow_calm));
 //defined = gl_InstanceID == 830859;
   vec3 pos;
 
@@ -287,11 +298,16 @@ void main ()
     pos = getPos2 ();
   else if (arrow_kind == 3)
     pos = getPos3 (N, vertexLonLat_);
-  else if (arrow_kind == 4)
+  else if (arrow_kind == 6)
+    // Filled pennants : the three corners of pennant k are the first ends of its sides
+    pos = N < circthres ? vec3 (0.0, 0.0, 0.0) : getPos3 (N, vertexLonLat_);
+  else if ((arrow_kind == 4) || (arrow_kind == 5))
     pos = getPos4 ();
   else 
     pos = getPos0 ();
-    
+
+  if (defined && (arrow_kind <= 2))
+    pos.x = pos.x - arrow_shift;
 
   if (defined)
     {
@@ -318,6 +334,29 @@ void main ()
         }
     }
 
-  gl_Position =  MVP * vec4 (pos, 1.);
+  return MVP * vec4 (pos, 1.);
+}
 
+void main ()
+{
+  vector_vs.cap = vec3 (0.0, 0.0, 0.0);
+
+  if (line_width > 0.0)
+    {
+      // Segment widened on the screen; the end of this vertex is computed last : its clip
+      // distances and its dashes are kept
+      const int k = gl_VertexID / 6, corner = gl_VertexID % 6;
+      const int ia = line_strip ? k : 2 * k, ib = ia + 1;
+      const bool atB = thickLineAtB (corner);
+      vertexId = atB ? ia : ib;
+      vec4 P = shapePosition ();
+      vertexId = atB ? ib : ia;
+      vec4 Q = shapePosition ();
+      gl_Position = thickLine (atB ? P : Q, atB ? Q : P, corner, vector_vs.cap);
+    }
+  else
+    {
+      vertexId = arrow_kind == 6 ? 2 * (1 + gl_VertexID) : gl_VertexID;
+      gl_Position = shapePosition ();
+    }
 }

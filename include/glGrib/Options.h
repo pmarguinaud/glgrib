@@ -1127,6 +1127,11 @@ public:
     DESC (arrow.fill.on,   Fill arrow);
     DESC (arrow.fixed.on,  Fixed sized arrow);
     DESC (arrow.min,       Vector min value);
+    DESC (arrow.width,     Width of the lines of the arrows in pixels (0 : thin lines));
+    DESC_C (arrow.position, "tail center", Part of the arrow at the grid point);
+    DESC (arrow.calm.on,   Draw a circle instead of the arrow when the wind is calm);
+    DESC (arrow.calm.level, Speed under which the wind is calm);
+    DESC (arrow.calm.size, Radius of the circle of calm (pixels));
 
     BLOC (barb,            Barb parameters);
     DESC (barb.on,         Enable barbs);
@@ -1138,6 +1143,8 @@ public:
     DESC (barb.step,       Speed of a full barb (half barbs for half this speed));
     DESC (barb.circle.level,   Value under which we draw a circle);
     DESC (barb.pennant.step,   Speed of a pennant);
+    DESC (barb.pennant.fill.on, Fill the pennants);
+    DESC (barb.width,          Width of the lines of the barbs in pixels (0 : thin lines));
     DESC_C (barb.dash, "none off_level off_time", Dashed shaft : none ; off_level : the whole shaft ; off_time : the shaft up to the barbs);
 
     BLOC (origin,              Marker at the origin of the arrows and barbs);
@@ -1166,6 +1173,14 @@ public:
       bool on = false;
     } fixed;
     float min = 0.0f;
+    float width = 0.0f;
+    std::string position = "tail";
+    struct
+    {
+      bool on = false;
+      float level = 0.5f;
+      float size = 4.0f;
+    } calm;
   } arrow;
   struct
   {
@@ -1183,7 +1198,12 @@ public:
     struct
     {
       float step = 25.0;
+      struct
+      {
+        bool on = false;
+      } fill;
     } pennant;
+    float width = 0.0f;
     std::string dash = "none";
   } barb;
   struct

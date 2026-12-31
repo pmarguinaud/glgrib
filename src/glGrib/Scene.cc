@@ -593,10 +593,10 @@ void Scene::updateArrowKey ()
       if ((! arrow.on) || arrow.fixed.on)
         continue;
       d.arrowkey.update (d.view, vec->getArrowLength (), vec->getArrowRef (), 
-                         arrow.head_size, arrow.head_min);
+                         arrow.head_size, arrow.head_min, arrow.width);
       return;
     }
-  d.arrowkey.update (d.view, 0.0f, 0.0f, 0.0f, 0.0f);
+  d.arrowkey.update (d.view, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f);
 }
 
 void Scene::updateGeoPoints ()

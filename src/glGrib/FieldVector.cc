@@ -298,39 +298,6 @@ const
 }
 
 
-namespace
-{
-
-class arrow_t
-{
-public:
-  // Filled : triangles of list _list of the elements
-  static arrow_t filled (int _numPoints, int _list)
-  {
-    arrow_t a (_numPoints);
-    a.list = _list;
-    a.fillable = true;
-    return a;
-  }
-  arrow_t (int _numPoints, GLenum _linemode = GL_LINE_STRIP) 
-      : numPoints (_numPoints), fillable (false), linemode (_linemode) {}
-  // Shape of filled arrows : list of the elements of the vertex array
-  int list = -1;
-  // Number of points for each arrow kind
-  int numPoints;
-  bool fillable;
-  GLenum linemode = GL_LINE_STRIP;
-  void render (const OpenGLElements & elements, int numberOfPoints, bool fill) const
-  {
-    if (fillable && fill)
-      elements.drawInstanced (GL_TRIANGLES, numberOfPoints, list);
-    else
-      glDrawArraysInstanced (linemode, 0, numPoints, numberOfPoints); 
-  }
-};
-
-}
-
 template <>
 void FieldVector::vector_t::render 
    (const View & view, 
@@ -369,52 +336,18 @@ const
   program->set ("valmax_d", valmax[1]);
   program->set ("valmin", lcolor ? field->d.min_c : valmin[0]);
   program->set ("valmax", lcolor ? field->d.max_c : valmax[0]);
-  program->set ("vscale", field->d.vscale);
   program->set ("height_scale", field->height_scale);
   program->set ("height_offset", field->height_offset);
 
-  const arrow_t * arrow = nullptr;
-  arrow_t barbs (0);
+  // Arrows if both are on
+  const auto & vec = opts.vector;
+  const bool barbs = ! vec.arrow.on;
 
-
-  if (opts.vector.arrow.on)
-    {
-      program->set ("color0", field->d.packed_c.empty () ? opts.vector.arrow.color : OptionColor (0, 0, 0, 0));
-      program->set ("arrow_fixed", opts.vector.arrow.fixed.on);
-      program->set ("arrow_min", opts.vector.arrow.min);
-      // Speed drawn with the length of the distance between arrows
-      program->set ("arrow_ref", opts.vector.arrow.ref > 0.0f ? opts.vector.arrow.ref : valmax[0]);
-      program->set ("head", opts.vector.arrow.head_size);
-      // Minimum head size, from pixels to a distance on the sphere
-      program->set ("head_min", view.pixelToDistAtNadir (opts.vector.arrow.head_min));
-     
-      static const std::vector<arrow_t> arrows =
-      {
-        arrow_t (5),
-        arrow_t::filled (8, 0),
-        arrow_t::filled (8, 1),
-      };
-     
-      int kind = std::min (int (arrows.size () - 1), std::max (opts.vector.arrow.kind, 0));
-
-      program->set ("arrow_kind", kind);
-
-      arrow = &arrows[kind];
-    }
-  else if (opts.vector.barb.on)
-    {
-      program->set ("color0", field->d.packed_c.empty () ? opts.vector.barb.color : OptionColor (0, 0, 0, 0));
-
-      barbs = arrow_t (setBarbs (program, opts.vector, field->d.vscale * opts.vector.barb.shaft, valmax[0]), GL_LINES);
-      arrow = &barbs;
-    }
-
-  setOrigin (program, opts.vector, view);
+  program->set ("color0", lcolor ? OptionColor (0, 0, 0, 0) : barbs ? vec.barb.color : vec.arrow.color);
 
   // One instance per arrow kept by sample
-  arrow->render (elements, field->d.nkept, opts.vector.arrow.fill.on);
-
-  renderOrigin (program, opts.vector, view, field->d.nkept);
+  renderWinds (program, vec, view, elements, barbs, field->d.vscale * (barbs ? vec.barb.shaft : 1.0f), 
+               valmax[0], field->d.nkept);
 
   view.delMVP (program);
 }

@@ -263,6 +263,36 @@
     share/glgrib/testdata/wind+temp/glob025/S032TEMPERATURE.grb 
     --color.palette.name rainbow }- 
 ```
+## Thick wind barbs, filled pennants -- windbarbthick
+![](samples/windbarbthick/TEST_0000.png)
+
+```
+    --field[0].type VECTOR --field[0].path 
+    share/glgrib/testdata/wind+temp/glob025/S032WIND.U.PHYS.grb 
+    share/glgrib/testdata/wind+temp/glob025/S032WIND.V.PHYS.grb 
+    --field[0].vector.norm.off --view.lon 10 --view.lat 50 --view.fov 5 
+    --landscape.on --landscape.path  --landscape.color white 
+    --landscape.scale 0.99 --coast.on --coast.lines.color gray 
+    --render.width 1200 --render.height 800 --field[0].vector-{ 
+    --arrow.off --barb.on --barb.color navy --barb.width 2.5 
+    --barb.pennant.fill.on --barb.pennant.step 10 --barb.step 2 --density 
+    20 }- 
+```
+## Thick wind arrows centred on the grid points, circles when calm -- windarrowthick
+![](samples/windarrowthick/TEST_0000.png)
+
+```
+    --field[0].type VECTOR --field[0].path 
+    share/glgrib/testdata/wind+temp/glob025/S032WIND.U.PHYS.grb 
+    share/glgrib/testdata/wind+temp/glob025/S032WIND.V.PHYS.grb 
+    --field[0].vector.norm.off --view.lon 10 --view.lat 50 --view.fov 5 
+    --landscape.on --landscape.path  --landscape.color white 
+    --landscape.scale 0.99 --coast.on --coast.lines.color gray 
+    --render.width 1200 --render.height 800 --arrowkey.on --arrowkey.units 
+    m/s --field[0].vector-{ --arrow.color darkred --arrow.width 3 
+    --arrow.position center --arrow.ref 30 --arrow.calm.on 
+    --arrow.calm.level 2 --density 25 }- 
+```
 ## Values of the wind speed at grid points, from 8 m/s -- gridvalues_wind
 ![](samples/gridvalues_wind/TEST_0000.png)
 

@@ -14,6 +14,33 @@
     --coast.lines.color gray --render.width 1200 --render.height 800 
     --view.lon 0 --view.lat 47 --view.fov 10 
 ```
+## Borders inside three countries (Natural Earth) -- borders_regions
+![](samples/borders_regions/TEST_0000.png)
+
+```
+    --lines[0]-{ --on --path 
+    share/glgrib/coastlines/naturalearth/ne_10m_admin_1_states_provinces_lines.shp 
+    --selector adm0_a3 in ('FRA', 'DEU', 'GBR') --color orange }- 
+    --lines[1]-{ --on --path 
+    share/glgrib/coastlines/naturalearth/ne_10m_admin_0_boundary_lines_land.shp 
+    --color red --width 2 }- --view.lon 5 --view.lat 49 --view.fov 6 
+    --scene.background white --coast.on --coast.lines.color black 
+    --render.width 900 --render.height 700 
+```
+## Disputed borders in dashes, the others in plain lines -- borders_disputed
+![](samples/borders_disputed/TEST_0000.png)
+
+```
+    --lines[0]-{ --on --path 
+    share/glgrib/coastlines/naturalearth/ne_10m_admin_0_boundary_lines_land.shp 
+    --selector featurecla like 'International%' --color black }- 
+    --lines[1]-{ --on --path 
+    share/glgrib/coastlines/naturalearth/ne_10m_admin_0_boundary_lines_land.shp 
+    --selector featurecla not like 'International%' --color red --width 2 
+    --dash.patterns X_ --dash.length 8 }- --view.lon 78 --view.lat 32 
+    --view.fov 6 --scene.background white --coast.on --coast.lines.color 
+    black --render.width 900 --render.height 700 
+```
 ## Lines from a text file, cut to a box; stations from a table (CSV) -- lines_text
 ![](samples/lines_text/TEST_0000.png)
 

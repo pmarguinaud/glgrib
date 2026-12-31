@@ -13,8 +13,12 @@ License: ODbL-1.0
 Files: share/glgrib/coastlines/naturalearth/*
 Copyright: Natural Earth (https://www.naturalearthdata.com/)
 License: public-domain
- Natural Earth vector data is in the public domain. Version 5.1.1,
- repaired by src/gshhsClean/gshhs_clean (see README.txt in that directory).
+ Natural Earth vector data is in the public domain.
+Comment: Land polygons (ne_10m_land): version 5.1.1, repaired by
+ src/gshhsClean/gshhs_clean. Borders of countries and regions
+ (ne_10m_admin_0_boundary_lines_land, ne_10m_admin_1_states_provinces_lines):
+ version 5.1.0, with a part of the attributes only. The changes are listed in
+ README.txt in that directory.
 
 Files: share/glgrib/coastlines/gshhg/*
 Copyright: 2014 The GMT Team

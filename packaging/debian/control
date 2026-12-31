@@ -174,8 +174,8 @@ Package: glgrib-data
 Architecture: all
 Depends: ${misc:Depends}
 Description: Display GRIB2 fields using OpenGL (data for glgrib)
- This package contains the runtime data for glgrib, which are coastlines and
- landscapes.
+ This package contains the runtime data for glgrib, which are coastlines,
+ borders of countries and regions, rivers, fonts and landscapes.
 
 Package: glgrib-doc
 Section: doc

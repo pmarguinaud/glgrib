@@ -9,8 +9,10 @@ glgrib (1.0-9) UNRELEASED; urgency=medium
   * libglgrib-headers depends on the development packages of the headers it
     includes (ecCodes, GL, glm, SQLite, OpenSSL); the headers of the GLFW and
     EGL plugins (Window.h, WindowOffscreen.h, Batch.h) are no longer installed.
+  * glgrib-data: borders of countries and of their regions from Natural Earth
+    5.1.0 (public domain); debian/copyright updated.
 
- -- Philippe Marguinaud <pmarguinaud@hotmail.com>  Mon, 30 Nov 2026 18:00:00 +0100
+ -- Philippe Marguinaud <pmarguinaud@hotmail.com>  Thu, 31 Dec 2026 13:54:01 +0100
 
 glgrib (1.0-8) UNRELEASED; urgency=medium
 

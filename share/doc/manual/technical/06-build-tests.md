@@ -27,7 +27,7 @@ without `-DNDEBUG`: assertions stay on.
 
 ## Regression tests
 
-`scripts/runtest.pl` holds the table of the tests: about 220 cases, each with a category, a
+`scripts/runtest.pl` holds the table of the tests: about 270 cases, each with a category, a
 description and a command line. The same table generates the galleries of
 `share/doc/glgrib/<CATEGORY>.md` and `README.md` (`README=1`).
 
@@ -71,7 +71,7 @@ installs only what it needs:
 
 `scripts/debian/tar.pl` makes the upstream tarball from the files tracked by git;
 `packaging/debian/copyright` lists the third-party parts: CDT (MPL-2.0), GSHHG and its shapefiles
-(LGPL-3+), Natural Earth (public domain), the départements (ODbL), the weather symbols of MetPy
+(LGPL-3+), Natural Earth land and borders (public domain), the départements (ODbL), the weather symbols of MetPy
 (CC BY 4.0). `scripts/singularity` builds and tests the packages in Debian unstable
 containers.
 

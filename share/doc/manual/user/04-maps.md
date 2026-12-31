@@ -56,6 +56,43 @@ lat/lon map.
 
 ![Lines of a GeoJSON file, with a selector for each colour](../../glgrib/samples/lines_geojson/TEST_0000.png)
 
+### Borders inside countries, disputed borders
+
+Two files of Natural Earth (scale 1:10 million) come with glgrib, in `coastlines/naturalearth`. They are
+drawn with `--lines[N]`, and `selector` chooses the countries or the kind of border:
+
+```sh
+glgrib --lines[0]-{ --on --path coastlines/naturalearth/ne_10m_admin_1_states_provinces_lines.shp \
+                    --selector "adm0_a3 in ('FRA', 'DEU', 'GBR')" --color orange }- \
+       --lines[1]-{ --on --path coastlines/naturalearth/ne_10m_admin_0_boundary_lines_land.shp \
+                    --color red --width 2 }- --coast.on
+```
+
+![Internal borders of three countries](../../glgrib/samples/borders_regions/TEST_0000.png)
+
+| File | Attributes for `selector` |
+|:--|:--|
+| `ne_10m_admin_1_states_provinces_lines.shp`: borders inside countries | `adm0_a3` (country, three letters: `FRA`), `adm0_name` (`France`), `name_l` and `name_r` (region on each side), `featurecla` (kind) |
+| `ne_10m_admin_0_boundary_lines_land.shp`: borders between countries | `adm0_a3_l` and `adm0_a3_r` (country on each side), `name`, `featurecla` (kind) |
+
+- **Large regions**: the size of the units depends on the country (départements in France, Länder in
+  Germany). For some countries, `featurecla = 'Admin-1 region boundary'` keeps the largest ones only:
+  the regions of France, Spain and Italy. A country code which is not in the file draws nothing,
+  without a message.
+- **Disputed borders**: `featurecla` is `International boundary (verify)` for ordinary borders, and
+  `Disputed (please verify)`, `Line of control (please verify)`, `Indefinite (please verify)` ... for the
+  others. Two layers with opposite selectors give each its own style:
+
+```sh
+B=coastlines/naturalearth/ne_10m_admin_0_boundary_lines_land.shp
+glgrib --lines[0]-{ --on --path $B --selector "featurecla like 'International%'" --color black }- \
+       --lines[1]-{ --on --path $B --selector "featurecla not like 'International%'" --color red \
+                    --width 2 --dash.patterns X_ --dash.length 8 }- --coast.on
+```
+
+Do not add `--border.on` there: it would draw the borders of WDBII, without this distinction, under the
+dashes. The classes are those of Natural Earth, which shows the situation on the ground.
+
 ### Resolution
 
 GSHHG and WDBII come in five resolutions, named by a letter in the file name: `c` (crude), `l`

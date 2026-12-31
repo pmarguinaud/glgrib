@@ -20,9 +20,30 @@ After cleaning, the file passes "gshhs_clean ne_10m_land.shp" (check only) with 
 crossing left. Without these repairs EarCut, which glgrib used before 2026-11-26, aborts
 on this file; CDT draws both versions.
 
-ne_10m_land.db is the SQLite copy of the .dbf that glgrib makes on first use.
-
 Use
 ---
   glgrib --land.on --land.layers[0].path coastlines/naturalearth/ne_10m_land.shp \
          --land.layers[1].off --land.layers[2].off --land.layers[3].off
+
+Natural Earth 10m borders
+=========================
+
+ne_10m_admin_0_boundary_lines_land: borders between countries, 515 lines
+ne_10m_admin_1_states_provinces_lines: borders inside countries (states, provinces,
+regions, departements ...), 10 179 lines
+
+From Natural Earth version 5.1.0 (see the VERSION.txt files), same licence as above, taken on
+2026-12-31 from https://naciscdn.org/naturalearth/10m/cultural/
+Format: ESRI shapefile, lines, WGS84 longitude/latitude in degrees, attributes in UTF-8.
+
+Changes from the original: the .shp and .shx files are the original ones; the .dbf files keep
+only the attributes below (30 MB less), copied by ogr2ogr.
+  admin_0: FEATURECLA, NAME, ADM0_A3_L, ADM0_A3_R (countries on each side), SCALERANK
+  admin_1: FEATURECLA, ADM0_A3 (country), ADM0_NAME, NAME_L, NAME_R (regions on each side), 
+           SCALERANK
+
+The classes of borders (FEATURECLA: international, disputed, line of control ...) are those of
+Natural Earth, which shows the situation on the ground; they are not a position on the status
+of any territory.
+
+Use: see "Borders inside countries, disputed borders" in share/doc/manual/user/04-maps.md

@@ -14,7 +14,8 @@ layout (std430, binding=isofill_patterns_idx) buffer isofill_patterns
 uniform vec4 patternBackground = vec4 (0., 0., 0., 0.);
 
 // Same order as in FillClasses.cc
-const int PATTERN_NONE = 0, PATTERN_SOLID = 1, PATTERN_HORIZONTAL = 2, PATTERN_VERTICAL = 3,
+// PATTERN_OUTSIDE : outside of the levels (isofill.outside.on), nothing is drawn, nor the background
+const int PATTERN_OUTSIDE = -1, PATTERN_NONE = 0, PATTERN_SOLID = 1, PATTERN_HORIZONTAL = 2, PATTERN_VERTICAL = 3,
           PATTERN_GRID = 4, PATTERN_DIAGONAL_UP = 5, PATTERN_DIAGONAL_DOWN = 6, 
           PATTERN_CROSS = 7, PATTERN_DOTS = 8;
 
@@ -63,6 +64,8 @@ float patternCover (int k, vec2 p)
 
 vec4 patternColor (int k, vec2 p)
 {
+  if (int (patterns[k].x) == PATTERN_OUTSIDE)
+    return vec4 (0., 0., 0., 0.);
   float a = colors[k].a * patternCover (k, p);
   float b = patternBackground.a * (1. - a);
   return vec4 (colors[k].rgb * a + patternBackground.rgb * b, a + b);

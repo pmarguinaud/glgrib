@@ -173,3 +173,13 @@
     --landscape.scale 0.99 --coast.on --coast.lines.color gray 
     --colorbar.on --render.width 1200 --render.height 800 
 ```
+## Isofill every 4 degrees C from 0 to 20, nothing outside -- isofill_outside
+![](samples/isofill_outside/TEST_0000.png)
+
+```
+    --field[0]-{ --path share/glgrib/testdata/t850.grb --type ISOFILL 
+    --user_pref.off --units.name degC --palette.name cold_hot --isofill-{ 
+    --interval 4 --min 0 --max 20 --outside.off }- }- --scene.background 
+    #e8f0ff --coast.on --coast.lines.color black --view.lon 0 --view.lat 
+    40 --view.fov 12 --render.width 1000 --render.height 500 
+```

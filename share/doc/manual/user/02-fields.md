@@ -94,19 +94,37 @@ The default drawing interpolates the colours linearly inside the triangles of th
 
 ### Contours
 
-Levels come from `contour.levels`, or `contour.number` levels between `contour.min` and
-`contour.max` (the range of the field by default). Each level can have its own width
+Levels come from `contour.levels`, or from an interval, or `contour.number` levels between
+`contour.min` and `contour.max` (the range of the field by default):
+
+```sh
+glgrib --field[0].path z500.grb --field[0].type CONTOUR --field[0].units.name dam \
+       --field[0].contour-{ --interval 8 --reference 552 --highlight.on }-
+```
+
+- `contour.interval`: one level every interval, counted from `contour.reference` (0 by default), in the
+  units of the field. `contour.min` and `contour.max` limit the levels. The levels do not depend on the
+  range of the field, so that two dates can be compared.
+- `contour.highlight.on`: one line in `contour.highlight.frequency` (4) is drawn with the width
+  `contour.highlight.width` (3), counted from the reference level, or from the lowest level if the
+  reference is not a level. It works also with `contour.levels` and `contour.number`.
+
+Each level can have its own width
 (`contour.widths`), dash pattern (`contour.patterns`, one string per level: the characters equal
 to the first one are drawn, the others are gaps, for instance `XX-` or `X--X`) and dash length
-(`contour.lengths`, in pixels). `contour.labels.on` writes the value along the lines longer than
+(`contour.lengths`, in pixels). With `contour.interval`, these three lists are repeated from the reference
+level: one pattern and one length are enough for all the lines, and widths `2 0` draw one wide line in two. `contour.labels.on` writes the value along the lines longer than
 `contour.labels.distmin` degrees, with `contour.labels.format` (`%12.2f` by default), in the units of the field (see [Units](#units)), and the font
 options of chapter 6. The colour of a line is that of its level in the palette; a single colour
 (`--field[0].palette.colors black`) draws all lines in black.
 
 ### Isofill
 
-Bands between `isofill.levels` (or `isofill.number` levels between `isofill.min` and
-`isofill.max`), each band in the colour of the palette at its middle; `isofill.smooth.on`
+Bands between `isofill.levels`, or every `isofill.interval` from `isofill.reference` (as for
+contours), or `isofill.number` levels between `isofill.min` and `isofill.max`; each band has the
+colour of the palette at its middle. The values below the first level and those from the last level take
+the first and the last colour; with `isofill.outside.off`, nothing is drawn there (no pattern or symbol
+either); `isofill.smooth.on`
 blends the edges over one pixel. Unlike a scalar field drawn with a palette of classes, the
 edges of the bands are computed exactly on the triangles (algorithms, chapter 3).
 

@@ -370,6 +370,7 @@ void Shell::do_set (const std::vector<std::string> & args, Render * gwindow)
   add ("--scene.travelling"     , [&opts,&scene] () { scene.setSceneOptions          (opts.scene              ); });
   add ("--scene.select"         , [&opts,&scene] () { scene.setSceneOptions          (opts.scene              ); });
   add ("--scene.center"         , [&opts,&scene] () { scene.setSceneOptions          (opts.scene              ); });
+  add ("--scene.background"     , [&opts,&scene] () { scene.setSceneOptions          (opts.scene              ); });
   add ("--shell.prompt.on"      , [&opts,this  ] () { this->opts.prompt.on = opts.shell.prompt.on;           });
 
   for (size_t j = 0; j < opts.legend.size (); j++)

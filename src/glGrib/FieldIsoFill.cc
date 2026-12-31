@@ -1,4 +1,5 @@
 #include "glGrib/FieldIsoFill.h"
+#include "glGrib/Levels.h"
 #include "glGrib/Trigonometry.h"
 #include "glGrib/Program.h"
 #include "glGrib/Palette.h"
@@ -57,19 +58,7 @@ void FieldIsoFill::setup (const Field::Privatizer, Loader * ld, const OptionsFie
 
   setupLabels (data);
 
-  std::vector<float> levels = opts.isofill.levels;
-
-  if (levels.size () == 0)
-    {
-      float min = glGrib::Palette::isDefaultMin (opts.isofill.min)
-                ? meta1.valmin : opts.isofill.min;
-      float max = glGrib::Palette::isDefaultMax (opts.isofill.max)
-                ? meta1.valmax : opts.isofill.max;
-      for (int i = 0; i < opts.isofill.number; i++)
-        levels.push_back (min + (i + 1) * (max - min) / (opts.isofill.number + 1));
-    }
-
-  setupFragment (data, meta1, levels);
+  setupFragment (data, meta1, Levels (opts.isofill, meta1.valmin, meta1.valmax, "isofill").values);
 
   if (opts.no_value_pointer.on)
     clear (data);
@@ -128,6 +117,15 @@ void FieldIsoFill::setupFragment (const BufferPtr<float> & data, const FieldMeta
       colors[i] = glm::vec4 (c.r / 255.0f, c.g / 255.0f, c.b / 255.0f, c.a / 255.0f);
     }
 
+  // Nothing outside of the levels : colours of the neighbours for the blending of the edges
+  if (! opts.isofill.outside.on)
+    for (int i : {0, n})
+      {
+        if (n > 1)
+          colors[i] = colors[i == 0 ? 1 : n - 1];
+        colors[i].a = 0.0f;
+      }
+
   if (opts.isofill.pattern.on || opts.isofill.symbol.on)
     {
       d.classes.levels = levels;
@@ -137,9 +135,14 @@ void FieldIsoFill::setupFragment (const BufferPtr<float> & data, const FieldMeta
       if (opts.isofill.symbol.on)
         {
           d.classes.setSymbols (opts.isofill.symbol, bandcolors);
+          if (! opts.isofill.outside.on)
+            d.classes.symbols[0].text = d.classes.symbols[n].text = "";
           d.symbols.setup (opts.isofill.symbol, d.classes, getGeometry (), data, meta1.valmis);
           d.symbols.setScale (opts.scale);
         }
+      // No background either (shaders/include/isofill/pattern.h)
+      if (! opts.isofill.outside.on)
+        d.classes.patterns[0].x = d.classes.patterns[n].x = -1.0f;
       d.bandpatternbuffer = OpenGLBufferPtr<glm::vec4> (d.classes.patterns.size (), d.classes.patterns.data ());
     }
 

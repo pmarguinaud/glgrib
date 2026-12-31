@@ -40,6 +40,14 @@ glgrib --field[0].path t850.grb --scene.text-{ --on --s "Max: 31 °C" "Min: −1
        --y 0.10 0.05 --a SW SW --side LEFT }-
 ```
 
+## Background of the window
+
+`--scene.background COLOR` is the colour outside of the map or of the globe, and wherever nothing is
+drawn (black by default). It can be changed in the shell. Coastlines, grid, texts and colour bar keep
+their own colours, white or light for many of them: on a white background, choose dark ones
+(`--coast.lines.color black`, `--grid.color gray`, `--colorbar.font.color.foreground black`). The
+background of the images written is opaque.
+
 ## Labels on the map
 
 | Labels | Options |

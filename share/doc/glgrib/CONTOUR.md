@@ -387,3 +387,20 @@
     --landscape.scale 0.99 --coast.on --coast.lines.color gray --view.lon 
     5 --view.lat 50 --view.fov 9 --render.width 1200 
 ```
+## Lambert conformal grid, two parallels, ellipsoid: contours, wind -- grid_lambert
+![](samples/grid_lambert/TEST_0000.png)
+
+```
+    --field[0].path share/glgrib/testdata/grids/lambert.t.grib 
+    --field[0].type CONTOUR --field[0].user_pref.off 
+    --field[0].palette.colors black --field[0].contour.labels.on 
+    --field[0].contour.labels.format %.0f --field[0].scale 1.005 
+    --field[1].path share/glgrib/testdata/grids/lambert.u.grib 
+    share/glgrib/testdata/grids/lambert.v.grib --field[1].type VECTOR 
+    --field[1].user_pref.off --field[1].palette.name BuPu --view.lon -97 
+    --view.lat 40 --view.fov 10 --landscape.on --landscape.path  
+    --landscape.color white --landscape.scale 0.99 --coast.on 
+    --coast.lines.color gray --grid.on --grid.color gray --colorbar.on 
+    --colorbar.font.color.foreground black --colorbar.field_rank 1 
+    --render.width 1200 
+```

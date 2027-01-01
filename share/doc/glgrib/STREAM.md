@@ -117,3 +117,35 @@
     --view.projection LATLON --render.width 1200 
     --field[0].stream.minspeed 3 --field[0].stream.maxlen 1000 
 ```
+## Rotated lat/lon grid: temperature and streamlines -- grid_rotated
+![](samples/grid_rotated/TEST_0000.png)
+
+```
+    --field[0].path share/glgrib/testdata/grids/rotated_ll.t.grib 
+    --field[0].user_pref.off --field[0].palette.name cold_hot 
+    --field[1].path share/glgrib/testdata/grids/rotated_ll.u.grib 
+    share/glgrib/testdata/grids/rotated_ll.v.grib --field[1].type STREAM 
+    --field[1].user_pref.off --field[1].palette.colors black 
+    --field[1].scale 1.005 --view.lon 8 --view.lat 50 --view.fov 9 
+    --landscape.on --landscape.path  --landscape.color white 
+    --landscape.scale 0.99 --coast.on --coast.lines.color gray --grid.on 
+    --grid.color gray --colorbar.on --colorbar.font.color.foreground black 
+    --render.width 1200 
+```
+## Lambert azimuthal equal area grid, ellipsoid: wind, streamlines -- grid_azimuthal
+![](samples/grid_azimuthal/TEST_0000.png)
+
+```
+    --field[0].path share/glgrib/testdata/grids/lambert_azimuthal.u.grib 
+    share/glgrib/testdata/grids/lambert_azimuthal.v.grib --field[0].type 
+    VECTOR --field[0].user_pref.off --field[0].palette.name BuPu 
+    --field[0].vector.arrow.color red --field[1].path 
+    share/glgrib/testdata/grids/lambert_azimuthal.u.grib 
+    share/glgrib/testdata/grids/lambert_azimuthal.v.grib --field[1].type 
+    STREAM --field[1].user_pref.off --field[1].palette.colors black 
+    --field[1].scale 1.005 --view.lon 12 --view.lat 52 --view.fov 9 
+    --landscape.on --landscape.path  --landscape.color white 
+    --landscape.scale 0.99 --coast.on --coast.lines.color gray --grid.on 
+    --grid.color gray --colorbar.on --colorbar.font.color.foreground black 
+    --render.width 1200 
+```

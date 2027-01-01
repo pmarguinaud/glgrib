@@ -24,7 +24,7 @@ made by `tools/figures.sh` (or come from the studies and the test references).
 
 ## Algorithms
 
-1. [Grids and geometries](algorithms/01-grids.md): lat/lon, Lambert, Gaussian grids, triangulation of the grid
+1. [Grids and geometries](algorithms/01-grids.md): lat/lon, Lambert, Mercator, stereographic, Gaussian grids, triangulation of the grid
 2. [Contours](algorithms/02-contours.md)
 3. [Isofill](algorithms/03-isofill.md)
 4. [Vectors, stream lines and particles](algorithms/04-vectors.md)

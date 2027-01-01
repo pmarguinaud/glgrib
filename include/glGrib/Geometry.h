@@ -41,6 +41,13 @@ public:
   virtual ~Geometry ();
   virtual void applyUVangle (glGrib::BufferPtr<float> &) const = 0;
   virtual void applyNormScale (glGrib::BufferPtr<float> &) const = 0;
+  // Are the wind components along East and North when the message says so (uvRelativeToGrid = 0) ?
+  // Otherwise, they are always taken along the axes of the grid
+  virtual bool followsUVRelativeToGrid () const { return false; }
+  // Are the axes of the grid those of the conformal coordinates ? If not, applyConformalAngle adds the
+  // angle of the first conformal axis from the East (degrees), as applyUVangle does for the grid
+  virtual bool isConformal () const { return true; }
+  virtual void applyConformalAngle (glGrib::BufferPtr<float> & angle) const { applyUVangle (angle); }
   // Keep the points of an arrow every pi / level : their indices, in increasing order, are
   // written to the vector; returns the distance between the arrows kept (radians of great circle)
   virtual float sample (std::vector<int> &, const int) const = 0;
@@ -180,6 +187,7 @@ private:
   friend class GeometryLatLon;
   friend class GeometryLambert;
   friend class GeometryGaussian;
+  friend class GeometryProjected;
 };
 
 

@@ -2,7 +2,6 @@
 #include "glGrib/Program.h"
 #include "glGrib/Palette.h"
 #include "glGrib/Clear.h"
-#include "glGrib/GeometryLambert.h"
 #include "glGrib/Trigonometry.h"
 
 #include <iostream>
@@ -117,14 +116,29 @@ void FieldStream::setup (const Field::Privatizer, Loader * ld, const OptionsFiel
 
   const int np = geometry->getNumberOfPoints ();
 
-  // The lines are computed with wind components relative to the grid; rotate Earth-relative 
-  // Lambert winds (copies : the buffers of the loader are cached)
-  if ((meta_u.uvRelativeToGrid == 0) && dynamic_cast<const GeometryLambert *> (geometry.get ()))
+  // The lines are computed with wind components along the axes of the conformal coordinates, which
+  // are those of the grid, but for the projections which are not conformal; rotate the other winds
+  // (copies : the buffers of the loader are cached)
+  const bool earth_relative = (meta_u.uvRelativeToGrid == 0) && geometry->followsUVRelativeToGrid ();
+
+  BufferPtr<float> data_u0 = data_u, data_v0 = data_v;
+
+  if (earth_relative || (! geometry->isConformal ()))
     {
       BufferPtr<float> angle (np), u (np), v (np);
       for (int i = 0; i < np; i++)
         angle[i] = 0.0f;
-      geometry->applyUVangle (angle); // Angle of the grid x-axis from the East, degrees
+      geometry->applyConformalAngle (angle); // Angle of the first conformal axis from the East, degrees
+      if (! earth_relative)
+        {
+          // From the first axis of the grid
+          BufferPtr<float> angleg (np);
+          for (int i = 0; i < np; i++)
+            angleg[i] = 0.0f;
+          geometry->applyUVangle (angleg);
+          for (int i = 0; i < np; i++)
+            angle[i] -= angleg[i];
+        }
 #pragma omp parallel for
       for (int i = 0; i < np; i++)
         if ((data_u[i] == meta_u.valmis) || (data_v[i] == meta_v.valmis))
@@ -142,7 +156,7 @@ void FieldStream::setup (const Field::Privatizer, Loader * ld, const OptionsFiel
       data_v = v;
     }
 
-  Loader::uv2nd (geometry, data_u, data_v, data_n, data_d, meta_u, meta_v, meta_n, meta_d);
+  Loader::uv2nd (geometry, data_u0, data_v0, data_n, data_d, meta_u, meta_v, meta_n, meta_d);
 
   // Speed of the lines = |(u, v)| * factor, so that the colours match the palette, whose range 
   // comes from data_n (scaled by the map factor on stretched grids)

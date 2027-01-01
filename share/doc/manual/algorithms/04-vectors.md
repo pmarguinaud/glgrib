@@ -45,7 +45,9 @@ is loaded.
 
 **Coordinates.** The walk works in the conformal coordinates of the grid: Mercator coordinates of
 the computational sphere for lat/lon and Gaussian grids (unwrapped across the date line), the
-plane of the projection for Lambert grids. The maps are conformal, so (u, v) is the direction of
+plane of the projection for Lambert, Mercator and polar stereographic grids; rotated lat/lon grids use
+Mercator coordinates of the rotated sphere, and Lambert azimuthal grids an oblique stereographic projection,
+whose axes are not those of the grid: the wind is turned first. The maps are conformal, so (u, v) is the direction of
 the flow in these coordinates without any rotation.
 
 **The walk.** From a point M in a triangle with the wind V interpolated at M, the line M + λV is

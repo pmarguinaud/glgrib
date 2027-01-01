@@ -56,7 +56,8 @@ int GeometryLatLon::size () const
 GeometryLatLon::GeometryLatLon (HandlePtr ghp)
 {
   codes_handle * h = ghp == nullptr ? nullptr : ghp->getCodesHandle ();
-  codes_get_long (h, "Ni", &grid_latlon.Ni);
+  if ((codes_get_long (h, "Ni", &grid_latlon.Ni) != 0) || (grid_latlon.Ni == CODES_MISSING_LONG))
+    throw std::runtime_error ("Reduced lat/lon grids are not read");
   codes_get_long (h, "Nj", &grid_latlon.Nj);
   codes_get_double (h, "latitudeOfFirstGridPointInDegrees"   , 
                     &misc_latlon.latitudeOfFirstGridPointInDegrees  );

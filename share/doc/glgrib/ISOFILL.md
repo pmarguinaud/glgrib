@@ -183,3 +183,20 @@
     #e8f0ff --coast.on --coast.lines.color black --view.lon 0 --view.lat 
     40 --view.fov 12 --render.width 1000 --render.height 500 
 ```
+## Polar stereographic grid, over the pole: isofill and barbs -- grid_polar
+![](samples/grid_polar/TEST_0000.png)
+
+```
+    --field[0].path share/glgrib/testdata/grids/polar_stereographic.t.grib 
+    --field[0].type ISOFILL --field[0].user_pref.off 
+    --field[0].palette.name cold_hot --field[1].path 
+    share/glgrib/testdata/grids/polar_stereographic.u.grib 
+    share/glgrib/testdata/grids/polar_stereographic.v.grib --field[1].type 
+    VECTOR --field[1].user_pref.off --field[1].vector-{ --norm.off 
+    --arrow.off --barb.on --barb.color black --density 25 }- 
+    --field[1].scale 1.005 --view.lon -105 --view.lat 80 --view.fov 20 
+    --landscape.on --landscape.path  --landscape.color white 
+    --landscape.scale 0.99 --coast.on --coast.lines.color gray --grid.on 
+    --grid.color gray --colorbar.on --colorbar.font.color.foreground white 
+    --render.width 1200 
+```

@@ -1,4 +1,5 @@
 #include "glGrib/Scanning.h"
+#include "glGrib/GeometryProjected.h"
 
 #include <stdexcept>
 #include <string>
@@ -20,10 +21,10 @@ Scanning::Scanning (codes_handle * h)
   };
 
   const long int gridDefinitionTemplateNumber = getLong ("gridDefinitionTemplateNumber", -1);
-  const bool latlon   = gridDefinitionTemplateNumber == 0;
+  const bool latlon   = (gridDefinitionTemplateNumber == 0) || (gridDefinitionTemplateNumber == 1);
   const bool gaussian = (gridDefinitionTemplateNumber >= 40) && (gridDefinitionTemplateNumber <= 43);
 
-  if (! (latlon || gaussian))
+  if (! (latlon || gaussian || GeometryProjected::handles (gridDefinitionTemplateNumber)))
     return;
 
   i_negative    = getLong ("iScansNegatively", 0) != 0;

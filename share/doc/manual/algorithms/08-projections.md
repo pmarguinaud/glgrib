@@ -82,7 +82,11 @@ window shows (the range may be too large, never too small).
 The clip distances are those of the longitude, before the projection, so the same passes serve every
 map with a cut; the shift of pass 2 is applied to the longitude too. On `LATLON` and `MERCATOR`,
 where X is the longitude, arrows, labels and points that go past the edge of the map are cut; on
-the other maps they are drawn whole by the pass that draws their anchor, and may go past the edge.
+the other maps they are drawn whole by the pass that draws their anchor, and may go past the edge. An
+anchor exactly at ±90° from λc belongs to pass 0 only (`clipAnchor`).
+
+Labels are drawn after all the passes of the surface they lie on (`Object3D::renderFront`): a letter
+which goes past the limit of its pass is then blended with the map, and not with the background.
 
 ## Sizes on the screen
 

@@ -114,6 +114,7 @@ void main ()
                               s * (+ sinA * pos2.x + cosA * pos2.y));
           gl_Position.x = gl_Position.x + offset.x;
           gl_Position.y = gl_Position.y + offset.y;
+          clipAnchor ();
           clipAtOffset (offset);
           gl_Position.z = -0.99f;
         }

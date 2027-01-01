@@ -107,13 +107,17 @@ void Scene::render (const Object3D * obj, const OptionsLight & light) const
   // Plane projections : objects are clipped by the projection, and cylindrical 
   // projections need several passes to draw objects across the date line
   d.view.enableClipping ();
-  for (int pass = 0; pass < d.view.getNumberOfPasses (); pass++)
-    {
-      if (! d.view.isPassNeeded (pass))
-        continue;
-      d.view.setPass (pass);
-      obj->render (d.view, light);
-    }
+  for (bool front : {false, true})
+    for (int pass = 0; pass < d.view.getNumberOfPasses (); pass++)
+      {
+        if (! d.view.isPassNeeded (pass))
+          continue;
+        d.view.setPass (pass);
+        if (front)
+          obj->renderFront (d.view, light);
+        else
+          obj->render (d.view, light);
+      }
   d.view.setPass (0);
   d.view.disableClipping ();
   if (glDebugOn ())

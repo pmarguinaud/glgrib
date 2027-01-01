@@ -19,6 +19,7 @@ public:
   }
   FieldVertical * clone () const;
   void render (const View &, const OptionsLight &) const override;
+  void renderFront (const View &, const OptionsLight &) const override {} // No labels
   bool useColorBar () const override { return true; }
   int getSlotMax () const override
   {

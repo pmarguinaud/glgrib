@@ -174,6 +174,13 @@
     --view.zoom.on --coast.on --coast.lines.color black --view.lon 2 
     --view.lat 46.7 --view.zoom.stretch 0.2 --grid.off 
 ```
+## Check of the triangles, reduced Gaussian grid with triangle strips -- geometry_check
+![](samples/geometry_check/TEST_0000.png)
+
+```
+    --field[0].path share/glgrib/testdata/t49/Z.grb 
+    --field[0].geometry.check.on --field[0].palette.name topo 
+```
 ## Earth rotation, 2 frames -- rotate_earth
 ![](samples/rotate_earth/TEST.png)
 

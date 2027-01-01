@@ -890,6 +890,18 @@ void GeometryGaussian::checkTriangleComputation () const
     printf (" %8d %8ld\n", i+1, grid_gaussian.pl[i]);
   }
 
+  // With triangle strips, these tables are not kept : they are computed for the check
+  BufferPtr<unsigned int> ind = grid_gaussian.ind;
+  BufferPtr<int> triu = grid_gaussian.triu, trid = grid_gaussian.trid;
+  if (! ind.allocated ())
+    {
+      ind  = BufferPtr<unsigned int> (3 * grid.numberOfTriangles);
+      triu = BufferPtr<int> (grid.numberOfPoints);
+      trid = BufferPtr<int> (grid.numberOfPoints);
+      computeTrigauss (grid_gaussian.Nj, grid_gaussian.pl, ind, grid_gaussian.indoff_per_lat, 
+                       grid_gaussian.indcnt_per_lat, triu, trid);
+    }
+
   printf ("----ITRID----\n");
 
   for (int jlat = 1; jlat <= grid_gaussian.Nj; jlat++)
@@ -901,15 +913,15 @@ void GeometryGaussian::checkTriangleComputation () const
           int itrid = computeLowerTriangle (jlat, jlon);
           int jglo = grid_gaussian.jglooff[jlat-1]+jlon-1;
 
-          if (itrid != grid_gaussian.trid[jglo])
+          if (itrid != trid[jglo])
 	    {
               if (pr) {
               printf (" jlat = %8d\n", jlat);
               printf (" %8s %8s %8s\n", "jlon", "itrid", "itrid");
 	      pr = 0;
 	      }
-              printf (" %8d %8d %8d %1d\n", jlon, itrid, grid_gaussian.trid[jglo], 
-                      itrid == grid_gaussian.trid[jglo]);
+              printf (" %8d %8d %8d %1d\n", jlon, itrid, trid[jglo], 
+                      itrid == trid[jglo]);
 	    }
      
         }
@@ -927,15 +939,15 @@ void GeometryGaussian::checkTriangleComputation () const
           int itriu = computeUpperTriangle (jlat, jlon);
           int jglo = grid_gaussian.jglooff[jlat-1]+jlon-1;
 
-          if (itriu != grid_gaussian.triu[jglo])
+          if (itriu != triu[jglo])
 	    {
               if (pr) {
               printf (" jlat = %8d\n", jlat);
               printf (" %8s %8s %8s\n", "jlon", "itriu", "itriu");
 	      pr = 0;
 	      }
-              printf (" %8d %8d %8d %1d\n", jlon, itriu, grid_gaussian.triu[jglo], 
-                      itriu == grid_gaussian.triu[jglo]);
+              printf (" %8d %8d %8d %1d\n", jlon, itriu, triu[jglo], 
+                      itriu == triu[jglo]);
 	    }
      
         }
@@ -949,7 +961,7 @@ void GeometryGaussian::checkTriangleComputation () const
       int jglo0[3];
       int jglo1[3];
       for (int i = 0; i < 3; i++)
-        jglo0[i] = grid_gaussian.ind[3*it+i];
+        jglo0[i] = ind[3*it+i];
  
       computeTriangleVertices (it, jglo1);
 

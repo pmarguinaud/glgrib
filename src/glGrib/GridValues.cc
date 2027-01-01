@@ -110,8 +110,7 @@ void GridValues::render (const View & view) const
 
   // On the globe, the labels are at the same height as the field, or under its relief : they are
   // always in front, the points of the far side being already left out. On the maps, the shader
-  // puts the labels in front, all at the same depth : a label on the limit of two passes is
-  // drawn by both, the second one is rejected
+  // puts the labels in front, all at the same depth : the first one drawn stays
   GLint func;
   glGetIntegerv (GL_DEPTH_FUNC, &func);
   glDepthFunc (view.isPlane () ? GL_LESS : GL_ALWAYS);

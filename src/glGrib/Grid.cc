@@ -183,9 +183,11 @@ void Grid::render (const View & view, const OptionsLight & light) const
   VAID.unbind ();
 
   view.delMVP (program);
+}
 
+void Grid::renderFront (const View & view, const OptionsLight &) const
+{
   d.labels.render (view, OptionsLight ());
-
 }
 
 }

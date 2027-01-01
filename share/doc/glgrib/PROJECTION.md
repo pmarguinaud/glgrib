@@ -152,6 +152,16 @@
     --outline.color yellow --outline.width 4 --view.lat 40 --view.lon 0 
     --render.width 800 --render.height 800 
 ```
+## Labels on the limits of the passes, 90 degrees from the centre -- labels_limit
+![](samples/labels_limit/TEST_0000.png)
+
+```
+    --field[0].path share/glgrib/testdata/glob025/pl_500_t.grib2 
+    --field[0].palette.name cold_hot --grid.on --grid.dlon 30 --grid.dlat 
+    30 --grid.color gray --grid.labels-{ --on --lon 90 --lat 15 
+    --font.color.foreground black }- --view.projection ROBINSON --view.lat 
+    0 --view.lon 0 --view.fov 45 --render.width 1200 
+```
 ## Values at grid points, Mollweide projection -- gridvalues_mollweide
 ![](samples/gridvalues_mollweide/TEST_0000.png)
 

@@ -13,6 +13,7 @@ public:
   Grid () : VAID (this) {}
   void setup (const OptionsGrid &);
   void render (const View &, const OptionsLight &) const override;
+  void renderFront (const View &, const OptionsLight &) const override;
   void reSize (const View &) override {}
   const OptionsGrid & getOptions () const { return d.opts; }
   

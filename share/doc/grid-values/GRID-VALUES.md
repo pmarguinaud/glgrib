@@ -27,5 +27,5 @@ does. Options: user manual, chapter 2; choice of the points: algorithms, chapter
   Mollweide map, for instance, figures may overlap.
 - Near the edge of a map, a figure may be cut.
 - On the maps cut along a meridian and drawn in several passes (Mollweide, Robinson...), the letters which go past
-  the limit of a pass, 90° from the centre, have dark edges: they are blended with the background, before the next
-  pass paints the field there. The passes would have to draw the labels last.
+  the limit of a pass, 90° from the centre, had dark edges: they were blended with the background, before the next
+  pass painted the field there. *Solved in January 2027:* the labels are drawn after all the passes.

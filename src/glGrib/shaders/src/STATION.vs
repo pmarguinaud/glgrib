@@ -46,7 +46,10 @@ void main ()
 
   vec4 c = MVP * vec4 (pos, 1.0f);
   if (proj != XYZ)
-    clipAtOffset (offset);
+    {
+      clipAnchor ();
+      clipAtOffset (offset);
+    }
   gl_Position = c + vec4 (offset * c.w, 0.0f, 0.0f);
 
   // Plane projections : in front of the map

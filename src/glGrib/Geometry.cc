@@ -181,7 +181,8 @@ int Geometry::locateTriangle (int it, const glm::vec3 & p) const
 void Geometry::checkTriangles () const
 {
   int nt = grid.numberOfTriangles;
-#pragma omp parallel for
+  int errors = 0;
+#pragma omp parallel for reduction (+:errors)
   for (int it0 = 0; it0 < nt; it0++)
     {
       int itri0[3], jglo0[3]; glm::vec3 xyz0[3];
@@ -206,6 +207,8 @@ void Geometry::checkTriangles () const
 	              break;
 	            }
                 }
+	      if (! (found && adj))
+                errors++;
 	      if (! found)
                 printf ("Triangle %d is the neighbour of triangle %d, but the opposite is false\n", it0, it1);
 	      else if (! adj)
@@ -214,8 +217,10 @@ void Geometry::checkTriangles () const
 	}
     }
 
-
-  printf ("checkTriangles OK\n");
+  if (errors > 0)
+    printf ("checkTriangles : %d errors\n", errors);
+  else
+    printf ("checkTriangles OK\n");
 }
 
 void Geometry::bindTriangles (int level) const

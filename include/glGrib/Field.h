@@ -209,6 +209,11 @@ private:
   // Labels of the field : highs and lows, values at grid points
   void setupLabels (BufferPtr<float>);
   void renderLabels (const View &) const;
+  void renderFront (const View & view, const OptionsLight &) const override
+  {
+    renderLabels (view);
+    renderFrame (view);
+  }
   // Frame of the geometry (geometry.frame), for every type
   void renderFrame (const View & view) const 
   {

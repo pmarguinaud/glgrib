@@ -201,12 +201,13 @@ void FieldIsoFill::render (const View & view, const OptionsLight & light) const
 
   if (opts.scalar.wireframe.on)
     glPolygonMode (GL_FRONT_AND_BACK, GL_FILL);
+}
 
+void FieldIsoFill::renderFront (const View & view, const OptionsLight & light) const
+{
   d.symbols.render (view);
 
-  renderLabels (view);
-
-  renderFrame (view);
+  Field::renderFront (view, light);
 }
 
 }

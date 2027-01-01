@@ -177,6 +177,7 @@ public:
   virtual ~GeometryLambert ();
   void applyNormScale (glGrib::BufferPtr<float> &) const override {}
   void applyUVangle (glGrib::BufferPtr<float> &) const override;
+  bool followsUVRelativeToGrid () const override { return true; }
   float sample (std::vector<int> &, const int) const override;
   void sampleStep (std::vector<int> &, const int) const override;
   void sampleTriangle (BufferPtr<unsigned char> &, const unsigned char, const int) const override;

@@ -1,5 +1,4 @@
 #include "glGrib/FieldParticle.h"
-#include "glGrib/GeometryLambert.h"
 #include "glGrib/GeometryGaussian.h"
 #include "glGrib/Program.h"
 #include "glGrib/Palette.h"
@@ -138,8 +137,7 @@ void FieldParticle::setup (const Field::Privatizer, Loader * ld, const OptionsFi
   BufferPtr<float> angle (np);
   for (int i = 0; i < np; i++)
     angle[i] = 0.0f;
-  bool earth_relative = (meta_u.uvRelativeToGrid == 0)
-                     && dynamic_cast<const GeometryLambert *> (geometry.get ());
+  bool earth_relative = (meta_u.uvRelativeToGrid == 0) && geometry->followsUVRelativeToGrid ();
   if (! earth_relative)
     geometry->applyUVangle (angle);
 

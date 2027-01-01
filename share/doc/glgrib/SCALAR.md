@@ -154,3 +154,15 @@
     --coast.lines.color gray --render.width 1200 --view.lon 10 --view.lat 
     45 
 ```
+## Mercator grid (AROME, West Indies) -- grid_mercator
+![](samples/grid_mercator/TEST_0000.png)
+
+```
+    --field[0].path share/glgrib/testdata/aro_mercator/SURFTEMPERATURE.grb 
+    --field[0].user_pref.off --field[0].palette.name cold_hot 
+    --field[0].geometry.frame.on --view.lon -60 --view.lat 15 --view.fov 9 
+    --landscape.on --landscape.path  --landscape.color white 
+    --landscape.scale 0.99 --coast.on --coast.lines.color gray --grid.on 
+    --grid.color gray --colorbar.on --colorbar.font.color.foreground black 
+    --render.width 1200 
+```

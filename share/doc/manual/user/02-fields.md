@@ -23,10 +23,12 @@ selector.
 Keys are ecCodes keys, compared by their native type, and the whole value must match; a value in
 double quotes is a string (in a shell command line, quote the quotes: `'%shortName="u"'`). The
 first message that matches is read; `rank=N` (alone or with other keys) picks the N-th. GRIB
-editions 1 and 2 are read, on three families of grids (algorithms, chapter 1): regular lat/lon
-(grid template 0), Lambert conformal (30, 33), and Gaussian grids, regular (global) or reduced,
-stretched and rotated or not, octahedral included (40 to 43). The values of lat/lon and Gaussian
-grids may have any scanning mode. Field references are relative to the current directory.
+editions 1 and 2 are read, on these grids (algorithms, chapter 1): regular lat/lon
+(grid template 0), rotated latitude/longitude (1), Mercator (10, 13), polar stereographic (20), Lambert
+conformal (30, 33), Lambert azimuthal equal area (140), and Gaussian grids, regular (global) or reduced,
+stretched and rotated or not, octahedral included (40 to 43). The values may have any
+scanning mode, except on the Lambert grids of AROME (33). Reduced lat/lon grids, Gaussian grids cut to an
+area and spherical harmonics are not read. Field references are relative to the current directory.
 
 A field that cannot be read (missing file, no message, grids that differ) is skipped with
 "Cannot load field : ..."; `--field[N].fatal.on` stops glgrib instead.

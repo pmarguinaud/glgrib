@@ -13,13 +13,14 @@ linearly inside each triangle. A `Geometry` (`Geometry.h`) therefore gives:
 - the search of the triangle that holds a point (`getTriangle`), used by the value under the
   cursor, contour labels, stream lines and the observation minus model.
 
-`Geometry::load` reads the GRIB key `gridDefinitionTemplateNumber` and creates one of three
+`Geometry::load` reads the GRIB key `gridDefinitionTemplateNumber` and creates one of four
 classes:
 
 | Templates | Class | Grids |
 |:--|:--|:--|
 | 0 | `GeometryLatLon` | regular latitude/longitude, global or limited |
-| 30, 33 | `GeometryLambert` | Lambert conformal (AROME, limited-area models) |
+| 33 | `GeometryLambert` | Lambert conformal of AROME: tangent cone, grid placed by its centre |
+| 1, 10, 13, 20, 30, 140 | `GeometryProjected` | rotated lat/lon, Mercator, polar stereographic, Lambert conformal, Lambert azimuthal equal area |
 | 40 to 43 | `GeometryGaussian` | Gaussian grids, regular or reduced, octahedral, rotated, stretched (ARPEGE, IFS) |
 
 Geometries are shared: two fields on the same grid (same MD5 of the grid description) use the
@@ -30,7 +31,20 @@ file that is both GLSL and C++ (with `glm`); the shaders and the C++ code includ
 and `share/doc/projection/tools/gridcheck` checks that both give the same positions on every
 point of six grids.
 
-**Order of the values.** On lat/lon and Gaussian grids, the points are always numbered row by row,
+**Projected grids.** `GeometryProjected` handles every grid which is regular on the plane of a map
+projection: the points are at (x₀ + i dx, y₀ − j dy), where (x₀, y₀) is the projection of the first point
+of the message; a small class gives the projection and its inverse. The Earth is the sphere or the
+ellipsoid of the message (formulas of Snyder, *Map projections: a working manual*, 1987), and the latitudes
+drawn are the geodetic ones. The coordinates are computed by the CPU in double precision, and stored:
+`gencoords.on` has no effect. Rotated and Mercator grids may go round the globe; a grid may hold a pole.
+
+- The wind is along the axes of the plane, or along East and North, as the message says
+  (`uvRelativeToGrid`, or bit 5 of `resolutionAndComponentFlags`).
+- The streamlines need coordinates where angles are kept: the plane itself, except for rotated lat/lon
+  (Mercator on the rotated sphere) and for Lambert azimuthal (oblique stereographic, same centre).
+- Refused, with a message: `angleOfRotation` other than 0, a mesh of 0, a grid without its parameters.
+
+**Order of the values.** On all grids but those of template 33, the points are always numbered row by row,
 from north to south, each row from west to east. When a message has another scanning mode
 (`iScansNegatively`, `jScansPositively`, `jPointsAreConsecutive`, `alternativeRowScanning`), the
 class `Scanning` gives the values in this order when the field is loaded, and the geometry

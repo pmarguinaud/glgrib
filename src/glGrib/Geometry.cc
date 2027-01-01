@@ -3,6 +3,7 @@
 #include "glGrib/GeometryGaussian.h"
 #include "glGrib/GeometryLatLon.h"
 #include "glGrib/GeometryLambert.h"
+#include "glGrib/GeometryProjected.h"
 #include "glGrib/Loader.h"
 
 #include <iostream>
@@ -50,7 +51,7 @@ GeometryPtr Geometry::load
   // Read geometry metadata
   switch (gridDefinitionTemplateNumber)
     {
-      case 30: case 33:
+      case 33:
         geom = std::make_shared<GeometryLambert> (ghp);
         break;
       case 40: case 41: case 42: case 43:
@@ -63,6 +64,11 @@ GeometryPtr Geometry::load
         geom = std::make_shared<GeometryGaussian> (Nj);
 	break;
       default:
+        if (GeometryProjected::handles (gridDefinitionTemplateNumber))
+          {
+            geom = std::make_shared<GeometryProjected> (ghp);
+            break;
+          }
         throw std::runtime_error (std::string ("Unexpected gridDefinitionTemplateNumber ") 
 			        + std::to_string (gridDefinitionTemplateNumber));
     }

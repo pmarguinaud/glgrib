@@ -8,7 +8,7 @@
 namespace glGrib
 {
 
-// Order of the values of a GRIB message on a lat/lon or a Gaussian grid. The geometries number
+// Order of the values of a GRIB message on a lat/lon, a Gaussian or a projected grid. The geometries number
 // their points row by row, from north to south, each row from west to east : the loader puts the
 // values in this order when the message has another one.
 

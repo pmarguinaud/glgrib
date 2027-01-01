@@ -44,7 +44,7 @@ fields and observations) on a 3D globe or plane maps.
 | `Object3D`, `Object2D` | base classes of what is drawn: 3D objects take the view and the light; 2D overlays an orthographic matrix |
 | `Field` and `FieldScalar`, `FieldContour`, `FieldIsoFill`, `FieldVector`, `FieldStream`, `FieldParticle`, `FieldVertical` | the data layers |
 | `Loader`, `Container` | reading fields from GRIB, FA and netCDF files (chapter 3) |
-| `Geometry`, `GeometryLatLon`, `GeometryLambert`, `GeometryGaussian` | grids and their triangles (algorithms, chapter 1) |
+| `Geometry`, `GeometryLatLon`, `GeometryLambert`, `GeometryProjected`, `GeometryGaussian` | grids and their triangles (algorithms, chapter 1) |
 | `Palette` | colour tables |
 | `Lines`, `Coast`, `Border`, `Rivers`, `Departements`, `UserLines`, `Land`, `Landscape`, `Grid`, `Outline`, `Cities`, `GeoPoints` | map layers and observations |
 | `String`, `Font`, `Colorbar`, `Mapscale`, `ArrowKey`, `Ticks`, `Image` | text and overlays |

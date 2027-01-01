@@ -22,7 +22,7 @@ OBJECTS=$(O)/Grok.o $(O)/DBase.o $(O)/ShellInterpreter.o $(O)/Scanning.o $(O)/Sh
 	$(O)/SQLite.o $(O)/Test.o $(O)/Cities.o $(O)/Points.o $(O)/GridPoints.o $(O)/GridSymbols.o $(O)/GridValues.o $(O)/Symbols.o $(O)/HiLo.o $(O)/LabelCollision.o $(O)/TextData.o $(O)/Units.o $(O)/UserLines.o $(O)/VectorStyle.o $(O)/ShapeLib.o $(O)/Departements.o $(O)/Mapscale.o $(O)/ArrowKey.o $(O)/Outline.o \
 	$(O)/Rivers.o $(O)/Border.o $(O)/Lines.o $(O)/GSHHG.o $(O)/Image.o $(O)/Resolve.o $(O)/FieldContour.o \
 	$(O)/FieldVector.o $(O)/FieldScalar.o $(O)/GeometryLambert.o $(O)/Projection.o $(O)/Colorbar.o $(O)/Font.o \
-	$(O)/String.o $(O)/GeometryLatLon.o $(O)/Geometry.o $(O)/GeometryGaussian.o \
+	$(O)/String.o $(O)/GeometryLatLon.o $(O)/Geometry.o $(O)/GeometryGaussian.o $(O)/GeometryProjected.o \
 	$(O)/Options.o $(O)/Shell.o $(O)/Bitmap.o $(O)/Landscape.o $(O)/Palette.o $(O)/Field.o $(O)/Loader.o \
 	$(O)/LineStrips.o $(O)/Program.o $(O)/View.o $(O)/OpenGL.o $(O)/Png.o $(O)/Jpeg.o $(O)/Scene.o $(O)/Coast.o $(O)/Grid.o \
 	$(O)/Shader.o $(O)/FieldStream.o $(O)/FieldParticle.o $(O)/WindowReviewSet.o $(O)/GeoPoints.o $(O)/Render.o $(O)/MD5.o \

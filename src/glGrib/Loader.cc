@@ -434,6 +434,13 @@ void Loader::load (BufferPtr<float> * ptr, const OptionFieldRef & file,
   meta->uvRelativeToGrid = 1;
   if (codes_is_defined (h, "uvRelativeToGrid"))
     codes_get_long (h, "uvRelativeToGrid", &meta->uvRelativeToGrid);
+  else if (codes_is_defined (h, "resolutionAndComponentFlags"))
+    {
+      // Some templates have the flags only (code table 3.3, bit 5)
+      long int flags = 0;
+      if (codes_get_long (h, "resolutionAndComponentFlags", &flags) == 0)
+        meta->uvRelativeToGrid = (flags & 8) != 0;
+    }
 
   // Dates : reference time (dataDate, dataTime) and validity (validityDate, validityTime),
   // computed by ecCodes for GRIB1 and GRIB2, all time units and statistical processing
@@ -548,7 +555,9 @@ void Loader::uv2nd
         data_n[i] = meta_n.valmis;
       }
 
-  geometry->applyUVangle (data_d);
+  // Direction from the East : the components may be along East and North already
+  if ((meta_u.uvRelativeToGrid != 0) || (! geometry->followsUVRelativeToGrid ()))
+    geometry->applyUVangle (data_d);
 
   // applyUVangle turns every value, the missing ones too
 #pragma omp parallel for

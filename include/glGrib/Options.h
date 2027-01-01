@@ -2525,8 +2525,8 @@ public:
 
     BLOC (position,      Mapscale position);
     DESC (position.xmin, Mapscale xmin);
-    DESC (position.xmax, Mapscale xmax); 
-    DESC (position.ymin, Mapscale ymin); 
+    DESC (position.xmax, Mapscale xmax);
+    DESC (position.ymin, Mapscale ymin);
     DESC (position.ymax, Mapscale ymax);
 
     DESC (color1, First color);
@@ -2539,10 +2539,105 @@ public:
   struct position
   {
     float xmin = 0.05;
-    float xmax = 0.25; 
-    float ymin = 0.05; 
+    float xmax = 0.25;
+    float ymin = 0.05;
     float ymax = 0.07;
   } position;
+};
+
+class OptionsSection : public OptionsBase
+{
+public:
+  DEFINE
+  {
+    DESC (on, Draw a vertical section in a panel over the map : distance along the section and pressure or height);
+    DESC (field_rank, Rank of the field of type VERTICAL (-1 : the selected field or the first one of this type));
+
+    INCLUDE_N (font, Font options);
+
+    BLOC (position,      Position of the panel in heights of the window);
+    DESC (position.xmin, Panel xmin);
+    DESC (position.xmax, Panel xmax (0 : right edge of the window));
+    DESC (position.ymin, Panel ymin);
+    DESC (position.ymax, Panel ymax);
+
+    BLOC (x,             Horizontal axis);
+    DESC_C (x.axis, "distance lonlat", Labels : distance from the beginning (km) ; or longitude and latitude);
+    DESC_R (x.interval, 0, 1e5, Distance between two labels in km (0 : automatic));
+
+    BLOC (y,             Vertical axis);
+    DESC_C (y.axis, "auto pressure height", Pressure on a logarithmic scale ; or height ; auto : pressure for pressure and model levels);
+    DESC (y.bottom,      Bottom of the axis (hPa or km ; bottom = top : automatic));
+    DESC (y.top,         Top of the axis (hPa or km));
+    DESC (y.levels,      Values written on the axis (hPa or km));
+
+    BLOC (grid,          Lines at the labels);
+    DESC (grid.on,       Draw the lines);
+    DESC (grid.color,    Color of the lines);
+
+    BLOC (title,         Title of the panel);
+    DESC (title.on,      Write a title);
+    DESC (title.text,    Text of the title (empty : name and units of the field));
+
+    BLOC (path,          Path of the section on the map);
+    DESC (path.on,       Draw the path);
+    DESC (path.color,    Color of the path);
+    DESC_R (path.width, 0.5, 100, Width of the path in pixels);
+
+    DESC (background,    Color of the panel);
+    DESC (frame.color,   Color of the frame and of the marks);
+    DESC (ground.color,  Color of the ground (field.vertical.height : ground.path ; surface.path ; or the relief));
+  }
+  bool on = false;
+  int field_rank = -1;
+  OptionsFont font = blackFont ();
+  struct
+  {
+    float xmin = 0.20f, xmax = 0.0f, ymin = 0.02f, ymax = 0.40f;
+  } position;
+  struct
+  {
+    std::string axis = "distance";
+    float interval = 0.0f;
+  } x;
+  struct
+  {
+    std::string axis = "auto";
+    float bottom = 0.0f, top = 0.0f;
+    std::vector<float> levels;
+  } y;
+  struct
+  {
+    bool on = true;
+    OptionColor color = OptionColor (0, 0, 0, 60);
+  } grid;
+  struct
+  {
+    bool on = true;
+    std::string text;
+  } title;
+  struct
+  {
+    bool on = true;
+    OptionColor color = OptionColor (255, 0, 0);
+    float width = 3.0f;
+  } path;
+  OptionColor background = OptionColor (255, 255, 255);
+  struct
+  {
+    OptionColor color = OptionColor (0, 0, 0);
+  } frame;
+  struct
+  {
+    OptionColor color = OptionColor (140, 120, 100);
+  } ground;
+private:
+  static OptionsFont blackFont ()
+  {
+    OptionsFont f (0.02f);
+    f.color.foreground = OptionColor (0, 0, 0);
+    return f;
+  }
 };
 
 class OptionsOutline : public OptionsBase
@@ -3159,6 +3254,7 @@ public:
     INCLUDE_GH (legend[9],   Decorations, Colour bars of other fields);
     INCLUDE_G (mapscale,     Decorations, Map scale);
     INCLUDE_G (arrowkey,     Decorations, Arrow key of vector fields);
+    INCLUDE_G (section,      Decorations, Panel of a vertical section);
 
     INCLUDE_G (render,       Advanced,    Window and rendering: read when glgrib starts);
     INCLUDE_G (shell,        Advanced,    Shell);
@@ -3200,6 +3296,7 @@ public:
   std::vector<OptionsColorbar> legend = otherLegends ();
   OptionsMapscale mapscale;
   OptionsArrowKey arrowkey;
+  OptionsSection section;
   OptionsDepartements departements;
   std::vector<OptionsUserLines> lines = std::vector<OptionsUserLines> (10);
   OptionsRender render;

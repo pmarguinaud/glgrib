@@ -57,8 +57,8 @@ maps at `view.clip.polar` degrees of latitude in the other hemisphere, `LAMBERT_
 distance from its centre (90 + `view.clip.polar` degrees). Ctrl-P cycles through the
 projections in a window, Shift-P switches between perspective and orthographic.
 
-Vertical sections are walls above the globe: they are not drawn on plane projections. Ticks and
-labels around the map are in chapter 6 (`--ticks.*`).
+Vertical sections are walls above the globe: they are not drawn on plane projections, where
+`--section.on` shows them in a panel (chapter 2). Ticks and labels around the map are in chapter 6 (`--ticks.*`).
 
 ## Schmidt zoom
 

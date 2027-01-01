@@ -39,7 +39,7 @@ stage and the file.
 | `LANDSCAPE`, `LAND`, `GRID`, `MONO` | landscape, filled land, grid, line layers |
 | `POINTS`, `TRACK`, `STATION` | cities and observations, tracks, station plots |
 | `TICKS`, `FTICKS`, `FRAME` | ticks and frame of plane projections, frame of a domain |
-| `FONT`, `COLORBAR`, `MAPSCALE`, `ARROWKEY`, `IMAGE` | text and 2D overlays |
+| `FONT`, `COLORBAR`, `MAPSCALE`, `ARROWKEY`, `SECTION`, `IMAGE` | text and 2D overlays |
 
 The headers shared by the programs give one definition of each formula, and several are also
 compiled as C++ (`formulas.h`, `grids.h`, `projection.h`, the Gaussian row search), so the CPU uses

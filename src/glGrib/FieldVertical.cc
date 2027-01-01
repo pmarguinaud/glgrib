@@ -12,6 +12,8 @@
 #include <stdexcept>
 #include <cctype>
 #include <functional>
+#include <limits>
+#include <memory>
 #include <unordered_set>
 #include <string>
 
@@ -58,6 +60,45 @@ float standardAtmosphereHeight (const double p)
   return Hb;
 }
 
+// Pressure (hPa) of the height z (m) in the ICAO standard atmosphere
+double standardAtmospherePressure (const double z)
+{
+  double a = std::log (1.0e-3), b = std::log (2000.0); // Heights decrease from a to b
+  for (int i = 0; i < 40; i++)
+    {
+      const double c = 0.5 * (a + b);
+      if (standardAtmosphereHeight (std::exp (c)) > z)
+        a = c;
+      else
+        b = c;
+    }
+  return std::exp (0.5 * (a + b));
+}
+
+// Level in the name of a FA field (P85000TEMPERATURE, H00020TEMPERATURE), or -1
+double levelOfName (const FieldMetadata & meta, const char type)
+{
+  const std::string & n = meta.CLNOMA;
+  if ((n.size () > 6) && (n[0] == type)
+   && std::all_of (n.begin () + 1, n.begin () + 6, [] (char c) { return std::isdigit (c); }))
+    return std::stod (n.substr (1, 5));
+  return -1.0;
+}
+
+// Pressure (hPa) of an isobaric level, or -1. The name of a FA field comes first : the GRIB2 message
+// of some files has 850 Pa for P85000. P00000 is 1000 hPa
+double isobaricLevel (const FieldMetadata & meta)
+{
+  const double p = levelOfName (meta, 'P');
+  if (p >= 0.0)
+    return p == 0.0 ? 1000.0 : p / 100.0;
+  if (meta.typeOfLevel == "isobaricInhPa")
+    return meta.level;
+  if (meta.typeOfLevel == "isobaricInPa")
+    return meta.level / 100.0;
+  return -1.0;
+}
+
 // Pressure (Pa) of hybrid level L (1 .. number of half levels - 1), for the surface pressure ps (Pa) :
 // mean of the pressures of the half levels L - 1 and L, p = A + B ps
 double hybridPressure (const FieldMetadata & meta, const double ps)
@@ -77,16 +118,14 @@ double hybridPressure (const FieldMetadata & meta, const double ps)
 float levelHeight (const FieldMetadata & meta, const double ps = 101325.0, const double ground = 0.0)
 {
   const std::string & t = meta.typeOfLevel;
-  const std::string & n = meta.CLNOMA;
 
+  const double p = isobaricLevel (meta);
+  if (p > 0.0)
+    return standardAtmosphereHeight (p);
   if (t == "heightAboveGround")
     return ground + meta.level;
   if (t == "heightAboveSea")
     return meta.level;
-  if (t == "isobaricInhPa")
-    return standardAtmosphereHeight (meta.level);
-  if (t == "isobaricInPa")
-    return standardAtmosphereHeight (meta.level / 100.0);
   if ((t == "hybridPressure") || (t == "hybrid"))
     return standardAtmosphereHeight (hybridPressure (meta, ps) / 100.0);
   if (t == "surface")
@@ -94,16 +133,33 @@ float levelHeight (const FieldMetadata & meta, const double ps = 101325.0, const
   if (t == "meanSea")
     return 0.0f;
 
-  // FA names : P00500TEMPERATURE (hPa), H00020TEMPERATURE (m)
-  if ((n.size () > 6) && ((n[0] == 'P') || (n[0] == 'H'))
-   && std::all_of (n.begin () + 1, n.begin () + 6, [] (char c) { return std::isdigit (c); }))
-    {
-      const double v = std::stod (n.substr (1, 5));
-      return n[0] == 'P' ? standardAtmosphereHeight (v) : ground + v;
-    }
+  // FA names : H00020TEMPERATURE (m)
+  const double v = levelOfName (meta, 'H');
+  if (v >= 0.0)
+    return ground + v;
 
   throw std::runtime_error ("vertical.height.level.on : no height for level type '" + t + 
-                            (n != "" ? "' (" + n + ")" : "'") + "; use vertical.height.path");
+                            (meta.CLNOMA != "" ? "' (" + meta.CLNOMA + ")" : "'") + "; use vertical.height.path");
+}
+
+// Is the level given by a pressure ?
+bool isPressureLevel (const FieldMetadata & meta)
+{
+  const std::string & t = meta.typeOfLevel;
+  return (isobaricLevel (meta) > 0.0) || (t == "hybridPressure") || (t == "hybrid") || (t == "surface") || (t == "meanSea");
+}
+
+// Pressure (hPa) of the level of a field; ps and ground : as levelHeight
+double levelPressure (const FieldMetadata & meta, const double ps, const double ground)
+{
+  const double p = isobaricLevel (meta);
+  if (p > 0.0)
+    return p;
+  if ((meta.typeOfLevel == "hybridPressure") || (meta.typeOfLevel == "hybrid"))
+    return hybridPressure (meta, ps) / 100.0;
+  if (meta.typeOfLevel == "surface")
+    return ps / 100.0;
+  return standardAtmospherePressure (levelHeight (meta, ps, ground));
 }
 
 // Factor converting a height field to metres; fallback (if positive) for unknown units
@@ -343,6 +399,16 @@ void FieldVertical::setup (const Field::Privatizer, Loader * ld, const OptionsFi
       close ();
     }
 
+    // Length of the arc (radians), and angle from its beginning to a point
+    double getLength () const
+    {
+      return T;
+    }
+    double getAngle (const glm::vec3 & p) const
+    {
+      const glm::dvec3 q (p);
+      return std::max (0.0, std::min (T, std::atan2 (glm::dot (q, e2), glm::dot (q, e1))));
+    }
     const std::vector<vertical_coords> & getCoords () const
     {
       return coords;
@@ -565,6 +631,7 @@ void FieldVertical::setup (const Field::Privatizer, Loader * ld, const OptionsFi
   meta.resize (1);
 
   std::vector<float> lat1, lat2, lon1, lon2;
+  std::vector<int> leg; // Rank of the first point of each leg, in the options
 
   lat1.reserve (n); lat2.reserve (n); lon1.reserve (n); lon2.reserve (n);
 
@@ -578,6 +645,7 @@ void FieldVertical::setup (const Field::Privatizer, Loader * ld, const OptionsFi
         {
           lat1.push_back (opts.vertical.lat[i1] * deg2rad); lon1.push_back (opts.vertical.lon[i1] * deg2rad);
           lat2.push_back (opts.vertical.lat[i2] * deg2rad); lon2.push_back (opts.vertical.lon[i2] * deg2rad);
+          leg.push_back (i);
 	}
     }
 
@@ -789,6 +857,7 @@ void FieldVertical::setup (const Field::Privatizer, Loader * ld, const OptionsFi
   opts_missing.on = true;
   opts_missing.value = +std::numeric_limits<float>::max ();
   const float valmis = opts_missing.value;
+  const float nan = std::numeric_limits<float>::quiet_NaN ();
 
   auto jglo2xyz = [&geometry] (const int jglo)
   {
@@ -905,6 +974,13 @@ void FieldVertical::setup (const Field::Privatizer, Loader * ld, const OptionsFi
   // Height of each level with the standard surface pressure : order of the levels (SRC_LEVEL)
   std::vector<float> href (Nz, 0.0f);
 
+  // Values for the panel : those below the ground too, which is drawn over them
+  auto sdata = std::make_shared<SectionData> ();
+  sdata->Nx = Nx;
+  sdata->Nz = Nf;
+  sdata->values.resize (static_cast<size_t> (Nx) * Nf);
+  std::vector<FieldMetadata> smeta (Nf);
+
   // Setup values & heights
   for (int k = 0; k < Nf; k++)
     {
@@ -925,7 +1001,9 @@ void FieldVertical::setup (const Field::Privatizer, Loader * ld, const OptionsFi
       forEachPoint ([&] (const vertical_coords & c, int j)
       {
         values[Nx*k+j] = c.isNull () ? valmis : interp (data_k, meta_k.valmis, c);
+        sdata->values[static_cast<size_t> (Nx)*k+j] = values[Nx*k+j] == valmis ? nan : values[Nx*k+j];
       });
+      smeta[k] = meta_k;
 
       if (src == SRC_LEVEL)
         {
@@ -974,6 +1052,222 @@ void FieldVertical::setup (const Field::Privatizer, Loader * ld, const OptionsFi
           });
         }
     }
+
+  // Panel : distances, and pressure and height of each point, when they are known
+  {
+    std::vector<int> part (N, 0);
+    for (int n = 0; n < N; n++)
+      {
+        SectionData::leg_t l;
+        l.lon1 = lon1[n]; l.lat1 = lat1[n]; l.lon2 = lon2[n]; l.lat2 = lat2[n];
+        l.length = isoh[n].getLength () * earthRadius / 1000.0;
+        const bool follows = (n > 0) && (leg[n] == leg[n-1] + 1);
+        l.start = follows ? sdata->legs[n-1].start + sdata->legs[n-1].length : 0.0;
+        l.part = n == 0 ? 0 : sdata->legs[n-1].part + (follows ? 0 : 1);
+        sdata->legs.push_back (l);
+      }
+
+    sdata->leg.assign (Nx, -1);
+    sdata->x.assign (Nx, nan);
+    for (int n = 0; n < N; n++)
+      {
+        const auto & coords = isoh[n].getCoords ();
+        for (size_t i = 0; i < coords.size (); i++)
+          if (! coords[i].isNull ())
+            {
+              sdata->leg[Nx_offset[n]+i] = n;
+              sdata->x[Nx_offset[n]+i] = sdata->legs[n].start + isoh[n].getAngle (coords[i].xyz) * earthRadius / 1000.0;
+            }
+      }
+
+    // Ground : height (m) and surface pressure (Pa) at each point, when they are given
+    std::vector<float> gz = ground, gp = ps;
+    if ((hopts.surface.path != "") && gp.empty ())
+      {
+        FieldMetadata m;
+        loadPoints (hopts.surface.path, &gp, &m);
+        const bool logp = m.valmax < 100.0f;
+        for (auto & p : gp)
+          p = p == valmis ? valmis : logp ? std::exp (p) : p;
+      }
+    if (hopts.ground.path != "")
+      {
+        FieldMetadata m;
+        loadPoints (hopts.ground.path, &gz, &m);
+        const float factor = heightFactor (m, hopts.factor);
+        for (auto & z : gz)
+          z = z == valmis ? valmis : z * factor;
+      }
+    const bool haveZ = ! gz.empty (), haveP = ! gp.empty ();
+
+    // Pressures and heights of the levels; a level whose type is not known has none
+    std::vector<float> & P = sdata->pressure, & H = sdata->height;
+    P.assign (static_cast<size_t> (Nx) * Nf, nan);
+    H.assign (static_cast<size_t> (Nx) * Nf, nan);
+    sdata->pressureLevels = true;
+    for (int k = 0; k < Nf; k++)
+      {
+        sdata->pressureLevels = sdata->pressureLevels && isPressureLevel (smeta[k]);
+        // The level is the same at all the points, unless it depends on the ground
+        const bool varies = (haveZ || haveP) && (isobaricLevel (smeta[k]) < 0.0);
+        float p0 = nan, h0 = nan;
+        try
+          {
+            p0 = levelPressure (smeta[k], 101325.0, 0.0);
+            h0 = levelHeight (smeta[k]);
+          }
+        catch (const std::runtime_error &)
+          {
+            if (src != SRC_FIELD)
+              continue;
+          }
+#pragma omp parallel for
+        for (int j = 0; j < Nx; j++)
+          {
+            const size_t i = static_cast<size_t> (Nx) * k + j;
+            if (sdata->leg[j] < 0)
+              continue;
+            P[i] = p0;
+            H[i] = h0 / 1000.0f;
+            if (varies && std::isfinite (p0))
+              {
+                const bool z = haveZ && (gz[j] != valmis), p = haveP && (gp[j] != valmis);
+                const double psj = p ? gp[j] : z ? 100.0 * standardAtmospherePressure (gz[j]) : 101325.0;
+                const double zj = z ? gz[j] : p ? standardAtmosphereHeight (gp[j] / 100.0) : 0.0;
+                P[i] = levelPressure (smeta[k], psj, zj);
+                H[i] = levelHeight (smeta[k], psj, zj) / 1000.0f;
+              }
+            // Height fields : the height is exact, or unknown
+            if (src == SRC_FIELD)
+              H[i] = values[Nx*k+j] == valmis ? nan : hm[Nx*k+j] / 1000.0f;
+          }
+      }
+
+    // Ground : its height gives its pressure, and the reverse, from the levels at the same point if
+    // their heights are given, from the standard atmosphere otherwise
+    if (haveZ || haveP)
+      {
+        sdata->gheight.assign (Nx, nan);
+        sdata->gpressure.assign (Nx, nan);
+#pragma omp parallel for
+        for (int j = 0; j < Nx; j++)
+          {
+            if (sdata->leg[j] < 0)
+              continue;
+            const bool z = haveZ && (gz[j] != valmis), p = haveP && (gp[j] != valmis);
+
+            std::vector<std::pair<double,double>> column; // Height (km), logarithm of the pressure (hPa)
+            if (src == SRC_FIELD)
+              for (int k = 0; k < Nf; k++)
+                {
+                  const size_t i = static_cast<size_t> (Nx) * k + j;
+                  if (std::isfinite (H[i]) && (P[i] > 0.0f))
+                    column.push_back (std::make_pair (H[i], std::log (P[i])));
+                }
+            std::sort (column.begin (), column.end ());
+            const bool levels = (column.size () > 1) && (column.front ().first < column.back ().first)
+                             && (column.front ().second > column.back ().second);
+
+            if (z)
+              sdata->gheight[j] = gz[j] / 1000.0f;
+            else if (p && levels)
+              {
+                const double lp = std::log (gp[j] / 100.0);
+                size_t i = 1;
+                while ((i + 1 < column.size ()) && (column[i].second > lp))
+                  i++;
+                const auto & a = column[i-1], & b = column[i];
+                if (a.second != b.second)
+                  sdata->gheight[j] = a.first + (b.first - a.first) * (lp - a.second) / (b.second - a.second);
+              }
+            else if (p)
+              sdata->gheight[j] = standardAtmosphereHeight (gp[j] / 100.0) / 1000.0f;
+
+            if (p)
+              sdata->gpressure[j] = gp[j] / 100.0f;
+            else if (z && levels)
+              {
+                const double h = gz[j] / 1000.0;
+                size_t i = 1;
+                while ((i + 1 < column.size ()) && (column[i].first < h))
+                  i++;
+                const auto & a = column[i-1], & b = column[i];
+                if (a.first != b.first)
+                  sdata->gpressure[j] = std::exp (a.second + (b.second - a.second) * (h - a.first) / (b.first - a.first));
+              }
+            else if (z)
+              sdata->gpressure[j] = standardAtmospherePressure (gz[j]);
+          }
+      }
+
+    // Levels from the ground to the top, whatever the order of the files
+    std::vector<int> rank (Nf);
+    std::vector<double> mean (Nf, 0.0);
+    for (int k = 0; k < Nf; k++)
+      {
+        long int count = 0;
+        rank[k] = k;
+        for (int j = 0; j < Nx; j++)
+          {
+            const float y = H[static_cast<size_t> (Nx)*k+j];
+            if (std::isfinite (y))
+              {
+                mean[k] += y;
+                count++;
+              }
+          }
+        // Levels without a height keep their place at the end
+        mean[k] = count > 0 ? mean[k] / count : std::numeric_limits<double>::max ();
+      }
+    std::stable_sort (rank.begin (), rank.end (), [&mean] (int a, int b) { return mean[a] < mean[b]; });
+    for (auto v : {&sdata->values, &P, &H})
+      {
+        const std::vector<float> w = *v;
+        for (int k = 0; k < Nf; k++)
+          std::copy (w.begin () + static_cast<size_t> (Nx) * rank[k], w.begin () + static_cast<size_t> (Nx) * (rank[k] + 1), 
+                     v->begin () + static_cast<size_t> (Nx) * k);
+      }
+
+    // Levels of several types may cross : 950 hPa is above or under the level at 20 m
+#pragma omp parallel for
+    for (int j = 0; j < Nx; j++)
+      {
+        auto at = [&] (int k) { return static_cast<size_t> (Nx) * k + j; };
+        bool known = true, sorted = true;
+        for (int k = 0; k < Nf; k++)
+          {
+            known = known && std::isfinite (H[at (k)]);
+            sorted = sorted && ((k == 0) || (H[at (k)] >= H[at (k-1)]));
+          }
+        if ((! known) || sorted)
+          continue;
+        std::vector<int> order (Nf);
+        for (int k = 0; k < Nf; k++)
+          order[k] = k;
+        std::stable_sort (order.begin (), order.end (), [&] (int a, int b) { return H[at (a)] < H[at (b)]; });
+        for (auto v : {&sdata->values, &P, &H})
+          {
+            std::vector<float> w (Nf);
+            for (int k = 0; k < Nf; k++)
+              w[k] = (*v)[at (order[k])];
+            for (int k = 0; k < Nf; k++)
+              (*v)[at (k)] = w[k];
+          }
+      }
+
+    // A single file : a ribbon
+    if (Nf == 1)
+      {
+        for (auto v : {&sdata->values, &P, &H})
+          {
+            const std::vector<float> w = *v;
+            v->insert (v->end (), w.begin (), w.end ());
+          }
+        sdata->Nz = 2;
+      }
+
+    section = sdata;
+  }
 
   // A single file : the second level of the ribbon has the same values
   if (Nf < Nz)

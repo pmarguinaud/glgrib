@@ -235,6 +235,35 @@ standard atmosphere), geopotential or height files, or model levels from the sur
 `vertical.height.ground.path` hides the points under the ground. A vertical section is a wall on
 the globe: it is not drawn in plane projections.
 
+`--section.on` draws the same section in a panel over the map, with the distance along the section
+on the horizontal axis and the pressure or the height on the vertical one, and its path on the map;
+this works in all projections.
+
+```
+glgrib --field[0].type VERTICAL --field[0].path t_1000.grib2 t_850.grib2 t_500.grib2 t_200.grib2 \
+       --field[0].vertical.lon 0 30 --field[0].vertical.lat 50 10 \
+       --field[0].vertical.height.surface.path surface_pressure.grib2 \
+       --view.projection MERCATOR --coast.on --colorbar.on --section.on
+```
+
+![Two vertical sections of the zonal wind: paths on the map, and panel with the
+ground](../../glgrib/samples/sectionmap/TEST_0000.png)
+
+| Option | Role |
+|:--|:--|
+| `section.field_rank` | the field drawn; by default the selected one, or the first of type `VERTICAL` |
+| `section.position.*` | the panel, in heights of the window; `xmax` = 0 is the right edge. `xmin 0`, `ymin 0`, `ymax 1` fill the window |
+| `section.y.axis` | `pressure` (logarithmic scale), `height`, or `auto`: pressure for pressure and model levels, height otherwise |
+| `section.y.bottom`, `section.y.top`, `section.y.levels` | range and labels of the vertical axis, in hPa or km |
+| `section.x.axis`, `section.x.interval` | labels of the horizontal axis: `distance` or `lonlat`; distance between them (km) |
+| `section.path.*` | the path on the map: `on`, `color`, `width` |
+| `section.title.*`, `section.grid.*`, `section.font.*`, `section.background`, `section.frame.color`, `section.ground.color` | title, lines at the labels, texts and colours |
+
+The colours are those of the palette of the field: `--colorbar.on` shows them. The ground is drawn when
+it is known: from `vertical.height.ground.path`, `vertical.height.surface.path` or the relief. A
+dashed line marks each turning point of the path; sections separated by 9999 are drawn side by side.
+Contours and wind arrows are not drawn in the panel.
+
 ## Scale and order
 
 Each field is drawn on a sphere of radius `--field[N].scale` (1.001 by default; the coastlines

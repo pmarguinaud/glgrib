@@ -1,6 +1,9 @@
 #pragma once
 
 #include "glGrib/Field.h"
+#include "glGrib/Section.h"
+
+#include <memory>
 
 namespace glGrib
 {
@@ -23,6 +26,8 @@ public:
   }
   void setupVertexAttributes () const;
   void reSize (const View &) override {}
+  // Distances, pressures, heights and values, for the panel (--section)
+  std::shared_ptr<const SectionData> getSectionData () const { return section; }
   FieldVertical (const FieldVertical &) = delete;
 private:
   // Source of the heights of the levels
@@ -39,6 +44,7 @@ private:
   int numberOfPoints;
   unsigned int numberOfTriangles;
   int Nx = -1, Nz = -1;
+  std::shared_ptr<const SectionData> section;
 
   class vertical_vaid
   {

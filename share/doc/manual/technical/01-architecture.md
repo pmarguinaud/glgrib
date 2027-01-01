@@ -47,7 +47,7 @@ fields and observations) on a 3D globe or plane maps.
 | `Geometry`, `GeometryLatLon`, `GeometryLambert`, `GeometryProjected`, `GeometryGaussian` | grids and their triangles (algorithms, chapter 1) |
 | `Palette` | colour tables |
 | `Lines`, `Coast`, `Border`, `Rivers`, `Departements`, `UserLines`, `Land`, `Landscape`, `Grid`, `Outline`, `Cities`, `GeoPoints` | map layers and observations |
-| `String`, `Font`, `Colorbar`, `Mapscale`, `ArrowKey`, `Ticks`, `Image` | text and overlays |
+| `String`, `Font`, `Colorbar`, `Mapscale`, `ArrowKey`, `Section`, `Ticks`, `Image` | text and overlays |
 | `Shell`, `ShellRegular`, `ShellInterpreter` | the command shell, for the terminal and for the bindings |
 | `OpenGL`, `Program`, `Shader` | buffers, textures, programs |
 
@@ -66,7 +66,7 @@ coasts at 1.005, fields at 1.001, clouds at 1.03 ...). `Scene::render`:
 2. collects the landscape, fields, observations, line layers, land, grid and cities;
 3. sorts them by increasing scale (a stable sort) and draws them innermost first, so that
    transparent layers blend over what is below;
-4. draws the 2D overlays: image, colour bar, map scale, arrow key, date, title, ticks, texts.
+4. draws the 2D overlays: path and panel of the vertical section, image, colour bar, map scale, arrow key, date, title, ticks, texts.
 
 On the maps cut along a meridian (`LATLON`, `MERCATOR`, `MOLLWEIDE`, ...), step 3 runs up to three passes (algorithms, chapter 8).
 
@@ -74,8 +74,8 @@ On the maps cut along a meridian (`LATLON`, `MERCATOR`, `MOLLWEIDE`, ...), step 
 
 `Scene::update` runs before `render`: the view (earth rotation, travelling, `lon_at_hour`), the
 light (rotation, sun position from the date), the interpolation of slots, the date and title, the
-observations, the fields (moving particles, stream line waves), the colour bar, the arrow key, and
-the resolution of the line layers. A window whose scene has nothing that moves is redrawn only on
+observations, the fields (moving particles, stream line waves), the colour bar, the arrow key, the panel of
+the vertical section, and the resolution of the line layers. A window whose scene has nothing that moves is redrawn only on
 an event (key, mouse, shell command, resize).
 
 ## Threads

@@ -360,6 +360,7 @@ void Shell::do_set (const std::vector<std::string> & args, Render * gwindow)
   add ("--colorbar"             , [&opts,&scene] () { scene.setColorBarOptions       (opts.colorbar           ); });
   add ("--mapscale"             , [&opts,&scene] () { scene.setMapScaleOptions       (opts.mapscale           ); });
   add ("--arrowkey"             , [&opts,&scene] () { scene.setArrowKeyOptions       (opts.arrowkey           ); });
+  add ("--section"              , [&opts,&scene] () { scene.setSectionOptions        (opts.section            ); });
   add ("--scene.image"          , [&opts,&scene] () { scene.setImageOptions          (opts.scene.image        ); });
   add ("--scene.text"           , [&opts,&scene] () { scene.setTextOptions           (opts.scene.text         ); });
   add ("--scene.date"           , [&opts,&scene] () { scene.setDateOptions           (opts.scene.date         ); });

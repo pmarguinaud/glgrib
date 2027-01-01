@@ -51,7 +51,7 @@ Heights in metres come from three sources:
 - **GRIB level:** `heightAboveGround` and `heightAboveSea` in metres; `isobaricInhPa` and
   `isobaricInPa` through the ICAO standard atmosphere (four layers, down to 1 hPa);
   `surface` and `meanSea` at 0.
-- **FA field names:** `P00500…` (hPa) and `H00020…` (m).
+- **FA field names:** `P50000…` (Pa; `P00000` is 1000 hPa) and `H00020…` (m).
 - **Height files:** geopotential is recognised by its units (`m**2 s**-2`) or its FA name
   (`…GEOPOTENTIEL`) and divided by *g*; heights in `m` or `gpm` are used as they are;
   anything else needs `factor`.

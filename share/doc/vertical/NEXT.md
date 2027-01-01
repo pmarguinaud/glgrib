@@ -7,8 +7,8 @@ date: 2026-12-06
 # Summary
 
 *Status (2026-12-07): all nine issues are solved on the branch `vertical-heights`: issue 1 in
-`WALK.md`, issues 2 to 9 in `FIXES.md`. Issue 6 was settled by not drawing vertical sections in
-plane projections.*
+`WALK.md`, issues 2 to 9 in `FIXES.md`. Issue 6 was first settled by not drawing vertical sections in
+plane projections; since January 2027, `--section.on` draws the path on the map and a 2D panel.*
 
 The branch `vertical-heights` solves V1 and V2 of `VERTICAL.md`. These issues are left, in the
 order in which they should be tackled:

@@ -71,12 +71,14 @@ labels. A label shown stays shown when the view moves, as long as it has room.
 | `--colorbar.on` | the colour bar of the selected field (chapter 3) |
 | `--mapscale.on` | a scale bar for a round distance (one significant digit: 300 km, 2000 km), in `mapscale.position.*` |
 | `--arrowkey.on` | the reference arrow of the first vector field drawn with arrows, with its speed and `arrowkey.units` |
+| `--section.on` | the panel of a vertical section, with its axes, and its path on the map (chapter 2) |
 | `--ticks.*` | on plane projections: `ticks.lines.on` (ticks), `ticks.labels.on` (their latitudes and longitudes), `ticks.frame.on` (a frame around the map); per side (`N`, `S`, `W`, `E`): interval `dlon`, `dlat` and N/S/W/E labels (`nswe.on`) |
 
 ## See also
 
 - [Option reference](../reference/options.md): [scene](../reference/options.md#scene),
   [cities](../reference/options.md#cities), [ticks](../reference/options.md#ticks),
-  [mapscale](../reference/options.md#mapscale), [arrowkey](../reference/options.md#arrowkey)
+  [mapscale](../reference/options.md#mapscale), [arrowkey](../reference/options.md#arrowkey),
+  [section](../reference/options.md#section)
 - Algorithms, [chapter 9](../algorithms/09-text.md): text rendering
 - Gallery: [`STRING.md`](../../glgrib/STRING.md); study: `share/doc/string`

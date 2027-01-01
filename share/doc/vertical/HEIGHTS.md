@@ -95,7 +95,7 @@ A function `levelHeight (const FieldMetadata &)` returns the height in metres:
 | `isobaricInhPa` | standard atmosphere `H (level)` (below) |
 | `isobaricInPa` | `H (level / 100)` |
 | `surface` | 0 |
-| FA files: name `P` + 5 digits (`P00500TEMPERATURE`) | `H (hPa)` |
+| FA files: name `P` + 5 digits in Pa (`P50000TEMPERATURE`; `P00000` is 1000 hPa), before the GRIB level | `H (Pa / 100)` |
 | FA files: name `H` + 5 digits (`H00020TEMPERATURE`) | metres |
 | anything else (model levels `hybrid`, FA `S001…`, potential temperature…) | error: *use height.path* |
 

@@ -17,6 +17,8 @@ glgrib (1.0-9) UNRELEASED; urgency=medium
   * glgrib: panel of a vertical section (--section.on): pressure or height
     against the distance, ground, and path on the map, in all projections.
   * FA pressure levels of vertical sections (P85000...) are read in Pa.
+  * The speed of the winds is no longer hidden by the landscape or the land
+    at the default scale.
 
  -- Philippe Marguinaud <pmarguinaud@hotmail.com>  Thu, 31 Dec 2026 13:54:01 +0100
 

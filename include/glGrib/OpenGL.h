@@ -325,6 +325,10 @@ private:
   mutable GLuint VertexArrayID = 0;
 };
 
+// glPolygonOffset of the surfaces which lines at the same scale must not enter : the speed of the winds,
+// and the landscape and the land, pushed back as much so that they stay behind the speed
+const float surfaceOffsetFactor = 1.0f, surfaceOffsetUnits = 64.0f;
+
 void glInit ();
 
 // Load and start the backend of opts.backend (Backend.h)

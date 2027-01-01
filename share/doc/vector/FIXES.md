@@ -48,6 +48,13 @@ The norm is now drawn at the scale of the field, like a scalar field, and its de
 back with `glPolygonOffset (1, 64)`: lines at the same scale (arrows, streamlines) still pass
 the depth test over it, and the landscape at scale 1 is behind it.
 
+*January 2027:* with the default scale of the fields (1.001 since then), the norm was hidden by the
+landscape again: between the scales 1 and 1.001, the depths differ by about 67 units at the default
+distance, and the norm is pushed back by 64 units and the slope. The landscape and the filled land are now
+pushed back as much (`surfaceOffsetFactor`, `surfaceOffsetUnits` in `OpenGL.h`), so that the order of the
+surfaces is that of their scales. Another scalar field just under the norm may still hide it: give
+them scales which differ by more than 0.001.
+
 ![Global 0.25° wind, field scale 1.01, with the landscape. Left: master. Right: this branch.](fig/fix_land.png)
 
 # V9: uniforms shared with scalar fields

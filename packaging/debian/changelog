@@ -14,6 +14,9 @@ glgrib (1.0-9) UNRELEASED; urgency=medium
   * glgrib-testdata: small files on rotated, stereographic and Lambert grids.
   * glgrib-data: styles of the parameters (styles.json), with colours of Magics
     (Apache-2.0) and epygram (CeCILL-C); debian/copyright updated.
+  * glgrib: panel of a vertical section (--section.on): pressure or height
+    against the distance, ground, and path on the map, in all projections.
+  * FA pressure levels of vertical sections (P85000...) are read in Pa.
 
  -- Philippe Marguinaud <pmarguinaud@hotmail.com>  Thu, 31 Dec 2026 13:54:01 +0100
 

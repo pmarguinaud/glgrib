@@ -70,6 +70,32 @@ puts its quads outside the clip volume. A single level is drawn as a ribbon from
 towards the light, so both faces are lit. A wall has no meaning on a plane projection, where it is
 not drawn.
 
+## Panel
+
+`--section.on` draws the same values in a plane (class `Section`). `FieldVertical` keeps, in a
+`SectionData`, the distance of each column along the path (angle × 6371 km), the values, and the
+pressure and the height of each point:
+
+| Level | Pressure | Height |
+|:--|:--|:--|
+| pressure level | its own | standard atmosphere, or the height file of the level |
+| model level | from A, B and p_s | standard atmosphere, or the height file |
+| height above the ground or the sea | standard atmosphere | its own |
+
+The pressure axis is logarithmic. In each column, the levels are put in the order of their heights:
+a level at 20 m and a level at 950 hPa cross where the ground rises. The values are linear in the
+triangles between two columns and two levels, and the fragment shader looks up the palette for each
+pixel. A triangle with a missing point is not drawn.
+
+The ground comes from `ground.path` (height), `surface.path` (pressure) or the relief. To draw a
+height on a pressure axis, or a pressure on a height axis, the column of the height files is
+interpolated if there is one, and the standard atmosphere is used otherwise. The ground is drawn over
+the values, which continue under it.
+
+Labels are taken from a list of usual pressures (1000, 500, 200 ..., then 700, 300, 850 ...), each
+one kept if it has room, or are multiples of 1, 2 or 5 × 10ⁿ. Without any known level, the axis has
+no labels and the levels are equidistant.
+
 ## See also
 
 - User manual, [chapter 2](../user/02-fields.md#vertical-sections)

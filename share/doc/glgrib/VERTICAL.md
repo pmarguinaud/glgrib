@@ -279,3 +279,93 @@
     --field[0].vertical.height.constant.levels 0 0.1 --grid.on --coast.on 
     --view.lat -20 --view.lon 120 --view.fov 30 
 ```
+## Panel of a vertical section: wall on the globe, pressure axis -- sectionglobe
+![](samples/sectionglobe/TEST_0000.png)
+
+```
+    --field[0].type VERTICAL --field[0].path 
+    share/glgrib/testdata/glob025/pl_1000_t.grib2 
+    share/glgrib/testdata/glob025/pl_925_t.grib2 
+    share/glgrib/testdata/glob025/pl_850_t.grib2 
+    share/glgrib/testdata/glob025/pl_700_t.grib2 
+    share/glgrib/testdata/glob025/pl_500_t.grib2 
+    share/glgrib/testdata/glob025/pl_300_t.grib2 
+    share/glgrib/testdata/glob025/pl_200_t.grib2 
+    share/glgrib/testdata/glob025/pl_100_t.grib2 --field[0].palette.name 
+    cold_hot --field[0].vertical.lon -30 30 60 --field[0].vertical.lat 50 
+    10 40 --field[0].vertical.height.level.on --section.on --colorbar.on 
+    --coast.on --grid.on --view.lat 0 --view.lon 15 --view.fov 30 
+    --render.width 1200 
+```
+## Panel of a vertical section: two paths on a map, ground -- sectionmap
+![](samples/sectionmap/TEST_0000.png)
+
+```
+    --field[0].type VERTICAL --field[0].path 
+    share/glgrib/testdata/glob025/pl_1000_u.grib2 
+    share/glgrib/testdata/glob025/pl_925_u.grib2 
+    share/glgrib/testdata/glob025/pl_850_u.grib2 
+    share/glgrib/testdata/glob025/pl_700_u.grib2 
+    share/glgrib/testdata/glob025/pl_500_u.grib2 
+    share/glgrib/testdata/glob025/pl_400_u.grib2 
+    share/glgrib/testdata/glob025/pl_300_u.grib2 
+    share/glgrib/testdata/glob025/pl_250_u.grib2 
+    share/glgrib/testdata/glob025/pl_200_u.grib2 
+    share/glgrib/testdata/glob025/pl_150_u.grib2 
+    share/glgrib/testdata/glob025/pl_100_u.grib2 --field[0].palette-{ 
+    --name cold_hot --min -50 --max 50 }- --field[0].vertical.lon -90 -60 
+    -40 9999 0 30 --field[0].vertical.lat -25 -15 -30 9999 50 10 
+    --field[0].vertical.height.surface.path 
+    share/glgrib/testdata/glob025/sfc_20_pres.grib2 --section.on 
+    --colorbar.on --colorbar.font.color.foreground black --view.projection 
+    MERCATOR --view.lat -20 --view.lon -25 --view.fov 35 --landscape.on 
+    --landscape.path  --landscape.color white --landscape.scale 0.99 
+    --coast.on --coast.lines.color gray --grid.on --grid.color gray 
+    --render.width 1200 
+```
+## Panel of a vertical section: whole window, height axis, positions -- sectionheight
+![](samples/sectionheight/TEST_0000.png)
+
+```
+    --field[0].type VERTICAL --field[0].path 
+    share/glgrib/testdata/glob025/pl_1000_t.grib2 
+    share/glgrib/testdata/glob025/pl_925_t.grib2 
+    share/glgrib/testdata/glob025/pl_850_t.grib2 
+    share/glgrib/testdata/glob025/pl_700_t.grib2 
+    share/glgrib/testdata/glob025/pl_500_t.grib2 
+    share/glgrib/testdata/glob025/pl_300_t.grib2 
+    share/glgrib/testdata/glob025/pl_200_t.grib2 
+    share/glgrib/testdata/glob025/pl_100_t.grib2 --field[0].palette.name 
+    cold_hot --field[0].vertical.lon 0 60 --field[0].vertical.lat 50 20 
+    --field[0].vertical.height.path 
+    share/glgrib/testdata/glob025/pl_1000_z.grib2 
+    share/glgrib/testdata/glob025/pl_925_z.grib2 
+    share/glgrib/testdata/glob025/pl_850_z.grib2 
+    share/glgrib/testdata/glob025/pl_700_z.grib2 
+    share/glgrib/testdata/glob025/pl_500_z.grib2 
+    share/glgrib/testdata/glob025/pl_300_z.grib2 
+    share/glgrib/testdata/glob025/pl_200_z.grib2 
+    share/glgrib/testdata/glob025/pl_100_z.grib2 
+    --field[0].vertical.height.ground.path 
+    share/glgrib/testdata/glob025/pl_925_z.grib2 --section.on 
+    --section.position.xmin 0 --section.position.ymin 0 
+    --section.position.ymax 1 --section.x.axis lonlat --section.y-{ --axis 
+    height --bottom 0 --top 12 }- --render.width 1200 
+```
+## Panel of a vertical section: mixed levels, surface pressure -- sectionlevels
+![](samples/sectionlevels/TEST_0000.png)
+
+```
+    --field[0].type VERTICAL --field[0].path 
+    share/glgrib/testdata/wind+temp/glob025/SURFTEMPERATURE.grb 
+    share/glgrib/testdata/wind+temp/glob025/P900TEMPERATURE.grb 
+    share/glgrib/testdata/wind+temp/glob025/S032TEMPERATURE.grb 
+    --field[0].palette.name cold_hot --field[0].vertical.lon -85 -45 
+    --field[0].vertical.lat -20 -20 
+    --field[0].vertical.height.surface.path 
+    share/glgrib/testdata/glob025/sfc_20_pres.grib2 --section.on 
+    --section.position.xmin 0 --section.position.ymin 0 
+    --section.position.ymax 1 --section.y.axis pressure --section.y.levels 
+    1000 900 800 700 600 500 400 300 250 --section.x.interval 500 
+    --section.title.text Temperature across the Andes 
+```

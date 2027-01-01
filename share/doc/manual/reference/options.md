@@ -6,7 +6,7 @@ value on the command line (`--coast.on`); `FLOAT`, `INTEGER`, `STRING`, `PATH`, 
 (`red`, `#ff0000`, `#ff000080`) take one; `*-LIST` types take several values, up to the next
 option. Options can be grouped with braces: `--field[0].palette-{ --name cold_hot --min 250 }-`.
 
-Groups: [`--field`](#field), [`--view`](#view), [`--render`](#render), [`--scene`](#scene), [`--colorbar`](#colorbar), [`--legend`](#legend), [`--coast`](#coast), [`--border`](#border), [`--rivers`](#rivers), [`--departements`](#departements), [`--lines`](#lines), [`--land`](#land), [`--landscape`](#landscape), [`--grid`](#grid), [`--outline`](#outline), [`--ticks`](#ticks), [`--mapscale`](#mapscale), [`--arrowkey`](#arrowkey), [`--cities`](#cities), [`--geopoints`](#geopoints), [`--shell`](#shell), [`--review`](#review), [`--diff`](#diff).
+Groups: [`--field`](#field), [`--view`](#view), [`--render`](#render), [`--scene`](#scene), [`--colorbar`](#colorbar), [`--legend`](#legend), [`--coast`](#coast), [`--border`](#border), [`--rivers`](#rivers), [`--departements`](#departements), [`--lines`](#lines), [`--land`](#land), [`--landscape`](#landscape), [`--grid`](#grid), [`--outline`](#outline), [`--ticks`](#ticks), [`--mapscale`](#mapscale), [`--arrowkey`](#arrowkey), [`--section`](#section), [`--cities`](#cities), [`--geopoints`](#geopoints), [`--shell`](#shell), [`--review`](#review), [`--diff`](#diff).
 
 <a id="field"></a>
 
@@ -775,6 +775,40 @@ Groups: [`--field`](#field), [`--view`](#view), [`--render`](#render), [`--scene
 | `--arrowkey.font.halo.width` | FLOAT | `0` | Halo of the background color around letters instead of a box (SDF fonts; fraction of the font size) |
 | `--arrowkey.position.x` | FLOAT | `0.95` | Position of the right end of the arrow (x) |
 | `--arrowkey.position.y` | FLOAT | `0.05` | Position of the right end of the arrow (y) |
+
+<a id="section"></a>
+
+## Panel of a vertical section
+
+| Option | Type | Default | Description |
+|:--|:--|:--|:--|
+| `--section.on` | BOOLEAN | `FALSE` | Draw a vertical section in a panel over the map : distance along the section and pressure or height |
+| `--section.field_rank` | INTEGER | `-1` | Rank of the field of type VERTICAL (-1 : the selected field or the first one of this type) |
+| `--section.font.bitmap.path` | PATH | `fonts/dejavu-sans.sdf.txt` | Bitmap path |
+| `--section.font.bitmap.scale` | FLOAT | `0.02` | Bitmap scale |
+| `--section.font.color.foreground` | COLOR | `#000000ff` | Foreground color |
+| `--section.font.color.background` | COLOR | `#00000000` | Background color |
+| `--section.font.halo.width` | FLOAT | `0` | Halo of the background color around letters instead of a box (SDF fonts; fraction of the font size) |
+| `--section.position.xmin` | FLOAT | `0.2` | Panel xmin |
+| `--section.position.xmax` | FLOAT | `0` | Panel xmax (0 : right edge of the window) |
+| `--section.position.ymin` | FLOAT | `0.02` | Panel ymin |
+| `--section.position.ymax` | FLOAT | `0.4` | Panel ymax |
+| `--section.x.axis` | STRING | `distance` | Labels : distance from the beginning (km) ; or longitude and latitude. Values: distance lonlat |
+| `--section.x.interval` | FLOAT | `0` | Distance between two labels in km (0 : automatic). Values: 0 to 100000 |
+| `--section.y.axis` | STRING | `auto` | Pressure on a logarithmic scale ; or height ; auto : pressure for pressure and model levels. Values: auto pressure height |
+| `--section.y.bottom` | FLOAT | `0` | Bottom of the axis (hPa or km ; bottom = top : automatic) |
+| `--section.y.top` | FLOAT | `0` | Top of the axis (hPa or km) |
+| `--section.y.levels` | FLOAT-LIST |  | Values written on the axis (hPa or km) |
+| `--section.grid.on` | BOOLEAN | `TRUE` | Draw the lines |
+| `--section.grid.color` | COLOR | `#0000003c` | Color of the lines |
+| `--section.title.on` | BOOLEAN | `TRUE` | Write a title |
+| `--section.title.text` | STRING |  | Text of the title (empty : name and units of the field) |
+| `--section.path.on` | BOOLEAN | `TRUE` | Draw the path |
+| `--section.path.color` | COLOR | `#ff0000ff` | Color of the path |
+| `--section.path.width` | FLOAT | `3` | Width of the path in pixels. Values: 0.5 to 100 |
+| `--section.background` | COLOR | `#ffffffff` | Color of the panel |
+| `--section.frame.color` | COLOR | `#000000ff` | Color of the frame and of the marks |
+| `--section.ground.color` | COLOR | `#8c7864ff` | Color of the ground (field.vertical.height : ground.path ; surface.path ; or the relief) |
 
 <a id="cities"></a>
 

@@ -190,7 +190,11 @@ void Scene::render () const
         glCheck ("Outline");
     }
 
+  render (&d.section.getPath ());
+
   render (&d.image);
+
+  render (&d.section);
 
   auto renderColorbar = [this] (const Colorbar & c)
   {
@@ -609,6 +613,27 @@ void Scene::updateArrowKey ()
   d.arrowkey.update (d.view, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f);
 }
 
+void Scene::updateSection ()
+{
+  // The field chosen, otherwise the selected one, otherwise the first vertical section. A hidden
+  // field stays in the panel : its wall may be hidden
+  auto vertical = [] (const Field * f)
+  {
+    return (f != nullptr) && f->isReady () && (f->getKind () == Field::VERTICAL);
+  };
+  const int rank = d.section.getOptions ().field_rank;
+  const Field * field = nullptr;
+  if (rank >= 0)
+    field = rank < static_cast<int> (fieldlist.size ()) ? fieldlist[rank] : nullptr;
+  else if (vertical (getCurrentField ()))
+    field = getCurrentField ();
+  else
+    for (auto f : fieldlist)
+      if ((field == nullptr) && vertical (f))
+        field = f;
+  d.section.update (vertical (field) ? field : nullptr, d.view);
+}
+
 void Scene::updateGeoPoints ()
 {
   for (auto points : geopointslist)
@@ -682,6 +707,7 @@ void Scene::update (bool realtime)
   updateFields ();
   updateColorbar ();
   updateArrowKey ();
+  updateSection ();
   // In a window, after the first frame, the line layers are read in the background;
   // elsewhere (offscreen, synchronous shell) in the frame, so that the images do not depend on timing
   d.linesasync = realtime && (d.nupdate > 0);
@@ -759,6 +785,7 @@ void Scene::setup (const Options & o)
 
   setMapScaleOptions (d.opts.mapscale);
   setArrowKeyOptions (d.opts.arrowkey);
+  setSectionOptions (d.opts.section);
   setColorBarOptions (d.opts.colorbar);
   for (size_t i = 0; i < d.legend.size (); i++)
     setLegendOptions (i, d.opts.legend[i]);
@@ -914,6 +941,7 @@ const Options Scene::getOptions () const
   o.cities         = d.cities.getOptions ();
   o.mapscale       = d.mapscale.getOptions ();
   o.arrowkey       = d.arrowkey.getOptions ();
+  o.section        = d.section.getOptions ();
   o.land           = d.land.getOptions ();
 
   for (size_t i = 0; i < fieldlist.size (); i++)

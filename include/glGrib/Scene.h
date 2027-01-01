@@ -26,6 +26,7 @@
 #include "glGrib/Colorbar.h"
 #include "glGrib/Mapscale.h"
 #include "glGrib/ArrowKey.h"
+#include "glGrib/Section.h"
 #include "glGrib/Cities.h"
 #include "glGrib/GeoPoints.h"
 #include "glGrib/Test.h"
@@ -101,6 +102,7 @@ public:
   int getTimelineFrames () const;
   void updateColorbar ();
   void updateArrowKey ();
+  void updateSection ();
   void updateLight ();
   void updateInterpolation ();
   void updateView ();
@@ -269,6 +271,10 @@ public:
     setObjectOptions (d.arrowkey, o);
     updateArrowKey ();
   }
+  void setSectionOptions (const OptionsSection & o)
+  {
+    setObjectOptions (d.section, o);
+  }
   void setImageOptions (const OptionsImage & o)
   {
     setObjectOptions (d.image, o);
@@ -346,6 +352,10 @@ public:
   const OptionsArrowKey & getArrowKeyOptions () const
   {
     return d.arrowkey.getOptions ();
+  }
+  const OptionsSection & getSectionOptions () const
+  {
+    return d.section.getOptions ();
   }
   const OptionsImage & getImageOptions () const
   {
@@ -451,6 +461,7 @@ private:
       std::array<Colorbar,10> legend;
       Mapscale mapscale;
       ArrowKey arrowkey;
+      Section section;
       String2D<0,1> strmess;
       String2D<0,1> strdate;
       String2D<0,1> strtitle;

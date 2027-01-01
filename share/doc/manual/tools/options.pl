@@ -37,6 +37,7 @@ my %title =
   legend       => 'Colour bars of other fields (`--legend[0]` to `--legend[9]`)',
   mapscale     => 'Map scale',
   arrowkey     => 'Arrow key (vector fields)',
+  section      => 'Panel of a vertical section',
   land         => 'Land (filled continents)',
   shell        => 'Shell',
   review       => 'Review mode',
@@ -44,7 +45,7 @@ my %title =
 );
 
 my @order = qw (field view render scene colorbar legend coast border rivers departements lines land landscape grid
-                outline ticks mapscale arrowkey cities geopoints shell review diff);
+                outline ticks mapscale arrowkey section cities geopoints shell review diff);
 
 local $ENV{DISPLAY};
 delete $ENV{DISPLAY};

@@ -290,7 +290,7 @@ const
   program->set ("reliefLight", light.on && opts.geometry.height.on);
 
   glEnable (GL_POLYGON_OFFSET_FILL);
-  glPolygonOffset (1.0f, 64.0f);
+  glPolygonOffset (surfaceOffsetFactor, surfaceOffsetUnits);
   geometry->renderTriangles ();
   glDisable (GL_POLYGON_OFFSET_FILL);
 

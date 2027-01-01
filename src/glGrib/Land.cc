@@ -31,9 +31,15 @@ void Land::render (const View & view, const OptionsLight & light) const
 
   view.setMVP (program);
 
+  // Pushed back like the landscape, to stay behind the speed of the winds
+  glEnable (GL_POLYGON_OFFSET_FILL);
+  glPolygonOffset (surfaceOffsetFactor, surfaceOffsetUnits);
+
   for (size_t i = 0; i < layers.size (); i++)
     if (opts.layers[i].on)
       layers[i].VAID.render (opts.layers[i]);
+
+  glDisable (GL_POLYGON_OFFSET_FILL);
      
   view.delMVP (program);
 

@@ -67,7 +67,9 @@ night side (`scene.light.night`); `scene.light.twilight` widens the boundary.
 
 Layers are drawn from the innermost sphere outwards (technical, chapter 1) with the depth test
 `GL_LEQUAL`, so that two layers at the same radius keep the order in which they are drawn; fields
-default to 1.001, just above the landscape at 1. Back faces are culled (triangles face outwards).
+default to 1.001, just above the landscape at 1. The speed under the
+arrows is pushed back (`glPolygonOffset`), to leave the lines of its scale in front; the landscape and the
+land are pushed back as much, to stay behind it. Back faces are culled (triangles face outwards).
 2D overlays are drawn last with orthographic matrices for the left and right parts of the window.
 
 ## Off-screen rendering and snapshots

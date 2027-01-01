@@ -90,6 +90,16 @@
     --field[0].palette.name cold_hot --field[0].scale 1.02 --landscape.on 
     --view.lat 35 --view.lon -35 --view.fov 15 --coast.on 
 ```
+## Vector norm over the landscape, at the default scale -- vector_norm_land
+![](samples/vector_norm_land/TEST_0000.png)
+
+```
+    --field[0].type VECTOR --field[0].path 
+    share/glgrib/testdata/glob025/pl_850_u.grib2 
+    share/glgrib/testdata/glob025/pl_850_v.grib2 --field[0].palette-{ 
+    --name cold_hot --min 0 --max 40 }- --landscape.on --coast.on 
+    --view.lat 30 --view.lon -20 
+```
 ## Vector norm after a scalar field with a mask -- vector_norm_mask
 ![](samples/vector_norm_mask/TEST.png)
 

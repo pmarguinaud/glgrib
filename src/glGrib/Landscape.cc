@@ -407,11 +407,18 @@ void Landscape::render (const View & view, const OptionsLight & light) const
   if (d.opts.wireframe.on)
     glPolygonMode (GL_FRONT_AND_BACK, GL_LINE);
 
+  // Pushed back as much as the speed of the winds (FieldVector), which is hidden otherwise : the
+  // distance between the scales 1 and 1.001 is about the offset, in the units of the depth buffer
+  glEnable (GL_POLYGON_OFFSET_FILL);
+  glPolygonOffset (surfaceOffsetFactor, surfaceOffsetUnits);
+
   const auto & geometry = getGeometry ();
   if (geometry)
     geometry->renderTriangles ();
   else
     glDrawElements (GL_TRIANGLES, 3 * d.mesh.numberOfTriangles, GL_UNSIGNED_INT, nullptr);
+
+  glDisable (GL_POLYGON_OFFSET_FILL);
 
   if (d.opts.wireframe.on)
     glPolygonMode (GL_FRONT_AND_BACK, GL_FILL);

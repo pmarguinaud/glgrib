@@ -361,10 +361,6 @@ const
     vector.VAID.render (view, light);
   if (opts.vector.norm.on)
     scalar.VAID.render (view, light);
-
-  renderLabels (view);
-
-  renderFrame (view);
 }
 
 void FieldVector::reSample (const View & view)

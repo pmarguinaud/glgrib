@@ -828,11 +828,6 @@ void FieldStream::render (const View & view, const OptionsLight & light) const
     s.VAID.render (wide, Width, view);
 
   view.delMVP (program);
-
-  renderLabels (view);
-
-  renderFrame (view);
-
 }
 
 }

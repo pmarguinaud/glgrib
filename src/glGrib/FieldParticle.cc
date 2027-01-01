@@ -554,10 +554,6 @@ void FieldParticle::render (const View & view, const OptionsLight & light) const
   glBindVertexArray (0);
 
   view.delMVP (program);
-
-  renderLabels (view);
-
-  renderFrame (view);
 }
 
 }

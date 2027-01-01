@@ -35,6 +35,9 @@ class Object3D : public Object
 {
 public:
   virtual void render (const View &, const OptionsLight &) const = 0;
+  // What is over the object : labels, frame. Drawn after all the passes of render (plane projections), 
+  // because a label on the limit of two passes covers the part of the map painted by the other one
+  virtual void renderFront (const View &, const OptionsLight &) const {}
   virtual float getScale () const  = 0;
   virtual void hide () 
   {

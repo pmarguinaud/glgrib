@@ -22,6 +22,7 @@ uniform vec2  proj_ndc2map = vec2 (1.0, 0.0); // X offset on the map = dot (proj
 
 float proj_X = 0.0; // Maps with a cut : longitude from the central meridian of the last point given 
                     // to compMapPos, before proj_shift (this is X on cylindrical maps)
+float proj_dlon = 0.0; // The same in [-pi,pi[, whatever the pass
 
 // Maps where X is the longitude
 bool projIsCylindrical ()
@@ -85,6 +86,26 @@ vec2 cutMap (float dlon, float lat)
   return lambertConicMap (dlon, lat, proj_par);
 }
 
+// Maps with a cut which are not cylindrical : labels and points are drawn whole, by the pass which
+// draws their anchor, the last point given to compMapPos. On the limit of two passes (90 degrees from 
+// the central meridian), both clip distances would be positive : pass 0 draws it, and only it
+void clipAnchor ()
+{
+  if ((! projIsCut ()) || projIsCylindrical ())
+    return;
+  // The same computation in all the passes : their own longitudes differ by a rounding error
+  const bool inPass0 = abs (proj_dlon) <= 0.5 * pi;
+  if (proj_wrap == 0)
+    {
+      gl_ClipDistance[1] = inPass0 ? 1.0 : -1.0;
+      gl_ClipDistance[2] = gl_ClipDistance[1];
+    }
+  else if (proj_xmin < 0.75 * pi)
+    gl_ClipDistance[1] = inPass0 ? -1.0 : 1.0;
+  else
+    gl_ClipDistance[2] = inPass0 ? -1.0 : 1.0;
+}
+
 // Position on the map of a point close to the last one given to compMapPos, whose proj_X was X0 : 
 // on the same side of the cut. The clip distances do not change
 vec2 mapPosNear (vec3 vertexPos, float X0)
@@ -109,9 +130,11 @@ vec3 compMapPos (vec3 p)
       float lat = latOfPos (p);
       float dlon = lonOfPos (p) - proj_lonc;
 
+      proj_dlon = mod (dlon + pi, 2.0 * pi) - pi;
+
       if (proj_wrap == 0)
         {
-          X = mod (dlon + pi, 2.0 * pi) - pi;
+          X = proj_dlon;
           c0 = (pi - abs (X)) - proj_cut;
         }
       else

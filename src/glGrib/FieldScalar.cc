@@ -543,11 +543,6 @@ void FieldScalar<N>::render (const View & view, const OptionsLight & light) cons
     scalar.VAID.render (view);
 
   view.delMVP (program);
-
-  this->renderLabels (view);
-  
-  this->renderFrame (view);
-
 }
 
 

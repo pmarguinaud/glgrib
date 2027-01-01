@@ -93,7 +93,8 @@ the new type work on every grid, as contours, stream lines and vertical sections
 Implement the pure virtual methods of `Geometry`, add the formulas of the points to `grids.h` (so
 that the GPU can place them) and a check to `share/doc/projection/tools/gridcheck`, and dispatch on
 `gridDefinitionTemplateNumber` in `Geometry::load`. `--field[N].geometry.check.on` checks that every
-neighbour relation is symmetric and shares an edge.
+neighbour relation is symmetric and shares an edge, with triangle strips too; it prints `checkTriangles OK`
+or the number of errors.
 
 ## See also
 

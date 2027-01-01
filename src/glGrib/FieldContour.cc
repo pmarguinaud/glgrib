@@ -394,7 +394,10 @@ void FieldContour::render (const View & view, const OptionsLight & light) const
     is.VAID.render (view, light);
 
   view.delMVP (program);
+}
 
+void FieldContour::renderFront (const View & view, const OptionsLight &) const
+{
   renderLabels (view);
 
   if (opts.contour.labels.on)
@@ -402,7 +405,6 @@ void FieldContour::render (const View & view, const OptionsLight & light) const
       is.d.labels.render (view, OptionsLight ());
 
   renderFrame (view);
-
 }
 
 }

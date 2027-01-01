@@ -19,6 +19,7 @@ public:
   FieldIsoFill * clone () const;
   void setScale (float s) override { Field::setScale (s); d.symbols.setScale (s); }
   void render (const View &, const OptionsLight &) const override;
+  void renderFront (const View &, const OptionsLight &) const override;
   void setupVertexAttributes () const;
   bool useColorBar () const override { return true; }
   const FillClasses * getFillClasses () const override { return d.classes.empty () ? nullptr : &d.classes; }

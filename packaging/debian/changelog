@@ -19,6 +19,10 @@ glgrib (1.0-9) UNRELEASED; urgency=medium
   * FA pressure levels of vertical sections (P85000...) are read in Pa.
   * The speed of the winds is no longer hidden by the landscape or the land
     at the default scale.
+  * Labels 90 degrees from the centre of Mollweide, Robinson and other maps
+    are drawn once, without dark edges.
+  * geometry.check.on no longer crashes on Gaussian grids with triangle
+    strips.
 
  -- Philippe Marguinaud <pmarguinaud@hotmail.com>  Thu, 31 Dec 2026 13:54:01 +0100
 

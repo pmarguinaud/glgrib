@@ -51,8 +51,13 @@ now](../fig/contour-schematic.png)
 
 **What is shared by all levels** (`Contour::Domain`) is computed once per field: the triangles
 with a missing vertex, which are *excluded* (marked visited before tracing, so lines stop at the
-mask and are open there), and the list of edge triangles, boundary and mask included. Levels are
-contoured in parallel (OpenMP), one level per thread.
+mask and are open there), the list of edge triangles, boundary and mask included, and, for each
+triangle, the range of the sorted levels which cross it (min < level ≤ max; 4 bytes). Levels are
+contoured in parallel (OpenMP), one level per thread; the two passes skip the triangles which the
+level does not cross. This matters on large reduced Gaussian grids: with triangle strips, the
+vertices of a triangle are not stored but computed from its number, and a level crosses few of the
+triangles. On a grid of 6.6 million points with 37 levels, the picture takes 0.8 s instead of 3.3 s
+on a laptop with 14 threads.
 
 On lat/lon and Lambert grids the diagonal of every cell has the same direction, which makes the
 error of the linear interpolation slightly anisotropic: it is invisible at usual resolutions.

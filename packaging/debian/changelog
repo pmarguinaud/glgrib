@@ -23,6 +23,7 @@ glgrib (1.0-9) UNRELEASED; urgency=medium
     are drawn once, without dark edges.
   * geometry.check.on no longer crashes on Gaussian grids with triangle
     strips.
+  * Isolines on large Gaussian grids are about four times faster.
 
  -- Philippe Marguinaud <pmarguinaud@hotmail.com>  Thu, 31 Dec 2026 13:54:01 +0100
 

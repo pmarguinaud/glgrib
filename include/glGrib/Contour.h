@@ -2,6 +2,9 @@
 
 #include "glGrib/Geometry.h"
 
+#include <algorithm>
+#include <cmath>
+#include <limits>
 #include <vector>
 
 namespace glGrib
@@ -10,7 +13,7 @@ namespace glGrib
 namespace Contour
 {
 
-// What does not depend on the level : computed once, shared by all levels
+// Computed once, in a single visit of the triangles, and shared by all levels
 class Domain
 {
 public:
@@ -25,6 +28,22 @@ public:
   {
     setup (geometry, missing);
   }
+  // Same, and the triangles remember which of the levels cross them : on large grids, most of 
+  // the triangles are crossed by no level, and finding the vertices of a triangle is not free
+  template <typename MISSING, typename VAL>
+  Domain (const const_GeometryPtr & geometry, const MISSING & missing, 
+          const VAL & val, const std::vector<float> & _levels)
+   : levels (_levels)
+  {
+    std::sort (levels.begin (), levels.end ());
+    if (levels.size () <= std::numeric_limits<unsigned short>::max ())
+      ranges.resize (geometry->getNumberOfTriangles ());
+    setup (geometry, missing, [this, &val] (int it, const int jglo[3])
+    {
+      if (! ranges.empty ())
+        ranges[it] = getRange (val (jglo[0]), val (jglo[1]), val (jglo[2]));
+    });
+  }
   // Triangles with an edge on the boundary or next to an excluded triangle : open lines start there
   const std::vector<int> & getEdgeTriangles () const
   {
@@ -34,9 +53,49 @@ public:
   {
     return (! excluded.empty ()) && excluded[it];
   }
+  bool hasExcluded () const
+  {
+    return ! excluded.empty ();
+  }
+  // Rank of a level, for isCrossed
+  int getRank (float level) const
+  {
+    return std::lower_bound (levels.begin (), levels.end (), level) - levels.begin ();
+  }
+  // False if the level of this rank does not cross the triangle
+  bool isCrossed (int it, int rank) const
+  {
+    return ranges.empty () || ((ranges[it].first <= rank) && (rank < ranges[it].last));
+  }
 private:
+  // Ranks of the levels which cross a triangle : first <= rank < last
+  struct range_t
+  {
+    unsigned short first = 0, last = 0;
+  };
+  // A level crosses a triangle if min < level <= max, as in processTriangle
+  range_t getRange (float v0, float v1, float v2) const
+  {
+    range_t range;
+    // Not a number : processTriangle decides
+    if (std::isnan (v0) || std::isnan (v1) || std::isnan (v2))
+      {
+        range.last = levels.size ();
+        return range;
+      }
+    const float min = std::min (v0, std::min (v1, v2)), max = std::max (v0, std::max (v1, v2));
+    range.first = std::upper_bound (levels.begin (), levels.end (), min) - levels.begin ();
+    range.last  = std::upper_bound (levels.begin (), levels.end (), max) - levels.begin ();
+    return range;
+  }
   template <typename MISSING>
   void setup (const const_GeometryPtr & geometry, const MISSING & missing)
+  {
+    setup (geometry, missing, [] (int, const int [3]) { });
+  }
+  // visit (it, jglo) is called for all the triangles, by several threads
+  template <typename MISSING, typename VISIT>
+  void setup (const const_GeometryPtr & geometry, const MISSING & missing, const VISIT & visit)
   {
     const int nt = geometry->getNumberOfTriangles ();
     std::vector<char> isedge (nt);
@@ -51,6 +110,7 @@ private:
         excluded[it] = missing (jglo[0]) || missing (jglo[1]) || missing (jglo[2]);
         any = any || excluded[it];
         isedge[it] = (! excluded[it]) && geometry->triangleIsEdge (it);
+        visit (it, jglo);
       }
 
     if (any)
@@ -86,6 +146,8 @@ private:
   }
   std::vector<int> edges;
   std::vector<char> excluded;
+  std::vector<float> levels; // Sorted
+  std::vector<range_t> ranges;
 };
 
 // Follow the line of level val0 that crosses triangle it0, if it was not followed yet.
@@ -237,20 +299,26 @@ void processTriangles (const const_GeometryPtr & geometry, const Domain & domain
                        const float level, ISO * iso, const VAL & val)
 {
   const int nt = geometry->getNumberOfTriangles ();
+  const int rank = domain.getRank (level);
   Buffer<bool> seen (nt + 1);
 
   // Excluded triangles are marked seen : lines stop there
   seen[0] = true;
-  for (int it = 0; it < nt; it++)
-    seen[it+1] = domain.isExcluded (it);
+  if (domain.hasExcluded ())
+    for (int it = 0; it < nt; it++)
+      seen[it+1] = domain.isExcluded (it);
+  else
+    std::fill (&seen[1], &seen[1] + nt, false);
   
   // First visit edge triangles (open contours)
   for (int it : domain.getEdgeTriangles ())
-    processTriangle (it, val, level, &seen[1], iso, geometry, domain, true);
+    if (domain.isCrossed (it, rank))
+      processTriangle (it, val, level, &seen[1], iso, geometry, domain, true);
   
   // Second : visit all triangles; lines not followed yet are closed
   for (int it = 0; it < nt; it++)
-    processTriangle (it, val, level, &seen[1], iso, geometry, domain, false);
+    if (domain.isCrossed (it, rank))
+      processTriangle (it, val, level, &seen[1], iso, geometry, domain, false);
 }
 
 template <typename ISO, typename VAL>
